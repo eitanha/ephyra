@@ -1,30 +1,21 @@
-# Jellyfin client: common coding conventions
+# Common conventions
 
-*Dec 15, 2026*
+**Read when:** before writing or reviewing any code, then read the component's own `conventions.md`.
+**Covers:** what MUST and SHOULD mean, when to stop and ask, rules for every component (SH-n), the done checklist, repo-wide rules, CI checks and deliberate departures from common practice.
+**Not here:** component rules (`docs/<component>/conventions.md`); architecture and terms ([structure.md](../structure.md)); sequencing ([plan.md](../plan.md)).
 
-This file holds the shared conventions: every rule that applies to all components, what MUST and SHOULD mean, and when to stop and ask. Each component's `conventions.md` holds only the rules specific to that component and assumes you have read this one, so read this file first, then your component's `conventions.md`, then its `structure.md`. The overall design, repo layout and module boundaries are in [docs/structure.md](../structure.md). This file is `docs/common/conventions.md`, and each component's file is `docs/<component>/conventions.md`.
+Name rules by id, such as `RC-4`, in review comments, commit bodies and pull request descriptions. When a change touches two components, follow both component files.
 
-## How to use this doc
-
-1. Find your component in the table below. If a change touches two components, read both files.
-2. Read this file and your component's file in full before writing code.
-3. Read your component's `structure.md`. The architecture decides what to build; this doc decides how the code is written. If they disagree, follow the architecture and say so in your pull request so the doc gets fixed.
-4. When a change crosses a boundary, also read the file on the other side. The FFI crates `jf-ffi-kotlin` and `jf-ffi-qt` follow the Rust rules on the Rust core file as well as their own file. Android TV UI and Android phone UI follow the Kotlin style on the Android shared layer file. A change to how the mpv handle is created or handed over touches both Desktop glue and Desktop bridge.
-5. Name rules by their id, such as `RC-4`, in review comments, commit bodies and pull request descriptions.
-
-## Components
-
-| Component | Code it covers | Language and toolkit | Rule ids | Commit scope | Rules | Structure |
-| --- | --- | --- | --- | --- | --- | --- |
-| Rust core | `core/` workspace: `jf-core`, `jf-api-models`, `jf-cli`, `jf-test-support`, benches | Rust, Tokio, SQLite | RC | `core` | [Rust core file](../rust-core/conventions.md) | [Rust core](../rust-core/structure.md) |
-| Android shared layer | `jf-ffi-kotlin` facade crate, generated Kotlin bindings, `android/shared/` | Rust (UniFFI) and Kotlin, Media3 | AS | `shared` | [Android shared layer file](../android-shared-layer/conventions.md) | [Android shared layer](../android-shared-layer/structure.md) |
-| Desktop bridge | `jf-ffi-qt` crate | Rust (CXX-Qt), libmpv | DB | `bridge` | [Desktop bridge file](../desktop-bridge/conventions.md) | [Desktop bridge](../desktop-bridge/structure.md) |
-| Desktop glue | `desktop/src/`: entry point and the native video window | C++20, Objective-C++ on macOS | DG | `desktop` | [Desktop glue file](../desktop-glue/conventions.md) | [Desktop glue and native video window](../desktop-glue/structure.md) |
-| Android TV UI | `android/app-tv/`, `android/benchmark-tv/` | Kotlin, Android Views | TV | `tv` | [Android TV UI file](../android-tv-ui/conventions.md) | [Android TV UI](../android-tv-ui/structure.md) |
-| Android phone UI | `android/app-phone/`, `android/benchmark-phone/` | Kotlin, Jetpack Compose | PH | `phone` | [Android phone UI file](../android-phone-ui/conventions.md) | [Android phone UI](../android-phone-ui/structure.md) |
-| Desktop UI | `desktop/qml/` | QML, Qt Quick | DU | `desktop` | [Desktop UI file](../desktop-ui/conventions.md) | [Desktop UI](../desktop-ui/structure.md) |
-
-Rules on this file use the id SH.
+| Component | Rule ids | Commit scope | Rules |
+| --- | --- | --- | --- |
+| Rust core | RC | `core` | [rust-core/conventions.md](../rust-core/conventions.md) |
+| Android shared layer | AS | `shared` | [android-shared-layer/conventions.md](../android-shared-layer/conventions.md) |
+| Android TV UI | TV | `tv` | [android-tv-ui/conventions.md](../android-tv-ui/conventions.md) |
+| Android phone UI | PH | `phone` | [android-phone-ui/conventions.md](../android-phone-ui/conventions.md) |
+| Desktop bridge | DB | `bridge` | [desktop-bridge/conventions.md](../desktop-bridge/conventions.md) |
+| Desktop glue | DG | `desktop` | [desktop-glue/conventions.md](../desktop-glue/conventions.md) |
+| Desktop UI | DU | `desktop` | [desktop-ui/conventions.md](../desktop-ui/conventions.md) |
+| Every component (this file) | SH | | |
 
 ## What MUST and SHOULD mean
 
@@ -38,24 +29,12 @@ Rules on this file use the id SH.
 Stop and ask in the pull request or the task, rather than guess, when a change would:
 
 - alter a decision in a `structure.md`, or undo a departure listed at the end of this file;
+- contradict another doc, in which case `structure.md` wins over a conventions file until the docs are fixed;
 - add a dependency, a crate, a Gradle module or a QML module, or change the FFI surface;
 - need `unsafe`, a lint suppression or a skipped test that the component file doesn't already allow;
 - make a choice that other components would see and no rule covers, or follow one rule by breaking another.
 
 Never turn off a lint, skip a test or loosen a setting to get CI green.
-
-## Words used in every file
-
-- **Core:** the Rust core crates. The core owns the Jellyfin API, the cache, playback decisions, progress reporting, image URLs and settings.
-- **FFI crate:** `jf-ffi-kotlin` (UniFFI) or `jf-ffi-qt` (CXX-Qt). Each one converts and forwards between the core and one platform. The Kotlin one is also called the facade.
-- **Screen logic:** the per-screen state and actions a UI binds to. On Android it is a ViewModel in the Android shared layer. On desktop it is a screen QObject in the Desktop bridge.
-- **UI model:** an immutable value made for drawing one item, such as `HomeRowUi`, built from core records off the main thread.
-- **`PlayerBackend`:** the core's trait for a video player. ExoPlayer implements it on Android, and the Desktop bridge implements it with libmpv on desktop.
-- **Video layer and UI layer:** on desktop, mpv draws video into its own native window or surface (the video layer), and the QML window is a transparent layer that the OS composites on top (the UI layer).
-- **`VideoHost`:** the Desktop glue interface, with one implementation per windowing system, that creates, stacks and resizes the two layers.
-- **Graph:** the hand-written object that builds and holds an app's long-lived objects: `AppGraph` in the Android shared layer, `TvGraph` and `PhoneGraph` in the apps.
-- **Budgets:** the start-up, memory and frame-time targets in `docs/structure.md`.
-- **`jf`:** a placeholder for the app's name in crate, package and module names. It gets renamed once, everywhere, when the app has a name.
 
 ## Rules for every component
 
@@ -63,24 +42,24 @@ Never turn off a lint, skip a test or loosen a setting to get CI green.
 
 **SH-2 (MUST) Keep C++ thin.** Write C++ only for the desktop entry point and the Desktop glue that sets up the native video window, all under `desktop/src/`. *Why:* Rust covers everything else with one toolchain. *Check:* review rejects C++ files anywhere else.
 
-**SH-3 (MUST) Treat each file's performance rules as correctness rules.** Breaking one is a bug. When a change touches a hot path or a list screen, post benchmark numbers in the pull request. *Why:* the target TV is very low end, and the budgets are measured. *Check:* review and the Benchmarks job.
+**SH-3 (MUST) Treat each file's performance rules as correctness rules.** Breaking one is a bug. When a change touches a hot path or a list screen, post benchmark numbers in the pull request. *Why:* the target TV is very low end, and the [budgets](../structure.md#performance-budgets) are measured. *Check:* review and the Benchmarks job.
 
 **SH-4 (MUST) Use each language's mainstream formatter, linter and naming guide, set up as the component file says.** The only exceptions are the departures at the end of this file. *Check:* CI jobs 1, 2 and 5.
 
 **SH-5 (MUST) Work in small, reviewed steps.** Start each change with a short design review against the component's `structure.md` and this doc. Split the work into subtasks that each fit one pull request, and finish and review each one before starting the next. Never take on a whole component in one change. *Why:* small changes can be checked against the rules one by one.
 
-**SH-6 (MUST) Update the docs in the same pull request as the code.** That covers the component's `structure.md`, this doc, `docs/structure.md` and the build root's `README.md`. *Check:* review.
+**SH-6 (MUST) Update the docs in the same pull request as the code.** That covers the component's `structure.md` and `conventions.md`, this doc, `docs/structure.md`, `docs/plan.md` when status or an open question changes, and the build root's `README.md`. *Check:* review.
 
 **SH-7 (SHOULD) Start from the nearest existing example.** Before writing a new screen, endpoint or test, find a similar one in the repo and follow its shape. *Why:* code from many agents stays consistent.
 
-**SH-8 (MUST) Document a component's structure before writing its code, then keep the doc matching the code.** The repo's `docs/` folder has a folder per component: `rust-core`, `android-shared-layer`, `desktop-bridge`, `desktop-glue`, `android-tv-ui`, `android-phone-ui` and `desktop-ui`. Each holds `structure.md`, the component's design, and `conventions.md`, its rules. Work in this order:
+**SH-8 (MUST) Document a component's structure before writing its code, then keep the doc matching the code.** Work in this order:
 
-1. Before writing a component, or a new module, screen or FFI call inside one, write or update its `structure.md`: modules and files, public types and what each is for, what it calls across component boundaries, which thread each part runs on, how errors flow, and the test plan.
+1. Before writing a component, or a new module, screen or FFI call inside one, write or update its `structure.md`: modules and files, public types and what each is for, calls across component boundaries, which thread each part runs on, and how errors flow.
 2. Get the doc reviewed. This is the design review from SH-5.
 3. Write the code to match the doc.
-4. When the code ends up differing from the doc, revise the doc in the same pull request so the two match again.
+4. When the code ends up differing from the doc, revise the doc in the same pull request.
 
-*Why:* each agent starts from the doc, so a missing or stale doc sends the next agent the wrong way. *Check:* review rejects a pull request that adds or changes a component's structure without the matching change to its doc.
+*Why:* each agent starts from the doc, so a missing or stale doc sends the next agent the wrong way. *Check:* review rejects a pull request that changes a component's structure without the matching doc change.
 
 **SH-9 (MUST) Never log secrets.** Don't log the access token, `api_key`, a password, or a URL or header that carries one, at any level and in any language. *Why:* logs end up in bug reports. *Check:* review.
 
@@ -109,7 +88,7 @@ Never turn off a lint, skip a test or loosen a setting to get CI green.
 
 ## Repo-wide rules
 
-The same commit, branch, review and CI rules cover all three build roots, and every row below is a MUST rule. Setup happens in the order the code gets written: the Rust core and the desktop app first, because both can be built and tested in the cloud, then Android once a real device is at hand. The TV stays the main performance target throughout.
+Every row is a MUST rule for all three build roots.
 
 | Area | Rule |
 | --- | --- |
@@ -118,17 +97,17 @@ The same commit, branch, review and CI rules cover all three build roots, and ev
 | Pull requests | One concern each; a template with Before and After, how it was tested, and benchmark numbers when a hot path or a list screen changed; squash-merged once CI is green |
 | Versions | One SemVer version for the repo, tagged `v0.x.y`; a change to the FFI surface bumps the minor version while in 0.x |
 | Decisions | A short record in `docs/adr/` (MADR template) for each choice that would be expensive to undo: a new dependency, a new FFI shape, a departure from this doc |
-| Docs | A `README.md` in each build root saying how to build, test and run it; this doc and `docs/structure.md` kept current in the same pull request as the change |
+| Docs | A `README.md` in each build root saying how to build, test and run it; docs kept current in the same pull request as the change (SH-6) |
 | Dependencies | Renovate opens update pull requests weekly; CXX-Qt, UniFFI and Media3 updated by hand, one at a time |
 | Formatting | `.editorconfig` at the repo root: UTF-8, LF line endings, final newline, no trailing spaces; each language's formatter owns the rest |
 
-## CI checks, in the order they get set up
+## CI checks
 
 | # | Job | Runs | Blocks merge |
 | --- | --- | --- | --- |
 | 1 | Core | `cargo fmt --check`, `cargo clippy -D warnings`, `cargo nextest`, `cargo deny check` | Yes |
 | 2 | Desktop | CMake build on Windows, macOS and Linux; `ctest`; `qmllint`; `qmlformat` check; clang-format check; clang-tidy and clazy | Yes |
-| 3 | Licenses | `cargo deny` licenses, the Qt module licence list, and (once Android exists) a Gradle license report | Yes |
+| 3 | Licenses | `cargo deny` licenses, the Qt module licence list, and a Gradle license report | Yes |
 | 4 | Core for Android | `cargo ndk` builds for `arm64-v8a` and `armeabi-v7a`; `.so` size reported on the pull request | Yes |
 | 5 | Android | Spotless (ktlint), detekt, Android Lint, unit and Robolectric tests, `assembleRelease` with R8, APK size reported | Yes |
 | 6 | Benchmarks | Criterion on every pull request that touches `core/`; Macrobenchmark on the real TV and the QML profiler on desktop before each release | No; numbers posted on the pull request, release runs done by hand |
@@ -144,8 +123,8 @@ Every departure below is deliberate: each trades a little convenience for start-
 | Android shared layer | Push callbacks for streams over UniFFI | Pulled subscriptions with `async fn next()` | No Rust threads calling into the JVM, and cancellation works like any other call |
 | Android shared layer | Hilt for dependency injection (Google's recommendation) | Manual DI with one graph per app | Hilt adds generated code, build time and start-up work for a graph of a dozen objects |
 | Android shared layer | Coroutines on `Dispatchers.IO` for network and disk | No API or database work in Kotlin; Coil handles image downloads | The core does API and database I/O on its own runtime |
-| Android TV UI | Leanback for Android TV | Plain RecyclerView with our own focus helper | Leanback is deprecated and heavier than a home row needs (`docs/structure.md`) |
-| Android TV UI | Compose for new Android UI | Views on the TV, Compose only on the phone | Compose lagged on the TV; Views draw with less work per frame (`docs/structure.md`) |
+| Android TV UI | Leanback for Android TV | Plain RecyclerView with our own focus helper | Leanback is deprecated and heavier than a home row needs |
+| Android TV UI | Compose for new Android UI | Views on the TV, Compose only on the phone | Compose lagged on the TV; Views draw with less work per frame |
 | Android TV UI | Material Components themes on Views | Plain AndroidX Views and our own styles | Fewer theme attributes to resolve and a smaller APK on a weak box |
 | Desktop glue | Video drawn inside the UI toolkit's own scene (an embedded video item) | mpv draws in its own native layer, and the OS composites the QML UI on top | The same video path as standalone mpv: best renderer, HDR output and no extra copy per frame, at the cost of one compositing module per OS |
 | Desktop UI | Qt Quick Controls platform styles | The Basic style, customized | The lightest controls Qt ships, and the same look on all three systems |

@@ -1,10 +1,14 @@
-# Jellyfin client architecture: Desktop UI
+# Desktop UI: structure
 
-*Dec 15, 2026*
+**Read when:** before changing `desktop/qml`.
+**Covers:** the QML modules, screens, navigation, the player page, input, theme and measurements.
+**Not here:** rules, including all performance rules ([conventions.md](conventions.md)); screen logic and models ([Desktop bridge](../desktop-bridge/structure.md)); the native window and layers ([Desktop glue](../desktop-glue/structure.md)); app-wide budgets ([docs/structure.md](../structure.md#performance-budgets)).
 
-The desktop UI is written in QML on Qt 6 and runs on Windows, macOS and Linux. It holds layout, animation and input only; every piece of data and logic comes from the desktop bridge's view models. During playback it is a transparent layer over mpv's native video window. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
+QML on Qt 6 for Windows, macOS and Linux: layout, animation and input only. During playback it is a transparent layer over mpv's video.
 
 ## Modules
+
+Each module is one folder under `desktop/qml`.
 
 | Module | Holds |
 | --- | --- |
@@ -13,7 +17,7 @@ The desktop UI is written in QML on Qt 6 and runs on Windows, macOS and Linux. I
 | `Jf.Components` | Cards, rows, buttons, dialogs, the focus ring |
 | `Jf.Player` | Player controls, track picker, seek bar, overlays |
 | `Jf.Theme` | Colors, type sizes, spacing, durations as singletons |
-| `Jf.Models` | View models from the desktop bridge, imported, never written in QML |
+| `Jf.Models` | Screen QObjects from the Desktop bridge, imported, never written in QML |
 
 ## Screens
 
@@ -43,20 +47,10 @@ Screens are loaded asynchronously through a `StackView`, and screens that leave 
 - **Gamepad and remote:** arrow keys and gamepad directions move focus the same way, so the app works from the couch on a living room PC.
 - **Shortcuts:** defined once in `Jf.App` and shown in a help overlay.
 
-## Performance rules
-
-- **Compiled QML:** all modules go through the Qt Quick Compiler, and the type-checked bindings are required to compile; a warning fails the build.
-- **Delegate reuse:** `ListView` and `GridView` reuse delegates and keep a small cache buffer; delegates are flat, with one `Image` and at most two `Text` items.
-- **Images:** every `Image` is asynchronous with a `sourceSize` equal to its displayed size, and the URL already asks the server for that size.
-- **No live effects on lists:** no shadows, blur or layer effects inside list delegates. Effects are allowed only on single elements such as a backdrop, and only after measuring.
-- **Bindings:** no JavaScript work inside bindings beyond simple expressions; anything heavier belongs in the view model.
-- **Default graphics backend:** Qt Quick uses Direct3D 11 on Windows, Metal on macOS, and Vulkan or OpenGL on Linux, since the video no longer runs inside Qt.
-
 ## Theme and scaling
 
 - One dark theme to start, with all values in `Jf.Theme`.
 - Sizes in device-independent units, so high-DPI screens and mixed-DPI setups scale correctly.
-- A larger "10-foot" layout for fullscreen couch use is a later option, built from the same components with bigger theme values.
 
 ## Measuring
 
@@ -66,8 +60,3 @@ Screens are loaded asynchronously through a `StackView`, and screens that leave 
 | Scroll the library grid end to end | Delegate reuse and image loading | Qt Quick render timing, frame times |
 | Open details, then start playback | Screen switch and time to first frame | Timestamps from the bridge and mpv |
 | Playback with controls shown | That the UI layer adds little GPU or CPU cost over mpv alone | Task manager or `top`, GPU counters |
-
-## Open questions
-
-- Whether the 10-foot fullscreen layout is part of the first release.
-- Whether a light theme is wanted.

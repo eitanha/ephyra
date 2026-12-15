@@ -1,13 +1,9 @@
-# Coding conventions: Desktop glue (C++ and Objective-C++)
+# Desktop glue: conventions
 
-**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the desktop glue, and it assumes the shared rules (SH-n). The glue is the only C++ in the project, and SH-2 keeps it thin.
-
-- **Covers:** `desktop/src/`: the app entry point (`main.cpp`) and the native video window (`VideoHost` and its backends in `platform/`).
-- **Structure:** [docs/desktop-glue/structure.md](structure.md), which owns how each OS composites the layers.
-- **Not here:** mpv commands and playback logic (the [Desktop bridge](../desktop-bridge/conventions.md) file), and QML (the [Desktop UI](../desktop-ui/conventions.md) file).
-- **Rule ids:** DG-n.
-
-mpv draws video in its own native layer with `vo=gpu-next`, and the Qt Quick UI is a transparent layer the operating system composites on top. The glue deals only with windows, layers, geometry and input.
+**Read when:** before writing or reviewing code in this component. Read [common conventions](../common/conventions.md) first; this file adds to them and does not repeat them.
+**Covers:** `desktop/src/` and the desktop build files: `main.cpp`, `VideoHost` and its backends in `platform/`. The only C++ in the project (SH-2).
+**Not here:** mpv commands and playback logic ([Desktop bridge rules](../desktop-bridge/conventions.md)); QML ([Desktop UI rules](../desktop-ui/conventions.md)); how each OS composites the layers ([structure.md](structure.md)).
+**Rule ids:** DG-n.
 
 ## Structure
 
@@ -55,7 +51,7 @@ void PlayerWindow::resize(QSize size) { m_videoHost->setGeometry(QRect({}, size)
 
 ## Testing
 
-**DG-14 (MUST) Build a spike per OS first,** before the bridge drives mpv: a small app that opens the window, plays a sample clip and draws a translucent QML bar over it.
+**DG-14 (MUST) Keep a sample app per OS in `desktop/tests/`** that opens the window, plays a sample clip and draws a translucent QML bar over it, and run it after every backend change. *Why:* it isolates layer problems from the bridge and the UI.
 
 **DG-15 (MUST) Test that the layers stay in step** with a scripted resize and scale change, captured and compared: Windows, macOS and Linux X11 in CI; Wayland on a test machine with GNOME and KDE.
 

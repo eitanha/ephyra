@@ -1,8 +1,27 @@
-# Jellyfin client architecture: Desktop glue and native video window
+# Desktop glue: structure
 
-*Dec 15, 2026*
+**Read when:** before changing `desktop/src` or the desktop build files.
+**Covers:** the desktop build root, the entry point, `VideoHost` and its per-OS backends, the layer model, keeping the layers in step, input routing and HDR.
+**Not here:** rules ([conventions.md](conventions.md)); mpv commands and playback logic ([Desktop bridge](../desktop-bridge/structure.md)); QML ([Desktop UI](../desktop-ui/structure.md)); why this design was chosen and what it costs ([ADR 0001](../adr/0001-desktop-framework.md)).
 
-The desktop glue is the small C++ part of the desktop app in `desktop/src`. Its main job is the video window: mpv draws the video in its own native window with its best renderer (`gpu-next`, HDR included), and the Qt Quick UI sits on top as a transparent layer that the operating system's compositor blends over it. This replaces the earlier plan of drawing mpv inside Qt Quick, so Qt is no longer forced onto OpenGL. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
+mpv draws video in its own native surface with `gpu-next`; the Qt Quick UI sits on top as a transparent layer that the OS compositor blends over it. No video frame passes through Qt.
+
+## Files
+
+```text
+desktop/
+├─ CMakeLists.txt        builds jf-ffi-qt through Corrosion, links Qt dynamically
+├─ CMakePresets.json     debug and release presets per OS
+├─ src/
+│  ├─ main.cpp
+│  ├─ VideoHost.h        the interface
+│  └─ platform/          windows, macos, wayland, x11 backends
+├─ qml/                  Desktop UI
+├─ resources/            icons, fonts
+└─ tests/                layer, resize and input tests
+```
+
+**`VideoHost`:** the interface, with one implementation per windowing system, that creates, stacks and resizes the video layer and the UI layer.
 
 ## What it owns
 
@@ -51,7 +70,7 @@ Outside the player, the UI layer paints an opaque background and the video layer
 ### Wayland
 
 - Wayland has no way to put one app's window inside another by id, so the app creates the surfaces itself: a toplevel surface, a video subsurface below and the UI above.
-- mpv needs to render into the video subsurface on the app's own Wayland connection. Getting mpv's Wayland output onto an app-provided surface is the riskiest piece of the whole design, so it is the first spike in the build order.
+- mpv must render into the video subsurface on the app's own Wayland connection. Getting mpv's Wayland output onto an app-provided surface is the riskiest piece of the design.
 - Subsurfaces are put in synchronized mode, so a resize commits the video and the UI in the same frame.
 
 ### X11
@@ -87,21 +106,3 @@ During a fast live resize, one frame of mismatch between video and UI can still 
 - mpv handles tone mapping and HDR output through `gpu-next`.
 - The UI stays standard range. The compositor places it at the system's standard white level, so controls don't glare over HDR video.
 - Where the Wayland compositor has no color management support, HDR falls back to tone-mapped standard range.
-
-## Costs of this design
-
-- **More platform code:** four backends instead of one shared video item, each needing its own tests on real systems.
-- **Wayland risk:** depends on getting mpv output onto an app-provided surface.
-- **X11 limits:** full transparency only with a compositing manager.
-- **In return:** mpv's best renderer, HDR, every subtitle format drawn by mpv, and Qt free to use Direct3D, Metal or Vulkan.
-
-## Testing
-
-- **Spikes first:** one small app per platform that opens the window, plays a sample file and draws a translucent QML bar over it.
-- **Resize checks:** a scripted resize and scale change, captured to check that video and UI line up.
-- **CI:** Windows, macOS and Linux X11 builds in CI; Wayland checked on a test machine with GNOME and KDE.
-
-## Open questions
-
-- Which Wayland compositors to support from the first release beyond GNOME and KDE.
-- Whether the X11 fallback without a compositing manager is worth keeping or X11 users are simply asked to run one.

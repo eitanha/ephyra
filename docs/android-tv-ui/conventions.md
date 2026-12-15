@@ -1,16 +1,14 @@
-# Coding conventions: Android TV UI (Kotlin + Views)
+# Android TV UI: conventions
 
-**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Android TV UI, and it assumes the shared rules (SH-n). Also follow the Kotlin style on the [Android shared layer](../android-shared-layer/conventions.md) file.
-
-- **Covers:** `android/app-tv/` and `android/benchmark-tv/`.
-- **Structure:** [docs/android-tv-ui/structure.md](structure.md).
-- **Not here:** screen logic. ViewModels and UI state live in the Android shared layer; this app draws them.
-- **Rule ids:** TV-n.
-- **Target hardware:** a very low-end box. Until the exact model is known, assume a 32-bit system, a slow quad-core chip, an old GPU and about 1 GB of RAM shared with video decoding. When a rule leaves room for judgment, choose less work per frame and less memory held.
+**Read when:** before writing or reviewing code in this component. Read [common conventions](../common/conventions.md) first; this file adds to them and does not repeat them.
+**Covers:** `android/app-tv/` and `android/benchmark-tv/`. Kotlin style: the [Android shared layer rules](../android-shared-layer/conventions.md#kotlin-style-for-all-android-code-all-must).
+**Not here:** screen logic (ViewModels and UI state live in the Android shared layer); how the app is built ([structure.md](structure.md)).
+**Rule ids:** TV-n.
+**Target hardware:** a very low-end TV: assume a 32-bit system, a slow quad-core chip, an old GPU and about 1 GB of RAM shared with video decoding (provisional, [plan.md](../plan.md)). When a rule leaves room for judgment, choose less work per frame and less memory held.
 
 ## Design
 
-**TV-1 (MUST) Build screens from `FragmentActivity`, Fragments, ViewBinding and plain RecyclerView.** Don't add Leanback, Compose (not even as a dependency), Data Binding or Material Components for Views. *Why:* these are deliberate departures, listed on the Shared conventions file: Leanback is deprecated and heavy, Compose lagged on this TV, and Material themes cost more to resolve. *Check:* review of `build.gradle.kts` and the version catalog.
+**TV-1 (MUST) Build screens from `FragmentActivity`, Fragments, ViewBinding and plain RecyclerView.** Don't add Leanback, Compose (not even as a dependency), Data Binding or Material Components for Views. *Why:* these are deliberate departures, listed in [common conventions](../common/conventions.md#where-we-depart-from-common-practice): Leanback is deprecated and heavy, Compose lagged on this TV, and Material themes cost more to resolve. *Check:* review of `build.gradle.kts` and the version catalog.
 
 **TV-2 (MUST) Lay out browse screens as one vertical RecyclerView of horizontal rows that share one `RecycledViewPool`.** Give items fixed sizes and call `setHasFixedSize(true)`. Don't nest RecyclerViews deeper than rows in a column, and don't use wrap-content items. *Why:* cards are reused across rows and never measured twice. *Check:* review.
 
@@ -63,7 +61,7 @@ imageLoader.load(card.posterUrl, holder.binding.posterImage)
 
 **TV-15 (MUST) Free memory on pressure.** `onTrimMemory` clears the image memory cache and drops the data of off-screen rows.
 
-**TV-16 (SHOULD) Cap the player buffer.** Size `DefaultLoadControl`'s buffer for the TV's RAM and tune it with the 4K sample from the architecture budgets.
+**TV-16 (SHOULD) Cap the player buffer.** Size `DefaultLoadControl`'s buffer for the TV's RAM and tune it with the 10-minute 4K sample from the [app budgets](../structure.md#performance-budgets).
 
 ## Testing
 

@@ -1,11 +1,9 @@
-# Coding conventions: Android shared layer (Kotlin)
+# Android shared layer: conventions
 
-**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Android shared layer, and it assumes the shared rules (SH-n). The facade crate is Rust, so it also follows the [Rust core](../rust-core/conventions.md) file. The Kotlin style at the end of this file covers all Android code, both apps included.
-
-- **Covers:** the `jf-ffi-kotlin` facade crate that UniFFI turns into Kotlin, the generated bindings, and the `:shared` module in `android/shared/` with the ViewModels, the ExoPlayer wrapper, capability probing and the Keystore token store.
-- **Structure:** [docs/android-shared-layer/structure.md](structure.md).
-- **Not here:** API calls, caching and playback decisions (the core does them), and drawing (the apps do it).
-- **Rule ids:** AS-n. Kotlin follows the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html) and the [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) unless a rule below says otherwise.
+**Read when:** before writing or reviewing code in this component. Read [common conventions](../common/conventions.md) first; this file adds to them and does not repeat them.
+**Covers:** the `jf-ffi-kotlin` crate, the generated bindings and the `:shared` module in `android/shared/`. The Rust in `jf-ffi-kotlin` also follows the [Rust core rules](../rust-core/conventions.md). The Kotlin style section covers all Android code, both apps included.
+**Not here:** API calls, caching and playback decisions (the core); drawing (the apps); how the layer is built ([structure.md](structure.md)).
+**Rule ids:** AS-n. Base: the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html) and the [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) unless a rule says otherwise.
 
 ## The UniFFI facade (`jf-ffi-kotlin`)
 
@@ -17,7 +15,7 @@
 
 **AS-4 (MUST) Make exports that touch disk or network `async`;** Kotlin sees them as `suspend` functions. No blocking exports that do I/O.
 
-**AS-5 (MUST) Expose streams as pulled subscriptions with `async fn next()`.** Never use callback interfaces for streams. *Why:* a deliberate departure, listed on the Shared conventions file: no Rust thread ever calls into the JVM, and cancelling works like any other call.
+**AS-5 (MUST) Expose streams as pulled subscriptions with `async fn next()`.** Never use callback interfaces for streams. *Why:* a deliberate departure, listed in [common conventions](../common/conventions.md#where-we-depart-from-common-practice): no Rust thread ever calls into the JVM, and cancelling works like any other call.
 
 ```rust
 #[derive(uniffi::Object)]
@@ -61,11 +59,11 @@ public sealed interface HomeUiState {
 
 **AS-11 (MUST) Make ViewModels depend on UniFFI's generated `XxxInterface` types,** never construct the core themselves. *Why:* tests pass fakes through the same interfaces (AS-21).
 
-**AS-12 (MUST) Wire objects by hand.** Each app builds one graph in its `Application` (`TvGraph`, `PhoneGraph`, using the shared `AppGraph`) that hands out the `Client`, the player and the image loader. No Hilt, Dagger or Koin. *Why:* a deliberate departure, listed on the Shared conventions file: a framework adds generated code, build time and start-up work for a graph of about a dozen objects.
+**AS-12 (MUST) Wire objects by hand.** Each app builds one graph in its `Application` (`TvGraph`, `PhoneGraph`, using the shared `AppGraph`) that hands out the `Client`, the player and the image loader. No Hilt, Dagger or Koin. *Why:* a deliberate departure, listed in [common conventions](../common/conventions.md#where-we-depart-from-common-practice): a framework adds generated code, build time and start-up work for a graph of about a dozen objects.
 
 **AS-13 (MUST) Pass coroutine dispatchers in through the graph.** No `GlobalScope` and no hard-coded `Dispatchers.IO`; Kotlin does no API or database work, because the core does it on its own runtime.
 
-**AS-14 (MUST) Keep one ExoPlayer instance,** owned by the player wrapper and reused across items. Never create a player per screen.
+**AS-14 (MUST) Keep at most one ExoPlayer at a time, owned by the one player wrapper from `AppGraph`.** The wrapper creates it when a playback screen opens, reuses it for every item played there, and releases it when the screen closes or background audio stops. Never create a player per item or outside the wrapper. *Why:* decoder memory is freed while browsing, and a second player would hold a second decoder.
 
 **AS-15 (MUST) Probe device capabilities once, cache them, and pass them to the core.** Never query `MediaCodecList` on every play.
 

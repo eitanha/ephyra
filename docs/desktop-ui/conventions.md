@@ -1,12 +1,9 @@
-# Coding conventions: Desktop UI (QML)
+# Desktop UI: conventions
 
-**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Desktop UI, and it assumes the shared rules (SH-n). QML here follows Qt's [QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html) unless a rule below says otherwise.
-
-- **Covers:** `desktop/qml/`.
-- **Structure:** [docs/desktop-ui/structure.md](structure.md).
-- **Not here:** anything that decides something. Screen logic lives in the Desktop bridge's screen QObjects (SH-1); QML only lays out, binds and animates. The native video window belongs to the Desktop glue.
-- **Rule ids:** DU-n.
-- **How playback looks:** mpv draws the video in its own native layer, and the QML window is a transparent layer that the OS places on top. So the player screen draws only its controls.
+**Read when:** before writing or reviewing code in this component. Read [common conventions](../common/conventions.md) first; this file adds to them and does not repeat them.
+**Covers:** `desktop/qml/`.
+**Not here:** anything that decides something (screen logic lives in the Desktop bridge, SH-1); the native video window (Desktop glue); how the UI is built ([structure.md](structure.md)).
+**Rule ids:** DU-n. Base: Qt's [QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html) unless a rule says otherwise.
 
 ## Design
 
@@ -26,7 +23,7 @@ visible: item.showsEpisodeNumber
 
 **DU-4 (MUST) Take colors, sizes and fonts from the `Theme` singleton.** No literal colors or pixel sizes in screens.
 
-**DU-5 (MUST) Use Qt Quick Controls with the Basic style, customized.** Not Fusion, Material or the native styles. *Why:* a deliberate departure, listed on the Shared conventions file: Basic is the lightest style and looks the same on all three systems.
+**DU-5 (MUST) Use Qt Quick Controls with the Basic style, customized.** Not Fusion, Material or the native styles. *Why:* a deliberate departure, listed in [common conventions](../common/conventions.md#where-we-depart-from-common-practice): Basic is the lightest style and looks the same on all three systems.
 
 **DU-6 (MUST) Make everything work from the keyboard and a remote,** using `KeyNavigation` and `FocusScope`. Nothing may be mouse-only.
 

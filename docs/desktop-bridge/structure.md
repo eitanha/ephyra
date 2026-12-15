@@ -1,36 +1,39 @@
-# Jellyfin client architecture: Desktop bridge
+# Desktop bridge: structure
 
-*Dec 15, 2026*
+**Read when:** before changing `core/crates/jf-ffi-qt`.
+**Covers:** the QML module the bridge registers, screen QObjects, list models, threads, how core state and errors reach QML, and how the bridge drives mpv.
+**Not here:** rules ([conventions.md](conventions.md)); call shapes, errors and the `PlayerBackend` contract ([docs/structure.md](../structure.md)); windows, layers and the mpv handle's creation ([Desktop glue](../desktop-glue/structure.md)); QML screens ([Desktop UI](../desktop-ui/structure.md)).
 
-The desktop bridge is the `jf-ffi-qt` crate: Rust view models exposed to QML through CXX-Qt, plus the desktop player backend that drives mpv. It is the only place where the Rust core meets Qt, so the QML stays free of logic and the C++ stays thin. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
+The only place where the Rust core meets Qt. Desktop screen logic lives here, so QML stays free of logic and the C++ stays thin.
 
 ## What it owns
 
 | Part | What it does |
 | --- | --- |
-| `Jf.Models` QML module | Registers every view model type with QML |
-| Screen view models | One QObject per screen: session, home, library, details, search, settings |
+| `Jf.Models` QML module | Registers every QObject type with QML |
+| Screen QObjects | One per screen: session, home, library, details, search, settings |
 | List models | `QAbstractListModel` subclasses over core lists, with fixed roles |
-| `PlayerController` | The QML-facing player object, and the core's `PlayerBackend` for desktop |
-| mpv client | Commands, properties and events on the mpv handle that the desktop glue creates |
+| `PlayerController` | The QML-facing player object, and the desktop `PlayerBackend` |
+| mpv client | Commands, properties and events on the mpv handle the glue creates |
 
-It does not own windows, rendering or the mpv handle's lifetime. Those belong to the desktop glue, which owns the native video window.
+It does not own windows, rendering or the mpv handle's lifetime.
 
 ## Threads
 
-- **Qt thread:** every QObject lives here, and every property change and model signal is emitted here.
+- **Qt GUI thread:** every QObject lives here; every property change and model signal is emitted here.
 - **Core runtime:** the core's Tokio workers do all network, parsing and storage work.
-- **Crossing back:** results come back through CXX-Qt's queued Qt-thread handle, never by touching a QObject from a worker.
-- **mpv events:** mpv's wakeup callback only wakes a small reader task, which drains mpv events and forwards them to the core and to the Qt thread.
+- **Crossing back:** results are queued to the GUI thread with CXX-Qt's `qt_thread().queue()`, never applied from a worker.
+- **mpv events:** mpv's wakeup callback only wakes a reader task, which drains mpv events and forwards them to the core and to the GUI thread.
 
-Nothing on the Qt thread waits on the network or on mpv.
+Nothing on the GUI thread waits on the network or on mpv.
 
-## View models
+## Screen QObjects
 
-- **Thin:** each view model subscribes to a core `watch` channel and turns the latest state into properties. Sorting, formatting and paging stay in the core.
-- **Coalesced updates:** a burst of core updates becomes one property change per Qt frame at most.
+- **Thin:** each subscribes to core state and turns the latest value into properties, mapped to display-ready values in Rust before queuing. Sorting, formatting and paging stay in the core.
+- **Coalesced updates:** a burst of core updates becomes at most one property change per Qt frame.
 - **List diffs:** list models apply the core's change sets as row inserts, moves and removes, never a full reset, so QML views keep scroll position and reuse delegates.
-- **Cancellation:** leaving a screen drops its subscriptions, which cancels the core work behind them.
+- **Cancellation:** each QObject keeps an abort handle per running request. A new request of the same kind aborts the old one; dropping the QObject aborts everything it started.
+- **Errors:** each QObject has a `status` property (Idle, Loading, Ready, Failed) and an `errorKind` property mapped from `CoreError`. Invokables never return `Result` to QML; QML turns `errorKind` into text with `qsTr()`.
 
 ## List models
 
@@ -41,30 +44,12 @@ Nothing on the Qt thread waits on the network or on mpv.
 | `EpisodesModel` | Episodes of one season | id, index, title, imageUrl, progress |
 | `SearchModel` | Search results | id, title, kind, imageUrl |
 
-Image roles carry URLs already sized for the delegate, built by the core's image helper.
+Image roles carry URLs already sized for the delegate, built by the core.
 
 ## Player
 
-The desktop player is mpv running in its own native window, with the Qt UI composited on top of it (see the desktop glue doc). The bridge's part is the logic, not the pixels.
-
-- **PlayerBackend:** `PlayerController` implements the core's `PlayerBackend` trait. The core's `PlaybackSession` decides what to play and how, and tells the backend to load, seek, pause and pick tracks.
-- **Driving mpv:** through the libmpv client API on the handle the glue creates: `loadfile`, `seek`, `set_property` for pause, audio and subtitle tracks, and observed properties for position, duration, buffering and track lists.
-- **No mpv input:** the glue starts mpv with its own key bindings, on-screen controller and on-screen display off, so all input arrives through QML and this controller.
-- **Events to the core:** mpv events become `PlayerEvent`s, so progress reports and resume points work the same as on Android.
-- **Events to QML:** position is exposed at a few updates a second, enough for the seek bar without waking QML every frame.
-- **Renderer settings:** the bridge sets `vo=gpu-next` and hardware decoding (`hwdec=auto-safe`), with HDR passthrough where the display supports it. Users can override these in settings.
-
-## Errors
-
-Core errors arrive as `CoreError` values and become one `error` property per view model, holding a short message and whether retry makes sense. QML shows them; it never interprets error codes.
-
-## Testing
-
-- **Without Qt:** view model logic is plain Rust and is tested with the core's fake server from `jf-test-support`.
-- **With Qt:** a small Qt test app loads each model in a headless `QQmlEngine` and checks the role values and change signals.
-- **Player:** a fake `PlayerBackend` tests the controller's state machine; a real mpv test plays a short sample file in CI on Linux.
-
-## Open questions
-
-- Whether CXX-Qt's pre-1.0 changes need a pinned version per release.
-- Which mpv settings to expose to users beyond quality, audio and subtitles.
+- **Backend:** `PlayerController` implements `PlayerBackend`. Calls are queued to the GUI thread.
+- **Driving mpv:** through the libmpv client API on the glue's handle: `loadfile`, `seek`, `set_property` for pause and tracks, observed properties for position, duration, buffering and track lists.
+- **Renderer settings:** `vo=gpu-next`, `hwdec=auto-safe`, HDR passthrough where the display supports it; users can override these in settings.
+- **Events:** mpv events become `PlayerEvent`s for the core. QML gets position a few times a second, enough for the seek bar.
+- **No mpv input:** all input reaches mpv only through QML and `PlayerController`; the glue starts mpv with its own input off.

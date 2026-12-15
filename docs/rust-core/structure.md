@@ -1,18 +1,32 @@
-# Jellyfin client architecture: Rust core
+# Rust core: structure
 
-*Dec 15, 2026*
+**Read when:** before changing `core/` outside the two FFI crates.
+**Covers:** the Cargo workspace, crates, layers inside `jf-core`, threads, data flow, networking, storage, playback logic, image URLs and the core's budgets.
+**Not here:** rules ([conventions.md](conventions.md)); how the core meets other components and the `PlayerBackend` contract ([docs/structure.md](../structure.md)); the FFI crates ([Android shared layer](../android-shared-layer/structure.md), [Desktop bridge](../desktop-bridge/structure.md)).
 
-The Rust core holds every rule that must behave the same on the TV, the phone and the desktop: talking to Jellyfin, caching, sign-in, settings and every playback decision. It has no UI and no FFI types; two thin facades expose it to Kotlin and to Qt. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
+## Workspace
 
-## Crates
+```text
+core/
+├─ Cargo.toml             workspace lints and release profile (panic = "abort")
+├─ Cargo.lock             one lock file for every crate
+├─ rust-toolchain.toml    pinned stable toolchain
+├─ deny.toml              cargo-deny: licenses, advisories, bans
+├─ crates/
+│  ├─ jf-core/
+│  ├─ jf-api-models/
+│  ├─ jf-cli/
+│  ├─ jf-test-support/
+│  ├─ jf-ffi-kotlin/      Android shared layer
+│  └─ jf-ffi-qt/          Desktop bridge
+└─ benches/               criterion: JSON parsing, FFI round trip
+```
 
 | Crate | Role | Ends up in |
 | --- | --- | --- |
-| `jf-core` | The core: `Client`, features, API client, store | Every app |
+| `jf-core` | `Client`, features, API client, store | Every app |
 | `jf-api-models` | Jellyfin's OpenAPI models, generated and trimmed | `jf-core` only |
-| `jf-ffi-kotlin` | UniFFI facade, covered in the Shared Android module doc | `libjf.so` for Android |
-| `jf-ffi-qt` | CXX-Qt facade, covered in the Desktop bridge doc | Static library in the desktop app |
-| `jf-cli` | Command-line tool to try the core against a real server | Developers only |
+| `jf-cli` | Command-line tool to exercise the core against a real server | Developers only |
 | `jf-test-support` | Fake server, recorded responses, fixtures | Tests only |
 
 ## Layers
@@ -39,14 +53,14 @@ flowchart TD
     FFIQT --> ENTRY
 ```
 
-The facades only convert types and forward calls, so a decision written there would have to be written twice; it belongs in `jf-core`. Generated `jf-api-models` types stop at the `api` layer, so a server API change touches one mapping file, not three apps.
+Generated `jf-api-models` types stop at the `api` layer, so a server API change touches one mapping file, not three apps.
 
 ## Runtime and threads
 
 The core runs on a Tokio runtime with two worker threads on desktop and phone and one on the TV, plus one dedicated SQLite thread fed by a channel, because `rusqlite` blocks.
 
 - **Start-up:** `Client::new` returns at once. Opening the database and warming the HTTP client happen on the runtime, so the first screen never waits on the UI thread.
-- **No callbacks into the UI:** the core never calls Kotlin or C++ from its own threads. UIs pull state, which avoids attaching Rust threads to the JVM.
+- **No callbacks into the UI:** UIs pull state ([docs/structure.md](../structure.md#calls-between-the-core-and-the-uis)), so no Rust thread is ever attached to the JVM.
 - **Bounded memory:** every in-memory cache is an LRU with a fixed size, and domain records are small owned values that are cheap to clone.
 
 ## Data flow
@@ -64,8 +78,9 @@ Each observable state lives in a `tokio::sync::watch` channel, so a slow UI only
 
 - **Client:** one shared `reqwest` client with rustls, connection pooling and gzip.
 - **Auth:** Jellyfin's `MediaBrowser` authorization header with client name, device, device id, version and token on every request.
-- **Small responses:** requests ask only for the fields a screen shows and page with start index and limit. Proposed page sizes: 20 items per home row, 60 per library grid page.
-- **Retries:** idempotent GETs retry twice with backoff when offline or timed out. Playback reports are queued in SQLite and sent later.
+- **Small responses:** requests ask only for the fields a screen shows and page with start index and limit. Page sizes: 20 items per home row, 60 per library grid page (provisional, [plan.md](../plan.md)).
+- **Retries:** idempotent GETs retry twice with backoff on `Offline` and `Timeout`. Playback reports are queued in SQLite and sent later; a stop report is never dropped.
+- **Token in logs:** the token is a `secrecy::SecretString`; stream URLs carry it as `api_key`, which the log layer strips, and are logged at `debug` only.
 - **Server versions:** only the `api` module knows versions; features ask for capabilities such as Quick Connect support.
 
 ## Storage
@@ -81,7 +96,7 @@ SQLite holds everything a screen needs to paint without the network, and nothing
 | `pending_reports` | Playback reports not yet sent | Sent |
 | `settings` | User settings shared by all apps | Changed by the user |
 
-Migrations are embedded in the binary and run on start-up. The access token is never stored here; it sits behind the `SecretStore` trait in the platform's secure storage.
+Migrations are embedded in the binary and run on start-up. The access token is never stored here; it sits behind the `SecretStore` trait in the platform's secure storage. The device id is a random UUID made on first run and kept across updates.
 
 ## Playback
 
@@ -91,7 +106,8 @@ The core decides what to play; the platform's player only opens a URL and report
 - **The play decision:** `PlaybackSession` calls PlaybackInfo, picks direct play, then direct stream, then transcode, and returns a `StreamPlan` with the URL and chosen tracks.
 - **States:** Idle, Resolving, Loading, Playing, Paused, Buffering, then Ended or Failed. A track change that needs a new stream goes back to Resolving.
 - **Progress:** a start report when the player is ready, a progress report every 10 seconds while playing and on pause, seek and track change, and a stop report that is always queued, never dropped.
-- **Player interface:** the `PlayerBackend` trait and `PlayerEvent` enum are defined under "Player interface" in [docs/structure.md](../structure.md); ExoPlayer and mpv implement them.
+- **Subtitles:** SRT and WebVTT are requested as separate streams and drawn by the player. Styled ASS needs a player that draws it; otherwise the server burns it in, which forces a transcode.
+- **Backend:** the core drives the platform player through `PlayerBackend` ([docs/structure.md](../structure.md#playback)).
 
 ## Images
 
@@ -99,24 +115,11 @@ The core builds image URLs; it never downloads or decodes images. Each URL names
 
 ## Performance budgets
 
-These are proposed targets, tightened once the TV model is known.
+Release builds on the TV. Provisional ([plan.md](../plan.md)).
 
-| Measure | Proposed target | Measured with |
+| Measure | Target | Measured with |
 | --- | --- | --- |
 | Home screen from cache, call to first published state | under 50 ms on the TV | `jf-cli` timing, tracing spans |
 | Parse of a 60-item library page | under 5 ms on the TV | criterion bench |
 | Core memory while browsing | under 20 MB on the TV | platform memory tools |
 | One FFI round trip | measured, then kept stable | criterion bench in `benches/` |
-
-## Testing
-
-- **Feature tests:** each feature runs against the fake server in `jf-test-support`.
-- **Compatibility:** recorded responses from several Jellyfin server versions replay in CI.
-- **Benchmarks:** JSON parsing and the FFI round trip, run before each release.
-- **Dependencies:** `cargo-deny` checks licenses and security advisories.
-
-## Open questions
-
-- Which oldest Jellyfin server version the core supports.
-- Whether to listen to Jellyfin's WebSocket for live updates, or refresh only when a screen opens.
-- How offline downloads would fit the store, if they are added later.

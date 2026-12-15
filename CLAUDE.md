@@ -8,7 +8,7 @@ A Jellyfin client: three native apps (Android TV, Android phone, desktop) over o
 
 ## Read before you work
 
-1. [docs/structure.md](docs/structure.md): the overall design, performance budgets, the component table, repo layout, module boundaries and which way dependencies point.
+1. [docs/structure.md](docs/structure.md): the components, which way dependencies point, the contracts between components, app-wide budgets and the top-level repo layout.
 2. [docs/common/conventions.md](docs/common/conventions.md): rules for every component (SH-n), what MUST and SHOULD mean, and when to stop and ask.
 3. Your component's folder, `docs/<component>/`: its design in `structure.md` and its rules in `conventions.md`.
 
@@ -37,5 +37,5 @@ Stop and ask instead of guessing in the cases listed under "When to stop and ask
 
 ## Other docs
 
-- [docs/structure.md](docs/structure.md), under "Component skills": how the skills are built.
+- [docs/plan.md](docs/plan.md): build order, what is pending and open questions.
 - [docs/adr/](docs/adr/): decision records, starting with the desktop framework choice.

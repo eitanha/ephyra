@@ -11,7 +11,8 @@ No code has been written yet. The design comes first: read the docs below before
 
 ## Docs
 
-- [Structure](docs/structure.md): architecture, code structure and the component skills
+- [Structure](docs/structure.md): components, how they fit together and the top-level layout
+- [Plan](docs/plan.md): build order, what is pending and open questions
 - [Common coding conventions](docs/common/conventions.md)
 - One folder per component in `docs/`, each with `structure.md` and `conventions.md`
 - Component skills in `.claude/skills/`
