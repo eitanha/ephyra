@@ -1,9 +1,9 @@
 # Coding conventions: Android TV UI (Kotlin + Views)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the Android TV UI, and it assumes the shared rules (SH-n). Also follow the Kotlin style on the [Android shared layer](android-shared-layer.md) file.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Android TV UI, and it assumes the shared rules (SH-n). Also follow the Kotlin style on the [Android shared layer](../android-shared-layer/conventions.md) file.
 
 - **Covers:** `android/app-tv/` and `android/benchmark-tv/`.
-- **Structure:** `docs/components/android-tv-ui.md`; until the repo exists, the [Android TV UI architecture doc](../components/android-tv-ui.md).
+- **Structure:** [docs/android-tv-ui/structure.md](structure.md).
 - **Not here:** screen logic. ViewModels and UI state live in the Android shared layer; this app draws them.
 - **Rule ids:** TV-n.
 - **Target hardware:** a very low-end box. Until the exact model is known, assume a 32-bit system, a slow quad-core chip, an old GPU and about 1 GB of RAM shared with video decoding. When a rule leaves room for judgment, choose less work per frame and less memory held.

@@ -11,14 +11,14 @@ The desktop glue is the thin C++ layer of the desktop app. It starts the app, cr
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/desktop-glue.md`: the structure of the glue and the layer model per OS. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/desktop-glue.md`: this component's rules (DG-n), including the C++ and Objective-C++ style.
-4. `docs/architecture.md`: how the glue fits with the bridge and the QML UI.
+1. `docs/desktop-glue/structure.md`: the structure of the glue and the layer model per OS. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/desktop-glue/conventions.md`: this component's rules (DG-n), including the C++ and Objective-C++ style.
+4. `docs/structure.md`: how the glue fits with the bridge and the QML UI.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes a backend, the `VideoHost` interface, the mpv options, the hand-over to the bridge, input routing or the test plan, update `docs/components/desktop-glue.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes a backend, the `VideoHost` interface, the mpv options, the hand-over to the bridge, input routing or the test plan, update `docs/desktop-glue/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request. Keep each OS backend's change in its own subtask.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

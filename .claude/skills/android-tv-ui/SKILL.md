@@ -11,15 +11,15 @@ The Android TV app draws screens with Kotlin and Android Views, and plays video 
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/android-tv-ui.md`: the structure of the TV app. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/android-tv-ui.md`: this component's rules (TV-n). Read the performance rules closely.
-4. `docs/conventions/android-shared-layer.md`: the Kotlin style, which this app follows.
-5. `docs/architecture.md`: how the TV app fits with the shared layer, and the TV budgets.
+1. `docs/android-tv-ui/structure.md`: the structure of the TV app. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/android-tv-ui/conventions.md`: this component's rules (TV-n). Read the performance rules closely.
+4. `docs/android-shared-layer/conventions.md`: the Kotlin style, which this app follows.
+5. `docs/structure.md`: how the TV app fits with the shared layer, and the TV budgets.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, layouts, focus rules, caches or the test plan, update `docs/components/android-tv-ui.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, layouts, focus rules, caches or the test plan, update `docs/android-tv-ui/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

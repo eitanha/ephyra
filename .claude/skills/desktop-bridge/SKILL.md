@@ -11,15 +11,15 @@ The desktop bridge is the Rust crate `jf-ffi-qt`. It holds the desktop screen lo
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/desktop-bridge.md`: the structure of the bridge. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/desktop-bridge.md`: this component's rules (DB-n).
-4. `docs/conventions/rust-core.md`: the Rust rules, which this crate also follows.
-5. `docs/architecture.md`: how the bridge fits with the core, the glue and the QML UI.
+1. `docs/desktop-bridge/structure.md`: the structure of the bridge. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/desktop-bridge/conventions.md`: this component's rules (DB-n).
+4. `docs/rust-core/conventions.md`: the Rust rules, which this crate also follows.
+5. `docs/structure.md`: how the bridge fits with the core, the glue and the QML UI.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes QObjects, properties, invokables, list roles, mpv control, threads or the test plan, update `docs/components/desktop-bridge.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes QObjects, properties, invokables, list roles, mpv control, threads or the test plan, update `docs/desktop-bridge/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

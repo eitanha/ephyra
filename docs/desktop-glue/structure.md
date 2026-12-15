@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The desktop glue is the small C++ part of the desktop app in `desktop/src`. Its main job is the video window: mpv draws the video in its own native window with its best renderer (`gpu-next`, HDR included), and the Qt Quick UI sits on top as a transparent layer that the operating system's compositor blends over it. This replaces the earlier plan of drawing mpv inside Qt Quick, so Qt is no longer forced onto OpenGL. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Desktop glue tab](../conventions/desktop-glue.md) of the coding conventions.
+The desktop glue is the small C++ part of the desktop app in `desktop/src`. Its main job is the video window: mpv draws the video in its own native window with its best renderer (`gpu-next`, HDR included), and the Qt Quick UI sits on top as a transparent layer that the operating system's compositor blends over it. This replaces the earlier plan of drawing mpv inside Qt Quick, so Qt is no longer forced onto OpenGL. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## What it owns
 

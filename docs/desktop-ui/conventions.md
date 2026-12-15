@@ -1,9 +1,9 @@
 # Coding conventions: Desktop UI (QML)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the Desktop UI, and it assumes the shared rules (SH-n). QML here follows Qt's [QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html) unless a rule below says otherwise.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Desktop UI, and it assumes the shared rules (SH-n). QML here follows Qt's [QML coding conventions](https://doc.qt.io/qt-6/qml-codingconventions.html) unless a rule below says otherwise.
 
 - **Covers:** `desktop/qml/`.
-- **Structure:** `docs/components/desktop-ui.md`; until the repo exists, the [Desktop UI architecture doc](../components/desktop-ui.md).
+- **Structure:** [docs/desktop-ui/structure.md](structure.md).
 - **Not here:** anything that decides something. Screen logic lives in the Desktop bridge's screen QObjects (SH-1); QML only lays out, binds and animates. The native video window belongs to the Desktop glue.
 - **Rule ids:** DU-n.
 - **How playback looks:** mpv draws the video in its own native layer, and the QML window is a transparent layer that the OS places on top. So the player screen draws only its controls.

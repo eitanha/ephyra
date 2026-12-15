@@ -11,15 +11,15 @@ The Android phone app draws screens with Kotlin and Jetpack Compose, and plays v
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/android-phone-ui.md`: the structure of the phone app. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/android-phone-ui.md`: this component's rules (PH-n).
-4. `docs/conventions/android-shared-layer.md`: the Kotlin style, which this app follows.
-5. `docs/architecture.md`: how the phone app fits with the shared layer.
+1. `docs/android-phone-ui/structure.md`: the structure of the phone app. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/android-phone-ui/conventions.md`: this component's rules (PH-n).
+4. `docs/android-shared-layer/conventions.md`: the Kotlin style, which this app follows.
+5. `docs/structure.md`: how the phone app fits with the shared layer.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, routes, shared components, the theme or the test plan, update `docs/components/android-phone-ui.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, routes, shared components, the theme or the test plan, update `docs/android-phone-ui/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

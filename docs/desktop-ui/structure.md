@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The desktop UI is written in QML on Qt 6 and runs on Windows, macOS and Linux. It holds layout, animation and input only; every piece of data and logic comes from the desktop bridge's view models. During playback it is a transparent layer over mpv's native video window. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Desktop UI tab](../conventions/desktop-ui.md) of the coding conventions.
+The desktop UI is written in QML on Qt 6 and runs on Windows, macOS and Linux. It holds layout, animation and input only; every piece of data and logic comes from the desktop bridge's view models. During playback it is a transparent layer over mpv's native video window. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## Modules
 

@@ -1,9 +1,9 @@
 # Coding conventions: Android shared layer (Kotlin)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the Android shared layer, and it assumes the shared rules (SH-n). The facade crate is Rust, so it also follows the [Rust core](rust-core.md) file. The Kotlin style at the end of this file covers all Android code, both apps included.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Android shared layer, and it assumes the shared rules (SH-n). The facade crate is Rust, so it also follows the [Rust core](../rust-core/conventions.md) file. The Kotlin style at the end of this file covers all Android code, both apps included.
 
 - **Covers:** the `jf-ffi-kotlin` facade crate that UniFFI turns into Kotlin, the generated bindings, and the `:shared` module in `android/shared/` with the ViewModels, the ExoPlayer wrapper, capability probing and the Keystore token store.
-- **Structure:** `docs/components/android-shared-layer.md`; until the repo exists, the [Android shared layer architecture doc](../components/android-shared-layer.md).
+- **Structure:** [docs/android-shared-layer/structure.md](structure.md).
 - **Not here:** API calls, caching and playback decisions (the core does them), and drawing (the apps do it).
 - **Rule ids:** AS-n. Kotlin follows the [Kotlin coding conventions](https://kotlinlang.org/docs/coding-conventions.html) and the [Android Kotlin style guide](https://developer.android.com/kotlin/style-guide) unless a rule below says otherwise.
 

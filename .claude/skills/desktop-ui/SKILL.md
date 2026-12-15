@@ -11,14 +11,14 @@ The desktop UI is QML. It only lays out, binds and animates; anything that decid
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/desktop-ui.md`: the structure of the QML UI. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/desktop-ui.md`: this component's rules (DU-n).
-4. `docs/architecture.md`: how the UI fits with the bridge and the glue.
+1. `docs/desktop-ui/structure.md`: the structure of the QML UI. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/desktop-ui/conventions.md`: this component's rules (DU-n).
+4. `docs/structure.md`: how the UI fits with the bridge and the glue.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, modules, shared components, the theme or the test plan, update `docs/components/desktop-ui.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes screens, modules, shared components, the theme or the test plan, update `docs/desktop-ui/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

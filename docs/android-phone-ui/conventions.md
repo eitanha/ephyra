@@ -1,9 +1,9 @@
 # Coding conventions: Android phone UI (Kotlin + Compose)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the Android phone UI, and it assumes the shared rules (SH-n). Also follow the Kotlin style on the [Android shared layer](android-shared-layer.md) file, Google's [Compose API guidelines](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/compose/docs/compose-api-guidelines.md) and the community [Compose rules](https://mrmans0n.github.io/compose-rules/) for detekt.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Android phone UI, and it assumes the shared rules (SH-n). Also follow the Kotlin style on the [Android shared layer](../android-shared-layer/conventions.md) file, Google's [Compose API guidelines](https://android.googlesource.com/platform/frameworks/support/+/androidx-main/compose/docs/compose-api-guidelines.md) and the community [Compose rules](https://mrmans0n.github.io/compose-rules/) for detekt.
 
 - **Covers:** `android/app-phone/` and `android/benchmark-phone/`.
-- **Structure:** `docs/components/android-phone-ui.md`; until the repo exists, the [Android phone UI architecture doc](../components/android-phone-ui.md).
+- **Structure:** [docs/android-phone-ui/structure.md](structure.md).
 - **Not here:** screen logic. ViewModels and UI state live in the Android shared layer; this app draws them.
 - **Rule ids:** PH-n.
 - **Goal:** list items skip recomposition whenever their data hasn't changed, and screens scroll smoothly on a mid-range phone.
@@ -75,7 +75,7 @@ Modifier.offset(y = (-listState.firstVisibleItemScrollOffset).dp)
 
 **PH-12 (MUST) Load images with Coil 3 `AsyncImage` and an explicit size from the slot** (SH-10 applies). Size the image memory cache from `ActivityManager.memoryClass` and clear it in `onTrimMemory`, as the TV app does, with a larger budget.
 
-**PH-13 (SHOULD) Profile before changing toolkit.** If a screen still janks on a mid-range phone after profiling, the architecture doc allows swapping it for the TV app's View screen. Record that swap in an ADR.
+**PH-13 (SHOULD) Profile before changing toolkit.** If a screen still janks on a mid-range phone after profiling, `docs/structure.md` allows swapping it for the TV app's View screen. Record that swap in an ADR.
 
 ## Testing
 

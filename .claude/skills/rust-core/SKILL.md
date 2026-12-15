@@ -11,14 +11,14 @@ The Rust core owns the Jellyfin API, the cache, playback decisions, progress rep
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/rust-core.md`: the structure of the core. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/rust-core.md`: this component's rules (RC-n). They also cover the Rust in both FFI crates.
-4. `docs/architecture.md`: how the core fits with the three apps, and the performance budgets.
+1. `docs/rust-core/structure.md`: the structure of the core. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/rust-core/conventions.md`: this component's rules (RC-n). They also cover the Rust in both FFI crates.
+4. `docs/structure.md`: how the core fits with the three apps, and the performance budgets.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes modules, public types, exported calls, threads or the test plan, update `docs/components/rust-core.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes modules, public types, exported calls, threads or the test plan, update `docs/rust-core/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

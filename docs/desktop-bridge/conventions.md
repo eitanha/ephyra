@@ -1,10 +1,10 @@
 # Coding conventions: Desktop bridge (Rust and CXX-Qt)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the desktop bridge, and it assumes the shared rules (SH-n). The bridge is Rust, so it also follows the [Rust core](rust-core.md) file for everything not covered here.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the desktop bridge, and it assumes the shared rules (SH-n). The bridge is Rust, so it also follows the [Rust core](../rust-core/conventions.md) file for everything not covered here.
 
 - **Covers:** the `jf-ffi-qt` crate: the Rust QObjects that hold desktop screen logic and that QML binds to, the list models, and the Rust code that drives mpv through libmpv.
-- **Structure:** `docs/components/desktop-bridge.md`; until the repo exists, the [Desktop bridge architecture doc](../components/desktop-bridge.md).
-- **Not here:** windows, layers and creating the mpv handle (the [Desktop glue](desktop-glue.md) file), drawing (the [Desktop UI](desktop-ui.md) file), and decisions about Jellyfin data (the core, SH-1).
+- **Structure:** [docs/desktop-bridge/structure.md](structure.md).
+- **Not here:** windows, layers and creating the mpv handle (the [Desktop glue](../desktop-glue/conventions.md) file), drawing (the [Desktop UI](../desktop-ui/conventions.md) file), and decisions about Jellyfin data (the core, SH-1).
 - **Rule ids:** DB-n.
 
 mpv draws video in its own native layer under the QML window. The glue creates the windows, the layers and the mpv handle and hands that handle to the bridge; the bridge only drives playback.

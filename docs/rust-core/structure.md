@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The Rust core holds every rule that must behave the same on the TV, the phone and the desktop: talking to Jellyfin, caching, sign-in, settings and every playback decision. It has no UI and no FFI types; two thin facades expose it to Kotlin and to Qt. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Rust core tab](../conventions/rust-core.md) of the coding conventions.
+The Rust core holds every rule that must behave the same on the TV, the phone and the desktop: talking to Jellyfin, caching, sign-in, settings and every playback decision. It has no UI and no FFI types; two thin facades expose it to Kotlin and to Qt. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## Crates
 
@@ -91,7 +91,7 @@ The core decides what to play; the platform's player only opens a URL and report
 - **The play decision:** `PlaybackSession` calls PlaybackInfo, picks direct play, then direct stream, then transcode, and returns a `StreamPlan` with the URL and chosen tracks.
 - **States:** Idle, Resolving, Loading, Playing, Paused, Buffering, then Ended or Failed. A track change that needs a new stream goes back to Resolving.
 - **Progress:** a start report when the player is ready, a progress report every 10 seconds while playing and on pause, seek and track change, and a stop report that is always queued, never dropped.
-- **Player interface:** the `PlayerBackend` trait and `PlayerEvent` enum are defined in the conventions doc; ExoPlayer and mpv implement them.
+- **Player interface:** the `PlayerBackend` trait and `PlayerEvent` enum are defined under "Player interface" in [docs/structure.md](../structure.md); ExoPlayer and mpv implement them.
 
 ## Images
 

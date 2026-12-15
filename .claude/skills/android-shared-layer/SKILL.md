@@ -11,15 +11,15 @@ The Android shared layer is the bridge between the Rust core and the two Android
 
 Read these in full at the start of every task. They change as the code grows, so don't work from an earlier read.
 
-1. `docs/components/android-shared-layer.md`: the structure of this layer. The code follows this doc.
-2. `docs/conventions/shared.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
-3. `docs/conventions/android-shared-layer.md`: this component's rules (AS-n), including the Kotlin style for all Android code.
-4. `docs/conventions/rust-core.md`: the Rust rules, which `jf-ffi-kotlin` also follows.
-5. `docs/architecture.md`: how this layer fits with the core and the apps.
+1. `docs/android-shared-layer/structure.md`: the structure of this layer. The code follows this doc.
+2. `docs/common/conventions.md`: the shared conventions every component follows (SH-1 to SH-15), what MUST and SHOULD mean, and when to stop and ask.
+3. `docs/android-shared-layer/conventions.md`: this component's rules (AS-n), including the Kotlin style for all Android code.
+4. `docs/rust-core/conventions.md`: the Rust rules, which `jf-ffi-kotlin` also follows.
+5. `docs/structure.md`: how this layer fits with the core and the apps.
 
 ## Workflow (MUST)
 
-1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes facade calls, ViewModels, UI state types, threads or the test plan, update `docs/components/android-shared-layer.md` first and get that reviewed.
+1. Design review. Hold the planned change against the component doc and the conventions. If it adds or changes facade calls, ViewModels, UI state types, threads or the test plan, update `docs/android-shared-layer/structure.md` first and get that reviewed.
 2. Split the work into small subtasks, each one pull request.
 3. For each subtask, write the code to match the doc and the rules, with tests, and run the checks below.
 4. If the code ended up differing from the doc, revise the doc in the same pull request.

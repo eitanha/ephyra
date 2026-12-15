@@ -1,10 +1,10 @@
 # Coding conventions: Desktop glue (C++ and Objective-C++)
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the desktop glue, and it assumes the shared rules (SH-n). The glue is the only C++ in the project, and SH-2 keeps it thin.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the desktop glue, and it assumes the shared rules (SH-n). The glue is the only C++ in the project, and SH-2 keeps it thin.
 
 - **Covers:** `desktop/src/`: the app entry point (`main.cpp`) and the native video window (`VideoHost` and its backends in `platform/`).
-- **Structure:** `docs/components/desktop-glue.md`; until the repo exists, the [Desktop glue and native video window architecture doc](../components/desktop-glue.md), which owns how each OS composites the layers.
-- **Not here:** mpv commands and playback logic (the [Desktop bridge](desktop-bridge.md) file), and QML (the [Desktop UI](desktop-ui.md) file).
+- **Structure:** [docs/desktop-glue/structure.md](structure.md), which owns how each OS composites the layers.
+- **Not here:** mpv commands and playback logic (the [Desktop bridge](../desktop-bridge/conventions.md) file), and QML (the [Desktop UI](../desktop-ui/conventions.md) file).
 - **Rule ids:** DG-n.
 
 mpv draws video in its own native layer with `vo=gpu-next`, and the Qt Quick UI is a transparent layer the operating system composites on top. The glue deals only with windows, layers, geometry and input.

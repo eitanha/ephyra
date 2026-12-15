@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The Android TV app is the main performance target: classic Android Views on a very low-end TV, with every screen built to draw a frame in well under 16 ms and to stay small in memory. It has no Compose and no Leanback, and gets all data and playback from the Android shared layer. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Android TV UI tab](../conventions/android-tv-ui.md) of the coding conventions.
+The Android TV app is the main performance target: classic Android Views on a very low-end TV, with every screen built to draw a frame in well under 16 ms and to stay small in memory. It has no Compose and no Leanback, and gets all data and playback from the Android shared layer. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## Screens
 

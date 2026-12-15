@@ -11,11 +11,10 @@ No code has been written yet. The design comes first: read the docs below before
 
 ## Docs
 
-- [Architecture](docs/architecture.md)
-- [Code structure](docs/code-structure.md)
-- [Coding conventions](docs/conventions/shared.md), with one file per component in `docs/conventions/`
-- Component docs in [`docs/components/`](docs/components/)
-- [Component skills](docs/skills.md), in `.claude/skills/`
+- [Structure](docs/structure.md): architecture, code structure and the component skills
+- [Common coding conventions](docs/common/conventions.md)
+- One folder per component in `docs/`, each with `structure.md` and `conventions.md`
+- Component skills in `.claude/skills/`
 - [Desktop framework decision](docs/adr/0001-desktop-framework.md)
 
 Coding agents start at [CLAUDE.md](CLAUDE.md).

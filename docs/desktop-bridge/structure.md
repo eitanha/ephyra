@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The desktop bridge is the `jf-ffi-qt` crate: Rust view models exposed to QML through CXX-Qt, plus the desktop player backend that drives mpv. It is the only place where the Rust core meets Qt, so the QML stays free of logic and the C++ stays thin. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Desktop bridge tab](../conventions/desktop-bridge.md) of the coding conventions.
+The desktop bridge is the `jf-ffi-qt` crate: Rust view models exposed to QML through CXX-Qt, plus the desktop player backend that drives mpv. It is the only place where the Rust core meets Qt, so the QML stays free of logic and the C++ stays thin. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## What it owns
 

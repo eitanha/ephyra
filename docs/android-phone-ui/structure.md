@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The phone app is a Jetpack Compose and Material 3 app on top of the Android shared layer. Phones have far more headroom than the TV, so Compose is affordable here, but the same rules hold: no network or parsing on the main thread, small images and a measured start-up. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Android phone UI tab](../conventions/android-phone-ui.md) of the coding conventions.
+The phone app is a Jetpack Compose and Material 3 app on top of the Android shared layer. Phones have far more headroom than the TV, so Compose is affordable here, but the same rules hold: no network or parsing on the main thread, small images and a measured start-up. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## Screens
 

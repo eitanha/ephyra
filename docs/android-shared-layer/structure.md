@@ -2,7 +2,7 @@
 
 *Dec 15, 2026*
 
-The Android shared layer is what you've called the Kotlin core: the Android library that both the TV and the phone app build on. It holds no Jellyfin rules of its own. It connects the Rust core to Android, plays video with Media3 and turns core state into UI state, so the two apps differ only in their screens. It is one component of the [high-level architecture](../architecture.md), and its coding rules are in the [Android shared layer tab](../conventions/android-shared-layer.md) of the coding conventions.
+The Android shared layer is what you've called the Kotlin core: the Android library that both the TV and the phone app build on. It holds no Jellyfin rules of its own. It connects the Rust core to Android, plays video with Media3 and turns core state into UI state, so the two apps differ only in their screens. It is one component of the [high-level structure](../structure.md), and its coding rules are in its [conventions.md](conventions.md), on top of the [common conventions](../common/conventions.md).
 
 ## What it contains
 

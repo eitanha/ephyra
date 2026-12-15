@@ -1,9 +1,9 @@
 # Coding conventions: Rust core
 
-**Read the [Shared conventions](shared.md) file first.** This file holds only the rules specific to the Rust core, and it assumes the shared rules (SH-n). The core follows the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) and stable rustfmt and Clippy, with Clippy turned up a notch because a panic in the core ends the app.
+**Read the [Shared conventions](../common/conventions.md) file first.** This file holds only the rules specific to the Rust core, and it assumes the shared rules (SH-n). The core follows the [Rust API Guidelines](https://rust-lang.github.io/api-guidelines/) and stable rustfmt and Clippy, with Clippy turned up a notch because a panic in the core ends the app.
 
 - **Covers:** the `core/` workspace: `jf-core`, `jf-api-models`, `jf-cli`, `jf-test-support` and the benches. The Rust in the two FFI crates, `jf-ffi-kotlin` and `jf-ffi-qt`, follows this file too, plus the rules on the Android shared layer and Desktop bridge files.
-- **Structure:** `docs/components/rust-core.md`; until the repo exists, the [Rust core architecture doc](../components/rust-core.md).
+- **Structure:** [docs/rust-core/structure.md](structure.md).
 - **Not here:** UI, FFI types and platform services. The core never imports UniFFI, CXX-Qt, Android or Qt types.
 - **Rule ids:** RC-n.
 
