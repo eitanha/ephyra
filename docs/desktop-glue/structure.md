@@ -91,7 +91,7 @@ Outside the player, the UI layer paints an opaque background and the video layer
 | Fullscreen | The app's top-level window goes fullscreen; the layers follow as a resize |
 | Minimize or hidden | mpv keeps decoding audio but stops presenting video until the window is visible |
 
-During a fast live resize, one frame of mismatch between video and UI can still show on some systems. Playback controls are hidden while a resize is in progress, so a stray frame shows only video.
+During a fast live resize, one frame of mismatch between video and UI can still show on some systems. The [Desktop UI](../desktop-ui/structure.md#player-page) hides playback controls during a resize, so a stray frame shows only video.
 
 ## Input routing
 

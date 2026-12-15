@@ -14,7 +14,7 @@ A Jellyfin client: three native apps (Android TV, Android phone, desktop) over o
 
 ## Skills
 
-Each component has a skill in `.claude/skills/<component>/SKILL.md`. Load the skill for the component you are changing before you plan the change. If a change crosses a boundary, load both skills.
+Each component has a skill in `.claude/skills/<component>/SKILL.md`. Load the skill for the component you are changing before you plan the change. If a change crosses a boundary, load both skills. Before editing anything in `docs/`, this file or a `SKILL.md`, load `writing-agent-docs`.
 
 | Component | Skill | Structure | Rules |
 | --- | --- | --- | --- |

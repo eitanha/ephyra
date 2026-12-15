@@ -54,7 +54,6 @@ Players fetch media from the server directly; the core hands over a URL and is n
 
 ## Terms
 
-- **Core:** the Rust core.
 - **FFI crate:** `jf-ffi-kotlin` (UniFFI) or `jf-ffi-qt` (CXX-Qt). Converts types and forwards calls between the core and one platform.
 - **Screen logic:** per-screen state and actions a UI binds to: a ViewModel in the Android shared layer, a screen QObject in the Desktop bridge.
 - **`PlayerBackend`:** the core's player trait, implemented by the Android shared layer (ExoPlayer) and the Desktop bridge (libmpv).
@@ -96,7 +95,7 @@ The core exposes three call shapes. Each FFI side turns them into state on its U
 | Command | `mark_watched(id)`, `report_progress(...)` | Actions; returns once the core has accepted it |
 
 - **Pulled, not pushed.** UIs await `next()`. The core never calls into Kotlin or C++ from its own threads, except the `PlayerBackend` and `SecretStore` traits, whose methods return at once.
-- **Coarse.** One crossing per screen load or page, never per list item.
+- **Coarse.** One crossing per screen load or page (SH-14).
 - **Cancelable.** Every async core function is safe to drop at any `.await`. Each UI drops its calls when the screen closes.
 
 ## Errors
