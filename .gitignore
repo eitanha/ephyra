@@ -1,0 +1,37 @@
+# OS and editors
+.DS_Store
+Thumbs.db
+*.swp
+*~
+.idea/
+.vscode/
+*.iml
+
+# Rust (core/)
+/core/target/
+**/*.rs.bk
+
+# Android (android/)
+.gradle/
+/android/build/
+/android/**/build/
+/android/local.properties
+/android/captures/
+.externalNativeBuild/
+.cxx/
+*.apk
+*.aab
+*.keystore
+*.jks
+
+# Desktop (desktop/, CMake)
+/desktop/build/
+/desktop/out/
+CMakeUserPresets.json
+CMakeCache.txt
+CMakeFiles/
+compile_commands.json
+
+# Local secrets
+.env
+*.env.local
