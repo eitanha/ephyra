@@ -1,7 +1,7 @@
 # Rust core: structure
 
 **Read when:** changing anything in `core/`, or using the core's API, errors or traits from another component.
-**Covers:** the core's public contracts (calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, optimistic updates, image URLs, logging, playback decisions and persistent state.
+**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, optimistic updates, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
 `ephyra-core` holds every Jellyfin rule. Binding crates and UIs only forward to it.
@@ -19,15 +19,38 @@ core/
 - **`uniffi` feature:** an optional Cargo feature that adds UniFFI annotations to the core's public types and functions. Only `ephyra-ffi-kotlin` turns it on; the desktop builds the core without it. CI builds and tests the core both ways.
 - The public API stays within what UniFFI can express: no generics or borrowed types in exported signatures, shared objects behind `Arc`. The `uniffi` feature compiling is the check.
 
+## Client and Session
+
+The core exposes two facades. Each has a getter per part, and each part groups one domain's calls.
+
+| Facade | How many | Lives | Parts |
+| --- | --- | --- | --- |
+| `Client` | One per app, created at launch | The process. Owns the runtime, persistent state and the server list; works signed out | `servers()`: discover, add, trust a certificate. `accounts()`: Quick Connect, password, switch user, sign out. `settings()`: the app's own settings |
+| `Session` | One per signed-in (server, user) pair | Until that user signs out or another is switched to | `library()`: home, browse, search, details, watched, favorite. `playback()`: starts a `PlaybackSession`. `preferences()`: the account's audio and subtitle preferences |
+
+```rust
+let client = Client::new(config)?;                              // at launch
+let session = client.accounts().sign_in(server, creds).await?;  // returns Arc<Session>
+let home = session.library().observe_home();
+```
+
+- **Signing in returns the `Session`.** `client.session()` returns the current one as `Option<Arc<Session>>`: at launch, the last used user's, with no server check first (see [Signing in](#signing-in)); `None` when nobody is signed in.
+- **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
+- **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
+- **Getters do no I/O.** Each returns an `Arc` to a part that already exists.
+- **Screens get only the part they need.** A home ViewModel receives `Library`, not the `Client`, so tests pass a fake part.
+- **The facades hold no logic.** They only hand out parts. Core modules never reach each other through `Client` or `Session`.
+- **Parts follow domains, not screens.** There is no `home()` part; home is a call on `library()`.
+
 ## Calls
 
 The core exposes three call shapes. Each binding crate turns them into state on its UI thread.
 
 | Shape | Example | Use for |
 | --- | --- | --- |
-| One-shot async call | `load_item_details(id)` | Data a screen loads once |
-| Subscription | `observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: cached data, then server data, then later changes |
-| Command | `mark_watched(id)`, `report_progress(...)` | Actions; returns once the core has accepted it |
+| One-shot async call | `library().load_item_details(id)` | Data a screen loads once |
+| Subscription | `library().observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: cached data, then server data, then later changes |
+| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the core has accepted it |
 
 - **Pulled, not pushed.** UIs await `next()`. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** One crossing per screen load or page.
@@ -35,7 +58,7 @@ The core exposes three call shapes. Each binding crate turns them into state on 
 
 ## Runtime and threads
 
-Network calls use `await` and hold no thread while waiting. Rust ships no event loop to resume them, so the core brings one: a tokio runtime, created by the `Core` object. The async workers below *are* that event loop. Each app creates one `Core` at launch and keeps it for the life of the process; tests create their own.
+Network calls use `await` and hold no thread while waiting. Rust ships no event loop to resume them, so the core brings one: a tokio runtime, created by the `Client`. The async workers below *are* that event loop. Each app creates one `Client` at launch and keeps it for the life of the process; tests create their own.
 
 | Threads | Count | For |
 | --- | --- | --- |
@@ -226,7 +249,7 @@ tracing → StripSecrets → FanOut → File
 | Terminal | Destination | Desktop development builds and `ephyra-cli` | `ephyra-core` |
 | Logcat | Destination | Android development builds | `ephyra-ffi-kotlin` |
 
-- **Set up once, at launch, before `Core` is created.** The core's setup function takes the log folder and any platform sinks, and builds the chain itself with `StripSecrets` outermost, so no destination can receive an unstripped record.
+- **Set up once, at launch, before the `Client` is created.** The core's setup function takes the log folder and any platform sinks, and builds the chain itself with `StripSecrets` outermost, so no destination can receive an unstripped record.
 - **One `tracing` subscriber feeds the chain,** so it also covers Rust libraries that log with `tracing` directly. Bridges forward records as they are.
 - **Level:** `info` in release builds.
 - Passwords and Quick Connect secrets are also held in a type that prints as `***`: `StripSecrets` cannot search for a password, since a short one would match ordinary text.
@@ -244,6 +267,7 @@ tracing → StripSecrets → FanOut → File
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
+| Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user), each with a getter per part | A user switch cannot leak one user's data into another's screens or write to the wrong account; screens and tests depend on one small part | UIs handle having no session; `Unauthorized` remains for revoked tokens |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
 | Memory cache only; SQLite holds persistent state, not cached data | No stale data on disk, no cache schema to migrate; the cache costs a few MB | Cold start waits for the network, felt most on low-RAM TVs that kill background apps. Measure before adding a disk cache |
