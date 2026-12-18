@@ -1,0 +1,23 @@
+# Android TV UI: structure
+
+**Read when:** changing anything in `android/app-tv/`.
+**Covers:** what the TV app owns and the limits it works within.
+**Project overview:** [structure.md](../structure.md). **Screen logic, player and images:** [Android shared layer](../android-shared/structure.md).
+
+The TV screens and D-pad focus, in Kotlin with Android Views. This app is the project's main performance target.
+
+- Screens bind to ViewModels from the Android shared layer; the app holds no Jellyfin rules.
+- No Compose, and no dependency on `app-mobile`.
+- Sign-in offers Quick Connect first, with username and password as the fallback ([core](../core/structure.md#signing-in)).
+- The [performance budgets](../structure.md#performance-budgets) are measured here first. Cold start matters most: low-RAM TVs kill background apps, so almost every launch is a cold start.
+
+## Decisions
+
+| Decision | Buys | Costs |
+| --- | --- | --- |
+| Android Views, not Compose | Less work per frame on a weak TV | A different UI style from the mobile app |
+
+## Not decided yet
+
+- The list of screens and how they connect.
+- How D-pad focus moves and is restored.

@@ -1,8 +1,10 @@
-# Jellyfin client: structure
+# Ephyra: structure
 
 **Read when:** before any change, and whenever a change crosses a component boundary.
-**Covers:** the components, each one's role, how they depend on each other, the contracts between them (calls, errors, playback), app-wide budgets, decisions that hold across components, and the top-level repo layout.
-**Not here:** anything inside one component (its `docs/<component>/structure.md`), coding rules ([common conventions](common/conventions.md) and `docs/<component>/conventions.md`), sequencing and open questions ([plan.md](plan.md)).
+**Covers:** the components and how they depend on each other, how they work together, project-wide rules, budgets and decisions, and the repo layout.
+**In depth:** each component has its own `docs/<component>/structure.md`, linked in the table below.
+
+Ephyra is the codename of this Jellyfin client. Every Rust crate name starts with `ephyra-`.
 
 ## Priorities
 
@@ -15,50 +17,38 @@ Design choices serve these, in this order:
 
 ## Components
 
-Three native apps over one Rust core. The two Android apps share one Kotlin library; the desktop app reaches the core through CXX-Qt.
+Three native apps over one Rust core. Each platform's folder holds everything that platform needs, including its **binding crate**: the Rust crate that connects the core to that platform. Desktop targets macOS and Linux on Wayland first; Windows and Linux on X11 come later.
 
 ```mermaid
 %% Solid arrows are calls; dashed arrows are video bytes from the server straight to the players.
 flowchart TD
     TV["<b>Android TV UI</b>"]
-    PHONE["<b>Android phone UI</b>"]
-    DUI["<b>Desktop UI</b>"]
+    MOBILE["<b>Android mobile UI</b>"]
     SHARED["<b>Android shared layer</b>"]
-    BRIDGE["<b>Desktop bridge</b>"]
-    GLUE["<b>Desktop glue</b>"]
+    DUI["<b>Desktop UI</b>"]
+    PLAYER["<b>Desktop player</b>"]
     CORE["<b>Rust core</b>"]
     SERVER["<b>Jellyfin server</b>"]
 
     TV --> SHARED
-    PHONE --> SHARED
-    DUI --> BRIDGE
-    GLUE --> BRIDGE
+    MOBILE --> SHARED
     SHARED -- UniFFI --> CORE
-    BRIDGE -- CXX-Qt --> CORE
-    CORE -- REST API --> SERVER
+    DUI -- CXX-Qt --> CORE
+    DUI --> PLAYER
+    PLAYER -- PlayerBackend --> CORE
+    CORE -- REST API, WebSocket --> SERVER
     SHARED -. media stream .-> SERVER
-    BRIDGE -. media stream .-> SERVER
+    PLAYER -. media stream .-> SERVER
 ```
 
-| Component | Root folder | Language | Role | Docs |
-| --- | --- | --- | --- | --- |
-| Rust core | `core/crates/jf-core` and its support crates | Rust | Every Jellyfin rule: API, cache, sign-in, settings, playback decisions, progress reports, image URLs | [structure](rust-core/structure.md), [conventions](rust-core/conventions.md) |
-| Android shared layer | `core/crates/jf-ffi-kotlin`, `android/shared` | Rust (UniFFI), Kotlin | Connects the core to Android: bindings, screen logic, the ExoPlayer backend, capability probe, token store | [structure](android-shared-layer/structure.md), [conventions](android-shared-layer/conventions.md) |
-| Android TV UI | `android/app-tv` | Kotlin, Android Views | TV screens and D-pad focus | [structure](android-tv-ui/structure.md), [conventions](android-tv-ui/conventions.md) |
-| Android phone UI | `android/app-phone` | Kotlin, Jetpack Compose | Phone screens | [structure](android-phone-ui/structure.md), [conventions](android-phone-ui/conventions.md) |
-| Desktop bridge | `core/crates/jf-ffi-qt` | Rust, CXX-Qt | Connects the core to Qt: screen logic for QML, the mpv backend | [structure](desktop-bridge/structure.md), [conventions](desktop-bridge/conventions.md) |
-| Desktop glue | `desktop/src` | C++20, Objective-C++ | Entry point; the native window that stacks mpv's video layer under the QML UI layer | [structure](desktop-glue/structure.md), [conventions](desktop-glue/conventions.md) |
-| Desktop UI | `desktop/qml` | QML | Desktop screens; the transparent player page | [structure](desktop-ui/structure.md), [conventions](desktop-ui/conventions.md) |
-
-Players fetch media from the server directly; the core hands over a URL and is never in the playback data path.
-
-## Terms
-
-- **FFI crate:** `jf-ffi-kotlin` (UniFFI) or `jf-ffi-qt` (CXX-Qt). Converts types and forwards calls between the core and one platform.
-- **Screen logic:** per-screen state and actions a UI binds to: a ViewModel in the Android shared layer, a screen QObject in the Desktop bridge.
-- **`PlayerBackend`:** the core's player trait, implemented by the Android shared layer (ExoPlayer) and the Desktop bridge (libmpv).
-- **Video layer, UI layer:** on desktop, mpv draws into its own native surface (video layer); the QML window is a transparent layer the OS composites on top (UI layer).
-- **`jf`:** placeholder for the app's name in crate, package and module names.
+| Component | Folder | Language | Role |
+| --- | --- | --- | --- |
+| [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, caching, playback decisions, progress reports, persistent state, logging |
+| [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, screen logic, ExoPlayer, image loading, token store |
+| [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Android Views | TV screens and D-pad focus |
+| [Android mobile UI](android-mobile/structure.md) | `android/app-mobile/` | Kotlin, Jetpack Compose | Phone and tablet screens |
+| [Desktop UI](desktop-ui/structure.md) | `desktop/ui/` | QML, Rust (CXX-Qt), a little C++ | Desktop screens, app window, binding crate, image loading |
+| [Desktop player](desktop-player/structure.md) | `desktop/player/` | Rust, plus OS-specific native code | libmpv and the video output |
 
 ## Dependencies
 
@@ -67,130 +57,44 @@ Every dependency points toward the core. Each box is its own crate or Gradle mod
 ```mermaid
 %% An arrow means "depends on".
 flowchart TD
-    APPTV["<b>app-tv</b>"] --> SHARED["<b>android/shared</b>"]
-    APPPHONE["<b>app-phone</b>"] --> SHARED
-    SHARED --> FFIKT["<b>jf-ffi-kotlin</b>"]
-    QML["<b>desktop/qml</b>"] --> FFIQT["<b>jf-ffi-qt</b>"]
-    QML --> SRC["<b>desktop/src</b>"]
-    SRC --> FFIQT
-    FFIKT --> CORE["<b>jf-core</b>"]
+    APPTV["<b>app-tv</b>"] --> SHARED["<b>android/shared</b> (Kotlin)"]
+    APPMOBILE["<b>app-mobile</b>"] --> SHARED
+    SHARED --> FFIKT["<b>ephyra-ffi-kotlin</b>"]
+    QML["<b>desktop/ui</b> (QML, main)"] --> FFIQT["<b>ephyra-ffi-qt</b>"]
+    FFIQT --> PLAYER["<b>ephyra-player</b>"]
+    FFIKT --> CORE["<b>ephyra-core</b>"]
     FFIQT --> CORE
+    PLAYER --> CORE
 ```
 
-- `jf-core` depends on no FFI crate, UI toolkit or platform code.
-- The two FFI crates do not depend on each other.
-- `app-tv` and `app-phone` do not depend on each other; `app-tv` does not depend on Compose.
-- `desktop/src` and `desktop/qml` do not call `jf-core` directly.
-- mpv is a leaf: the Desktop glue creates its handle, the Desktop bridge drives it.
-- FFI crates convert and forward only; any decision belongs in `jf-core`.
+- `ephyra-core` depends on no binding crate, UI toolkit, player or platform code. Its only binding-related dependency is UniFFI, behind an optional feature.
+- The two binding crates do not depend on each other, and neither do the two Android apps.
+- Binding crates package, convert and forward only; any decision belongs in `ephyra-core`.
 
-## Calls between the core and the UIs
+## How the parts work together
 
-The core exposes three call shapes. Each FFI side turns them into state on its UI thread; how is in the [Android shared layer](android-shared-layer/structure.md) and [Desktop bridge](desktop-bridge/structure.md) docs.
+- **Screens:** a UI asks the core for a screen's data and awaits updates. The core sends what it has cached, then the server's answer, then later changes. [Calls](core/structure.md#calls), [caching](core/structure.md#data-and-caching)
+- **User actions:** the core shows the change at once, sends it to the server, and undoes it if the server refuses. [Optimistic updates](core/structure.md#optimistic-updates)
+- **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
+- **Images:** the core builds the URLs; the platforms download, cache and draw. [Image URLs](core/structure.md#image-urls)
+- **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)
+- **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/structure.md#errors)
+- **Logs:** every component's logs go through the core's. [Logging](core/structure.md#logging)
 
-| Shape | Example | Use for |
-| --- | --- | --- |
-| One-shot async call | `load_item_details(id)` | Data a screen loads once |
-| Subscription | `observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: cached state, then fresh data, then later changes |
-| Command | `mark_watched(id)`, `report_progress(...)` | Actions; returns once the core has accepted it |
+## Project-wide rules
 
-- **Pulled, not pushed.** UIs await `next()`. The core never calls into Kotlin or C++ from its own threads, except the `PlayerBackend` and `SecretStore` traits, whose methods return at once.
-- **Coarse.** One crossing per screen load or page (SH-14).
-- **Cancelable.** Every async core function is safe to drop at any `.await`. Each UI drops its calls when the screen closes.
-
-## Errors
-
-The core returns one error enum that names the kind of failure. UIs turn the kind into user text; the core never returns sentences.
-
-```rust
-#[derive(Debug, thiserror::Error, uniffi::Error)]
-pub enum CoreError {
-    #[error("no connection to the server")]   Offline,
-    #[error("request timed out")]             Timeout,
-    #[error("signed out or token expired")]   Unauthorized,
-    #[error("item not found")]                NotFound,
-    #[error("server error {status}")]         Server { status: u16 },
-    #[error("not supported: {what}")]         Unsupported { what: String },
-    #[error("local storage failed")]          Storage,
-    #[error("internal error {id}")]           Internal { id: String },
-}
-```
-
-- `Internal` carries an id under which the core logged the cause.
-- Release builds use `panic = "abort"`.
-- Retries live in the core; UIs offer a retry button that calls the same method again.
-
-## Playback
-
-The core decides what to play; the platform player opens a URL and reports events.
-
-1. The platform probes its decoding capabilities once at start-up and hands them to the core.
-2. The core builds a Jellyfin device profile and posts it with the PlaybackInfo request.
-3. The server marks each media source direct play, direct stream (remux) or transcode.
-4. The core picks the cheapest, chooses audio and subtitle tracks, and hands a `StreamPlan` to the `PlayerBackend`.
-5. The backend sends `PlayerEvent`s; the core reports progress to the server.
-
-| Platform | Backend | Decoding |
-| --- | --- | --- |
-| Android TV and phone | Media3 ExoPlayer, in the Android shared layer | MediaCodec hardware |
-| Desktop | libmpv with `vo=gpu-next`, in the Desktop bridge; window from the Desktop glue | D3D11VA, VideoToolbox, VA-API or NVDEC |
-
-```rust
-/// Implemented in Kotlin (Media3) and in jf-ffi-qt (mpv).
-#[uniffi::export(with_foreign)]
-pub trait PlayerBackend: Send + Sync {
-    fn load(&self, plan: StreamPlan, start_ms: u64);
-    fn play(&self);
-    fn pause(&self);
-    fn seek(&self, position_ms: u64);
-    fn select_audio(&self, track: TrackRef);
-    fn select_subtitle(&self, track: Option<TrackRef>);
-    fn stop(&self);
-}
-
-pub enum PlayerEvent {
-    Ready { duration_ms: u64 },
-    Playing,
-    Paused,
-    Buffering,
-    Position { ms: u64 },
-    Ended,
-    Failed { code: PlayerErrorCode },
-}
-```
-
-| Core (`PlaybackSession`) | Backend |
-| --- | --- |
-| Builds the device profile from reported capabilities | Probes capabilities |
-| Picks direct play, direct stream or transcode | Opens the `StreamPlan` URL with hardware decoding |
-| Chooses tracks from user settings; builds a new plan when a track change needs a new stream | Switches tracks inside the current stream when asked |
-| Reports start, progress and stop to the server | Renders video and subtitles; sends events |
-
-- Backend methods return at once and may be called from any thread.
-- `Position` events at most once a second; seek bars read position from the player.
-- Pause, play and seek go straight from the UI to the player; track and quality changes go through `PlaybackSession`.
-
-## Config and secrets
-
-The repo holds no secrets. The only run-time secret is each user's access token.
-
-| What | Lives in | Owner |
-| --- | --- | --- |
-| Server list, user id, device id, user settings | SQLite | Rust core |
-| Access token | Behind the core's `SecretStore` trait: Android Keystore, OS keychain on desktop | Core asks, platform stores |
-| Device-only settings (such as TV refresh-rate switching) | DataStore on Android, `QSettings` on desktop | Platform |
-| Signing keys, store credentials | CI secrets | CI |
-
-No data leaves the device except calls to the user's own server.
+- UI threads never wait on the core, and the core never waits on a UI thread: calls in either direction only queue work.
+- No data leaves the device except calls to the user's own server.
+- The repo holds no secrets. Signing keys and store credentials are CI secrets; each user's access token is in the device's secure storage.
 
 ## Performance budgets
 
-Release builds on the weakest device. Provisional until the TV model is known ([plan.md](plan.md)). Component budgets are in each component's `structure.md`.
+Release builds on the weakest device. Provisional until the TV model is known.
 
 | Metric | Target | Where |
 | --- | --- | --- |
 | Cold start to home rows painted | < 1.5 s | TV |
-| Frame time while scrolling a row | 95% of frames < 16.7 ms | TV, phone |
+| Frame time while scrolling a row | 95% of frames < 16.7 ms | TV, mobile |
 | Press of play to first frame | < 2 s, home network, direct play | All |
 | Dropped frames during playback | 0 in a 10 min 4K sample | All |
 | App memory while browsing | < 150 MB | TV, desktop |
@@ -198,34 +102,37 @@ Release builds on the weakest device. Provisional until the TV model is known ([
 
 ## Key decisions
 
+Decisions that shape the whole project. Each component's doc lists its own.
+
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Rust core, not Kotlin Multiplatform | One native library for Kotlin and C++; no GC; predictable memory | Two FFI layers; cargo-ndk in the Android build; no official Jellyfin Rust SDK |
+| Rust core, not Kotlin Multiplatform | One native library for Kotlin and C++; no GC; predictable memory | Two binding layers; cargo-ndk in the Android build; no official Jellyfin Rust SDK |
 | A separate UI per platform | The lightest UI on each device | Three UIs to keep in step |
-| Views on TV, Compose on phone | Less work per frame on the weak TV; fast building on phone | Two Android UI styles |
-| Qt 6 + QML + libmpv on desktop, mpv in its own native window under a composited QML layer ([ADR 0001](adr/0001-desktop-framework.md)) | Native speed, no web engine, mpv's best renderer and HDR | One compositing backend per windowing system; CXX-Qt is pre-1.0 |
-| Qt linked dynamically under LGPLv3 | No commercial Qt license | GPL-only Qt modules excluded |
+| Each binding crate lives in its platform's folder | Work on one platform stays in one folder | Rust in three places; one Cargo workspace at the repo root ties them together |
+| Desktop ships macOS and Wayland first | Only code that can be run and tested gets written | Windows and X11 users wait |
+
+## Open questions
+
+1. **Crash capture:** write a crash file from Rust and Kotlin handlers, and read the operating system's record for native crashes?
+2. **Getting logs off a device:** share sheet on mobile, a file on desktop, upload to the user's own Jellyfin server on TV?
+3. **Playback info overlay:** show direct play or transcode with the reason, decoding and dropped frames, in the first version?
 
 ## Repository layout
 
-Three build roots, each building on its own. Folders below a component's root are in that component's `structure.md`.
+One Cargo workspace at the root covers every Rust crate, so `cargo test` and `cargo clippy` run over all of them. Gradle builds the Android apps and calls cargo-ndk for `ephyra-ffi-kotlin`; CMake builds the desktop app and calls Cargo for `ephyra-ffi-qt`, which pulls in `ephyra-player`.
 
 ```text
-jf/
-├─ core/                    Cargo workspace
-│  └─ crates/
-│     ├─ jf-core/           Rust core (with jf-api-models, jf-cli, jf-test-support)
-│     ├─ jf-ffi-kotlin/     Android shared layer
-│     └─ jf-ffi-qt/         Desktop bridge
+ephyra/
+├─ Cargo.toml               Cargo workspace: every Rust crate below
+├─ core/                    Rust core (ephyra-core, ephyra-cli)
 ├─ android/                 Gradle build
-│  ├─ shared/               Android shared layer
+│  ├─ shared/               Android shared layer (Kotlin library, ephyra-ffi-kotlin)
 │  ├─ app-tv/               Android TV UI
-│  └─ app-phone/            Android phone UI
+│  └─ app-mobile/           Android mobile UI
 ├─ desktop/                 CMake build
-│  ├─ src/                  Desktop glue
-│  └─ qml/                  Desktop UI
-├─ docs/                    this file, plan.md, common/, one folder per component, adr/, benchmarks/
+│  ├─ ui/                   Desktop UI (QML, ephyra-ffi-qt, main.cpp)
+│  └─ player/               Desktop player (ephyra-player)
+├─ docs/                    this file, and one folder per component
 ├─ tools/                   build and codegen scripts
-├─ .github/workflows/       CI
-└─ CLAUDE.md                entry point for coding agents
+└─ .github/workflows/       CI
 ```

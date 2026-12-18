@@ -1,62 +1,60 @@
 # Desktop UI: structure
 
-**Read when:** before changing `desktop/qml`.
-**Covers:** the QML modules, screens, navigation, the player page, input, theme and measurements.
-**Not here:** rules, including all performance rules ([conventions.md](conventions.md)); screen logic and models ([Desktop bridge](../desktop-bridge/structure.md)); the native window and layers ([Desktop glue](../desktop-glue/structure.md)); app-wide budgets ([docs/structure.md](../structure.md#performance-budgets)).
+**Read when:** changing anything in `desktop/ui/`, or how the window and the player fit together.
+**Covers:** the window and entry point, the Qt binding crate, the player page, and images, logging and storage on desktop.
+**Project overview:** [structure.md](../structure.md). **Contracts it uses:** [Rust core](../core/structure.md), [Desktop player](../desktop-player/structure.md).
 
-QML on Qt 6 for Windows, macOS and Linux: layout, animation and input only. During playback it is a transparent layer over mpv's video.
-
-## Modules
-
-Each module is one folder under `desktop/qml`.
-
-| Module | Holds |
-| --- | --- |
-| `Jf.App` | The root window, navigation stack, global shortcuts |
-| `Jf.Screens` | One file per screen |
-| `Jf.Components` | Cards, rows, buttons, dialogs, the focus ring |
-| `Jf.Player` | Player controls, track picker, seek bar, overlays |
-| `Jf.Theme` | Colors, type sizes, spacing, durations as singletons |
-| `Jf.Models` | Screen QObjects from the Desktop bridge, imported, never written in QML |
-
-## Screens
-
-| Screen | Built from | Notes |
+| Part | Language | Does |
 | --- | --- | --- |
-| Home | `ListView` of horizontal `ListView`s | Continue watching, next up, latest per library |
-| Library | `GridView` | Paged from the core, placeholder cards while a page loads |
-| Details | `Flickable` with a backdrop and an episode list | Backdrop sized to the window |
-| Search | Text field and one result grid | Queries go to the core, which debounces them |
-| Player | Transparent page with controls over the video window | See below |
-| Settings | Simple list pages | Audio, subtitles, quality, renderer options |
-| Sign-in | Server address, Quick Connect, password | Password first on desktop |
+| `qml/` | QML | The screens, including `PlayerPage.qml` |
+| `ephyra-ffi-qt` | Rust (CXX-Qt) | The binding crate. Converts core types to Qt types and QML properties, and core calls to screen QObjects, which hold the screen logic |
+| `main.cpp` | C++ | The entry point; creates the Qt window |
 
-Screens are loaded asynchronously through a `StackView`, and screens that leave the stack are destroyed rather than kept hidden.
+QML and the entry point reach the core only through `ephyra-ffi-qt`.
 
-## Player page
+## Core calls to screen state
 
-- **Transparent:** the player page and the root window clear to transparent, so mpv's native video window shows through. Every other page paints an opaque background.
-- **Controls:** a bottom bar with the seek bar, play and pause, tracks and fullscreen, and a top bar with the title. Both fade out after a short idle time and back in on movement or a key.
-- **All input here:** the UI layer gets every click and key; mpv has its own input turned off. Space pauses, arrows seek, F toggles fullscreen, a click pauses and a double click toggles fullscreen.
-- **No video in QML:** nothing in QML draws or copies video frames. Subtitles are drawn by mpv too.
-- **Resize:** controls hide while a window resize is in progress, so a stray frame during the resize shows only video.
+- The screen QObject awaits core calls. CXX-Qt's `qt_thread().queue(...)` runs a closure on the GUI thread to deliver each result.
+- For a subscription, a task loops on `next()` and queues each update to the GUI thread.
+- When a screen QObject is destroyed, its core handles are dropped, which stops the work.
 
-## Input
+## Window and player
 
-- **Mouse and keyboard first,** with a visible focus ring for keyboard use.
-- **Gamepad and remote:** arrow keys and gamepad directions move focus the same way, so the app works from the couch on a living room PC.
-- **Shortcuts:** defined once in `Jf.App` and shown in a help overlay.
+The UI owns the window; the [player](../desktop-player/structure.md) owns the [video output](../desktop-player/structure.md#video-output). The UI never calls libmpv.
 
-## Theme and scaling
+- **The UI draws** everything the user clicks: menus, seek bar, buttons, track picker. The player draws video and subtitles.
+- **One player page.** `PlayerPage.qml` always holds a video item under the controls: empty and transparent when the player uses a native surface, drawing frames when it uses a render context.
+- **Choosing the output.** Fixed at build time on macOS and Windows. On Linux, chosen at start-up from the windowing system Qt reports (Wayland or X11), before the window opens, since a render context needs Qt set to OpenGL first.
 
-- One dark theme to start, with all values in `Jf.Theme`.
-- Sizes in device-independent units, so high-DPI screens and mixed-DPI setups scale correctly.
+1. **Start-up:** the UI picks the output, creates the Qt window, creates the player with that output (a native surface gets the window's native handle), and hands the player to the core as its `PlayerBackend`.
+2. **Opening the player page:** the UI shows `PlayerPage.qml` and tells the player to show its output; the core calls `load(plan)` and mpv starts drawing.
+3. **While playing:** pause, play and seek go from QML through `ephyra-ffi-qt` straight to the player; mpv's events go to the core, and `ephyra-ffi-qt` passes position and state to QML.
+4. **Leaving the page:** the player hides its output; the opaque QML screens are back on top.
+5. **Resize and fullscreen:** a native surface follows its parent window, or the UI tells it the new size; a render context draws at the video item's size.
 
-## Measuring
+## Images
 
-| Scenario | What it proves | Tool |
+- QML `Image` with `sourceSize` set to the drawn size, so it decodes small.
+- Compressed files go in Qt's network disk cache, which the UI sets up; decoded pixels in QML's own image cache.
+- Qt's disk cache is keyed by URL, so images download again after the server address switches.
+- Qt's network access manager is set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
+- Provisional limit, to adjust after measuring: disk cache 100–200 MB, least recently used files removed first; at most two full-screen backdrops in memory.
+
+## Platform duties
+
+- **Logging:** Qt's message handler (`qInstallMessageHandler`) forwards Qt and QML messages (`qWarning`, `console.log`) to [the core's log](../core/structure.md#logging).
+- **Access token:** the OS keychain, behind the core's `SecretStore` trait.
+- **Device-only settings:** `QSettings`.
+- **Network changes:** the UI tells the core.
+- Recent macOS versions ask the user for permission to reach the local network; server discovery and home addresses need it.
+
+## Decisions
+
+| Decision | Buys | Costs |
 | --- | --- | --- |
-| Cold start to home rows painted | Start-up and the cache-first load | Timestamps logged from the core and QML |
-| Scroll the library grid end to end | Delegate reuse and image loading | Qt Quick render timing, frame times |
-| Open details, then start playback | Screen switch and time to first frame | Timestamps from the bridge and mpv |
-| Playback with controls shown | That the UI layer adds little GPU or CPU cost over mpv alone | Task manager or `top`, GPU counters |
+| Qt 6 + QML | Native speed, no web engine | CXX-Qt is pre-1.0 |
+| Qt linked dynamically under LGPLv3 | No commercial Qt license | GPL-only Qt modules excluded |
+
+## Not decided yet
+
+- The list of screens and how they connect.
