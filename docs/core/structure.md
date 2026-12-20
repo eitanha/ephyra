@@ -33,7 +33,7 @@ let client = Client::new(config)?;                              // at launch
 let session = client.accounts().sign_in(server, creds).await?;  // returns Arc<Session>
 ```
 
-- **Signing in returns the `Session`.** `client.session()` returns the current one as `Option<Arc<Session>>`: at launch, the last used user's, with no server check first (see [Signing in](#signing-in)); `None` when nobody is signed in.
+- **Signing in returns the `Session`.** `client.session()` returns the current one as `Option<Arc<Session>>`. It is `None` at every launch, until a user is picked (see [Signing in](#signing-in)), and after signing out.
 - **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
 - **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
@@ -113,7 +113,7 @@ A server is its Jellyfin server id, its name, and an ordered list of addresses, 
 
 - Several servers, and several users per server. Each (server, user) pair has its own access token in `SecretStore`.
 - The core generates one random installation id and derives a device id per user from it, because Jellyfin tracks sign-ins by device id and users sharing one can sign each other out.
-- **Launch:** the last used server and user load with their token and the app opens home. The token is not checked first; a revoked one fails with `Unauthorized`, and the UI shows sign-in.
+- **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one starts their `Session` with the saved token, not checked first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
 - **Sign-out:** the core tells the server to revoke the token, then deletes it.
 
 ### Certificates and plain HTTP
@@ -254,7 +254,7 @@ tracing → StripSecrets → FanOut → File
 
 | What | Lives in |
 | --- | --- |
-| **Persistent state:** servers (addresses, trusted certificates), users, installation id, last used server and user, the app's own settings | SQLite, owned by the core. Never cached server data |
+| **Persistent state:** servers (addresses, trusted certificates), users, installation id, the app's own settings | SQLite, owned by the core. Never cached server data |
 | Cached server data | Memory, for the session |
 | Access token, the only run-time secret | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server. The core reads them, and the app's settings screen edits them there |
