@@ -74,7 +74,7 @@ flowchart TD
 ## How the parts work together
 
 - **Screens:** a UI asks the core for a screen's data and awaits updates. The core sends what it has cached, then the server's answer, then later changes. [Calls](core/structure.md#calls), [caching](core/structure.md#data-and-caching)
-- **User actions:** the core shows the change at once, sends it to the server, and undoes it if the server refuses. [Optimistic updates](core/structure.md#optimistic-updates)
+- **User actions:** the core sends the change to the server, and the screens update once it accepts. [User changes](core/structure.md#user-changes)
 - **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
 - **Images:** the core builds the URLs; the platforms download, cache and draw. [Image URLs](core/structure.md#image-urls)
 - **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)

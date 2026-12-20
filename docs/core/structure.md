@@ -1,7 +1,7 @@
 # Rust core: structure
 
 **Read when:** changing anything in `core/`, or using the core's API, errors or traits from another component.
-**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, optimistic updates, image URLs, logging, playback decisions and persistent state.
+**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
 `ephyra-core` holds every Jellyfin rule. Binding crates and UIs only forward to it.
@@ -54,7 +54,7 @@ The core exposes three call shapes. Each binding crate turns them into state on 
 | --- | --- | --- |
 | One-shot async call | `library().load_item_details(id)` | Data a screen loads once |
 | Subscription | `library().observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: cached data, then server data, then later changes |
-| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the core has accepted it |
+| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError` |
 
 - **Pulled, not pushed.** UIs await `next()`. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** One crossing per screen load or page.
@@ -72,7 +72,7 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
 - Every exposed async function runs its work on the core's runtime and returns a handle that any caller can await, with no tokio of its own.
-- Shared state (the memory cache, the pending changes) sits behind short locks, never held across an `.await`.
+- Shared state (the memory cache) sits behind short locks, never held across an `.await`.
 - mpv's and ExoPlayer's own decoding threads are outside this budget.
 
 ## Errors
@@ -156,25 +156,17 @@ The server is the source of truth. The core keeps a memory cache so screens show
 | --- | --- |
 | A screen opens | Sends cached data at once, asks the server, sends the answer if it differs. Skips asking if the data was fetched seconds ago |
 | The server pushes a change over the WebSocket (`UserDataChanged`, `LibraryChanged`) | Drops the affected entries and re-fetches the open screens that show them. Covers changes made on other devices |
-| The user makes a change | Applies it optimistically (below) |
+| The user makes a change | Sends it to the server, then updates the cache once it is accepted (below) |
 | The app returns to the foreground or reconnects | Re-checks the open screens, since pushes sent during the gap are lost |
 
-### Optimistic updates
+### User changes
 
-Best effort, for the user's quick personal actions only. A change updates the item and anything simple to compute from data already in memory; anything that needs Jellyfin's own rules is left to the re-fetch.
+Changes the user makes (watched, favorite, playback position) go to the server first. The screen updates only after the server accepts; there are no optimistic updates for now.
 
-| Action | Updated at once | Left to the re-fetch |
-| --- | --- | --- |
-| Mark watched | Checkmark, progress bar; season and series unwatched counts −1; removed from Continue watching | Next up |
-| Mark unwatched | Checkmark; unwatched counts +1 | Whether it returns to Next up |
-| Favorite | Heart | Its place in the Favorites row |
-| Unfavorite | Heart; removed from the Favorites row | — |
-| Playback position | Progress bar; moved to the front of Continue watching | — |
-
-- Each action becomes a **pending change**: sent to the server and not yet confirmed. The core applies pending changes, side effects included, on top of every piece of data it sends, so fresh server data cannot wipe them while they wait.
-- **Confirmed:** the change leaves the list; the core re-fetches the rows that depend on it.
-- **Rejected or unreachable:** the change leaves the list, which undoes the item and its side effects together; the UI gets the `CoreError`. No offline queue.
+- **Accepted:** the core updates the item in the cache and re-fetches the rows that depend on it, such as Continue watching and Next up. Open subscriptions send the new data.
+- **Rejected or unreachable:** nothing changes; the call returns the `CoreError`. No offline queue.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
+- **Adding optimistic updates later** changes no API: commands already return once the server answers, and subscriptions already send each change. The change stays inside the core.
 
 ## Image URLs
 
@@ -277,8 +269,8 @@ tracing → StripSecrets → FanOut → File
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
 | Memory cache only; SQLite holds persistent state, not cached data | No stale data on disk, no cache schema to migrate; the cache costs a few MB | Cold start waits for the network, felt most on low-RAM TVs that kill background apps. Measure before adding a disk cache |
 | Cache behind a store interface with interchangeable implementations | Memory, SQLite or both stacked, chosen without changing the rest of the core or any UI | An interface with one implementation for now; kept minimal |
-| Best-effort optimistic updates, simple logic only | Instant feedback without copying Jellyfin's server logic | Next up and similar rows update a moment later; a wrong guess shows briefly |
-| No offline queue | No sync conflicts | Changes made without a connection fail and are undone |
+| No optimistic updates for now: screens change after the server accepts | No pending-change layer, no undo, nothing to keep in step with Jellyfin's rules | Each action waits a round trip before the screen changes. Can be added later in the core without changing the API |
+| No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
 | Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on network changes; an id check before the token is sent |
 | Self-signed certificates trusted one at a time, after a warning | Home servers work without a public certificate; a changed certificate is noticed | Core, OkHttp, Qt and mpv must each be given the saved certificate |
