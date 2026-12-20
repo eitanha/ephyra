@@ -77,42 +77,30 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 ## Errors
 
-Every core call that can fail returns a `CoreError`: a `kind` that names the failure, and a `detail` with the technical cause, for the error popup's "More details" button. UIs turn the kind into the message the user reads; the core never returns those sentences.
+The core returns one error enum that names the kind of failure. UIs turn the kind into the message the user reads; the core never returns those sentences. Every variant also carries `detail`, the technical cause, for the error popup's "More details" button.
 
 ```rust
 #[derive(Debug, thiserror::Error)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Object))]
-#[error("{kind:?}: {detail}")]
-pub struct CoreError {
-    kind: ErrorKind,
-    detail: String,
+#[cfg_attr(feature = "uniffi", derive(uniffi::Error))]
+pub enum CoreError {
+    #[error("no connection to the server: {detail}")] Offline { detail: String },
+    #[error("request timed out: {detail}")]           Timeout { detail: String },
+    #[error("signed out or token expired: {detail}")] Unauthorized { detail: String },
+    #[error("certificate not trusted: {detail}")]     UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
+    #[error("item not found: {detail}")]              NotFound { detail: String },
+    #[error("server error {status}: {detail}")]       Server { status: u16, detail: String },
+    #[error("not supported: {what}: {detail}")]       Unsupported { what: String, detail: String },
+    #[error("local storage failed: {detail}")]        Storage { detail: String },
+    #[error("internal error {id}: {detail}")]         Internal { id: String, detail: String },
 }
 
-#[cfg_attr(feature = "uniffi", uniffi::export)]
 impl CoreError {
-    pub fn kind(&self) -> ErrorKind;
-    pub fn detail(&self) -> String;
+    pub fn detail(&self) -> &str;   // any variant's detail, without matching
 }
-
-#[derive(Debug, Clone)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum ErrorKind {
-    Offline,                                                      // no connection to the server
-    Timeout,                                                      // request timed out
-    Unauthorized,                                                 // signed out or token expired
-    UntrustedCertificate { address: String, fingerprint: String, changed: bool },
-    NotFound,                                                     // item not found
-    Server { status: u16 },                                       // server error
-    Unsupported { what: String },
-    Storage,                                                      // local storage failed
-    Internal { id: String },
-}
-
-pub type CoreResult<T> = Result<T, Arc<CoreError>>;
 ```
 
-- **A struct, not an enum with `detail` in each variant,** so every platform reads `detail` the same way without matching on the kind first.
-- **Behind an `Arc`:** UniFFI sends a struct as an error only when it is an object, and objects cross behind `Arc`. Every exported call returns `CoreResult<T>`, with or without the `uniffi` feature, so the API is the same in both builds.
+- **An enum, crossing by value.** UniFFI copies the whole error into Kotlin at once, where it becomes a sealed exception class: one subclass per variant, matched with `when`. Nothing is left on the Rust side to free.
+- **Reading `detail` without matching:** Rust code calls `CoreError::detail()`. `ephyra-ffi-kotlin` adds one Kotlin extension property, `CoreException.detail`, so the error popup reads it the same way for every kind.
 - **`detail`:** when Jellyfin answered, its HTTP status and the error message in its response; otherwise the underlying cause, such as a refused connection, a DNS or TLS failure, or a SQLite error. Shown as is, in English, and not translated.
 - **No secrets in `detail`.** The core strips access tokens and token parameters from it, by the same rule as [`StripSecrets`](#logging) in the logs.
 - **Logged too.** The core logs every error it returns, with its detail.
