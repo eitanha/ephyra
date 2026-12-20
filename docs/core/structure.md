@@ -29,11 +29,19 @@ The core exposes two facades.
 | `Session` | One per signed-in (server, user) pair | Until that user signs out or another is switched to |
 
 ```rust
-let client = Client::new(config)?;                              // at launch
-let session = client.accounts().sign_in(server, creds).await?;  // returns Arc<Session>
+let client = Client::new(config)?;                                   // at launch
+
+// User selection screen: pick an account signed in before
+let accounts = client.accounts().remembered().await?;                // Vec<Account>
+let session = client.accounts().open(accounts[0].id.clone()).await?; // saved token; returns Arc<Session>
+
+// Or add a server and sign in with a password
+let server = client.servers().add("192.168.1.10".into()).await?;     // or one from servers().discover()
+let creds = Credentials::Password { username, password };
+let session = client.accounts().sign_in(server.id, creds).await?;    // returns Arc<Session>
 ```
 
-- **Signing in returns the `Session`.** Whoever signed in holds it; the `Client` has no getter for it.
+- **Signing in, or opening a remembered account, returns the `Session`.** Whoever got it holds it; the `Client` has no getter for it.
 - **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
 - **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
