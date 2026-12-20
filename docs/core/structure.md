@@ -21,7 +21,7 @@ core/
 
 ## Client and Session
 
-The core exposes two facades. Each has a getter per part, and each part groups one domain's calls.
+The core exposes two facades.
 
 | Facade | How many | Lives |
 | --- | --- | --- |
@@ -31,16 +31,12 @@ The core exposes two facades. Each has a getter per part, and each part groups o
 ```rust
 let client = Client::new(config)?;                              // at launch
 let session = client.accounts().sign_in(server, creds).await?;  // returns Arc<Session>
-let home = session.library().observe_home();
 ```
 
 - **Signing in returns the `Session`.** `client.session()` returns the current one as `Option<Arc<Session>>`: at launch, the last used user's, with no server check first (see [Signing in](#signing-in)); `None` when nobody is signed in.
 - **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
 - **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
-- **Getters do no I/O.** Each returns an `Arc` to a part that already exists.
-- **Screens get only the part they need.** A home ViewModel receives `Library`, not the `Client`, so tests pass a fake part.
-- **The facades hold no logic.** They only hand out parts. Core modules never reach each other through `Client` or `Session`.
-- **Parts follow domains, not screens.** There is no `home()` part; home is a call on `library()`.
+- **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
 
 ## Calls
 
@@ -267,7 +263,7 @@ tracing → StripSecrets → FanOut → File
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user), each with a getter per part | A user switch cannot leak one user's data into another's screens or write to the wrong account; screens and tests depend on one small part | UIs handle having no session; `Unauthorized` remains for revoked tokens |
+| Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session; `Unauthorized` remains for revoked tokens |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
 | Memory cache only; SQLite holds persistent state, not cached data | No stale data on disk, no cache schema to migrate; the cache costs a few MB | Cold start waits for the network, felt most on low-RAM TVs that kill background apps. Measure before adding a disk cache |
