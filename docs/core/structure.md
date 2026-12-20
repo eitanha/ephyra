@@ -33,7 +33,7 @@ let client = Client::new(config)?;                              // at launch
 let session = client.accounts().sign_in(server, creds).await?;  // returns Arc<Session>
 ```
 
-- **Signing in returns the `Session`.** `client.session()` returns the current one as `Option<Arc<Session>>`. It is `None` at every launch, until a user is picked (see [Signing in](#signing-in)), and after signing out.
+- **Signing in returns the `Session`.** Whoever signed in holds it; the `Client` has no getter for it.
 - **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
 - **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
