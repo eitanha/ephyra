@@ -77,25 +77,28 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 ## Errors
 
-The core returns one error enum that names the kind of failure. UIs turn the kind into user text; the core never returns sentences.
+The core returns one error enum that names the kind of failure. UIs turn the kind into the message the user reads; the core never returns those sentences. Every variant also carries `detail`, the technical cause, for the error popup's "More details" button.
 
 ```rust
 #[derive(Debug, thiserror::Error)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Error))]
 pub enum CoreError {
-    #[error("no connection to the server")]   Offline,
-    #[error("request timed out")]             Timeout,
-    #[error("signed out or token expired")]   Unauthorized,
-    #[error("certificate not trusted")]       UntrustedCertificate { address: String, fingerprint: String, changed: bool },
-    #[error("item not found")]                NotFound,
-    #[error("server error {status}")]         Server { status: u16 },
-    #[error("not supported: {what}")]         Unsupported { what: String },
-    #[error("local storage failed")]          Storage,
-    #[error("internal error {id}")]           Internal { id: String },
+    #[error("no connection to the server: {detail}")] Offline { detail: String },
+    #[error("request timed out: {detail}")]           Timeout { detail: String },
+    #[error("signed out or token expired: {detail}")] Unauthorized { detail: String },
+    #[error("certificate not trusted: {detail}")]     UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
+    #[error("item not found: {detail}")]              NotFound { detail: String },
+    #[error("server error {status}: {detail}")]       Server { status: u16, detail: String },
+    #[error("not supported: {what}: {detail}")]       Unsupported { what: String, detail: String },
+    #[error("local storage failed: {detail}")]        Storage { detail: String },
+    #[error("internal error {id}: {detail}")]         Internal { id: String, detail: String },
 }
 ```
 
-- `Internal` carries an id under which the core logged the cause.
+- **`detail`:** when Jellyfin answered, its HTTP status and the error message in its response; otherwise the underlying cause, such as a refused connection, a DNS or TLS failure, or a SQLite error. Shown as is, in English, and not translated.
+- **No secrets in `detail`.** The core strips access tokens and token parameters from it, by the same rule as [`StripSecrets`](#logging) in the logs.
+- **Logged too.** The core logs every error it returns, with its detail.
+- `Internal` also carries an id, logged with the cause, so a user can quote it in a bug report.
 - Release builds use `panic = "abort"`.
 - Retries live in the core; UIs offer a retry button that calls the same method again.
 
