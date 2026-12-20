@@ -112,8 +112,9 @@ A server is its Jellyfin server id, its name, and an ordered list of addresses, 
 | Username and password | A form, with the server's public users to pick from | First on mobile and desktop; fallback on TV |
 
 - Several servers, and several users per server. Each (server, user) pair has its own access token in `SecretStore`.
+- **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
 - The core generates one random installation id and derives a device id per user from it, because Jellyfin tracks sign-ins by device id and users sharing one can sign each other out.
-- **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one starts their `Session` with the saved token, not checked first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
+- **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one starts their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
 - **Sign-out:** the core tells the server to revoke the token, then deletes it.
 
 ### Certificates and plain HTTP
