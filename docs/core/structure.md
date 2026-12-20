@@ -23,10 +23,10 @@ core/
 
 The core exposes two facades. Each has a getter per part, and each part groups one domain's calls.
 
-| Facade | How many | Lives | Parts |
-| --- | --- | --- | --- |
-| `Client` | One per app, created at launch | The process. Owns the runtime, persistent state and the server list; works signed out | `servers()`: discover, add, trust a certificate. `accounts()`: Quick Connect, password, switch user, sign out. `settings()`: the app's own settings |
-| `Session` | One per signed-in (server, user) pair | Until that user signs out or another is switched to | `library()`: home, browse, search, details, watched, favorite. `playback()`: starts a `PlaybackSession`. `preferences()`: the account's audio and subtitle preferences |
+| Facade | How many | Lives |
+| --- | --- | --- |
+| `Client` | One per app, created at launch | The process. Owns the runtime, persistent state and the server list; works signed out |
+| `Session` | One per signed-in (server, user) pair | Until that user signs out or another is switched to |
 
 ```rust
 let client = Client::new(config)?;                              // at launch
