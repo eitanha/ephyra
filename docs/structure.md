@@ -8,11 +8,11 @@ Ephyra is the codename of this Jellyfin client. Every Rust crate name starts wit
 
 ## Priorities
 
-Design choices serve these, in this order:
+Design choices serve these, in this order: client performance, then server performance, then code design.
 
-1. **Low-end Android TV first.** The TV is the main performance target. A choice that is fine on desktop but costly on the TV is wrong.
-2. **Speed, low CPU, low RAM.** Hardware decoding everywhere, no web views, images requested at the size they are drawn.
-3. **Direct play.** Each app reports exactly what it can decode, so the server sends the original file whenever it can.
+1. **Fast on a low-end Android TV.** Start-up, scrolling, CPU and RAM are judged there first. A choice that is fine on desktop but costly on the TV is wrong.
+2. **Direct play.** Transcoding is the most expensive thing a client can ask of the server. Each app reports exactly what it can decode, so the server sends the original file whenever it can.
+3. **Simple code.** Small components with small interfaces, as the [code guide](code-guide.md) describes. Code gets more complicated for speed only when a measurement on the TV misses a [budget](#performance-budgets).
 4. **One implementation.** API, caching and playback rules are written once, in the Rust core.
 
 ## Components
@@ -83,6 +83,7 @@ flowchart TD
 
 ## Project-wide rules
 
+- Video is decoded in hardware on every platform, and no app uses a web view.
 - UI threads never wait on the core, and the core never waits on a UI thread: calls in either direction only queue work.
 - No data leaves the device except calls to the user's own server.
 - The repo holds no secrets. Signing keys and store credentials are CI secrets; each user's access token is in the device's secure storage.
