@@ -43,6 +43,9 @@ One crate, one folder in `src/` per module.
 | `Codes` | Quick Connect codes | `request`, `approved` | `account` | `jellyfin`, over HTTP |
 | `Remembered` | Remembering accounts | `all`, `save`, `delete` | `account` | `store`, over SQLite |
 | `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
+| `Streams` | Choosing a stream | `choose` | `playback` | `jellyfin`, over HTTP |
+| `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
+| `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
 
 `Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
 
@@ -154,6 +157,7 @@ The core returns one error enum. **A kind exists only if the screen shows someth
 | `Unauthorized` | Sign-in. On the sign-in screen itself: wrong username or password |
 | `UntrustedCertificate` | [A warning](#certificates-and-plain-http), with the choice to accept the certificate |
 | `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
+| `Unplayable` | This device cannot play the video, not even transcoded |
 | `OutdatedServer` | When adding a server: please update your Jellyfin server |
 | `Server` | The server had a problem, with a retry button |
 | `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](#sending-logs) |
@@ -166,6 +170,7 @@ pub enum Error {
     #[error("not signed in: {detail}")]           Unauthorized { detail: String },
     #[error("certificate not trusted: {detail}")] UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
     #[error("not found: {detail}")]               NotFound { detail: String },
+    #[error("cannot be played: {detail}")]        Unplayable { detail: String },
     #[error("server too old: {detail}")]          OutdatedServer { detail: String },
     #[error("server error: {detail}")]            Server { detail: String },
     #[error("internal error: {detail}")]          Internal { detail: String },
@@ -201,7 +206,7 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
-- **Switching while playing:** the current stream carries on. If it breaks, `PlaybackSession` builds a new `StreamPlan` with the new address at the same position.
+- **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](#choosing-a-stream) from the new address, at the same position.
 
 ### Signing in
 
@@ -328,53 +333,94 @@ Watched and favorite marks are optimistic: every open page shows the change at o
 
 The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
 
-- **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files.
-- **A changed image gets a new URL.** Each URL carries the image's tag, a fingerprint that changes when the image changes, so a cached image is never out of date.
+```rust
+session.images().url(&item.poster, width)
+```
+
+- **Items carry an `Image`, not a URL.** It names the picture and holds its tag, a fingerprint that changes when the picture changes. It never holds the server's address, which can [change](#servers-and-addresses).
+- **The platform caches by `Image` and width.** A changed picture gets a new entry, and moving to another address keeps every picture already downloaded.
+- **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment.
+- **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files. It needs no token.
 
 ## Playback
 
-The core decides what to play; the platform player opens a URL and reports events.
+The core decides what to play and keeps the server informed; the platform's player opens a URL and reports events. Play, pause and seek go straight from the UI to the player, so the core only hears about them.
 
-1. The platform probes its decoding capabilities once at start-up and hands them to the core.
-2. The core builds a Jellyfin device profile and posts it with the PlaybackInfo request.
-3. The server marks each media source direct play, direct stream (remux) or transcode.
-4. The core picks the cheapest, takes the audio and subtitle tracks the server marked as default (chosen from the user's account preferences), and hands a `StreamPlan` to the `PlayerBackend`.
-5. The backend sends `PlayerEvent`s; the core reports progress to the server.
+```rust
+let playback = session.play(item.id, player, Config::default()).await?;   // returns playback::Session
+
+playback.select(tracks);          // other audio or subtitles
+playback.stop().await?;           // when the user leaves
+playback.finished().await?;       // waits for the end, or the error
+```
+
+`Config` holds what is optional: where to start (the resume point by default), which version of the item, and which tracks.
+
+### The player
 
 ```rust
 /// Implemented in Kotlin (Media3, through UniFFI) and in ephyra-player (mpv, directly in Rust).
 #[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
 pub trait PlayerBackend: Send + Sync {
-    fn load(&self, plan: StreamPlan, start_ms: u64);
-    fn play(&self);
-    fn pause(&self);
-    fn seek(&self, position_ms: u64);
-    fn select_audio(&self, track: TrackRef);
-    fn select_subtitle(&self, track: Option<TrackRef>);
+    fn capabilities(&self) -> Capabilities;
+    fn load(&self, stream: Stream, start_ms: u64, events: Arc<Events>);
+    fn select(&self, tracks: Tracks);
     fn stop(&self);
 }
 
-pub enum PlayerEvent {
-    Ready { duration_ms: u64 },
+pub enum Event {
     Playing,
     Paused,
-    Buffering,
     Position { ms: u64 },
     Ended,
-    Failed { code: PlayerErrorCode },
+    Failed { reason: Failure },   // Network, or Format: the device cannot play it
 }
 ```
 
-| Core (`PlaybackSession`) | Backend |
-| --- | --- |
-| Builds the device profile from reported capabilities | Probes capabilities |
-| Picks direct play, direct stream or transcode | Opens the `StreamPlan` URL with hardware decoding |
-| Starts with the server's default tracks; applies track changes the user makes during playback; builds a new plan when a track change needs a new stream | Switches tracks inside the current stream when asked |
-| Reports start, progress and stop to the server | Renders video and subtitles; sends events |
+- **Only what the core calls is in the interface.** The player's own type also has play, pause and seek, for the UI.
+- **`capabilities()` is asked before each playback,** because they can change, for example when a TV is connected to a sound system.
+- **Each `load` gets its own `Events`.** The player sends that stream's events to it, so a late event from an old stream is recognised and ignored. Sending only queues.
+- **Methods return at once** and may be called from any thread.
+- **`Position` is sent at most once a second.** Seek bars read the position from the player.
+- In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackConfig`, `PlaybackTracks`, `PlayerEvent`, `PlayerEvents`, `PlayerFailure` and `PlayerCapabilities`.
 
-- Backend methods return at once and may be called from any thread. Events are only queued to the core.
-- `Position` events at most once a second; seek bars read position from the player.
-- Pause, play and seek go straight from the UI to the player; track and quality changes go through `PlaybackSession`.
+### Choosing a stream
+
+The core sends the server a device profile, built from the player's capabilities, with a PlaybackInfo request. There are two ways to play:
+
+| Way | What the player opens |
+| --- | --- |
+| Direct play | The original file. Always used when the server says the device can play it |
+| Transcoding | A link the server gives, to a version it converts during playback. The server decides how much to convert: often only the sound, with the video copied |
+
+- **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. If the default audio track is not known yet, the core asks once to learn it and again to name it.
+- **Tracks** start as the ones the server marked as default, from the user's account preferences. Selecting another one switches inside the current stream when possible, otherwise the core loads a new stream at the same position.
+- **The token goes in a header** (`Stream` holds the URL and its headers). Links the server gives already carry it in the URL.
+
+**When the player fails,** the core loads another stream at the same position:
+
+| `Failed` because of | The core tries |
+| --- | --- |
+| `Format` | Transcoding, then transcoding with nothing copied, then gives up with `Unplayable` |
+| `Network` | The same way once more, on an [address](#servers-and-addresses) that answers, then gives up with `Unreachable` |
+
+### Reporting to the server
+
+The core reports the start, the progress and the stop, so the user can resume on any device.
+
+- **One report at a time, always the latest.** Progress is reported every 10 seconds (provisional), and at once on pause and resume. A position that is newer replaces one still waiting to be sent.
+- **Nothing is reported after the stop.** A progress report that arrives after it moves the resume point back.
+- **The stop is always reported:** it is a [command](#calls-that-stop), sent also when the page closes without calling `stop()`, and [retried](#retries). It also ends the server's transcoding.
+- **If the app is killed,** the last progress report is the resume point.
+
+### Components
+
+| Component | Its one job |
+| --- | --- |
+| `Session` | Coordinates one playback. Takes calls and events one at a time, a stop first |
+| `Streams` | Asks the server for a stream |
+| `Reporter` | Decides when to report, and in what order |
+| `Reports` | Sends one report |
 
 ### Playback info overlay
 
@@ -382,12 +428,12 @@ A plain text overlay the user can open during playback.
 
 | Shows | Known by |
 | --- | --- |
-| Direct play, direct stream or transcode, with the server's reason for a transcode | Core |
+| Direct play or transcoding, with the server's reasons for transcoding | Core |
 | Decoder in use, dropped frames | Player |
 
 ### Planned for later
 
-- **Transcoding warning:** a pop-up, which the user can turn on or off, that says when the server is transcoding a video and why. The core already knows both, for the [overlay](#playback-info-overlay). To decide then: whether it only informs, or asks before playback starts. Asking means the core must report its choice of stream before loading it.
+- **Transcoding warning:** a pop-up, which the user can turn on or off, that says when the server is transcoding a video and why. The core already knows both, for the [overlay](#playback-info-overlay). To decide then: whether it only informs, or asks before playback starts. Asking means `play` must report its choice of stream before loading it.
 
 ## Logging
 
@@ -451,8 +497,11 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
-| One error kind per different message on screen | UIs handle seven kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
+| One error kind per different message on screen | UIs handle eight kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
+| Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
+| Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
+| `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
 | All of a server's addresses asked at once; the first to answer wins | One sign-in works at home and away; one rule, with no order or history to keep; the id check costs no extra request | At home the public address can win by chance, and is used until the next `reconnect()` |

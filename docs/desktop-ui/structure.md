@@ -82,14 +82,15 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 - **One player page.** `PlayerPage.qml` always holds a video item under the controls: empty and transparent when the player uses a native surface, drawing frames when it uses a render context.
 - **Choosing the output.** Fixed at build time on macOS and Windows. On Linux, chosen at start-up from the windowing system Qt reports (Wayland or X11), before the window opens, since a render context needs Qt set to OpenGL first.
 
-1. **Start-up:** the UI picks the output, creates the Qt window, creates the player with that output (a native surface gets the window's native handle), and hands the player to the core as its `PlayerBackend`.
-2. **Opening the player page:** the UI shows `PlayerPage.qml` and tells the player to show its output; the core calls `load(plan)` and mpv starts drawing.
+1. **Start-up:** the UI picks the output, creates the Qt window, and creates the player with that output (a native surface gets the window's native handle).
+2. **Opening the player page:** the UI shows `PlayerPage.qml`, tells the player to show its output, and calls [`session.play(item, player, ...)`](../core/structure.md#playback). The core calls `load` and mpv starts drawing.
 3. **While playing:** pause, play and seek go from QML through `ephyra-desktop` straight to the player; mpv's events go to the core, and `ephyra-desktop` passes position and state to QML.
-4. **Leaving the page:** the player hides its output; the opaque QML screens are back on top.
+4. **Leaving the page:** the UI calls `playback.stop()`; the player hides its output; the opaque QML screens are back on top.
 5. **Resize and fullscreen:** a native surface follows its parent window, or the UI tells it the new size; a render context draws at the video item's size.
 
 ## Images
 
+- **Cached by `Image` and width,** not by address, so the cache survives [moving to another address](../core/structure.md#image-urls). Qt's disk cache uses the URL as its key, so the UI must leave the address out of that key.
 - QML `Image` with `sourceSize` set to the drawn size, so it decodes small. Compressed files go in Qt's network disk cache, with a size limit set after measuring.
 - Qt's network access manager is set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
 - Provisional limit, to adjust after measuring: at most two full-screen backdrops in memory.

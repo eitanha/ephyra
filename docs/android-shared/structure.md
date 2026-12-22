@@ -47,8 +47,9 @@ class Library(
 ## Player
 
 - Decoding is MediaCodec hardware.
-- ExoPlayer is used only on its own thread, the main thread. The core calls `PlayerBackend` from its own threads, so the backend posts each call to the main thread and returns at once.
-- ExoPlayer's listener, on the main thread, calls a core function that only queues the event.
+- ExoPlayer is used only on its own thread, the main thread. The core calls `PlayerBackend` from its own threads, so the backend posts each call to the main thread and returns at once. `capabilities()` is the exception: it answers from the decoder list, without the main thread.
+- ExoPlayer's listener, on the main thread, sends each event to the `PlayerEvents` it got with the stream, which only queues it.
+- The UI plays, pauses and seeks on ExoPlayer directly.
 
 ## Network
 
@@ -59,6 +60,7 @@ class Library(
 
 ## Images
 
+- **Cached by `Image` and width,** never by URL. Coil asks the core for the [URL](../core/structure.md#image-urls) only when a picture is in neither of its caches, off the main thread.
 - Coil works with both Views (TV) and Compose (mobile) and decodes at view size. Its disk and memory caches are used, with size limits set after measuring on the TV.
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
