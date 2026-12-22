@@ -93,7 +93,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 - **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. [Calls](core/structure.md#calls)
 - **User actions:** the core sends the change to the server, and the screens update once it accepts. [User changes](core/structure.md#user-changes)
 - **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
-- **Images:** the core builds the URLs; the platforms download, cache and draw. [Image URLs](core/structure.md#image-urls)
+- **Images:** the core builds the URLs; the platforms download and draw them. [Image URLs](core/structure.md#image-urls)
 - **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)
 - **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/structure.md#errors)
 - **Logs:** every component's logs go through the core's. [Logging](core/structure.md#logging)

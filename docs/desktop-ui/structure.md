@@ -35,10 +35,8 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 ## Images
 
 - QML `Image` with `sourceSize` set to the drawn size, so it decodes small.
-- Compressed files go in Qt's network disk cache, which the UI sets up; decoded pixels in QML's own image cache.
-- Qt's disk cache is keyed by URL, so images download again after the server address switches.
 - Qt's network access manager is set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
-- Provisional limit, to adjust after measuring: disk cache 100–200 MB, least recently used files removed first; at most two full-screen backdrops in memory.
+- Provisional limit, to adjust after measuring: at most two full-screen backdrops in memory.
 
 ## Platform duties
 

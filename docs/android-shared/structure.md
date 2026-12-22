@@ -37,9 +37,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 ## Images
 
 - Coil works with both Views (TV) and Compose (mobile) and decodes at view size.
-- Compressed files are cached on disk; decoded pixels in memory, only for images on or near the screen. Scrolling back re-decodes from disk without a network request.
-- Cache entries use the [core's cache key](../core/structure.md#image-urls), not the URL, so switching server address downloads nothing again.
-- Provisional limits, to adjust after measuring on the TV: memory cache 20–30 MB on TV; disk cache 100–200 MB, least recently used files removed first; at most two full-screen backdrops in memory.
+- Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging
 

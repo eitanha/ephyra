@@ -163,11 +163,10 @@ Changes the user makes (watched, favorite, playback position) go to the server f
 
 ## Image URLs
 
-The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
+The core builds image URLs; the platforms download and draw them. Image bytes never pass through the core.
 
 - **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files.
-- **Safe to cache on disk.** Each URL carries the image's tag, a fingerprint that changes when the image changes. A changed image gets a new URL, so a cached image is never stale.
-- **Same image, any address.** With each URL the core gives a cache key without the server address (server id, item, image type, tag, size), so a platform whose cache accepts a key does not download everything again when the address switches.
+- **A changed image gets a new URL.** Each URL carries the image's tag, a fingerprint that changes when the image changes.
 
 ## Playback
 
