@@ -27,19 +27,42 @@ class Library(
 ) {
     fun find(query: Query): Flow<Page> = flow {
         while (true) {
+            val stamp = core.stamp()
+
             core.cached(query)?.let { emit(it) }
-            val page = core.find(query)
-            emit(page)
-            core.changed(page.stamp)
+            emit(core.find(query))
+
+            core.changed(since = stamp)
         }
-    }.distinctUntilChangedBy { it.items }.flowOn(background)
+    }.distinctUntilChanged().flowOn(background)
+
+    fun item(id: ItemId): Flow<Item> = flow {
+        while (true) {
+            val stamp = core.stamp()
+
+            core.cachedItem(id)?.let { emit(it) }
+            emit(core.item(id))
+
+            core.changed(since = stamp)
+        }
+    }.distinctUntilChanged().flowOn(background)
 }
 ```
 
+A page asks for what it wants, and gets every update by itself:
+
+```kotlin
+class MoviesViewModel(library: Library) : ViewModel() {
+    val movies = library.find(Query.movies())
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+}
+```
+
+- **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
 - **Takes the interface UniFFI generates** for the core's `media::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/structure.md#live-changes). The view model exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ...)` and the page collects that with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
-- **Unchanged data is sent once.** The stamp is left out of the comparison, so a page redraws only if its content differs.
+- **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
 - **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/structure.md#calls-that-stop).

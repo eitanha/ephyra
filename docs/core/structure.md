@@ -35,7 +35,7 @@ One crate, one folder in `src/` per module.
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
 | `Source` | Asking the server | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP |
-| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `changed`, `mark` | `media` | `cache`, over any `Source` and any `Storage` |
+| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `mark`, `stamp`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
 | `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
@@ -95,7 +95,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 | Shape | Example | Use for | If the caller stops waiting |
 | --- | --- | --- | --- |
 | Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
-| Wait | `library().changed(stamp)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
+| Wait | `library().changed(since)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
 | Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
@@ -305,17 +305,17 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 ### Live changes
 
-The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. Everything it returns for a page carries a `Stamp`: the count when the server was asked for it. `changed(stamp)` waits until the count is higher. An open page then reads again, so a feed is one loop:
+The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `stamp()` returns the count, and `changed(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
 
 ```text
-repeat:  cached(query) → find(query) → changed(stamp)
+repeat:  stamp() → cached(query) → find(query) → changed(since that stamp)
 ```
 
 The user's own changes and changes from other devices reach a page the same way.
 
-- **Out of date means the count has moved on.** No page needs a version of its own.
+- **Out of date means the count has moved on** since the server was asked for that page. The cache remembers that count for each page; no page needs a version of its own.
 - **Waiting holds no thread.**
-- **The count is read before asking the server,** so a change in between makes `changed` return at once and is never missed.
+- **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `changed` return at once and is never missed.
 - **Storing a page is not a change,** so two pages showing the same list cannot wake each other forever.
 - **An error ends the feed.** The page keeps what it shows; retrying is a reload.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
