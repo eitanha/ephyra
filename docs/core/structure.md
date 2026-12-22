@@ -154,6 +154,7 @@ The core returns one error enum. **A kind exists only if the screen shows someth
 | `Unauthorized` | Sign-in. On the sign-in screen itself: wrong username or password |
 | `UntrustedCertificate` | [A warning](#certificates-and-plain-http), with the choice to accept the certificate |
 | `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
+| `OutdatedServer` | When adding a server: please update your Jellyfin server |
 | `Server` | The server had a problem, with a retry button |
 | `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](#sending-logs) |
 
@@ -165,6 +166,7 @@ pub enum Error {
     #[error("not signed in: {detail}")]           Unauthorized { detail: String },
     #[error("certificate not trusted: {detail}")] UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
     #[error("not found: {detail}")]               NotFound { detail: String },
+    #[error("server too old: {detail}")]          OutdatedServer { detail: String },
     #[error("server error: {detail}")]            Server { detail: String },
     #[error("internal error: {detail}")]          Internal { detail: String },
 }
@@ -195,13 +197,11 @@ The UIs draw the screens; each platform supplies `SecretStore`, its [`Device`](#
 
 A server is its Jellyfin server id, its name, and its addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use. The core supports Jellyfin 10.10 and newer.
 
-- **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id and name. An address whose id is already known is added to that server.
+- **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id, name and version. A server older than 10.10 is refused with `OutdatedServer`; versions are compared as numbers, so 10.9 is older than 10.10. An address whose id is already known is added to that server.
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
 - **Switching while playing:** the current stream carries on. If it breaks, `PlaybackSession` builds a new `StreamPlan` with the new address at the same position.
-
-Open question: what the user sees when adding a server older than 10.10.
 
 ### Signing in
 
@@ -447,7 +447,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
-| One error kind per different message on screen | UIs handle six kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
+| One error kind per different message on screen | UIs handle seven kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
