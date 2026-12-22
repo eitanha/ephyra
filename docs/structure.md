@@ -13,7 +13,7 @@ Design choices serve these, in this order: client performance, then server perfo
 1. **Fast on a low-end Android TV.** Start-up, scrolling, CPU and RAM are judged there first. A choice that is fine on desktop but costly on the TV is wrong.
 2. **Direct play.** Transcoding is the most expensive thing a client can ask of the server. Each app reports exactly what it can decode, so the server sends the original file whenever it can.
 3. **Simple code.** Small components with small interfaces, as the [code guide](code-guide.md) describes. Code gets more complicated for speed only when a measurement on the TV misses a [budget](#performance-budgets).
-4. **One implementation.** API, caching and playback rules are written once, in the Rust core.
+4. **One implementation.** API and playback rules are written once, in the Rust core.
 
 ## Components
 
@@ -43,7 +43,7 @@ flowchart TD
 
 | Component | Folder | Language | Role |
 | --- | --- | --- | --- |
-| [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, caching, playback decisions, progress reports, persistent state, logging |
+| [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, playback decisions, progress reports, persistent state, logging |
 | [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, view models, ExoPlayer, image loading, token store |
 | [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Android Views | TV screens and D-pad focus |
 | [Android mobile UI](android-mobile/structure.md) | `android/app-mobile/` | Kotlin, Jetpack Compose | Phone and tablet screens |
@@ -90,7 +90,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 
 ## How the parts work together
 
-- **Screens:** a UI asks the core for a screen's data and awaits updates. The core sends what it has cached, then the server's answer, then later changes. [Calls](core/structure.md#calls), [caching](core/structure.md#data-and-caching)
+- **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. [Calls](core/structure.md#calls)
 - **User actions:** the core sends the change to the server, and the screens update once it accepts. [User changes](core/structure.md#user-changes)
 - **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
 - **Images:** the core builds the URLs; the platforms download, cache and draw. [Image URLs](core/structure.md#image-urls)

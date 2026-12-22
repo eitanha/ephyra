@@ -1,7 +1,7 @@
 # Rust core: structure
 
 **Read when:** changing anything in `core/`, or using the core's API, errors or traits from another component.
-**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
+**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, user changes, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
 `ephyra-core` holds every Jellyfin rule. No other component holds one.
@@ -53,7 +53,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 | Shape | Example | Use for |
 | --- | --- | --- |
 | One-shot async call | `library().load_item_details(id)` | Data a screen loads once |
-| Subscription | `library().observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: cached data, then server data, then later changes |
+| Subscription | `library().observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: the server's data, then later changes |
 | Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError` |
 
 - **Pulled, not pushed.** UIs await `next()`. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
@@ -66,13 +66,13 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 | Threads | Count | For |
 | --- | --- | --- |
-| Async workers | 2 | All network and cache work, the server WebSocket |
+| Async workers | 2 | All network work, the server WebSocket |
 | Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds an async worker |
 | Log writer | 1 | Writing log files |
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
 - Every exposed async function runs its work on the core's runtime and returns a handle that any caller can await, with no tokio of its own.
-- Shared state (the memory cache) sits behind short locks, never held across an `.await`.
+- Shared state sits behind short locks, never held across an `.await`.
 - mpv's and ExoPlayer's own decoding threads are outside this budget.
 
 ## Errors
@@ -114,7 +114,7 @@ The UIs draw the screens; each platform supplies `SecretStore`, the device name,
 
 ### Servers and addresses
 
-A server is its Jellyfin server id, its name, and an ordered list of addresses, such as a home address and a public one. Sign-in, cache and settings belong to the server id, so they hold whichever address is in use.
+A server is its Jellyfin server id, its name, and an ordered list of addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use.
 
 - **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id and name. An address whose id is already known is added to that server.
 - **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. When the network changes, the core probes again in list order, home first. If none answers, calls return `Offline`.
@@ -141,38 +141,22 @@ A server is its Jellyfin server id, its name, and an ordered list of addresses, 
 - **Every connection honours the saved certificate,** including the ones that do not go through the core. The platforms set it on theirs: [ExoPlayer and Coil](../android-shared/structure.md#network), [QML images](../desktop-ui/structure.md#images), [mpv](../desktop-player/structure.md#mpv).
 - Plain HTTP is allowed, for home networks.
 
-## Data and caching
+## Server data
 
-The server is the source of truth. The core keeps a memory cache so screens show data at once, asks the server every time, and corrects the screen when the answer differs. A cached value may be briefly old; it never stays wrong.
+The server is the source of truth.
 
-### Memory cache
-
-- Holds the current session's server data: items by id, and screen rows as lists of item ids, so one update to an item reaches every screen that shows it.
-- Bounded: past a fixed size, the least recently used entries are dropped. Empty at every launch.
-- The rest of the core uses the cache only through the **cache store** interface: async; items and lists by key, each with the time it was fetched. Any store can implement it, and the core runs unchanged on any of them:
-
-  | Store | Status | Use |
-  | --- | --- | --- |
-  | Memory | Built now | The default: fast for the session, empty at launch |
-  | SQLite | Possible later | Survives restarts, so a cold start can show data before the server answers |
-  | Stacked | Possible later | Wraps two stores: reads memory first, then SQLite, and fills memory from SQLite. The likely end state if a disk cache is added |
-
-  Cached types stay serializable so a SQLite store remains possible. Adding one changes no UI.
-
-### Keeping it fresh
+### Keeping open screens up to date
 
 | When | The core |
 | --- | --- |
-| A screen opens | Sends cached data at once, asks the server, sends the answer if it differs. Skips asking if the data was fetched seconds ago |
-| The server pushes a change over the WebSocket (`UserDataChanged`, `LibraryChanged`) | Drops the affected entries and re-fetches the open screens that show them. Covers changes made on other devices |
-| The user makes a change | Sends it to the server, then updates the cache once it is accepted (below) |
-| The app returns to the foreground or reconnects | Re-checks the open screens, since pushes sent during the gap are lost |
+| The server pushes a change over the WebSocket (`UserDataChanged`, `LibraryChanged`) | Re-fetches the affected data for the open subscriptions that show it. Covers changes made on other devices |
+| The app returns to the foreground or reconnects | Re-fetches for the open subscriptions, since pushes sent during the gap are lost |
 
 ### User changes
 
 Changes the user makes (watched, favorite, playback position) go to the server first. The screen updates only after the server accepts; there are no optimistic updates for now.
 
-- **Accepted:** the core updates the item in the cache and re-fetches the rows that depend on it, such as Continue watching and Next up. Open subscriptions send the new data.
+- **Accepted:** the core re-fetches the item and the rows that depend on it, such as Continue watching and Next up, for the open subscriptions that show them.
 - **Rejected or unreachable:** nothing changes; the call returns the `CoreError`. No offline queue.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 - **Adding optimistic updates later** changes no API: commands already return once the server answers, and subscriptions already send each change. The change stays inside the core.
@@ -264,8 +248,7 @@ tracing → StripSecrets → FanOut → File
 
 | What | Lives in |
 | --- | --- |
-| **Persistent state:** servers (addresses, trusted certificates), users, installation id, the app's own settings | SQLite, owned by the core. Never cached server data |
-| Cached server data | Memory, for the session |
+| **Persistent state:** servers (addresses, trusted certificates), users, installation id, the app's own settings | SQLite, owned by the core |
 | Access token, the only run-time secret | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server. The core reads them, and the app's settings screen edits them there |
 
@@ -276,8 +259,6 @@ tracing → StripSecrets → FanOut → File
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session; `Unauthorized` remains for revoked tokens |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
-| Memory cache only; SQLite holds persistent state, not cached data | No stale data on disk, no cache schema to migrate; the cache costs a few MB | Cold start waits for the network, felt most on low-RAM TVs that kill background apps. Measure before adding a disk cache |
-| Cache behind a store interface with interchangeable implementations | Memory, SQLite or both stacked, chosen without changing the rest of the core or any UI | An interface with one implementation for now; kept minimal |
 | No optimistic updates for now: screens change after the server accepts | No pending-change layer, no undo, nothing to keep in step with Jellyfin's rules | Each action waits a round trip before the screen changes. Can be added later in the core without changing the API |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |

@@ -111,7 +111,7 @@ Interfaces give polymorphism; composition gives code reuse. Inheritance is used 
 
 ### Decorators
 
-A component holds only its core logic. Behaviour that wraps a call, such as logging, retries, timing or caching, is a decorator: it implements the same interface, holds the inner component, and adds one thing. Decorators are stacked where the app is wired.
+A component holds only its core logic. Behaviour that wraps a call, such as logging, retries or timing, is a decorator: it implements the same interface, holds the inner component, and adds one thing. Decorators are stacked where the app is wired.
 
 ```rust
 pub trait Sink: Send + Sync {
