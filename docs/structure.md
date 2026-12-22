@@ -13,7 +13,7 @@ Design choices serve these, in this order: client performance, then server perfo
 1. **Fast on a low-end Android TV.** Start-up, scrolling, CPU and RAM are judged there first. A choice that is fine on desktop but costly on the TV is wrong.
 2. **Direct play.** Transcoding is the most expensive thing a client can ask of the server. Each app reports exactly what it can decode, so the server sends the original file whenever it can.
 3. **Simple code.** Small components with small interfaces, as the [code guide](code-guide.md) describes. Code gets more complicated for speed only when a measurement on the TV misses a [budget](#performance-budgets).
-4. **One implementation.** API and playback rules are written once, in the Rust core.
+4. **One implementation.** API, caching and playback rules are written once, in the Rust core.
 
 ## Components
 
@@ -43,8 +43,8 @@ flowchart TD
 
 | Component | Folder | Language | Role |
 | --- | --- | --- | --- |
-| [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, playback decisions, progress reports, persistent state, logging |
-| [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, view models, ExoPlayer, image loading, token store |
+| [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, caching, playback decisions, progress reports, persistent state, logging |
+| [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, core library, view models, ExoPlayer, image loading, token store |
 | [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Android Views | TV screens and D-pad focus |
 | [Android mobile UI](android-mobile/structure.md) | `android/app-mobile/` | Kotlin, Jetpack Compose | Phone and tablet screens |
 | [Desktop UI](desktop-ui/structure.md) | `desktop/ui/` | QML, Rust (CXX-Qt), a little C++ | Desktop screens, view models, app window, image loading |
@@ -90,10 +90,10 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 
 ## How the parts work together
 
-- **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. [Calls](core/structure.md#calls)
+- **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. It shows the stored data first, then the server's answer. [Calls](core/structure.md#calls), [caching](core/structure.md#caching)
 - **User actions:** the core sends the change to the server, and the screens update once it accepts. [User changes](core/structure.md#user-changes)
 - **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
-- **Images:** the core builds the URLs; the platforms download and draw them. [Image URLs](core/structure.md#image-urls)
+- **Images:** the core builds the URLs; the platforms download, cache and draw them. [Image URLs](core/structure.md#image-urls)
 - **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)
 - **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/structure.md#errors)
 - **Logs:** every component's logs, crashes included, go through the core's, and the user can send them to their own server. [Logging](core/structure.md#logging)
@@ -130,6 +130,7 @@ Decisions that shape the whole project. Each component's doc lists its own.
 | Rust core, not Kotlin Multiplatform | One native library for Kotlin and C++; no GC; predictable memory | UniFFI for Kotlin and CXX-Qt for QML to maintain; cargo-ndk in the Android build; no official Jellyfin Rust SDK |
 | A separate UI per platform | The lightest UI on each device | Three UIs to keep in step |
 | View models per platform, not in the core | The core knows no pages; page state never crosses between languages | Thin screen logic written twice, in Kotlin and Rust |
+| UI code never calls the UniFFI bindings; a thin Kotlin library wraps them | Idiomatic Kotlin in the UI; conversion kept off the UI thread in one place | One more layer on Android |
 | Each platform's Rust crate lives in its folder | Work on one platform stays in one folder | Rust in three places; one Cargo workspace at the repo root ties them together |
 | Desktop ships macOS and Wayland first | Only code that can be run and tested gets written | Windows and X11 users wait |
 

@@ -1,7 +1,7 @@
 # Android shared layer: structure
 
 **Read when:** changing anything in `android/shared/`, or adding something both Android apps need.
-**Covers:** the Kotlin binding crate, view models, the ExoPlayer backend, networking, images, logging and storage on Android.
+**Covers:** the Kotlin binding crate, the core library, view models, the ExoPlayer backend, networking, images, logging and storage on Android.
 **Project overview:** [structure.md](../structure.md). **Contracts it implements:** [Rust core](../core/structure.md).
 
 Connects the core to Android, once, for both the TV and mobile apps. It holds no screens.
@@ -9,17 +9,33 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | Part | Language | Does |
 | --- | --- | --- |
 | `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as the Logcat sink |
+| [Core library](#core-library) | Kotlin | Wraps the generated bindings in idiomatic Kotlin |
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | ExoPlayer backend | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
 | Capability probe | Kotlin | Reports what the device can decode, once at start-up |
 | Token store | Kotlin | Implements `SecretStore` with the Android Keystore |
 | Image loading | Kotlin | Coil, set up once for both apps |
 
-## Core calls to screen state
+## Core library
 
-- ViewModels await core calls in `viewModelScope`; coroutines resume on the main thread.
-- Subscriptions are wrapped as a Kotlin `Flow` the screen collects.
-- When a ViewModel is cleared, its scope is cancelled and the core's handles are dropped, which stops the work.
+The only Kotlin code that calls the generated UniFFI bindings. View models see a `Flow`, suspend functions and plain data classes, never a UniFFI handle.
+
+```kotlin
+class Library(
+    private val core: CoreLibrary,
+    private val background: CoroutineDispatcher = Dispatchers.Default,
+) {
+    fun find(query: Query): Flow<Page> = flow {
+        core.cached(query)?.let { emit(it) }
+        emit(core.find(query))
+    }.distinctUntilChanged().flowOn(background)
+}
+```
+
+- **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
+- **Unchanged data is sent once.** A page redraws only if the server's answer differs from the stored one.
+- **No cache rules.** Those are [the core's](../core/structure.md#caching).
+- View models collect in `viewModelScope`. Clearing a view model cancels the collection and drops the core's handles, which stops the work.
 
 ## Player
 
@@ -36,7 +52,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 
 ## Images
 
-- Coil works with both Views (TV) and Compose (mobile) and decodes at view size.
+- Coil works with both Views (TV) and Compose (mobile) and decodes at view size. Its disk and memory caches are used, with size limits set after measuring on the TV.
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging

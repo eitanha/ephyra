@@ -15,7 +15,7 @@ QML and the entry point reach the core only through `ephyra-desktop`.
 ## Core calls to screen state
 
 - The screen QObject awaits core calls. CXX-Qt's `qt_thread().queue(...)` runs a closure on the GUI thread to deliver each result.
-- For a subscription, a task loops on `next()` and queues each update to the GUI thread.
+- A small `Library` component combines the core's [`cached` and `find`](../core/structure.md#caching) into a `Stream`: the stored page, then the server's answer if it differs. View models use it instead of repeating the two calls.
 - When a screen QObject is destroyed, its core handles are dropped, which stops the work.
 
 ## Window and player
@@ -34,7 +34,7 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 
 ## Images
 
-- QML `Image` with `sourceSize` set to the drawn size, so it decodes small.
+- QML `Image` with `sourceSize` set to the drawn size, so it decodes small. Compressed files go in Qt's network disk cache, with a size limit set after measuring.
 - Qt's network access manager is set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
 - Provisional limit, to adjust after measuring: at most two full-screen backdrops in memory.
 

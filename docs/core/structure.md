@@ -1,7 +1,7 @@
 # Rust core: structure
 
 **Read when:** changing anything in `core/`, or using the core's API, errors or traits from another component.
-**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, user changes, image URLs, logging, playback decisions and persistent state.
+**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
 `ephyra-core` holds every Jellyfin rule. No other component holds one.
@@ -42,22 +42,21 @@ let session = client.accounts().sign_in(server.id, creds).await?;    // returns 
 ```
 
 - **Signing in, or opening a remembered account, returns the `Session`.** Whoever got it holds it; the `Client` has no getter for it.
-- **A `Session` stays bound to its user.** Switching user or signing out ends it: its subscriptions end, and its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
+- **A `Session` stays bound to its user.** Switching user or signing out ends it: its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
 - **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
 
 ## Calls
 
-The core exposes three call shapes. Each platform's view models turn them into state on the UI thread.
+The core exposes two call shapes. Each platform's view models turn them into state on the UI thread.
 
 | Shape | Example | Use for |
 | --- | --- | --- |
-| One-shot async call | `library().load_item_details(id)` | Data a screen loads once |
-| Subscription | `library().observe_home()` returns a `HomeSubscription` with `async fn next()` | Screens that update: the server's data, then later changes |
+| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) |
 | Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError` |
 
-- **Pulled, not pushed.** UIs await `next()`. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
-- **Coarse.** One crossing per screen load or page.
+- **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
+- **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
 - **Cancelable.** Dropping the handle of any core call stops its work. (A plain tokio handle does not; the core's handles do.)
 
 ## Runtime and threads
@@ -145,28 +144,41 @@ A server is its Jellyfin server id, its name, and an ordered list of addresses, 
 
 The server is the source of truth.
 
-### Keeping open screens up to date
+### Caching
 
-| When | The core |
+The core stores the pages it fetches, so a page can show stored data at once and the server's answer after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
+
+| Call | Returns |
 | --- | --- |
-| The server pushes a change over the WebSocket (`UserDataChanged`, `LibraryChanged`) | Re-fetches the affected data for the open subscriptions that show it. Covers changes made on other devices |
-| The app returns to the foreground or reconnects | Re-fetches for the open subscriptions, since pushes sent during the gap are lost |
+| `cached(query)` | The stored page for that query, or nothing. Never asks the server |
+| `find(query)` | The server's answer, which it also stores |
+
+- **Two plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Stream` on the [desktop](../desktop-ui/structure.md#core-calls-to-screen-state).
+- **Stored in SQLite,** so the first page after a cold start has data to show.
+- **Kept per user,** and deleted when that user signs out.
+- **Out of date** when the user changes something, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. The core drops the stored pages the change affects.
+
+Open questions:
+
+1. How an open page hears that its data changed. `cached` and `find` each answer once, so this needs its own small interface.
+2. How recent a stored page must be for `find` to return it without asking the server.
+3. How much is stored before the oldest pages are removed.
 
 ### User changes
 
 Changes the user makes (watched, favorite, playback position) go to the server first. The screen updates only after the server accepts; there are no optimistic updates for now.
 
-- **Accepted:** the core re-fetches the item and the rows that depend on it, such as Continue watching and Next up, for the open subscriptions that show them.
+- **Accepted:** the core drops the stored pages the change affects, such as Continue watching and Next up, and open pages load them again.
 - **Rejected or unreachable:** nothing changes; the call returns the `CoreError`. No offline queue.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
-- **Adding optimistic updates later** changes no API: commands already return once the server answers, and subscriptions already send each change. The change stays inside the core.
+- **Adding optimistic updates later** changes no API: commands already return once the server answers.
 
 ## Image URLs
 
-The core builds image URLs; the platforms download and draw them. Image bytes never pass through the core.
+The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
 
 - **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files.
-- **A changed image gets a new URL.** Each URL carries the image's tag, a fingerprint that changes when the image changes.
+- **A changed image gets a new URL.** Each URL carries the image's tag, a fingerprint that changes when the image changes, so a cached image is never out of date.
 
 ## Playback
 
@@ -269,6 +281,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | What | Lives in |
 | --- | --- |
 | **Persistent state:** servers (addresses, trusted certificates), users, installation id, the app's own settings | SQLite, owned by the core |
+| Cached server data, per user | SQLite, owned by the core |
 | Access token, the only run-time secret | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server. The core reads them, and the app's settings screen edits them there |
 
@@ -279,6 +292,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session; `Unauthorized` remains for revoked tokens |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
+| Cache in the core, on disk, read with a plain call | Cache rules written once; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | No optimistic updates for now: screens change after the server accepts | No pending-change layer, no undo, nothing to keep in step with Jellyfin's rules | Each action waits a round trip before the screen changes. Can be added later in the core without changing the API |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
