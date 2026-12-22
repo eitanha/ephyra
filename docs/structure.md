@@ -96,7 +96,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 - **Images:** the core builds the URLs; the platforms download and draw them. [Image URLs](core/structure.md#image-urls)
 - **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)
 - **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/structure.md#errors)
-- **Logs:** every component's logs go through the core's. [Logging](core/structure.md#logging)
+- **Logs:** every component's logs, crashes included, go through the core's, and the user can send them to their own server. [Logging](core/structure.md#logging)
 
 ## Project-wide rules
 
@@ -133,12 +133,6 @@ Decisions that shape the whole project. Each component's doc lists its own.
 | Each platform's Rust crate lives in its folder | Work on one platform stays in one folder | Rust in three places; one Cargo workspace at the repo root ties them together |
 | Desktop ships macOS and Wayland first | Only code that can be run and tested gets written | Windows and X11 users wait |
 
-## Open questions
-
-1. **Crash capture:** write a crash file from Rust and Kotlin handlers, and read the operating system's record for native crashes?
-2. **Getting logs off a device:** share sheet on mobile, a file on desktop, upload to the user's own Jellyfin server on TV?
-3. **Playback info overlay:** show direct play or transcode with the reason, decoding and dropped frames, in the first version?
-
 ## Repository layout
 
 One Cargo workspace at the root covers every Rust crate, so `cargo test` and `cargo clippy` run over all of them. Gradle builds the Android apps and calls cargo-ndk for `ephyra-ffi-kotlin`; CMake builds the desktop app and calls Cargo for `ephyra-desktop`, which pulls in `ephyra-player`.
@@ -155,6 +149,5 @@ ephyra/
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
 ├─ docs/                    this file, and one folder per component
-├─ tools/                   build and codegen scripts
 └─ .github/workflows/       CI
 ```

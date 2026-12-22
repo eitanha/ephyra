@@ -213,6 +213,15 @@ pub enum PlayerEvent {
 - `Position` events at most once a second; seek bars read position from the player.
 - Pause, play and seek go straight from the UI to the player; track and quality changes go through `PlaybackSession`.
 
+### Playback info overlay
+
+A plain text overlay the user can open during playback.
+
+| Shows | Known by |
+| --- | --- |
+| Direct play, direct stream or transcode, with the server's reason for a transcode | Core |
+| Decoder in use, dropped frames | Player |
+
 ## Logging
 
 All logs go through `tracing`, the standard Rust logging library. Every Rust crate logs with `tracing`'s macros; Kotlin, Qt and the players are bridged into it, so one log holds the whole app's timeline. The bridges are in their components' docs.
@@ -242,6 +251,18 @@ tracing → StripSecrets → FanOut → File
 - **One `tracing` subscriber feeds the chain,** so it also covers Rust libraries that log with `tracing` directly. Bridges forward records as they are.
 - **Level:** `info` in release builds.
 - Passwords and Quick Connect secrets are also held in a type that prints as `***`: `StripSecrets` cannot search for a password, since a short one would match ordinary text.
+
+### Crashes
+
+A crash is written to the normal log; there is no separate crash file.
+
+- **Rust:** a panic hook logs the panic and its location, then waits for the log writer to put the last lines on disk before the app aborts.
+- **Kotlin:** the [uncaught exception handler](../android-shared/structure.md#logging) does the same through an exported function.
+- **Not covered:** crashes inside native libraries, such as mpv.
+
+### Sending logs
+
+The user sends the log files to their own Jellyfin server with a "Send logs" button. The core uploads them (`POST /ClientLog/Document`), so it works the same on every platform. The upload fails with a `CoreError` if the server is unreachable or does not accept client logs.
 
 ## Where data lives
 

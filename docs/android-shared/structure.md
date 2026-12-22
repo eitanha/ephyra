@@ -45,6 +45,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | --- | --- |
 | Kotlin | A small `Log` object calls an exported `log(level, target, message)`; checks the level before crossing into Rust |
 | ExoPlayer | Media3's replaceable logger, sent to the Kotlin `Log` object |
+| Kotlin crashes | An uncaught exception handler logs the exception and waits for the log to reach disk, then lets the app crash as usual |
 
 ## Storage
 
