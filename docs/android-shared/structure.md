@@ -37,10 +37,10 @@ class Library(
 ```
 
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
-- **Stays open** for [live changes](../core/structure.md#live-changes). Views collect it with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown.
+- **Stays open** for [live changes](../core/structure.md#live-changes). The view model exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ...)` and the page collects that with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **Unchanged data is sent once.** The stamp is left out of the comparison, so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
-- View models collect in `viewModelScope`. Clearing a view model cancels the collection and drops the core's handles, which stops the work.
+- Clearing a view model cancels its `viewModelScope` and drops the core's handles, which stops the work.
 
 ## Player
 
