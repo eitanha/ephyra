@@ -271,7 +271,8 @@ The core stores the pages it fetches, so a page can show stored data at once and
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
-- **Any change makes every stored page out of date:** the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **Any change makes every stored page out of date.** The cache has one method for this, `invalidate()`, called for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
 #### Storage
@@ -304,7 +305,7 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 ### Live changes
 
-The core counts changes with one counter, tokio's `watch`. Everything it returns for a page carries a `Stamp`: the count when the server was asked for it. `changed(stamp)` waits until the count is higher. An open page then reads again, so a feed is one loop:
+The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. Everything it returns for a page carries a `Stamp`: the count when the server was asked for it. `changed(stamp)` waits until the count is higher. An open page then reads again, so a feed is one loop:
 
 ```text
 repeat:  cached(query) → find(query) → changed(stamp)
