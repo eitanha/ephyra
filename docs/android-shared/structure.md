@@ -27,23 +27,23 @@ class Library(
 ) {
     fun find(query: Query): Flow<Page> = flow {
         while (true) {
-            val stamp = core.stamp()
+            val version = core.version()
 
             core.cached(query)?.let { emit(it) }
             emit(core.find(query))
 
-            core.changed(since = stamp)
+            core.waitForChange(since = version)
         }
     }.distinctUntilChanged().flowOn(background)
 
     fun item(id: ItemId): Flow<Item> = flow {
         while (true) {
-            val stamp = core.stamp()
+            val version = core.version()
 
             core.cachedItem(id)?.let { emit(it) }
             emit(core.item(id))
 
-            core.changed(since = stamp)
+            core.waitForChange(since = version)
         }
     }.distinctUntilChanged().flowOn(background)
 }

@@ -35,7 +35,7 @@ One crate, one folder in `src/` per module.
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
 | `Source` | Asking the server | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP |
-| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `mark`, `stamp`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
+| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `mark`, `version`, `wait_for_change` | `media` | `cache`, over any `Source` and any `Storage` |
 | `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
@@ -49,7 +49,7 @@ One crate, one folder in `src/` per module.
 | `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
 | `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
 
-`Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
+`Source` and `Library` are separate because a server cannot answer `cached` or `wait_for_change`.
 
 ## Public API rules
 
@@ -95,7 +95,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 | Shape | Example | Use for | If the caller stops waiting |
 | --- | --- | --- | --- |
 | Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
-| Wait | `library().changed(since)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
+| Wait | `library().wait_for_change(since)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
 | Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
@@ -271,7 +271,8 @@ The core stores the pages it fetches, so a page can show stored data at once and
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
-- **Any change makes every stored page out of date.** The cache has one method for this, `invalidate()`, called for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **Any change makes every stored page out of date.** `invalidate()` does this, for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **`invalidate()` is a method of the cache,** not of `Library`, so a page cannot call it. The cache calls it itself after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
@@ -305,17 +306,17 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 ### Live changes
 
-The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `stamp()` returns the count, and `changed(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
+The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `version()` returns the count, and `wait_for_change(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
 
 ```text
-repeat:  stamp() → cached(query) → find(query) → changed(since that stamp)
+repeat:  version() → cached(query) → find(query) → wait_for_change(since that version)
 ```
 
 The user's own changes and changes from other devices reach a page the same way.
 
 - **Out of date means the count has moved on** since the server was asked for that page. The cache remembers that count for each page; no page needs a version of its own.
 - **Waiting holds no thread.**
-- **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `changed` return at once and is never missed.
+- **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `wait_for_change` return at once and is never missed.
 - **Storing a page is not a change,** so two pages showing the same list cannot wake each other forever.
 - **An error ends the feed.** The page keeps what it shows; retrying is a reload.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
@@ -515,7 +516,7 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
 | Any change makes every stored page out of date | No rules for which pages a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
-| Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
+| Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | One error kind per different message on screen | UIs handle nine kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
