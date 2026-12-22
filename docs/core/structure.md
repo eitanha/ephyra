@@ -206,7 +206,7 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
-- **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](#choosing-a-stream) from the new address, at the same position.
+- **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](#when-playback-fails) from the new address, at the same position.
 
 ### Signing in
 
@@ -373,7 +373,7 @@ pub enum Event {
     Paused,
     Position { ms: u64 },
     Ended,
-    Failed { reason: Failure },   // Network, or Format: the device cannot play it
+    Failed { reason: Failure },   // Network or Format
 }
 ```
 
@@ -397,12 +397,25 @@ The core sends the server a device profile, built from the player's capabilities
 - **Tracks** start as the ones the server marked as default, from the user's account preferences. Selecting another one switches inside the current stream when possible, otherwise the core loads a new stream at the same position.
 - **The token goes in a header** (`Stream` holds the URL and its headers). Links the server gives already carry it in the URL.
 
-**When the player fails,** the core loads another stream at the same position:
+### When playback fails
 
-| `Failed` because of | The core tries |
-| --- | --- |
-| `Format` | Transcoding, then transcoding with nothing copied, then gives up with `Unplayable` |
-| `Network` | The same way once more, on an [address](#servers-and-addresses) that answers, then gives up with `Unreachable` |
+The player sends `Failed` with one of two reasons. Each `PlayerBackend` translates its own player's errors:
+
+| Reason | Meaning | ExoPlayer | mpv |
+| --- | --- | --- | --- |
+| `Network` | The stream could not be loaded | `ERROR_CODE_IO_*` | `loading failed` |
+| `Format` | The device cannot play it | Every other error | Every other error |
+
+The core then asks the server for a stream again and loads it at the same position:
+
+| Reason | The core tries | If that fails too |
+| --- | --- | --- |
+| `Network` | The same way once more, on an [address](#servers-and-addresses) that answers | `Unreachable` if the server does not answer, `Server` if it does (for example, the file is missing) |
+| `Format` | Transcoding, then full transcoding: video and audio both converted, nothing copied | `Unplayable` |
+
+- **Full transcoding comes last** because it is heavy for the server. It is needed when the device wrongly claims to support the video: normal transcoding would copy that video, and fail again.
+- **Ending too early counts as `Network`.** mpv reports a connection lost halfway as a normal end. So when `Ended` arrives more than 10 seconds (provisional) before the item's length, the core loads the stream again at that position. If it ends at the same place again, that is the real end, because the listed length can be wrong.
+- **Each lost connection gets its own retry.** Once playback has moved on, a later loss is tried again.
 
 ### Reporting to the server
 
