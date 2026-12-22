@@ -26,14 +26,19 @@ class Library(
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     fun find(query: Query): Flow<Page> = flow {
-        core.cached(query)?.let { emit(it) }
-        emit(core.find(query))
-    }.distinctUntilChanged().flowOn(background)
+        while (true) {
+            core.cached(query)?.let { emit(it) }
+            val page = core.find(query)
+            emit(page)
+            core.changed(page.stamp)
+        }
+    }.distinctUntilChangedBy { it.items }.flowOn(background)
 }
 ```
 
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
-- **Unchanged data is sent once.** A page redraws only if the server's answer differs from the stored one.
+- **Stays open** for [live changes](../core/structure.md#live-changes). Views collect it with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown.
+- **Unchanged data is sent once.** The stamp is left out of the comparison, so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
 - View models collect in `viewModelScope`. Clearing a view model cancels the collection and drops the core's handles, which stops the work.
 

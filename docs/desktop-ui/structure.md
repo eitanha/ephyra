@@ -18,7 +18,7 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 
 | Part | Does |
 | --- | --- |
-| `Library` | Combines the core's [`cached` and `find`](../core/structure.md#caching) into a `Feed`: the stored page, then the server's answer if it differs |
+| `Library` | Combines the core's [`cached`, `find`](../core/structure.md#caching) and [`changed`](../core/structure.md#live-changes) into a `Feed`: the stored page, the server's answer, then every later change. Skips a value equal to the last one |
 | `Feed` | Values that arrive over time. `receive` awaits them on the core's async workers and calls a function with each one. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
@@ -34,7 +34,7 @@ The types QML uses, each named for what it holds:
 | `UserList` | The users to pick from at sign-in |
 | `ServerList` | Known and discovered servers |
 
-Each exposes `loading` and `error`.
+Each exposes `loading` and `error`, and has an `active` property that QML ties to whether the page is visible. While it is false, `feed()` returns nothing, so the load stops; setting it to true reloads.
 
 ```qml
 MediaList { id: movies; library: app.library; kind: "Movie"; sort: "DateAdded" }

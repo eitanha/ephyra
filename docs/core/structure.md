@@ -48,12 +48,13 @@ let session = client.accounts().sign_in(server.id, creds).await?;    // returns 
 
 ## Calls
 
-The core exposes two call shapes. Each platform's view models turn them into state on the UI thread.
+The core exposes three call shapes. Each platform's view models turn them into state on the UI thread.
 
 | Shape | Example | Use for |
 | --- | --- | --- |
 | Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) |
-| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError` |
+| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
+| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
@@ -150,28 +151,55 @@ The core stores the pages it fetches, so a page can show stored data at once and
 
 | Call | Returns |
 | --- | --- |
-| `cached(query)` | The stored page for that query, or nothing. Never asks the server |
-| `find(query)` | The server's answer, which it also stores |
+| `cached(query)`, `cached_item(id)` | The stored list or item, or nothing. Never asks the server |
+| `find(query)`, `item(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
-- **Two plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
+- **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Stored in SQLite,** so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out.
-- **Out of date** when the user changes something, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. The core drops the stored pages the change affects.
+- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. Only the lists and items the change affects are marked.
 
-Open questions:
+Open question: how much is stored before the oldest pages are removed.
 
-1. How an open page hears that its data changed. `cached` and `find` each answer once, so this needs its own small interface.
-2. How recent a stored page must be for `find` to return it without asking the server.
-3. How much is stored before the oldest pages are removed.
+### Live changes
+
+Everything the core returns for a page carries a `Stamp`: which stored data it is, and its version. `changed(stamp)` waits until that data has a newer version. An open page then reads again, so a feed is one loop:
+
+```text
+repeat:  cached(query) → find(query) → changed(stamp)
+```
+
+The user's own changes, changes from other devices and undone changes all reach a page this way.
+
+- **A page wakes only for its own data.** Waiting holds no thread.
+- **The version goes up only when the content differs.** Otherwise two pages showing the same list would wake each other forever.
+- **The version is read before the data,** so a change in between makes `changed` return at once and is never missed.
+- **An error ends the feed.** The page keeps what it shows; retrying is a reload.
+- **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
 
 ### User changes
 
-Changes the user makes (watched, favorite, playback position) go to the server first. The screen updates only after the server accepts; there are no optimistic updates for now.
+Watched and favorite marks are optimistic: every open page shows the change at once, and it is undone if the server refuses.
 
-- **Accepted:** the core drops the stored pages the change affects, such as Continue watching and Next up, and open pages load them again.
-- **Rejected or unreachable:** nothing changes; the call returns the `CoreError`. No offline queue.
-- **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
-- **Adding optimistic updates later** changes no API: commands already return once the server answers.
+A change waiting for the server is kept in memory as a **pending change**. Everything the core returns is the stored data with the pending changes laid over it, so the stored data always holds only what the server has said.
+
+1. The core adds the pending change. Pages showing the item update at once.
+2. It sends the change to the server.
+3. **Accepted:** it writes the change into the stored data, removes the pending change, and marks the lists the server works out from it, such as Continue watching and Next up, as out of date.
+4. **Rejected or unreachable:** it removes the pending change, so the page goes back, and the call returns the `CoreError`. No offline queue.
+
+- **Fetching while a change is pending cannot undo it on screen,** because the pending change is laid over the new answer too.
+- **Changes are sent one at a time, in the order they were made,** so a slow request cannot overtake a later one.
+- **Lists are not guessed.** An item is marked at once, but it joins or leaves a list only when the server's answer says so.
+- **Playback position is not optimistic.** A failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
+
+Each part is its own component:
+
+| Component | Its one job |
+| --- | --- |
+| Stored pages | Keeps what the server said, and what is out of date |
+| Versions | Knows each page's version and wakes whoever waits for a newer one |
+| Optimistic | A decorator that lays pending changes over the stored pages. Without it, changes appear once the server accepts |
 
 ## Image URLs
 
@@ -293,7 +321,8 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
 | Cache in the core, on disk, read with a plain call | Cache rules written once; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
-| No optimistic updates for now: screens change after the server accepts | No pending-change layer, no undo, nothing to keep in step with Jellyfin's rules | Each action waits a round trip before the screen changes. Can be added later in the core without changing the API |
+| Watched and favorite are optimistic, as pending changes laid over the stored data | A press shows at once; undo is removing the pending change, so stored data is never wrong | A pending-change component; a refused change is visible for a moment |
+| Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
 | Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on network changes; an id check before the token is sent |
