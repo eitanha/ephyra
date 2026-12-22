@@ -86,7 +86,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 | --- | --- | --- | --- |
 | Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
 | Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) | It stops |
-| Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `CoreError` | It still finishes |
+| Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
@@ -141,36 +141,46 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 ## Errors
 
-The core returns one error enum that names the kind of failure. UIs turn the kind into the message the user reads; the core never returns those sentences. Every variant also carries `detail`, the technical cause, for the error popup's "More details" button.
+The core returns one error enum. **A kind exists only if the screen shows something different for it.** UIs turn the kind into the message the user reads; the core never returns those sentences.
+
+| Kind | What the user sees |
+| --- | --- |
+| `Unreachable` | The server cannot be reached or did not answer in time, with a retry button |
+| `Unauthorized` | Sign-in. On the sign-in screen itself: wrong username or password |
+| `UntrustedCertificate` | [A warning](#certificates-and-plain-http), with the choice to accept the certificate |
+| `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
+| `Server` | The server had a problem, with a retry button |
+| `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](#sending-logs) |
 
 ```rust
 #[derive(Debug, thiserror::Error)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Error))]
-pub enum CoreError {
-    #[error("no connection to the server: {detail}")] Offline { detail: String },
-    #[error("request timed out: {detail}")]           Timeout { detail: String },
-    #[error("signed out or token expired: {detail}")] Unauthorized { detail: String },
-    #[error("certificate not trusted: {detail}")]     UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
-    #[error("item not found: {detail}")]              NotFound { detail: String },
-    #[error("server error {status}: {detail}")]       Server { status: u16, detail: String },
-    #[error("not supported: {what}: {detail}")]       Unsupported { what: String, detail: String },
-    #[error("local storage failed: {detail}")]        Storage { detail: String },
-    #[error("internal error {id}: {detail}")]         Internal { id: String, detail: String },
+#[cfg_attr(feature = "uniffi", derive(uniffi::Error), uniffi(name = "CoreError"))]
+pub enum Error {
+    #[error("server unreachable: {detail}")]      Unreachable { detail: String },
+    #[error("not signed in: {detail}")]           Unauthorized { detail: String },
+    #[error("certificate not trusted: {detail}")] UntrustedCertificate { address: String, fingerprint: String, changed: bool, detail: String },
+    #[error("not found: {detail}")]               NotFound { detail: String },
+    #[error("server error: {detail}")]            Server { detail: String },
+    #[error("internal error: {detail}")]          Internal { detail: String },
 }
 
-impl CoreError {
-    pub fn detail(&self) -> &str;   // any variant's detail, without matching
+impl Error {
+    pub fn detail(&self) -> &str;   // any kind's detail, without matching
 }
 ```
 
-- **An enum, crossing by value.** UniFFI copies the whole error into Kotlin at once, where it becomes a sealed exception class: one subclass per variant, matched with `when`. Nothing is left on the Rust side to free.
-- **Reading `detail` without matching:** Rust code calls `CoreError::detail()`. `ephyra-ffi-kotlin` adds one Kotlin extension property, `CoreException.detail`, so the error popup reads it the same way for every kind.
-- **`detail`:** when Jellyfin answered, its HTTP status and the error message in its response; otherwise the underlying cause, such as a refused connection, a DNS or TLS failure, or a SQLite error. Shown as is, in English, and not translated.
+- **An enum, crossing by value.** UniFFI accepts only enums as errors that cross by value. In Kotlin it becomes `CoreException`, a sealed class with one subclass per kind. Each platform turns a kind into text in one `when` or `match`, which stops compiling when a kind is added.
+- **`detail`** is the technical cause, for the error popup's "More details" button: when Jellyfin answered, its HTTP status and the error message in its response; otherwise the underlying cause, such as a refused connection, a DNS or TLS failure, or a SQLite error. Shown as is, in English, and not translated.
+- **Reading `detail` without matching:** Rust code calls `Error::detail()`. `ephyra-ffi-kotlin` adds one Kotlin extension property, `CoreException.detail`.
 - **No secrets in `detail`.** The core strips access tokens and token parameters from it, by the same rule as [`StripSecrets`](#logging) in the logs.
 - **Logged too.** The core logs every error it returns, with its detail.
-- `Internal` also carries an id, logged with the cause, so a user can quote it in a bug report.
 - Release builds use `panic = "abort"`.
-- Retries live in the core; UIs offer a retry button that calls the same method again.
+
+### Retries
+
+**The core repeats a request, once, only if it could not connect.** The server never saw that request, so repeating it is safe for commands too. The second attempt goes to whichever of the server's [addresses](#servers-and-addresses) answers.
+
+A request that connected and then timed out or was cut off may have been carried out. It is not repeated: it returns `Unreachable`, and the UI's retry button calls the same method again. The exception is the [final stop report](#user-changes) of a playback, which can safely arrive twice.
 
 ## Servers and sign-in
 
@@ -181,7 +191,7 @@ The UIs draw the screens; each platform supplies `SecretStore`, the device name,
 A server is its Jellyfin server id, its name, and an ordered list of addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use.
 
 - **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id and name. An address whose id is already known is added to that server.
-- **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. On `reconnect()` the core probes again in list order, home first. If none answers, calls return `Offline`.
+- **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. On `reconnect()` the core probes again in list order, home first. If none answers, calls return `Unreachable`.
 - **Id check first:** before sending the token to an address, the core checks that the server there has the expected id, since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **Switching while playing:** the current stream carries on. If it breaks, `PlaybackSession` builds a new `StreamPlan` with the new address at the same position.
 
@@ -281,7 +291,7 @@ Two components, one job each:
 Watched and favorite marks are optimistic: every open page shows the change at once, and it is undone if the server refuses. How the core does this is not designed yet.
 
 - **Accepted:** the lists the server works out from the change, such as Continue watching and Next up, are marked out of date.
-- **Rejected or unreachable:** the call returns the `CoreError`. No offline queue.
+- **Rejected or unreachable:** the call returns the `Error`. No offline queue.
 - **Playback position is not optimistic.** A failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Image URLs
@@ -385,7 +395,7 @@ A crash is written to the normal log; there is no separate crash file.
 
 ### Sending logs
 
-The user sends the log files to their own Jellyfin server with a "Send logs" button. The core uploads them (`POST /ClientLog/Document`), so it works the same on every platform. The upload fails with a `CoreError` if the server is unreachable or does not accept client logs.
+The user sends the log files to their own Jellyfin server with a "Send logs" button. The core uploads them (`POST /ClientLog/Document`), so it works the same on every platform. The upload fails with an `Error` if the server is unreachable or does not accept client logs.
 
 ## Where data lives
 
@@ -406,6 +416,8 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
+| One error kind per different message on screen | UIs handle six kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
+| A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
 | Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on `reconnect()`; an id check before the token is sent |
