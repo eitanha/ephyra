@@ -34,8 +34,8 @@ One crate, one folder in `src/` per module.
 
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
-| `Source` | Asking the server | `find`, `item` | `media` | `jellyfin`, over HTTP |
-| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
+| `Source` | Asking the server | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP |
+| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `changed`, `mark` | `media` | `cache`, over any `Source` and any `Storage` |
 | `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
@@ -271,7 +271,8 @@ The core stores the pages it fetches, so a page can show stored data at once and
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
-- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. Only the lists and items the change affects are marked. After a restart everything stored is out of date, so this is kept in memory only.
+- **Any change makes every stored page out of date:** the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **After a restart everything stored is out of date,** so this is kept in memory only.
 
 #### Storage
 
@@ -303,34 +304,32 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 ### Live changes
 
-Everything the core returns for a page carries a `Stamp`: which stored data it is, and its version. `changed(stamp)` waits until that data has a newer version. An open page then reads again, so a feed is one loop:
+The core counts changes with one counter, tokio's `watch`. Everything it returns for a page carries a `Stamp`: the count when the server was asked for it. `changed(stamp)` waits until the count is higher. An open page then reads again, so a feed is one loop:
 
 ```text
 repeat:  cached(query) → find(query) → changed(stamp)
 ```
 
-The user's own changes, changes from other devices and undone changes all reach a page this way.
+The user's own changes and changes from other devices reach a page the same way.
 
-- **A page wakes only for its own data.** Waiting holds no thread.
-- **The version goes up only when the content differs.** Otherwise two pages showing the same list would wake each other forever.
-- **The version is read before the data,** so a change in between makes `changed` return at once and is never missed.
+- **Out of date means the count has moved on.** No page needs a version of its own.
+- **Waiting holds no thread.**
+- **The count is read before asking the server,** so a change in between makes `changed` return at once and is never missed.
+- **Storing a page is not a change,** so two pages showing the same list cannot wake each other forever.
 - **An error ends the feed.** The page keeps what it shows; retrying is a reload.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
 
-Two components, one job each:
-
-| Component | Its job |
-| --- | --- |
-| Stored pages | Keeps what the server said in a [`Storage`](#storage), and knows what is out of date |
-| Versions | Knows each page's version and wakes whoever waits for a newer one |
-
 ### User changes
 
-Watched and favorite marks are optimistic: every open page shows the change at once, and it is undone if the server refuses. How the core does this is not designed yet.
+```rust
+session.library().mark(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
+```
 
-- **Accepted:** the lists the server works out from the change, such as Continue watching and Next up, are marked out of date.
-- **Rejected or unreachable:** the call returns the `Error`. No offline queue.
-- **Playback position is not optimistic.** A failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
+- **A [command](#calls-that-stop):** it finishes even if the page closes.
+- **Accepted:** every stored page is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
+- **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
+- **Showing a mark before the server answers** can be added later as a decorator around `Library`, without changing the pages, the cache or the platforms.
+- **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Image URLs
 
@@ -513,8 +512,9 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
-| Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
-| Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
+| Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
+| Any change makes every stored page out of date | No rules for which pages a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
+| Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | One error kind per different message on screen | UIs handle nine kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
