@@ -12,7 +12,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | [Core library](#core-library) | Kotlin | Wraps the generated bindings in idiomatic Kotlin |
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | ExoPlayer backend | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
-| Capability probe | Kotlin | Reports what the device can decode, once at start-up |
+| Capability probe | Kotlin | Answers `capabilities()` [before each playback](../core/structure.md#the-player): what the device, and the screen or sound system connected to it, can play now |
 | Token store | Kotlin | Implements `SecretStore` with the Android Keystore |
 | Image loading | Kotlin | Coil, set up once for both apps |
 
@@ -46,6 +46,8 @@ class Library(
             core.waitForChange(since = version)
         }
     }.distinctUntilChanged().flowOn(background)
+
+    suspend fun mark(id: ItemId, mark: Mark) = core.mark(id, mark)
 }
 ```
 
@@ -56,14 +58,37 @@ class MoviesViewModel(library: Library) : ViewModel() {
     private val query = Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))
 
     val movies = library.find(query)
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+        .asUiState(viewModelScope)
+}
+```
+
+`asUiState` is the one place that turns a failed load into something the page can show. Without it, the error is caught nowhere and the app crashes.
+
+```kotlin
+/** What a page shows. Loading means it has neither yet */
+data class UiState<T>(val value: T? = null, val error: CoreException? = null)
+
+/** Keeps the last value on the page when something goes wrong */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
+    var last: T? = null
+
+    return onEach { last = it }
+        .map { UiState(value = it) }
+        .catch { error ->
+            if (error !is CoreException) throw error
+            emit(UiState(last, error))
+        }
+        .stateIn(scope, SharingStarted.WhileSubscribed(), UiState())
 }
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
 - **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
-- **Stays open** for [live changes](../core/structure.md#live-changes). The view model exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ...)` and the page collects that with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
+- **Stays open** for [live changes](../core/structure.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
+- **After an error the page keeps what it shows,** and asks again the next time it is shown.
+- **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
+- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
 - **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.

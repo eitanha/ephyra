@@ -87,7 +87,7 @@ let page = session.library().find(query).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `CachedLibrary`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `CachedLibrary`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`. It also [spawns `mark`](#user-changes), which is a command.
 
 ## Calls
 
@@ -233,9 +233,9 @@ let account = request.approved().await?;                    // waits for the app
 
 - Several servers, and several users per server. Each (server, user) pair is one account with its own access token in `SecretStore`. Signing in to it again replaces its token.
 - **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
-- **Nothing is saved until the server accepts.** Then the account is saved first and its token second; signing out deletes them in the opposite order, so a token never remains without its account.
+- **Nothing is saved until the server accepts.** Then the account is saved first and its token second. Signing out goes the other way: the token, the stored pages, then the account, so neither remains without its account.
 - **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
-- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. The core deletes the token and the account, then tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device. If its session is open, the app closes it.
+- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, the app closes it first, so a page still loading is not stored afterwards. The core then deletes the token, that user's [stored pages](#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
 
 ### Device id
 
@@ -355,7 +355,7 @@ What pages get from it:
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **One cache for lists and items.** A small trait says what is stored under what: a `Page` under a `Query`, an `Item` under an `ItemId`.
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
-- **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
+- **Kept per user,** and deleted when that user [signs out](#signing-in).
 - **Any change makes every stored page out of date.** `invalidate()` does this, for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
 - **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `Cached` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
@@ -384,6 +384,7 @@ pub trait Storage: Send + Sync {
 Stacked(vec![memory, sqlite])   // fastest first
 ```
 
+- **One storage per account.** It sees only that account's pages, so `clear()` deletes those and no others. `client` gives the function that creates one to the session and to `account`, which can then clear the pages of a user whose session is not open.
 - **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
 - **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
 - **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
@@ -412,7 +413,15 @@ The user's own changes and changes from other devices reach a page the same way.
 session.library().mark(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
 ```
 
-- **A [command](#calls-that-stop):** it finishes even if the page closes.
+- **A [command](#calls-that-stop):** it finishes even if the page closes, because `client::Library` spawns it:
+
+```rust
+pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+    let library = self.inner.clone();
+    self.runtime.spawn(async move { library.mark(id, mark).await }).await?
+}
+```
+
 - **Accepted:** every stored page is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
 - **Showing a mark before the server answers** can be added later as a decorator around `CachedLibrary`, without changing the pages or the platforms.
@@ -599,7 +608,7 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
-| Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven methods, one line each, for Kotlin |
+| Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
 | Any change makes every stored page out of date | No rules for which pages a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
