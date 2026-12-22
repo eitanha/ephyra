@@ -19,7 +19,7 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 | Part | Does |
 | --- | --- |
 | `Library` | Combines the core's [`cached`, `find`](../core/structure.md#caching) and [`changed`](../core/structure.md#live-changes) into a `Feed`: the stored page, the server's answer, then every later change. Skips a value equal to the last one |
-| `Feed` | Values that arrive over time. `receive` awaits them on the core's async workers and calls a function with each one. Knows nothing about Qt, so it is tested without it |
+| `Feed` | Values that arrive over time. `receive` awaits them on the core's [async workers](../core/structure.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
 | `Reload` | A trait with one method, `reload()`. [Automatic](#reloading) for types with a feed and a loader |

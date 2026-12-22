@@ -42,7 +42,7 @@ class Library(
 - **Unchanged data is sent once.** The stamp is left out of the comparison, so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
 - **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.
-- Clearing a view model cancels its `viewModelScope` and drops the core's handles, which stops the work.
+- Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/structure.md#calls-that-stop).
 
 ## Player
 

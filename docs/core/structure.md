@@ -82,15 +82,38 @@ let page = session.library().find(query).await?;
 
 The core exposes three call shapes. Each platform's view models turn them into state on the UI thread.
 
-| Shape | Example | Use for |
-| --- | --- | --- |
-| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) |
-| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
-| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
+| Shape | Example | Use for | If the caller stops waiting |
+| --- | --- | --- | --- |
+| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
+| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) | It stops |
+| Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `CoreError` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
-- **Cancelable.** Dropping the handle of any core call stops its work. (A plain tokio handle does not; the core's handles do.)
+
+### Calls that stop
+
+Leaving a page drops the calls it is waiting for. A dropped call stops at the `.await` it has reached; code between two `.await`s always runs to the end.
+
+- **Reads and waits stop.** Nothing is needed for this: it is what a plain async function does.
+- **Commands finish.** Otherwise pressing a button and leaving at once would lose the press. A command spawns its whole job, and tokio keeps a spawned task running when nobody waits for it:
+
+```rust
+async fn sign_out(&self, id: String) -> Result<(), Error> {
+    let accounts = self.accounts.clone();
+    // Spawned, so it finishes even if the caller stops waiting
+    self.runtime.spawn(async move { accounts.sign_out(&id).await }).await?
+}
+```
+
+Since a call can stop at any `.await`, the state must be valid at every one:
+
+- **Memory changes in one step,** after the waiting is done. A standard lock held across an `.await` does not compile, because the core's futures must be `Send`.
+- **Several database changes go in one transaction,** so they all happen or none do, even if the system kills the app.
+- **Clean-up is a guard's `Drop`,** never a line after the `.await`, which a stopped call does not reach.
+- **A command killed with the app** leaves the server right and the stored copy [out of date](#caching), so the next launch corrects it.
+
+A test helper, `stop_everywhere`, stops a call at its first `.await`, then its second, and so on, and checks the state each time. Every command is tested with it.
 
 ## Runtime and threads
 
@@ -98,12 +121,21 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 | Threads | Count | For |
 | --- | --- | --- |
-| Async workers | 2 | All network work, the server WebSocket |
-| Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds an async worker |
+| Async workers | 2 | Network requests and reading their responses, the server WebSocket, commands |
+| Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds up SQLite or an async worker |
 | Log writer | 1 | Writing log files |
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
-- Every exposed async function runs its work on the core's runtime and returns a handle that any caller can await, with no tokio of its own.
+- **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given its `Handle`. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
+
+| Work | Uses |
+| --- | --- |
+| A network request, a session's WebSocket | `spawn` inside `tokio-util`'s `AbortOnDropHandle`, which stops it when dropped |
+| A command | `spawn` alone, which lets it finish |
+| SQLite, `SecretStore` | `spawn_blocking` |
+
+- **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.
+- **The desktop shares the runtime** through `client.runtime()`, which is not exported to Kotlin.
 - Shared state sits behind short locks, never held across an `.await`.
 - mpv's and ExoPlayer's own decoding threads are outside this budget.
 
@@ -369,7 +401,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Decision | Buys | Costs |
 | --- | --- | --- |
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session, and must close the one they opened; signing in takes two calls |
-| A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
+| A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
