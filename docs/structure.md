@@ -17,7 +17,7 @@ Design choices serve these, in this order: client performance, then server perfo
 
 ## Components
 
-Three native apps over one Rust core. Each platform's folder holds everything that platform needs, including its **binding crate**: the Rust crate that connects the core to that platform. Desktop targets macOS and Linux on Wayland first; Windows and Linux on X11 come later.
+Three native apps over one Rust core. Each platform's folder holds everything that platform needs, including the Rust crate that connects it to the core. Desktop targets macOS and Linux on Wayland first; Windows and Linux on X11 come later.
 
 ```mermaid
 %% Solid arrows are calls; dashed arrows are video bytes from the server straight to the players.
@@ -33,7 +33,7 @@ flowchart TD
     TV --> SHARED
     MOBILE --> SHARED
     SHARED -- UniFFI --> CORE
-    DUI -- CXX-Qt --> CORE
+    DUI --> CORE
     DUI --> PLAYER
     PLAYER -- PlayerBackend --> CORE
     CORE -- REST API, WebSocket --> SERVER
@@ -44,10 +44,10 @@ flowchart TD
 | Component | Folder | Language | Role |
 | --- | --- | --- | --- |
 | [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, caching, playback decisions, progress reports, persistent state, logging |
-| [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, screen logic, ExoPlayer, image loading, token store |
+| [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, view models, ExoPlayer, image loading, token store |
 | [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Android Views | TV screens and D-pad focus |
 | [Android mobile UI](android-mobile/structure.md) | `android/app-mobile/` | Kotlin, Jetpack Compose | Phone and tablet screens |
-| [Desktop UI](desktop-ui/structure.md) | `desktop/ui/` | QML, Rust (CXX-Qt), a little C++ | Desktop screens, app window, binding crate, image loading |
+| [Desktop UI](desktop-ui/structure.md) | `desktop/ui/` | QML, Rust (CXX-Qt), a little C++ | Desktop screens, view models, app window, image loading |
 | [Desktop player](desktop-player/structure.md) | `desktop/player/` | Rust, plus OS-specific native code | libmpv and the video output |
 
 ## Dependencies
@@ -60,16 +60,24 @@ flowchart TD
     APPTV["<b>app-tv</b>"] --> SHARED["<b>android/shared</b> (Kotlin)"]
     APPMOBILE["<b>app-mobile</b>"] --> SHARED
     SHARED --> FFIKT["<b>ephyra-ffi-kotlin</b>"]
-    QML["<b>desktop/ui</b> (QML, main)"] --> FFIQT["<b>ephyra-ffi-qt</b>"]
+    QML["<b>desktop/ui</b> (QML, main)"] --> FFIQT["<b>ephyra-desktop</b>"]
     FFIQT --> PLAYER["<b>ephyra-player</b>"]
     FFIKT --> CORE["<b>ephyra-core</b>"]
     FFIQT --> CORE
     PLAYER --> CORE
 ```
 
-- `ephyra-core` depends on no binding crate, UI toolkit, player or platform code. Its only binding-related dependency is UniFFI, behind an optional feature.
-- The two binding crates do not depend on each other, and neither do the two Android apps.
-- Binding crates package, convert and forward only; any decision belongs in `ephyra-core`.
+- `ephyra-core` depends on no UI toolkit, player or platform code. Its only binding-related dependency is UniFFI, behind an optional feature.
+- `ephyra-ffi-kotlin` and `ephyra-desktop` do not depend on each other, and neither do the two Android apps.
+- `ephyra-ffi-kotlin` is a **binding crate**: it packages, converts and forwards only. The desktop needs none, because its view models are Rust and call the core directly.
+
+## Screen logic
+
+Each platform has its own **view models**: Kotlin ViewModels in the Android shared layer, Rust `QObject`s in `ephyra-desktop`. They are written twice, so they stay thin:
+
+- A view model chooses what its page loads and holds the page's state: loading, error, selection.
+- Anything that must come out the same on every platform belongs in `ephyra-core`.
+- The core knows nothing about pages, so adding a page does not change it.
 
 ## How the parts work together
 
@@ -107,9 +115,10 @@ Decisions that shape the whole project. Each component's doc lists its own.
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Rust core, not Kotlin Multiplatform | One native library for Kotlin and C++; no GC; predictable memory | Two binding layers; cargo-ndk in the Android build; no official Jellyfin Rust SDK |
+| Rust core, not Kotlin Multiplatform | One native library for Kotlin and C++; no GC; predictable memory | UniFFI for Kotlin and CXX-Qt for QML to maintain; cargo-ndk in the Android build; no official Jellyfin Rust SDK |
 | A separate UI per platform | The lightest UI on each device | Three UIs to keep in step |
-| Each binding crate lives in its platform's folder | Work on one platform stays in one folder | Rust in three places; one Cargo workspace at the repo root ties them together |
+| View models per platform, not in the core | The core knows no pages; page state never crosses between languages | Thin screen logic written twice, in Kotlin and Rust |
+| Each platform's Rust crate lives in its folder | Work on one platform stays in one folder | Rust in three places; one Cargo workspace at the repo root ties them together |
 | Desktop ships macOS and Wayland first | Only code that can be run and tested gets written | Windows and X11 users wait |
 
 ## Open questions
@@ -120,7 +129,7 @@ Decisions that shape the whole project. Each component's doc lists its own.
 
 ## Repository layout
 
-One Cargo workspace at the root covers every Rust crate, so `cargo test` and `cargo clippy` run over all of them. Gradle builds the Android apps and calls cargo-ndk for `ephyra-ffi-kotlin`; CMake builds the desktop app and calls Cargo for `ephyra-ffi-qt`, which pulls in `ephyra-player`.
+One Cargo workspace at the root covers every Rust crate, so `cargo test` and `cargo clippy` run over all of them. Gradle builds the Android apps and calls cargo-ndk for `ephyra-ffi-kotlin`; CMake builds the desktop app and calls Cargo for `ephyra-desktop`, which pulls in `ephyra-player`.
 
 ```text
 ephyra/
@@ -131,7 +140,7 @@ ephyra/
 │  ├─ app-tv/               Android TV UI
 │  └─ app-mobile/           Android mobile UI
 ├─ desktop/                 CMake build
-│  ├─ ui/                   Desktop UI (QML, ephyra-ffi-qt, main.cpp)
+│  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
 ├─ docs/                    this file, and one folder per component
 ├─ tools/                   build and codegen scripts

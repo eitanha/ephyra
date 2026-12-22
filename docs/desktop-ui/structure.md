@@ -1,16 +1,16 @@
 # Desktop UI: structure
 
 **Read when:** changing anything in `desktop/ui/`, or how the window and the player fit together.
-**Covers:** the window and entry point, the Qt binding crate, the player page, and images, logging and storage on desktop.
+**Covers:** the window and entry point, the view models, the player page, and images, logging and storage on desktop.
 **Project overview:** [structure.md](../structure.md). **Contracts it uses:** [Rust core](../core/structure.md), [Desktop player](../desktop-player/structure.md).
 
 | Part | Language | Does |
 | --- | --- | --- |
 | `qml/` | QML | The screens, including `PlayerPage.qml` |
-| `ephyra-ffi-qt` | Rust (CXX-Qt) | The binding crate. Converts core types to Qt types and QML properties, and core calls to screen QObjects, which hold the screen logic |
+| `ephyra-desktop` | Rust (CXX-Qt) | The desktop's [view models](../structure.md#screen-logic): one `QObject` per screen, which calls the core and exposes the page's state to QML. Also converts core types to Qt types |
 | `main.cpp` | C++ | The entry point; creates the Qt window |
 
-QML and the entry point reach the core only through `ephyra-ffi-qt`.
+QML and the entry point reach the core only through `ephyra-desktop`.
 
 ## Core calls to screen state
 
@@ -28,7 +28,7 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 
 1. **Start-up:** the UI picks the output, creates the Qt window, creates the player with that output (a native surface gets the window's native handle), and hands the player to the core as its `PlayerBackend`.
 2. **Opening the player page:** the UI shows `PlayerPage.qml` and tells the player to show its output; the core calls `load(plan)` and mpv starts drawing.
-3. **While playing:** pause, play and seek go from QML through `ephyra-ffi-qt` straight to the player; mpv's events go to the core, and `ephyra-ffi-qt` passes position and state to QML.
+3. **While playing:** pause, play and seek go from QML through `ephyra-desktop` straight to the player; mpv's events go to the core, and `ephyra-desktop` passes position and state to QML.
 4. **Leaving the page:** the player hides its output; the opaque QML screens are back on top.
 5. **Resize and fullscreen:** a native surface follows its parent window, or the UI tells it the new size; a render context draws at the video item's size.
 

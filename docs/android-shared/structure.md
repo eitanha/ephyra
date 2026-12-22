@@ -1,7 +1,7 @@
 # Android shared layer: structure
 
 **Read when:** changing anything in `android/shared/`, or adding something both Android apps need.
-**Covers:** the Kotlin binding crate, screen logic, the ExoPlayer backend, networking, images, logging and storage on Android.
+**Covers:** the Kotlin binding crate, view models, the ExoPlayer backend, networking, images, logging and storage on Android.
 **Project overview:** [structure.md](../structure.md). **Contracts it implements:** [Rust core](../core/structure.md).
 
 Connects the core to Android, once, for both the TV and mobile apps. It holds no screens.
@@ -9,7 +9,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | Part | Language | Does |
 | --- | --- | --- |
 | `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as the Logcat sink |
-| Screen logic | Kotlin | One ViewModel per screen, used by both apps |
+| [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | ExoPlayer backend | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
 | Capability probe | Kotlin | Reports what the device can decode, once at start-up |
 | Token store | Kotlin | Implements `SecretStore` with the Android Keystore |

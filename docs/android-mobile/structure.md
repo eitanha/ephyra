@@ -2,7 +2,7 @@
 
 **Read when:** changing anything in `android/app-mobile/`.
 **Covers:** what the mobile app owns and the limits it works within.
-**Project overview:** [structure.md](../structure.md). **Screen logic, player and images:** [Android shared layer](../android-shared/structure.md).
+**Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
 
 The phone and tablet screens, in Kotlin with Jetpack Compose.
 

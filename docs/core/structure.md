@@ -4,7 +4,7 @@
 **Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
-`ephyra-core` holds every Jellyfin rule. Binding crates and UIs only forward to it.
+`ephyra-core` holds every Jellyfin rule. No other component holds one.
 
 ```text
 core/
@@ -48,7 +48,7 @@ let session = client.accounts().sign_in(server.id, creds).await?;    // returns 
 
 ## Calls
 
-The core exposes three call shapes. Each binding crate turns them into state on its UI thread.
+The core exposes three call shapes. Each platform's view models turn them into state on the UI thread.
 
 | Shape | Example | Use for |
 | --- | --- | --- |
