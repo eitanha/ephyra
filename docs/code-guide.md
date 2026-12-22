@@ -1,0 +1,175 @@
+# Code guide
+
+**Read when:** writing, designing or reviewing code in any component.
+**Covers:** what clean code means in this project: components, interfaces, dependencies, composition and naming.
+**Project overview:** [structure.md](structure.md).
+
+A **component** is a type with behaviour that other code depends on. Plain data (records, enums, ids) and pure functions are not components: they need no interface and are never injected.
+
+## Components
+
+- **One responsibility each.** If describing a component takes an "and", it is two components.
+- **Split into components, not private helpers.** A private helper is fine for naming a step. When helpers pile up, or a helper uses only some of the fields, there is a second component inside the first: move it to its own type and inject it.
+
+```rust
+// Bad: three jobs hidden behind private helpers
+impl Session {
+    fn pick_audio(&self) -> track::Id { ... }
+    fn pick_subtitle(&self) -> Option<track::Id> { ... }
+    fn report_due(&self) -> bool { ... }
+    fn build_report(&self) -> Report { ... }
+}
+
+// Good: Session only coordinates; each job is its own component
+pub struct Session {
+    player: Arc<dyn Player>,
+    tracks: Arc<dyn track::Picker>,
+    progress: Arc<dyn progress::Reporter>,
+}
+```
+
+## Control flow
+
+- **Flat.** Handle the failure or empty case first and return early, so the main path reads top to bottom.
+- **At most two levels of nesting in a function.** Past that, split it, usually into a new component.
+
+```rust
+// Bad
+fn resume_at(item: &Item) -> Option<u64> {
+    if let Some(progress) = &item.progress {
+        if !progress.finished {
+            if progress.position_ms > 0 {
+                return Some(progress.position_ms);
+            }
+        }
+    }
+    None
+}
+
+// Good
+fn resume_at(item: &Item) -> Option<u64> {
+    let progress = item.progress.as_ref()?;
+    if progress.finished || progress.position_ms == 0 {
+        return None;
+    }
+    Some(progress.position_ms)
+}
+```
+
+## Interfaces
+
+- **A handful of general methods.** An interface that keeps growing one method per use case is missing an abstraction.
+- **Methods that differ only in what they ask for** become one method that takes a value describing the request.
+- **Methods that do different jobs** become separate interfaces. A caller depends only on the ones it uses.
+- **Every implementation supports every method.** A "not supported" method means the interface joins two jobs.
+
+```rust
+// Bad: a new method for every screen
+#[async_trait]
+pub trait Library: Send + Sync {
+    async fn movies(&self) -> Result<Vec<Item>, Error>;
+    async fn movies_by_genre(&self, genre: &str) -> Result<Vec<Item>, Error>;
+    async fn latest_episodes(&self) -> Result<Vec<Item>, Error>;
+    // ...17 more
+}
+
+// Good: one general method; a new screen is a new Query value
+#[async_trait]
+pub trait Library: Send + Sync {
+    async fn find(&self, query: &Query) -> Result<Page, Error>;
+}
+```
+
+## Dependencies
+
+- **Injected.** A component receives its dependencies from whoever creates it. It never builds them, looks them up or reads a global.
+- **Abstract.** Components depend on each other's interfaces, never on concrete types: `Arc<dyn Trait>` in Rust, an interface in Kotlin.
+- **Wired in one place.** Concrete types are named only where the app is put together, so that code shows the whole composition.
+- **No dependency injection framework.** Constructors are enough.
+
+### Settings in Rust: a config struct with `Default`
+
+Required dependencies are arguments to `new`. Everything optional goes in one `Config` struct that implements `Default`. No long parameter lists and no builders. If the required dependencies alone make a long list, the component does too much: split it.
+
+```rust
+// Bad
+let file = log::File::new(folder, 1_000_000, 5, true, None);
+let file = log::File::builder(folder).max_bytes(1_000_000).build();
+
+// Good
+let file = log::File::new(folder, log::file::Config {
+    max_bytes: 1_000_000,
+    ..Default::default()
+});
+```
+
+In Kotlin, named arguments with default values do the same job; no config class is needed.
+
+## Composition
+
+Interfaces give polymorphism; composition gives code reuse. Inheritance is used for neither. Subclass only where a framework requires it, such as an Android `Fragment` or `ViewModel`, or a `QObject`. No base classes of our own.
+
+### Decorators
+
+A component holds only its core logic. Behaviour that wraps a call, such as logging, retries, timing or caching, is a decorator: it implements the same interface, holds the inner component, and adds one thing. Decorators are stacked where the app is wired.
+
+```rust
+pub trait Sink: Send + Sync {
+    fn write(&self, record: &Record);
+}
+
+pub struct StripSecrets {
+    inner: Arc<dyn Sink>,
+    secrets: Arc<dyn Secrets>,
+}
+
+impl Sink for StripSecrets {
+    fn write(&self, record: &Record) {
+        self.inner.write(&self.secrets.strip(record));
+    }
+}
+
+// Where the app is wired
+let sink = StripSecrets::new(Arc::new(file), secrets);
+```
+
+In Kotlin, `by` forwards everything the decorator does not change: `class RetryingLibrary(private val inner: Library) : Library by inner`.
+
+### Factories
+
+A component that must create others while running cannot name their concrete type, so it is given a function that creates them. A factory is just a virtual constructor: use a function or lambda, not a factory type. The function captures the shared dependencies, so the caller passes only what differs.
+
+```rust
+pub type Connect = Arc<dyn Fn(Address) -> Arc<dyn Server> + Send + Sync>;
+
+// Where the app is wired
+let connect: Connect = Arc::new(move |address| Arc::new(Http::new(address, client.clone())));
+
+// In the component that needs servers
+let server = (self.connect)(address);
+```
+
+## Naming
+
+Names are chosen for how they read where they are used, close to plain English.
+
+### Rust
+
+A public name and its module are read together, so neither repeats the other. Callers import the module and write `module::Name`.
+
+| Bad | Good |
+| --- | --- |
+| `playback::PlaybackSession` | `playback::Session` |
+| `server::discover_servers()` | `server::discover()` |
+| `image::build_image_url(...)` | `image::url(...)` |
+| `log::LogSink` | `log::Sink` |
+
+Methods follow the same rule with their receiver: `session.stop()`, not `session.stop_session()`.
+
+### Kotlin
+
+Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
+
+### Both
+
+Name a type for its job, not its pattern: `StripSecrets`, not `SecretStrippingSinkDecorator`.
