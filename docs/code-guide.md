@@ -126,9 +126,12 @@ A provided method is a good way to write something once for every implementation
 
 ```rust
 pub trait Reload {
-    fn feed(&self) -> Option<Feed<Self::Value>>;   // each type says where its data comes from
+    type Value;
+
+    fn feed(&self) -> Option<Feed<Self::Value>>;         // each type says where its data comes from
     fn show(self: Pin<&mut Self>, value: Self::Value);   // and what to do with it
-    fn reload(self: Pin<&mut Self>) { ... }   // provided: written once
+
+    fn reload(self: Pin<&mut Self>) { ... }              // provided: written once
 }
 ```
 
