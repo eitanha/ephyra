@@ -107,7 +107,30 @@ In Kotlin, named arguments with default values do the same job; no config class 
 
 ## Composition
 
-Interfaces give polymorphism; composition gives code reuse. Inheritance is used for neither. Subclass only where a framework requires it, such as an Android `Fragment` or `ViewModel`, or a `QObject`. No base classes of our own.
+Interfaces give polymorphism; composition gives code reuse. Inheritance is used for neither.
+
+### What counts as inheritance
+
+**Inheritance is subclassing: a class that extends another class.** Implementing an interface is not inheritance, in any language.
+
+| | Is it inheritance? | Use it? |
+| --- | --- | --- |
+| A Rust trait, with or without provided methods | No. Rust has no inheritance; a trait is an interface | Yes |
+| A Kotlin `interface`, with or without default methods | No | Yes |
+| Holding another component and calling it | No, composition | Yes |
+| Kotlin `by` | No, composition | Yes |
+| An `open` or `abstract` class of our own | Yes | No |
+| Subclassing a framework type, such as an Android `Fragment` or `ViewModel`, or a `QObject` | Yes | Only where the framework requires it |
+
+A provided method is a good way to write something once for every implementation, when it needs only the interface's own methods. `Iterator` works this way: a type implements `next` and gets `map`, `filter` and the rest.
+
+```rust
+pub trait Reload {
+    fn feed(&self) -> Option<Feed<Self::Value>>;   // each type says where its data comes from
+    fn show(self: Pin<&mut Self>, value: Self::Value);   // and what to do with it
+    fn reload(self: Pin<&mut Self>) { ... }   // provided: written once
+}
+```
 
 ### Decorators
 
