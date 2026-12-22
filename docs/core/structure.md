@@ -157,7 +157,7 @@ The core returns one error enum. **A kind exists only if the screen shows someth
 | `Unauthorized` | Sign-in. On the sign-in screen itself: wrong username or password |
 | `UntrustedCertificate` | [A warning](#certificates-and-plain-http), with the choice to accept the certificate |
 | `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
-| `Unplayable` | This device cannot play the video, not even transcoded |
+| `Unplayable` | The video cannot be played, not even transcoded |
 | `OutdatedServer` | When adding a server: please update your Jellyfin server |
 | `Server` | The server had a problem, with a retry button |
 | `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](#sending-logs) |
@@ -363,7 +363,7 @@ playback.finished().await?;       // waits for the end, or the error
 #[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
 pub trait PlayerBackend: Send + Sync {
     fn capabilities(&self) -> Capabilities;
-    fn load(&self, stream: Stream, start_ms: u64, events: Arc<Events>);
+    fn load(&self, stream: Stream, start_ms: u64, events: Arc<EventSender>);
     fn select(&self, tracks: Tracks);
     fn stop(&self);
 }
@@ -373,16 +373,18 @@ pub enum Event {
     Paused,
     Position { ms: u64 },
     Ended,
-    Failed { reason: Failure },   // Network or Format
+    Failed { detail: String },   // the detail is only for the log
 }
 ```
 
 - **Only what the core calls is in the interface.** The player's own type also has play, pause and seek, for the UI.
 - **`capabilities()` is asked before each playback,** because they can change, for example when a TV is connected to a sound system.
-- **Each `load` gets its own `Events`.** The player sends that stream's events to it, so a late event from an old stream is recognised and ignored. Sending only queues.
+- **`load` opens a stream and starts playing,** replacing the one before. `Stream` holds everything the player needs: the URL, its headers, and the audio and subtitles to start with. `select` is only for changing them during playback.
+- **Each `load` gets its own `EventSender`.** The player reports with `events.send(Event::Ended)`, which only queues. A late event from an old stream is recognised and ignored.
+- **Failures are events,** never errors from `load`: they can come an hour later.
 - **Methods return at once** and may be called from any thread.
-- **`Position` is sent at most once a second.** Seek bars read the position from the player.
-- In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackConfig`, `PlaybackTracks`, `PlayerEvent`, `PlayerEvents`, `PlayerFailure` and `PlayerCapabilities`.
+- **`Position` is sent at most once a second,** and at once after a jump, so the core always knows where to continue. Seek bars read the position from the player.
+- In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackConfig`, `PlaybackTracks`, `PlayerEvent`, `PlayerEventSender` and `PlayerCapabilities`.
 
 ### Choosing a stream
 
@@ -395,31 +397,21 @@ The core sends the server a device profile, built from the player's capabilities
 
 - **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. If the default audio track is not known yet, the core asks once to learn it and again to name it.
 - **Tracks** start as the ones the server marked as default, from the user's account preferences. Selecting another one switches inside the current stream when possible, otherwise the core loads a new stream at the same position.
-- **The token goes in a header** (`Stream` holds the URL and its headers). Links the server gives already carry it in the URL.
+- **The token goes in a header.** Links the server gives already carry it in the URL.
 
 ### When playback fails
 
-The player sends `Failed` with one of two reasons. Each `PlayerBackend` translates its own player's errors:
+When a stream fails, or ends well before the item's length, the core looks at whether it played at all:
 
-| Reason | ExoPlayer | mpv |
-| --- | --- | --- |
-| `Format`: the device cannot play it | `ERROR_CODE_PARSING_*`, `ERROR_CODE_DECODER_*`, `ERROR_CODE_DECODING_*` | `unrecognized file format` |
-| `Network`: the stream could not be loaded, or the cause is unclear | Every other error | Every other error |
+- **It played:** the device can play it, so the core loads the same `Method` again from that position.
+- **It never got going:** the core tries the next `Method`. When none is left, the error is `Unplayable`.
 
-Unclear errors count as `Network` because that mistake is cheap: one extra attempt. The opposite mistake would transcode the rest of the film for nothing. mpv, for example, gives the same error for a file it cannot decode and for a connection lost while jumping.
+`Method` is how the video is played, in the order they are tried: `Direct`, `Transcoded`, then `FullyTranscoded` (video and audio both converted, nothing copied).
 
-The core then asks the server for a stream again and loads it at the same position:
-
-| Reason | The core tries |
-| --- | --- |
-| `Network` | The same `Method` once more, on an [address](#servers-and-addresses) that answers. If it fails at the same place again, the next `Method` |
-| `Format` | The next `Method` |
-
-`Method` is how the video is played, in the order they are tried: `Direct`, `Transcoded`, then `FullyTranscoded` (video and audio both converted, nothing copied). When none is left, the last reason decides the error: `Server` for `Network`, `Unplayable` for `Format`. If the server does not answer at all, the error is `Unreachable` at once.
-
+- **"Played"** means it moved more than 10 seconds (provisional) from where it started.
+- **Each attempt asks the server for a stream again,** on an [address](#servers-and-addresses) that answers. If none does, the error is `Unreachable`.
+- **Ending too early** is how mpv reports a lost connection, so it is handled like a failure. But a stream that ends without having played is at its real end, because the listed length can be wrong.
 - **Full transcoding comes last** because it is heavy for the server. It is needed when the device wrongly claims to support the video: normal transcoding would copy that video, and fail again.
-- **Ending too early counts as `Network`.** mpv reports a connection lost while playing as a normal end. So when `Ended` arrives more than 10 seconds (provisional) before the item's length, the core loads the stream again at that position. If it ends at the same place again, that is the real end, because the listed length can be wrong.
-- **Each lost connection gets its own retry.** Once playback has moved on, a later loss is tried again.
 
 ### Reporting to the server
 
@@ -518,6 +510,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
+| After a failure, the core only asks whether the stream played at all | No list of each player's errors, and nothing to remember between attempts | A connection lost just as a video opens can start transcoding for nothing; a missing file and an unsupported format show the same message |
 | `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |

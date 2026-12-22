@@ -48,7 +48,7 @@ class Library(
 
 - Decoding is MediaCodec hardware.
 - ExoPlayer is used only on its own thread, the main thread. The core calls `PlayerBackend` from its own threads, so the backend posts each call to the main thread and returns at once. `capabilities()` is the exception: it answers from the decoder list, without the main thread.
-- ExoPlayer's listener, on the main thread, sends each event to the `PlayerEvents` it got with the stream, which only queues it.
+- ExoPlayer's listener, on the main thread, sends each event with the `PlayerEventSender` it got with the stream, which only queues it.
 - The UI plays, pauses and seeks on ExoPlayer directly.
 
 ## Network
