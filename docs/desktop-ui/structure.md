@@ -22,25 +22,57 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 | `Feed` | Values that arrive over time. `receive` awaits them on the core's async workers and calls a function with each one. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
-| `Items` | A `QAbstractListModel` that loads itself from its properties, which mirror the core's `Query`, and exposes `loading` and `error` |
+| `Reload` | A trait with one method, `reload()`. [Automatic](#reloading) for types with a feed and a loader |
+| `Rows<T>` | The rows of a list: which ones changed, and the fields QML reads |
+
+The types QML uses, each named for what it holds:
+
+| Type | Holds |
+| --- | --- |
+| `MediaList` | Movies, series, seasons, episodes. Its properties mirror the core's `Query` |
+| `MediaDetails` | Everything about one of them |
+| `UserList` | The users to pick from at sign-in |
+| `ServerList` | Known and discovered servers |
+
+Each exposes `loading` and `error`.
 
 ```qml
-Items { id: movies; library: app.library; kind: "Movie"; sort: "DateAdded" }
+MediaList { id: movies; library: app.library; kind: "Movie"; sort: "DateAdded" }
 
 GridView { model: movies }
 BusyIndicator { running: movies.loading }
 ```
 
+- **One type per kind of data, not per page.** A new type is needed only when the fields differ. A page is QML that declares the types it needs. Only a page with logic of its own, such as the player or sign-in, gets its own `QObject`.
+- **Fields QML can see are changed through their generated setter,** which notifies QML. `rust_mut()` does not, so it is only for private fields.
+
+### Reloading
+
+Any type can implement `Reload`. A type that has both a feed and a loader gets it automatically:
+
+| Trait | Implemented on | Says |
+| --- | --- | --- |
+| `Reload` | Any `QObject` | How to load again: `reload()` |
+| `HasFeed` | The `QObject` | Where the data comes from, `feed()`, and how to put it on the page, `show(value)` |
+| `HasLoader` | The plain Rust struct inside it | Where it keeps its running load: `loader()` |
+
 ```rust
-let load = self.library.find(query).receive(on_ui(self.qt_thread(), Self::show));
-self.rust_mut().load = Some(load);   // replaces, and so stops, the previous load
+impl<T> Reload for T
+where
+    T: HasFeed + Threading + CxxQtType<Rust: HasLoader + Unpin> + 'static,
+{
+    fn reload(self: Pin<&mut Self>) {
+        // once QML has set every property:
+        // self.feed()?.receive(on_ui(self.qt_thread(), Self::show)), kept in the loader
+    }
+}
 ```
 
-- **One type per kind of data, not per page.** A page is QML that declares the types it needs. Only a page with logic of its own, such as the player or sign-in, gets its own `QObject`.
+A type without a loader implements `Reload` by hand.
+
 - **One load at a time per object.** A new load replaces the previous one, so an old answer never overwrites a newer one. Destroying the object stops its load.
 - **Property changes made together start one load.** The object queues the load, so it starts after QML has set every property.
 - **Only changed rows are updated,** so an answer that changes one item redraws one row and keeps the scroll position.
-- **Fields QML can see are changed through their generated setter,** which notifies QML. `rust_mut()` does not, so it is only for private fields.
 
 ## Window and player
 
@@ -75,7 +107,7 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 | Decision | Buys | Costs |
 | --- | --- | --- |
 | Qt 6 + QML | Native speed, no web engine | CXX-Qt is pre-1.0 |
-| Reusable types that load themselves, one per kind of data | A new page needs no Rust; loading and cancelling written once | Each `Query` field QML uses is repeated as a property; QML hands `Items` the library as a raw pointer, which takes one `unsafe` |
+| Reusable types that load themselves, one per kind of data | A new page needs no Rust; loading and cancelling written once | Each `Query` field QML uses is repeated as a property; QML hands each type the library as a raw pointer, which takes one `unsafe` |
 | Qt linked dynamically under LGPLv3 | No commercial Qt license | GPL-only Qt modules excluded |
 
 ## Not decided yet

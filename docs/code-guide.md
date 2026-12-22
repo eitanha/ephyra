@@ -122,17 +122,21 @@ Interfaces give polymorphism; composition gives code reuse. Inheritance is used 
 | An `open` or `abstract` class of our own | Yes | No |
 | Subclassing a framework type, such as an Android `Fragment` or `ViewModel`, or a `QObject` | Yes | Only where the framework requires it |
 
-A provided method is a good way to write something once for every implementation, when it needs only the interface's own methods. `Iterator` works this way: a type implements `next` and gets `map`, `filter` and the rest.
+Two ways to write something once for many implementations of a trait:
+
+- **A provided method,** when it needs only the trait's own methods. `Iterator` works this way: a type implements `next` and gets `map`, `filter` and the rest.
+- **An implementation for every type that has other traits.** The trait stays open to any type, and the types that qualify get it for free:
 
 ```rust
 pub trait Reload {
-    type Value;
-
-    fn feed(&self) -> Option<Feed<Self::Value>>;         // each type says where its data comes from
-    fn show(self: Pin<&mut Self>, value: Self::Value);   // and what to do with it
-
-    fn reload(self: Pin<&mut Self>) { ... }              // provided: written once
+    fn reload(self: Pin<&mut Self>);
 }
+
+// Automatic for anything with a feed and a loader
+impl<T: HasFeed + HasLoader> Reload for T { ... }
+
+// By hand for anything else
+impl Reload for Settings { ... }
 ```
 
 ### Decorators
