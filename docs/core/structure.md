@@ -401,20 +401,24 @@ The core sends the server a device profile, built from the player's capabilities
 
 The player sends `Failed` with one of two reasons. Each `PlayerBackend` translates its own player's errors:
 
-| Reason | Meaning | ExoPlayer | mpv |
-| --- | --- | --- | --- |
-| `Network` | The stream could not be loaded | `ERROR_CODE_IO_*` | `loading failed` |
-| `Format` | The device cannot play it | Every other error | Every other error |
+| Reason | ExoPlayer | mpv |
+| --- | --- | --- |
+| `Format`: the device cannot play it | `ERROR_CODE_PARSING_*`, `ERROR_CODE_DECODER_*`, `ERROR_CODE_DECODING_*` | `unrecognized file format` |
+| `Network`: the stream could not be loaded, or the cause is unclear | Every other error | Every other error |
+
+Unclear errors count as `Network` because that mistake is cheap: one extra attempt. The opposite mistake would transcode the rest of the film for nothing. mpv, for example, gives the same error for a file it cannot decode and for a connection lost while jumping.
 
 The core then asks the server for a stream again and loads it at the same position:
 
-| Reason | The core tries | If that fails too |
-| --- | --- | --- |
-| `Network` | The same way once more, on an [address](#servers-and-addresses) that answers | `Unreachable` if the server does not answer, `Server` if it does (for example, the file is missing) |
-| `Format` | Transcoding, then full transcoding: video and audio both converted, nothing copied | `Unplayable` |
+| Reason | The core tries |
+| --- | --- |
+| `Network` | The same `Method` once more, on an [address](#servers-and-addresses) that answers. If it fails at the same place again, the next `Method` |
+| `Format` | The next `Method` |
+
+`Method` is how the video is played, in the order they are tried: `Direct`, `Transcoded`, then `FullyTranscoded` (video and audio both converted, nothing copied). When none is left, the last reason decides the error: `Server` for `Network`, `Unplayable` for `Format`. If the server does not answer at all, the error is `Unreachable` at once.
 
 - **Full transcoding comes last** because it is heavy for the server. It is needed when the device wrongly claims to support the video: normal transcoding would copy that video, and fail again.
-- **Ending too early counts as `Network`.** mpv reports a connection lost halfway as a normal end. So when `Ended` arrives more than 10 seconds (provisional) before the item's length, the core loads the stream again at that position. If it ends at the same place again, that is the real end, because the listed length can be wrong.
+- **Ending too early counts as `Network`.** mpv reports a connection lost while playing as a normal end. So when `Ended` arrives more than 10 seconds (provisional) before the item's length, the core loads the stream again at that position. If it ends at the same place again, that is the real end, because the listed length can be wrong.
 - **Each lost connection gets its own retry.** Once playback has moved on, a later loss is tried again.
 
 ### Reporting to the server
