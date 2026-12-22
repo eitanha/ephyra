@@ -385,6 +385,10 @@ A plain text overlay the user can open during playback.
 | Direct play, direct stream or transcode, with the server's reason for a transcode | Core |
 | Decoder in use, dropped frames | Player |
 
+### Planned for later
+
+- **Transcoding warning:** a pop-up, which the user can turn on or off, that says when the server is transcoding a video and why. The core already knows both, for the [overlay](#playback-info-overlay). To decide then: whether it only informs, or asks before playback starts. Asking means the core must report its choice of stream before loading it.
+
 ## Logging
 
 All logs go through `tracing`, the standard Rust logging library. Every Rust crate logs with `tracing`'s macros; Kotlin, Qt and the players are bridged into it, so one log holds the whole app's timeline. The bridges are in their components' docs.
