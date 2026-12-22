@@ -1,17 +1,48 @@
 # Rust core: structure
 
 **Read when:** changing anything in `core/`, or using the core's API, errors or traits from another component.
-**Covers:** the core's public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
+**Covers:** the core's modules, its public contracts (`Client` and `Session`, calls, errors, `PlayerBackend`, `SecretStore`), its runtime, servers and sign-in, caching, user changes, image URLs, logging, playback decisions and persistent state.
 **Project overview:** [structure.md](../structure.md).
 
 `ephyra-core` holds every Jellyfin rule. No other component holds one.
 
 ```text
 core/
-├─ src/      the core's modules
+├─ src/      the core's [modules](#modules)
 ├─ tests/    integration tests against recorded server responses, with fakes
 └─ cli/      ephyra-cli: drives the core from a terminal, no UI
 ```
+
+## Modules
+
+One crate, one folder in `src/` per module.
+
+| Module | Its one job |
+| --- | --- |
+| `server` | Known servers: finding them, choosing which address to use |
+| `account` | Signing in and out, and the remembered users |
+| `media` | What items are, and the interfaces for finding and marking them |
+| `cache` | Stored pages, what is out of date, and waking pages when something changes |
+| `image` | Building image URLs |
+| `playback` | Deciding how to play an item, and reporting progress |
+| `log` | The log sinks, and stripping secrets |
+| `jellyfin` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Private |
+| `store` | Reading and writing SQLite. Private |
+| `client` | Wiring: creates everything above and connects it. Holds the `Client` and `Session` facades |
+
+**Features define the interfaces they need; `jellyfin` and `store` implement them.** A feature module never mentions HTTP, JSON or SQL, so it is tested with a small fake. Only `client` names concrete types.
+
+```text
+media     defines     Source    ask the server: find, item
+                      Library   what pages use: cached, find, changed
+cache     defines     Storage   where pages are kept: get, put, clear
+          implements  media::Library, over any Source and any Storage
+jellyfin  implements  media::Source over HTTP
+store     implements  cache::Storage over SQLite
+client    connects them
+```
+
+`Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
 
 ## Public API rules
 
@@ -52,9 +83,9 @@ The core exposes three call shapes. Each platform's view models turn them into s
 
 | Shape | Example | Use for |
 | --- | --- | --- |
-| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) |
-| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
-| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
+| Read | `media().find(query)`, `media().cached(query)` | Data for a page. See [caching](#caching) |
+| Wait | `media().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
+| Command | `media().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
@@ -155,11 +186,37 @@ The core stores the pages it fetches, so a page can show stored data at once and
 | `find(query)`, `item(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
-- **Stored in SQLite,** so the first page after a cold start has data to show.
+- **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out.
-- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. Only the lists and items the change affects are marked.
+- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. Only the lists and items the change affects are marked. After a restart everything stored is out of date, so this is kept in memory only.
 
-Open question: how much is stored before the oldest pages are removed.
+#### Storage
+
+Where pages are kept is an interface, so it can be swapped in the wiring. It knows nothing about media or about what is out of date; those rules are written once, on top of it.
+
+```rust
+#[async_trait]
+pub trait Storage<K, V>: Send + Sync {
+    async fn get(&self, key: &K) -> Option<V>;
+    async fn put(&self, key: &K, value: &V);
+    async fn clear(&self);
+}
+```
+
+| Implementation | Keeps data |
+| --- | --- |
+| SQLite | On disk. The default |
+| Memory | Until the app closes. Used in tests |
+| `Stacked` | In a list of other storages. Reads ask each in order and fill the ones before the first that answers; writes go to all of them |
+
+```rust
+Stacked(vec![memory, sqlite])   // fastest first
+```
+
+- **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
+- **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
+- **The generic types stay inside the core,** since UniFFI cannot export them.
+- **SQLite alone comes first.** Memory goes in front of it only if a measurement on the TV shows SQLite is too slow.
 
 ### Live changes
 
@@ -181,7 +238,7 @@ Two components, one job each:
 
 | Component | Its job |
 | --- | --- |
-| Stored pages | Keeps what the server said, and what is out of date |
+| Stored pages | Keeps what the server said in a [`Storage`](#storage), and knows what is out of date |
 | Versions | Knows each page's version and wakes whoever waits for a newer one |
 
 ### User changes
@@ -311,7 +368,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session; `Unauthorized` remains for revoked tokens |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
-| Cache in the core, on disk, read with a plain call | Cache rules written once; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
+| Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
