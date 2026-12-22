@@ -32,15 +32,11 @@ One crate, one folder in `src/` per module.
 
 **Features define the interfaces they need; `jellyfin` and `store` implement them.** A feature module never mentions HTTP, JSON or SQL, so it is tested with a small fake. Only `client` names concrete types.
 
-```text
-media     defines     Source    ask the server: find, item
-                      Library   what pages use: cached, find, changed
-cache     defines     Storage   where pages are kept: get, put, clear
-          implements  media::Library, over any Source and any Storage
-jellyfin  implements  media::Source over HTTP
-store     implements  cache::Storage over SQLite
-client    connects them
-```
+| Interface | What it is for | Methods | Defined in | Implemented by |
+| --- | --- | --- | --- | --- |
+| `Source` | Asking the server | `find`, `item` | `media` | `jellyfin`, over HTTP |
+| `Library` | What pages use | `cached`, `find`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
+| `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 
 `Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
 
