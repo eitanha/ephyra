@@ -53,13 +53,15 @@ A page asks for what it wants, and gets every update by itself:
 
 ```kotlin
 class MoviesViewModel(library: Library) : ViewModel() {
-    val movies = library.find(Query.movies())
+    private val query = Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))
+
+    val movies = library.find(query)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 }
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
-- **Takes the interface UniFFI generates** for the core's `media::Library`, so a test passes a fake.
+- **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/structure.md#live-changes). The view model exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ...)` and the page collects that with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.

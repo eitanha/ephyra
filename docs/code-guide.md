@@ -211,13 +211,10 @@ impl Session { ... }
 
 Traits have no such attribute (UniFFI 0.33):
 
-- **Implemented only in Rust:** rename it in `uniffi.toml`. `media::Library` must be renamed, because it clashes with a `Library` that the generated code imports. Use the file only for traits; renaming an error there generates Kotlin that does not compile.
+- **Implemented only in Rust:** do not export it. Export a struct that holds it and passes each call on, one line per method, and name that struct as above: `client::Library` is `CoreLibrary` in Kotlin. An exported trait lacks the methods of the trait it extends, and `Library` would clash with a `Library` that the generated code imports.
 - **Implemented in Kotlin,** such as `SecretStore`: do not rename it. The app builds, then crashes at launch. Choose a Rust name that makes sense alone.
 
-```toml
-[bindings.kotlin.rename]
-Library = "CoreLibrary"
-```
+Enums and data types cannot have constructors in Kotlin, so a page writes `Query.Items(Filter(...))` in full. A field whose type is an enum cannot have a default there either.
 
 ### Both
 

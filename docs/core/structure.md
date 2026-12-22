@@ -21,22 +21,22 @@ One crate, one folder in `src/` per module.
 | --- | --- |
 | `server` | Known servers: finding them, choosing which address to use |
 | `account` | Signing in and out, the remembered users, and their preferences |
-| `media` | What items are, and the interfaces for finding and marking them |
-| `cache` | Stored pages, what is out of date, and waking pages when something changes |
+| `media` | What items are, how a page asks for them, and marking them |
+| `cache` | Storing things, knowing what is out of date, and waking pages when something changes. Never asks the server |
 | `image` | Building image URLs |
 | `playback` | Deciding how to play an item, and reporting progress |
 | `log` | Writing the log files, and sending them |
 | `jellyfin` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Private |
 | `store` | Reading and writing SQLite. Private |
-| `client` | Wiring: creates everything above and connects it. Holds the `Client` and `Session` facades |
+| `client` | Wiring: creates everything above and connects it. Holds what the UIs call: the `Client` and `Session` facades, and the session's `Library` |
 
 **Features define the interfaces they need; `jellyfin` and `store` implement them.** A feature module never mentions HTTP, JSON or SQL, so it is tested with a small fake. Only `client` names concrete types.
 
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
-| `Source` | Asking the server | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP |
-| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `mark`, `version`, `wait_for_change` | `media` | `cache`, over any `Source` and any `Storage` |
-| `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
+| `Library` | Finding and marking items | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
+| `CachedLibrary`, which extends `Library` | What pages use | `cached`, `cached_item`, `version`, `wait_for_change` | `media` | `Cached` |
+| `Storage` | Where stored things are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
 | `Auth` | Signing in and out on a server | `options`, `sign_in`, `sign_out` | `account` | `jellyfin`, over HTTP |
@@ -49,7 +49,7 @@ One crate, one folder in `src/` per module.
 | `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
 | `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
 
-`Source` and `Library` are separate because a server cannot answer `cached` or `wait_for_change`.
+`Library` and `CachedLibrary` are separate because a server cannot answer `cached` or `wait_for_change`. Extending is not inheritance: it only means that a `CachedLibrary` must also be a `Library`.
 
 ## Public API rules
 
@@ -87,6 +87,7 @@ let page = session.library().find(query).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `CachedLibrary`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`.
 
 ## Calls
 
@@ -259,9 +260,92 @@ Jellyfin asks every client for a device id and name, and lists them on its Devic
 
 The server is the source of truth.
 
+### Asking for items
+
+A page says what it wants with a `Query`, which knows nothing about HTTP:
+
+```rust
+pub enum Query {
+    Items(Filter),
+    ContinueWatching,
+    NextUp,
+}
+
+pub struct Filter {
+    pub kinds: Vec<Kind>,         // empty means any kind
+    pub favorite: Option<bool>,
+    pub watched: Option<bool>,
+    pub search: Option<String>,
+    pub sort: Sort,
+}
+```
+
+`jellyfin` implements `Library` by turning each call into one request, and the JSON it gets back into the core's own types. It stores nothing.
+
+| Call | Request |
+| --- | --- |
+| `find(Query::Items(filter))` | `GET /Items`, with the filter after the `?` |
+| `find(Query::ContinueWatching)` | `GET /UserItems/Resume` |
+| `find(Query::NextUp)` | `GET /Shows/NextUp` |
+| `item(id)` | `GET /Items/{id}` |
+| `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
+| `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
+
+```rust
+fn request(query: &Query) -> (&'static str, Params) {
+    match query {
+        Query::Items(filter) => ("/Items", filter.into()),
+        Query::ContinueWatching => ("/UserItems/Resume", Params::default()),
+        Query::NextUp => ("/Shows/NextUp", Params::default()),
+    }
+}
+```
+
+- **`Params` is private to `jellyfin`.** It holds Jellyfin's names for the filters. `reqwest` writes it into the address and leaves out what is not set.
+- **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
+- **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
+
 ### Caching
 
 The core stores the pages it fetches, so a page can show stored data at once and the server's answer after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
+
+```text
+pages  →  Cached  →  Cache       stores, and never asks the server
+                  →  Library     asks the server, and never stores (jellyfin)
+```
+
+`Cached` is a [decorator](../code-guide.md#decorators): it takes any `Library` and adds the cache, which makes it a `CachedLibrary`.
+
+```rust
+pub struct Cached {
+    library: Arc<dyn Library>,
+    cache: Arc<Cache>,
+}
+
+#[async_trait]
+impl Library for Cached {
+    async fn find(&self, query: &Query) -> Result<Page, Error> {
+        if let Some(page) = self.cache.fresh(query).await {
+            return Ok(page);
+        }
+
+        let version = self.cache.version();
+        let page = self.library.find(query).await?;
+        self.cache.put(query, &page, version).await;
+        Ok(page)
+    }
+
+    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+        self.library.mark(id, mark).await?;
+        self.cache.invalidate();
+        Ok(())
+    }
+
+    // item is written like find
+}
+```
+
+What pages get from it:
 
 | Call | Returns |
 | --- | --- |
@@ -269,22 +353,23 @@ The core stores the pages it fetches, so a page can show stored data at once and
 | `find(query)`, `item(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
+- **One cache for lists and items.** A small trait says what is stored under what: a `Page` under a `Query`, an `Item` under an `ItemId`.
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
 - **Any change makes every stored page out of date.** `invalidate()` does this, for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
-- **`invalidate()` is a method of the cache,** not of `Library`, so a page cannot call it. The cache calls it itself after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
+- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `Cached` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
 #### Storage
 
-Where pages are kept is an interface, so it can be swapped in the wiring. It knows nothing about media or about what is out of date; those rules are written once, on top of it.
+Where stored things are kept is an interface, so it can be swapped in the wiring. It holds text under a name, and knows nothing about media or about what is out of date; those rules are written once, on top of it, in `Cache`.
 
 ```rust
 #[async_trait]
-pub trait Storage<K, V>: Send + Sync {
-    async fn get(&self, key: &K) -> Option<V>;
-    async fn put(&self, key: &K, value: &V);
+pub trait Storage: Send + Sync {
+    async fn get(&self, key: &str) -> Option<String>;
+    async fn put(&self, key: &str, value: &str);
     async fn clear(&self);
 }
 ```
@@ -301,7 +386,7 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 - **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
 - **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
-- **The generic types stay inside the core,** since UniFFI cannot export them.
+- **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
 - **SQLite alone comes first.** Memory goes in front of it only if a measurement on the TV shows SQLite is too slow.
 
 ### Live changes
@@ -330,7 +415,7 @@ session.library().mark(item.id, Mark::Watched(true)).await?;    // or Mark::Favo
 - **A [command](#calls-that-stop):** it finishes even if the page closes.
 - **Accepted:** every stored page is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
-- **Showing a mark before the server answers** can be added later as a decorator around `Library`, without changing the pages, the cache or the platforms.
+- **Showing a mark before the server answers** can be added later as a decorator around `CachedLibrary`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Image URLs
@@ -514,6 +599,7 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
+| Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven methods, one line each, for Kotlin |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
 | Any change makes every stored page out of date | No rules for which pages a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
