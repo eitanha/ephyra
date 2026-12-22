@@ -73,4 +73,5 @@ class Library(
 ## Storage
 
 - Access token: Android Keystore.
+- **[Device id](../core/structure.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - Device-only settings, such as TV refresh-rate switching: DataStore.

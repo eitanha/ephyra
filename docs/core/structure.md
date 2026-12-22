@@ -37,6 +37,12 @@ One crate, one folder in `src/` per module.
 | `Source` | Asking the server | `find`, `item` | `media` | `jellyfin`, over HTTP |
 | `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
 | `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
+| `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
+| `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
+| `Auth` | Signing in and out on a server | `options`, `sign_in`, `sign_out` | `account` | `jellyfin`, over HTTP |
+| `Codes` | Quick Connect codes | `request`, `approved` | `account` | `jellyfin`, over HTTP |
+| `Remembered` | Remembering accounts | `all`, `save`, `delete` | `account` | `store`, over SQLite |
+| `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
 
 `Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
 
@@ -57,15 +63,14 @@ The core exposes two facades.
 | `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
 
 ```rust
-let client = Client::new(secrets, folder, device_name)?;            // at launch
+let client = Client::new(secrets, folder, device)?;                 // at launch
 
 // User selection screen: pick an account signed in before
 let accounts = client.accounts().remembered().await?;               // Vec<Account>
 
 // Or add a server and sign in
 let server = client.servers().add("192.168.1.10".into()).await?;    // or one from servers().discover()
-let creds = Credentials::Password { username, password };
-let account = client.accounts().sign_in(server.id, creds).await?;   // returns an Account
+let account = client.accounts().sign_in(server.id, username, password).await?;   // returns an Account
 
 // Both continue the same way
 let session = client.open(account).await?;                          // saved token; returns Arc<Session>
@@ -85,7 +90,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 | Shape | Example | Use for | If the caller stops waiting |
 | --- | --- | --- | --- |
 | Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
-| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) | It stops |
+| Wait | `library().changed(stamp)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
 | Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
@@ -184,36 +189,61 @@ A request that connected and then timed out or was cut off may have been carried
 
 ## Servers and sign-in
 
-The UIs draw the screens; each platform supplies `SecretStore`, the device name, and a call to [`reconnect()`](#client-and-session) after a gap.
+The UIs draw the screens; each platform supplies `SecretStore`, its [`Device`](#device-id), and a call to [`reconnect()`](#client-and-session) after a gap.
 
 ### Servers and addresses
 
-A server is its Jellyfin server id, its name, and an ordered list of addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use.
+A server is its Jellyfin server id, its name, and its addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use. The core supports Jellyfin 10.10 and newer.
 
 - **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id and name. An address whose id is already known is added to that server.
-- **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. On `reconnect()` the core probes again in list order, home first. If none answers, calls return `Unreachable`.
-- **Id check first:** before sending the token to an address, the core checks that the server there has the expected id, since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
+- **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
+- **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
+- **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
 - **Switching while playing:** the current stream carries on. If it breaks, `PlaybackSession` builds a new `StreamPlan` with the new address at the same position.
+
+Open question: what the user sees when adding a server older than 10.10.
 
 ### Signing in
 
 | Method | How | Offered |
 | --- | --- | --- |
 | Quick Connect | The app shows a code, approved on a device already signed in | First on TV; hidden if the server has it turned off |
-| Username and password | A form, with the server's public users to pick from | First on mobile and desktop; fallback on TV |
+| Username and password | A form, with the server's public users to pick from. The list can be empty, so a name can always be typed | First on mobile and desktop; fallback on TV |
 
-- Several servers, and several users per server. Each (server, user) pair has its own access token in `SecretStore`.
+```rust
+let accounts = client.accounts();
+
+let options = accounts.sign_in_options(server.id).await?;   // Quick Connect on or off, and the public users
+
+let account = accounts.sign_in(server.id, username, password).await?;
+
+let request = accounts.quick_connect(server.id).await?;
+show(request.code());
+let account = request.approved().await?;                    // waits for the approval, then signs in
+```
+
+- Several servers, and several users per server. Each (server, user) pair is one account with its own access token in `SecretStore`. Signing in to it again replaces its token.
 - **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
-- The core generates one random installation id and derives a device id per user from it, because Jellyfin tracks sign-ins by device id and users sharing one can sign each other out.
+- **Nothing is saved until the server accepts.** Then the account is saved first and its token second; signing out deletes them in the opposite order, so a token never remains without its account.
 - **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
-- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. The core tells the server to revoke the token, then deletes the token and the account. If its session is open, the app closes it.
+- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. The core deletes the token and the account, then tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device. If its session is open, the app closes it.
 
-Open question: what signing out does when the server cannot be reached.
+### Device id
+
+Jellyfin asks every client for a device id and name, and lists them on its Devices page. The platform passes them to the `Client` as `Device { id, name }`:
+
+| Platform | Id | Name |
+| --- | --- | --- |
+| [Android](../android-shared/structure.md#storage) | `ANDROID_ID`, as in Jellyfin's own Kotlin SDK | The one in Android's settings, or the maker and model |
+| [Desktop](../desktop-ui/structure.md#platform-duties) | Random, made on first start and saved | The computer's name |
+
+- **One id for every account on the device.** Jellyfin keeps one sign-in per user and device id, so signing in again replaces the old one and leaves nothing behind.
+- **This needs a recent server.** Jellyfin 10.8 keeps one sign-in per device id whoever the user is, so a second user would sign out the first.
 
 ### Certificates and plain HTTP
 
 - HTTPS uses the operating system's trusted certificates, then the certificate saved for that address, if any.
-- **Self-signed certificates:** the core returns `UntrustedCertificate` with the fingerprint, and the UI shows a warning. If the user accepts, the core saves that one certificate for that address. If it later changes, `changed` is true and the UI shows a stronger warning; trust never carries over to a new certificate.
+- **Self-signed certificates:** the core returns `UntrustedCertificate` with the fingerprint, and the UI shows a warning. If the user accepts, the UI calls `servers().trust(address, fingerprint)`, and the core saves that one certificate for that address. If it later changes, `changed` is true and the UI shows a stronger warning; trust never carries over to a new certificate.
 - **Every connection honours the saved certificate,** including the ones that do not go through the core. The platforms set it on theirs: [ExoPlayer and Coil](../android-shared/structure.md#network), [QML images](../desktop-ui/structure.md#images), [mpv](../desktop-player/structure.md#mpv).
 - Plain HTTP is allowed, for home networks.
 
@@ -401,8 +431,9 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 
 | What | Lives in |
 | --- | --- |
-| **Persistent state:** servers (addresses, trusted certificates), users, installation id, the app's own settings | SQLite, owned by the core |
+| **Persistent state:** servers (addresses, trusted certificates), users, the app's own settings | SQLite, owned by the core |
 | Cached server data, per user | SQLite, owned by the core |
+| [Device id](#device-id) | Android: given by the system. Desktop: `QSettings` |
 | Access token, the only run-time secret | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server. The core reads them, and the app's settings screen edits them there |
 
@@ -420,7 +451,8 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
-| Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on `reconnect()`; an id check before the token is sent |
+| All of a server's addresses asked at once; the first to answer wins | One sign-in works at home and away; one rule, with no order or history to keep; the id check costs no extra request | At home the public address can win by chance, and is used until the next `reconnect()` |
+| One device id for every account on a device | Signing in again replaces the old sign-in; the same id works for Quick Connect, where the user is not known beforehand | Servers older than 10.10 are not supported |
 | Self-signed certificates trusted one at a time, after a warning | Home servers work without a public certificate; a changed certificate is noticed | Core, OkHttp, Qt and mpv must each be given the saved certificate |
 | `tracing` for all logs, with Kotlin, Qt and the players bridged into it | An established library instead of our own; one timeline across languages | Four small bridges; one extra thread |
 | Log output behind a `LogSink` interface, with decorators | Secret stripping in one place; new destinations and behaviours added without touching the others | A small interface of our own on top of `tracing` |
