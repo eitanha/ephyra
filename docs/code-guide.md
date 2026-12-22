@@ -170,6 +170,18 @@ Methods follow the same rule with their receiver: `session.stop()`, not `session
 
 Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
 
+### Rust types exported to Kotlin
+
+UniFFI drops the module, so two exported types called `Session` do not compile. Give every exported type whose name needs its module a Kotlin name, on the type and on each exported `impl`:
+
+```rust
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "PlaybackSession"))]
+pub struct Session { ... }
+
+#[cfg_attr(feature = "uniffi", uniffi::export(name = "PlaybackSession"))]
+impl Session { ... }
+```
+
 ### Both
 
 Name a type for its job, not its pattern: `StripSecrets`, not `SecretStrippingSinkDecorator`.

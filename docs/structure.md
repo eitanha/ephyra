@@ -71,6 +71,15 @@ flowchart TD
 - `ephyra-ffi-kotlin` and `ephyra-desktop` do not depend on each other, and neither do the two Android apps.
 - `ephyra-ffi-kotlin` is a **binding crate**: it packages, converts and forwards only. The desktop needs none, because its view models are Rust and call the core directly.
 
+## Wiring
+
+Each platform has one wiring module, the only code that names concrete types. It creates the player, the token store and the `Client`, and hands them out as interfaces ([code guide](code-guide.md#dependencies)).
+
+| Platform | Wiring module lives in |
+| --- | --- |
+| Android | The Android shared layer, so both apps use the same wiring |
+| Desktop | `ephyra-desktop`, so its view models never name `ephyra-player` |
+
 ## Screen logic
 
 Each platform has its own **view models**: Kotlin ViewModels in the Android shared layer, Rust `QObject`s in `ephyra-desktop`. They are written twice, so they stay thin:
