@@ -107,16 +107,19 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 
 ## Performance budgets
 
-Release builds on the weakest device. Provisional until the TV model is known.
+Measured on the TV (quad Cortex-A35, 2 GB RAM) before each release, with a release build. The reference is the official Jellyfin app for Android TV, on the same TV, server and library. Mobile and desktop are measured only when something feels slow.
 
-| Metric | Target | Where |
-| --- | --- | --- |
-| Cold start to home rows painted | < 1.5 s | TV |
-| Frame time while scrolling a row | 95% of frames < 16.7 ms | TV, mobile |
-| Press of play to first frame | < 2 s, home network, direct play | All |
-| Dropped frames during playback | 0 in a 10 min 4K sample | All |
-| App memory while browsing | < 150 MB | TV, desktop |
-| App CPU during direct play | near idle (hardware decode) | All |
+| Metric | Target |
+| --- | --- |
+| Cold start to home rows painted | No worse than the reference |
+| Back to a page just visited | No worse than the reference |
+| Press of play to first frame | No worse than the reference |
+| App memory while browsing | No worse than the reference |
+| App CPU during direct play | No worse than the reference |
+| Test files that play without transcoding | No fewer than the reference |
+| Server requests to load the home page | No more than the reference |
+| Frame time while scrolling a row | 95% of frames < 16.7 ms |
+| Dropped frames during playback | 0 in a 10 min 4K sample |
 
 ## Key decisions
 
