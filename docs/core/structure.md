@@ -177,29 +177,20 @@ The user's own changes, changes from other devices and undone changes all reach 
 - **An error ends the feed.** The page keeps what it shows; retrying is a reload.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
 
-### User changes
+Two components, one job each:
 
-Watched and favorite marks are optimistic: every open page shows the change at once, and it is undone if the server refuses.
-
-A change waiting for the server is kept in memory as a **pending change**. Everything the core returns is the stored data with the pending changes laid over it, so the stored data always holds only what the server has said.
-
-1. The core adds the pending change. Pages showing the item update at once.
-2. It sends the change to the server.
-3. **Accepted:** it writes the change into the stored data, removes the pending change, and marks the lists the server works out from it, such as Continue watching and Next up, as out of date.
-4. **Rejected or unreachable:** it removes the pending change, so the page goes back, and the call returns the `CoreError`. No offline queue.
-
-- **Fetching while a change is pending cannot undo it on screen,** because the pending change is laid over the new answer too.
-- **Changes are sent one at a time, in the order they were made,** so a slow request cannot overtake a later one.
-- **Lists are not guessed.** An item is marked at once, but it joins or leaves a list only when the server's answer says so.
-- **Playback position is not optimistic.** A failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
-
-Each part is its own component:
-
-| Component | Its one job |
+| Component | Its job |
 | --- | --- |
 | Stored pages | Keeps what the server said, and what is out of date |
 | Versions | Knows each page's version and wakes whoever waits for a newer one |
-| Optimistic | A decorator that lays pending changes over the stored pages. Without it, changes appear once the server accepts |
+
+### User changes
+
+Watched and favorite marks are optimistic: every open page shows the change at once, and it is undone if the server refuses. How the core does this is not designed yet.
+
+- **Accepted:** the lists the server works out from the change, such as Continue watching and Next up, are marked out of date.
+- **Rejected or unreachable:** the call returns the `CoreError`. No offline queue.
+- **Playback position is not optimistic.** A failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Image URLs
 
@@ -321,7 +312,7 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
 | Cache in the core, on disk, read with a plain call | Cache rules written once; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
-| Watched and favorite are optimistic, as pending changes laid over the stored data | A press shows at once; undo is removing the pending change, so stored data is never wrong | A pending-change component; a refused change is visible for a moment |
+| Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
