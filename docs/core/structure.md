@@ -20,12 +20,12 @@ One crate, one folder in `src/` per module.
 | Module | Its one job |
 | --- | --- |
 | `server` | Known servers: finding them, choosing which address to use |
-| `account` | Signing in and out, and the remembered users |
+| `account` | Signing in and out, the remembered users, and their preferences |
 | `media` | What items are, and the interfaces for finding and marking them |
 | `cache` | Stored pages, what is out of date, and waking pages when something changes |
 | `image` | Building image URLs |
 | `playback` | Deciding how to play an item, and reporting progress |
-| `log` | The log sinks, and stripping secrets |
+| `log` | Writing the log files, and sending them |
 | `jellyfin` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Private |
 | `store` | Reading and writing SQLite. Private |
 | `client` | Wiring: creates everything above and connects it. Holds the `Client` and `Session` facades |
@@ -43,6 +43,8 @@ One crate, one folder in `src/` per module.
 | `Codes` | Quick Connect codes | `request`, `approved` | `account` | `jellyfin`, over HTTP |
 | `Remembered` | Remembering accounts | `all`, `save`, `delete` | `account` | `store`, over SQLite |
 | `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
+| `Preferences` | The account's playback preferences | `get`, `save` | `account` | `jellyfin`, over HTTP |
+| `Upload` | Sending the logs | `send` | `log` | `jellyfin`, over HTTP |
 | `Streams` | Choosing a stream | `choose` | `playback` | `jellyfin`, over HTTP |
 | `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
 | `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
@@ -131,7 +133,6 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | --- | --- | --- |
 | Async workers | 2 | Network requests and reading their responses, the server WebSocket, commands |
 | Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds up SQLite or an async worker |
-| Log writer | 1 | Writing log files |
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
 - **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given its `Handle`. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
@@ -159,6 +160,7 @@ The core returns one error enum. **A kind exists only if the screen shows someth
 | `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
 | `Unplayable` | The video cannot be played, not even transcoded |
 | `OutdatedServer` | When adding a server: please update your Jellyfin server |
+| `Forbidden` | The server does not allow this, for example when an admin has turned off [log uploads](#sending-logs) |
 | `Server` | The server had a problem, with a retry button |
 | `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](#sending-logs) |
 
@@ -172,6 +174,7 @@ pub enum Error {
     #[error("not found: {detail}")]               NotFound { detail: String },
     #[error("cannot be played: {detail}")]        Unplayable { detail: String },
     #[error("server too old: {detail}")]          OutdatedServer { detail: String },
+    #[error("not allowed: {detail}")]             Forbidden { detail: String },
     #[error("server error: {detail}")]            Server { detail: String },
     #[error("internal error: {detail}")]          Internal { detail: String },
 }
@@ -184,7 +187,7 @@ impl Error {
 - **An enum, crossing by value.** UniFFI accepts only enums as errors that cross by value. In Kotlin it becomes `CoreException`, a sealed class with one subclass per kind. Each platform turns a kind into text in one `when` or `match`, which stops compiling when a kind is added.
 - **`detail`** is the technical cause, for the error popup's "More details" button: when Jellyfin answered, its HTTP status and the error message in its response; otherwise the underlying cause, such as a refused connection, a DNS or TLS failure, or a SQLite error. Shown as is, in English, and not translated.
 - **Reading `detail` without matching:** Rust code calls `Error::detail()`. `ephyra-ffi-kotlin` adds one Kotlin extension property, `CoreException.detail`.
-- **No secrets in `detail`.** The core strips access tokens and token parameters from it, by the same rule as [`StripSecrets`](#logging) in the logs.
+- **No secrets in `detail`,** by the same rules as [in the logs](#secrets).
 - **Logged too.** The core logs every error it returns, with its detail.
 - Release builds use `panic = "abort"`.
 
@@ -267,7 +270,7 @@ The core stores the pages it fetches, so a page can show stored data at once and
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
-- **Kept per user,** and deleted when that user signs out: in SQLite, deleting the account deletes its pages with it.
+- **Kept per user,** and deleted when that user signs out, before the account itself, so no pages remain without their account.
 - **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. Only the lists and items the change affects are marked. After a restart everything stored is out of date, so this is kept in memory only.
 
 #### Storage
@@ -397,7 +400,7 @@ The core sends the server a device profile, built from the player's capabilities
 
 - **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. If the default audio track is not known yet, the core asks once to learn it and again to name it.
 - **Tracks** start as the ones the server marked as default, from the user's account preferences. Selecting another one switches inside the current stream when possible, otherwise the core loads a new stream at the same position.
-- **The token goes in a header.** Links the server gives already carry it in the URL.
+- **The token goes in a header,** [never in the URL](#secrets). The links the server gives contain it, so the core removes it from them.
 
 ### When playback fails
 
@@ -448,53 +451,59 @@ A plain text overlay the user can open during playback.
 
 All logs go through `tracing`, the standard Rust logging library. Every Rust crate logs with `tracing`'s macros; Kotlin, Qt and the players are bridged into it, so one log holds the whole app's timeline. The bridges are in their components' docs.
 
-Log output is an interface, `LogSink`. Destinations implement it; extra behaviour is a decorator, a `LogSink` that wraps another one.
-
-```rust
-pub trait LogSink: Send + Sync {
-    fn write(&self, record: &LogRecord); // level, target, message
-}
-```
-
 ```text
-tracing → StripSecrets → FanOut → File
-                                → Logcat or terminal (development builds)
+tracing → File
+        → Terminal or Logcat (development builds)
 ```
 
-| `LogSink` | Kind | Does | Lives in |
-| --- | --- | --- | --- |
-| `StripSecrets` | Decorator | Replaces the access tokens the core has loaded, and token parameters in URLs, with `***` | `ephyra-core` |
-| `FanOut` | Combines sinks | Passes each record to several sinks | `ephyra-core` |
-| File | Destination | Rotating files with a fixed total size, written by one background thread so logging never waits on disk | `ephyra-core` |
-| Terminal | Destination | Desktop development builds and `ephyra-cli` | `ephyra-core` |
-| Logcat | Destination | Android development builds | `ephyra-ffi-kotlin` |
+- **No logging interface of our own.** `tracing` writes to anything that implements Rust's standard `Write`, and can write to two places at once. `File` is the only destination we write ourselves.
+- **Two files of at most 500 KB:** `ephyra.log`, and `ephyra.old.log` with what came before it. A full file replaces the old one. Together they fit in one [upload](#sending-logs).
+- **Each line is written at once,** on the thread that logs it, so a crash loses nothing and there is nothing to wait for. If a TV's storage proves too slow for this, a background thread is added as a decorator around `File`.
+- **Set up once, at launch, before the `Client` is created,** with `log::start(folder, config)` (`startLog` in Kotlin), so a problem while creating the `Client` is logged too. `config` can add a second place to write to: the terminal or Logcat, in development builds.
+- **Bridges** call `log::write(level, target, message)`.
+- **Level:** `info` in release builds. The players' more detailed messages are never passed on, since they can contain request headers.
 
-- **Set up once, at launch, before the `Client` is created.** The core's setup function takes the log folder and any platform sinks, and builds the chain itself with `StripSecrets` outermost, so no destination can receive an unstripped record.
-- **One `tracing` subscriber feeds the chain,** so it also covers Rust libraries that log with `tracing` directly. Bridges forward records as they are.
-- **Level:** `info` in release builds.
-- Passwords and Quick Connect secrets are also held in a type that prints as `***`: `StripSecrets` cannot search for a password, since a short one would match ordinary text.
+### Secrets
+
+Secrets never become text, so there is nothing to strip from the logs.
+
+- **Tagged:** access tokens, passwords and Quick Connect secrets are held as a `SecretString`, from the `secrecy` library. It prints as `[REDACTED]`, and the value can only be read by calling `expose_secret()`.
+- **Never in a link:** the token is always sent as a header, for requests, streams and the WebSocket. The core removes it from links the server gives.
+- **Quick Connect** has to send its secret in a link, so the core logs and returns its errors without the link (`without_url()`).
+- **A stream's headers are never logged,** only its URL. The tag does not reach Kotlin, so this rule holds there too.
 
 ### Crashes
 
 A crash is written to the normal log; there is no separate crash file.
 
-- **Rust:** a panic hook logs the panic and its location, then waits for the log writer to put the last lines on disk before the app aborts.
-- **Kotlin:** the [uncaught exception handler](../android-shared/structure.md#logging) does the same through an exported function.
+- **Rust:** a panic hook logs the panic and its location before the app aborts.
+- **Kotlin:** the [uncaught exception handler](../android-shared/structure.md#logging) logs the exception.
 - **Not covered:** crashes inside native libraries, such as mpv.
 
 ### Sending logs
 
-The user sends the log files to their own Jellyfin server with a "Send logs" button. The core uploads them (`POST /ClientLog/Document`), so it works the same on every platform. The upload fails with an `Error` if the server is unreachable or does not accept client logs.
+A "Send logs" button calls `session.send_logs()`, which uploads both files to the user's own Jellyfin server (`POST /ClientLog/Document`). On a TV there is no other easy way to get a file off the device.
+
+- **Any signed-in user can send; only an admin can read them,** in Jellyfin's dashboard.
+- **At most 1 MB,** or Jellyfin refuses the upload.
+- **An admin can turn uploads off.** The error is then `Forbidden`.
+- **It needs a sign-in.** After a sign-in problem, the log can be sent once signed in, since the earlier lines are still there.
 
 ## Where data lives
 
 | What | Lives in |
 | --- | --- |
-| **Persistent state:** servers (addresses, trusted certificates), users, the app's own settings | SQLite, owned by the core |
-| Cached server data, per user | SQLite, owned by the core |
+| Servers (addresses, trusted certificates) and remembered accounts | `ephyra.db`, SQLite, owned by the core |
+| Stored pages, per user | `cache.db`, SQLite, owned by the core |
+| Logs | `ephyra.log` and `ephyra.old.log`, written by the core |
+| App settings | With whoever uses them. So far that is the platforms: DataStore on Android, `QSettings` on desktop |
 | [Device id](#device-id) | Android: given by the system. Desktop: `QSettings` |
-| Access token, the only run-time secret | Behind the `SecretStore` trait: the core asks, the platform stores |
-| Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server. The core reads them, and the app's settings screen edits them there |
+| Access token | Behind the `SecretStore` trait: the core asks, the platform stores |
+| Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
+
+- **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, the core deletes it and starts empty. Only `ephyra.db` has migrations.
+- **A setting the core needs is passed to it as an argument.** The core has no settings component.
+- **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 
 ## Decisions
 
@@ -503,10 +512,10 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session, and must close the one they opened; signing in takes two calls |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
-| Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
+| Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
-| One error kind per different message on screen | UIs handle eight kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
+| One error kind per different message on screen | UIs handle nine kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
 | Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
@@ -517,5 +526,8 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 | All of a server's addresses asked at once; the first to answer wins | One sign-in works at home and away; one rule, with no order or history to keep; the id check costs no extra request | At home the public address can win by chance, and is used until the next `reconnect()` |
 | One device id for every account on a device | Signing in again replaces the old sign-in; the same id works for Quick Connect, where the user is not known beforehand | Servers older than 10.10 are not supported |
 | Self-signed certificates trusted one at a time, after a warning | Home servers work without a public certificate; a changed certificate is noticed | Core, OkHttp, Qt and mpv must each be given the saved certificate |
-| `tracing` for all logs, with Kotlin, Qt and the players bridged into it | An established library instead of our own; one timeline across languages | Four small bridges; one extra thread |
-| Log output behind a `LogSink` interface, with decorators | Secret stripping in one place; new destinations and behaviours added without touching the others | A small interface of our own on top of `tracing` |
+| `tracing` for all logs, with Kotlin, Qt and the players bridged into it | An established library instead of our own; one timeline across languages | Four small bridges |
+| Each log line written at once, with no background thread | A crash loses nothing; no waiting and no dropped lines | Logging waits on the disk, which is still to be measured on a TV |
+| Secrets tagged, and never put in a link | No searching through log text; no list of tokens to keep up to date | No safety net: a secret that becomes text some other way is not caught |
+| Stored pages in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |
+| Settings kept by whoever uses them | No settings component or API in the core | The same setting on Android and desktop is stored twice, once by each |

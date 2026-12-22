@@ -8,7 +8,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 
 | Part | Language | Does |
 | --- | --- | --- |
-| `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as the Logcat sink |
+| `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as writing to Logcat in development builds |
 | [Core library](#core-library) | Kotlin | Wraps the generated bindings in idiomatic Kotlin |
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | ExoPlayer backend | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
@@ -70,10 +70,10 @@ class Library(
 | --- | --- |
 | Kotlin | A small `Log` object calls an exported `log(level, target, message)`; checks the level before crossing into Rust |
 | ExoPlayer | Media3's replaceable logger, sent to the Kotlin `Log` object |
-| Kotlin crashes | An uncaught exception handler logs the exception and waits for the log to reach disk, then lets the app crash as usual |
+| Kotlin crashes | An uncaught exception handler logs the exception, then lets the app crash as usual |
 
 ## Storage
 
 - Access token: Android Keystore.
 - **[Device id](../core/structure.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
-- Device-only settings, such as TV refresh-rate switching: DataStore.
+- App settings, such as TV refresh-rate switching: DataStore.

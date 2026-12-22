@@ -25,8 +25,8 @@ With a native surface the player receives a native window handle; with a render 
 
 - **Decoding:** VideoToolbox on macOS; VA-API or NVDEC on Linux; D3D11VA once Windows is added.
 - **Calls:** mpv accepts calls from any thread. The player uses mpv's non-blocking commands, so `PlayerBackend` methods return at once.
-- **Events:** one player thread waits on mpv's events and queues them to the core. The same loop reads mpv's log messages and forwards them to [the core's log](../core/structure.md#logging).
-- **Certificates:** certificate checking is turned on, with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any, as a trusted file. The access token is in the stream's headers, or in the URL when the server is transcoding.
+- **Events:** one player thread waits on mpv's events and queues them to the core. The same loop reads mpv's log messages and forwards them to [the core's log](../core/structure.md#logging), up to `info`: the detailed ones contain the request headers.
+- **Certificates:** certificate checking is turned on, with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any, as a trusted file. The access token is in the stream's headers.
 
 ## Decisions
 

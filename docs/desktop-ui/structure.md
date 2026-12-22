@@ -99,7 +99,7 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 
 - **Logging:** Qt's message handler (`qInstallMessageHandler`) forwards Qt and QML messages (`qWarning`, `console.log`) to [the core's log](../core/structure.md#logging).
 - **Access token:** the OS keychain, behind the core's `SecretStore` trait.
-- **Device-only settings:** `QSettings`. It also keeps the [device id](../core/structure.md#device-id), a random one made on first start.
+- **App settings:** `QSettings`. It also keeps the [device id](../core/structure.md#device-id), a random one made on first start.
 - **Network changes:** the UI calls the core's [`reconnect()`](../core/structure.md#client-and-session).
 - Recent macOS versions ask the user for permission to reach the local network; server discovery and home addresses need it.
 

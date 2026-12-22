@@ -144,23 +144,20 @@ impl Reload for Settings { ... }
 A component holds only its core logic. Behaviour that wraps a call, such as logging, retries or timing, is a decorator: it implements the same interface, holds the inner component, and adds one thing. Decorators are stacked where the app is wired.
 
 ```rust
-pub trait Sink: Send + Sync {
-    fn write(&self, record: &Record);
+/// Logs every error, then passes it on
+pub struct Logged {
+    inner: Arc<dyn Library>,
 }
 
-pub struct StripSecrets {
-    inner: Arc<dyn Sink>,
-    secrets: Arc<dyn Secrets>,
-}
-
-impl Sink for StripSecrets {
-    fn write(&self, record: &Record) {
-        self.inner.write(&self.secrets.strip(record));
+#[async_trait]
+impl Library for Logged {
+    async fn find(&self, query: &Query) -> Result<Page, Error> {
+        self.inner.find(query).await.inspect_err(|error| tracing::warn!("{error}"))
     }
 }
 
 // Where the app is wired
-let sink = StripSecrets::new(Arc::new(file), secrets);
+let library = Logged::new(Arc::new(library));
 ```
 
 In Kotlin, `by` forwards everything the decorator does not change: `class RetryingLibrary(private val inner: Library) : Library by inner`.
@@ -192,7 +189,7 @@ A public name and its module are read together, so neither repeats the other. Ca
 | `playback::PlaybackSession` | `playback::Session` |
 | `server::discover_servers()` | `server::discover()` |
 | `image::build_image_url(...)` | `image::url(...)` |
-| `log::LogSink` | `log::Sink` |
+| `log::LogFile` | `log::File` |
 
 Methods follow the same rule with their receiver: `session.stop()`, not `session.stop_session()`.
 
@@ -224,4 +221,4 @@ Library = "CoreLibrary"
 
 ### Both
 
-Name a type for its job, not its pattern: `StripSecrets`, not `SecretStrippingSinkDecorator`.
+Name a type for its job, not its pattern: `Logged`, not `ErrorLoggingLibraryDecorator`.
