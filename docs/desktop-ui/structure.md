@@ -19,8 +19,9 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 | Part | Does |
 | --- | --- |
 | `Library` | Combines the core's [`cached` and `find`](../core/structure.md#caching) into a `Feed`: the stored page, then the server's answer if it differs |
-| `Feed` | Values that arrive over time. `on_result` awaits them on the core's async workers and calls a function with each one. Knows nothing about Qt, so it is tested without it |
-| `Load` | A running load, returned by `on_result`. Dropping it stops the load |
+| `Feed` | Values that arrive over time. `receive` awaits them on the core's async workers and calls a function with each one. Knows nothing about Qt, so it is tested without it |
+| `Load` | A running load, returned by `receive`. Dropping it stops the load |
+| `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
 | `Items` | A `QAbstractListModel` that loads itself from its properties, which mirror the core's `Query`, and exposes `loading` and `error` |
 
 ```qml
@@ -31,10 +32,7 @@ BusyIndicator { running: movies.loading }
 ```
 
 ```rust
-let ui = self.qt_thread();
-let load = self.library.find(query).on_result(move |page| {
-    ui.queue(move |items| items.show(page)).ok();   // runs on the GUI thread; fails only if the object is gone
-});
+let load = self.library.find(query).receive(on_ui(self.qt_thread(), Self::show));
 self.rust_mut().load = Some(load);   // replaces, and so stops, the previous load
 ```
 
