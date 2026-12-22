@@ -84,7 +84,7 @@ Each platform has one wiring module, the only code that names concrete types. It
 
 Each platform has its own **view models**: Kotlin ViewModels in the Android shared layer, Rust `QObject`s in `ephyra-desktop`. They are written twice, so they stay thin:
 
-- A view model chooses what its page loads and holds the page's state: loading, error, selection.
+- A view model loads what its page shows and holds that state: loading, error, selection. Android has one per page; the desktop has [one per kind of data](desktop-ui/structure.md#loading-data), which its QML pages combine.
 - Anything that must come out the same on every platform belongs in `ephyra-core`.
 - The core knows nothing about pages, so adding a page does not change it.
 

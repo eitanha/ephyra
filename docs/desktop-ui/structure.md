@@ -1,22 +1,45 @@
 # Desktop UI: structure
 
 **Read when:** changing anything in `desktop/ui/`, or how the window and the player fit together.
-**Covers:** the window and entry point, the view models, the player page, and images, logging and storage on desktop.
+**Covers:** the window and entry point, how pages load data, the player page, and images, logging and storage on desktop.
 **Project overview:** [structure.md](../structure.md). **Contracts it uses:** [Rust core](../core/structure.md), [Desktop player](../desktop-player/structure.md).
 
 | Part | Language | Does |
 | --- | --- | --- |
 | `qml/` | QML | The screens, including `PlayerPage.qml` |
-| `ephyra-desktop` | Rust (CXX-Qt) | The desktop's [view models](../structure.md#screen-logic): one `QObject` per screen, which calls the core and exposes the page's state to QML. Also converts core types to Qt types |
+| `ephyra-desktop` | Rust (CXX-Qt) | The desktop's [view models](../structure.md#screen-logic): `QObject`s that [load data](#loading-data) from the core and expose it to QML. Also converts core types to Qt types |
 | `main.cpp` | C++ | The entry point; creates the Qt window |
 
 QML and the entry point reach the core only through `ephyra-desktop`.
 
-## Core calls to screen state
+## Loading data
 
-- The screen QObject awaits core calls. CXX-Qt's `qt_thread().queue(...)` runs a closure on the GUI thread to deliver each result.
-- A small `Library` component combines the core's [`cached` and `find`](../core/structure.md#caching) into a `Stream`: the stored page, then the server's answer if it differs. View models use it instead of repeating the two calls.
-- When a screen QObject is destroyed, its core handles are dropped, which stops the work.
+QML pages declare the data they show. Loading, cancelling and reaching the GUI thread are written once, in Rust.
+
+| Part | Does |
+| --- | --- |
+| `Library` | Combines the core's [`cached` and `find`](../core/structure.md#caching) into a `Feed`: the stored page, then the server's answer if it differs |
+| `Feed` | Values that arrive over time. `show_in` awaits them on the core's async workers and runs a method on the GUI thread for each one |
+| `Load` | A running load, returned by `show_in`. Dropping it stops the load |
+| `Items` | A `QAbstractListModel` that loads itself from its properties, which mirror the core's `Query`, and exposes `loading` and `error` |
+
+```qml
+Items { id: movies; library: app.library; kind: "Movie"; sort: "DateAdded" }
+
+GridView { model: movies }
+BusyIndicator { running: movies.loading }
+```
+
+```rust
+let load = self.library.find(query).show_in(self.qt_thread(), Self::show);
+self.rust_mut().load = Some(load);   // replaces, and so stops, the previous load
+```
+
+- **One type per kind of data, not per page.** A page is QML that declares the types it needs. Only a page with logic of its own, such as the player or sign-in, gets its own `QObject`.
+- **One load at a time per object.** A new load replaces the previous one, so an old answer never overwrites a newer one. Destroying the object stops its load.
+- **Property changes made together start one load.** The object queues the load, so it starts after QML has set every property.
+- **Only changed rows are updated,** so an answer that changes one item redraws one row and keeps the scroll position.
+- **Fields QML can see are changed through their generated setter,** which notifies QML. `rust_mut()` does not, so it is only for private fields.
 
 ## Window and player
 
@@ -51,6 +74,7 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 | Decision | Buys | Costs |
 | --- | --- | --- |
 | Qt 6 + QML | Native speed, no web engine | CXX-Qt is pre-1.0 |
+| Reusable types that load themselves, one per kind of data | A new page needs no Rust; loading and cancelling written once | Each `Query` field QML uses is repeated as a property; QML hands `Items` the library as a raw pointer, which takes one `unsafe` |
 | Qt linked dynamically under LGPLv3 | No commercial Qt license | GPL-only Qt modules excluded |
 
 ## Not decided yet

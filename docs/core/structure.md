@@ -153,7 +153,7 @@ The core stores the pages it fetches, so a page can show stored data at once and
 | `cached(query)` | The stored page for that query, or nothing. Never asks the server |
 | `find(query)` | The server's answer, which it also stores |
 
-- **Two plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Stream` on the [desktop](../desktop-ui/structure.md#core-calls-to-screen-state).
+- **Two plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Stored in SQLite,** so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user signs out.
 - **Out of date** when the user changes something, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. The core drops the stored pages the change affects.
