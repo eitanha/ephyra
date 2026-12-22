@@ -35,7 +35,7 @@ One crate, one folder in `src/` per module.
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
 | `Source` | Asking the server | `find`, `item` | `media` | `jellyfin`, over HTTP |
-| `Library` | What pages use | `cached`, `find`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
+| `Library` | What pages use | `cached`, `cached_item`, `find`, `item`, `changed` | `media` | `cache`, over any `Source` and any `Storage` |
 | `Storage` | Where pages are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 
 `Source` and `Library` are separate because a server cannot answer `cached` or `changed`.
