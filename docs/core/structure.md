@@ -44,33 +44,38 @@ One crate, one folder in `src/` per module.
 
 - Jellyfin's API types (the shapes of its JSON) are private to the core. UIs see only the core's own types, so a server API change stays inside the core.
 - **`uniffi` feature:** an optional Cargo feature that adds UniFFI annotations to the core's public types and functions. Only `ephyra-ffi-kotlin` turns it on; the desktop builds the core without it. CI builds and tests the core both ways.
-- The public API stays within what UniFFI can express: no generics or borrowed types in exported signatures, shared objects behind `Arc`. The `uniffi` feature compiling is the check.
+- The public API stays within what UniFFI can express: no generics or borrowed types in exported signatures, shared objects behind `Arc`.
+- **Checked from Kotlin.** CI generates the bindings, compiles them, and runs a small Kotlin program that signs in to a fake server, opens a session and calls `find`. Some mistakes compile in Rust and fail only in Kotlin, or only at launch.
 
 ## Client and Session
 
 The core exposes two facades.
 
-| Facade | How many | Lives |
-| --- | --- | --- |
-| `Client` | One per app, created at launch | The process. Owns the runtime, persistent state and the server list; works signed out |
-| `Session` | One per signed-in (server, user) pair | Until that user signs out or another is switched to |
+| Facade | How many | Offers | Lives |
+| --- | --- | --- | --- |
+| `Client` | One per app, created at launch | The servers, the accounts, opening a session | The process. Owns the runtime and works signed out |
+| `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
 
 ```rust
-let client = Client::new(config)?;                                   // at launch
+let client = Client::new(secrets, folder, device_name)?;            // at launch
 
 // User selection screen: pick an account signed in before
-let accounts = client.accounts().remembered().await?;                // Vec<Account>
-let session = client.accounts().open(accounts[0].id.clone()).await?; // saved token; returns Arc<Session>
+let accounts = client.accounts().remembered().await?;               // Vec<Account>
 
-// Or add a server and sign in with a password
-let server = client.servers().add("192.168.1.10".into()).await?;     // or one from servers().discover()
+// Or add a server and sign in
+let server = client.servers().add("192.168.1.10".into()).await?;    // or one from servers().discover()
 let creds = Credentials::Password { username, password };
-let session = client.accounts().sign_in(server.id, creds).await?;    // returns Arc<Session>
+let account = client.accounts().sign_in(server.id, creds).await?;   // returns an Account
+
+// Both continue the same way
+let session = client.open(account).await?;                          // saved token; returns Arc<Session>
+let page = session.library().find(query).await?;
 ```
 
-- **Signing in, or opening a remembered account, returns the `Session`.** Whoever got it holds it; the `Client` has no getter for it.
-- **A `Session` stays bound to its user.** Switching user or signing out ends it: its calls return `Unauthorized`. Work started for one user can never show its data to, or write watched state for, another.
-- **The platform tells the `Client`** when the network changes (`network_changed()`) and when the app returns to the foreground (`foregrounded()`). The `Client` passes it on to the current `Session`.
+- **Only `Client::open` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
+- **A `Session` is bound to its user for life.** It holds that user's token, so work started for one user can never show its data to, or write watched state for, another.
+- **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
+- **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
 
 ## Calls
@@ -79,9 +84,9 @@ The core exposes three call shapes. Each platform's view models turn them into s
 
 | Shape | Example | Use for |
 | --- | --- | --- |
-| Read | `media().find(query)`, `media().cached(query)` | Data for a page. See [caching](#caching) |
-| Wait | `media().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
-| Command | `media().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
+| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) |
+| Wait | `library().changed(stamp)` | Returns once that data has changed. See [live changes](#live-changes) |
+| Command | `library().mark_watched(id)`, `PlaybackSession::report_progress(...)` | Actions; returns once the server has accepted it, or with the `CoreError`. Pages show some of them [before that](#user-changes) |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
@@ -137,14 +142,14 @@ impl CoreError {
 
 ## Servers and sign-in
 
-The UIs draw the screens; each platform supplies `SecretStore`, the device name, and a notice when the network changes.
+The UIs draw the screens; each platform supplies `SecretStore`, the device name, and a call to [`reconnect()`](#client-and-session) after a gap.
 
 ### Servers and addresses
 
 A server is its Jellyfin server id, its name, and an ordered list of addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use.
 
 - **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id and name. An address whose id is already known is added to that server.
-- **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. When the network changes, the core probes again in list order, home first. If none answers, calls return `Offline`.
+- **Choosing an address:** at launch the core uses the address that worked last and probes the others at the same time. If it fails, the first other address to answer takes over. On `reconnect()` the core probes again in list order, home first. If none answers, calls return `Offline`.
 - **Id check first:** before sending the token to an address, the core checks that the server there has the expected id, since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **Switching while playing:** the current stream carries on. If it breaks, `PlaybackSession` builds a new `StreamPlan` with the new address at the same position.
 
@@ -158,8 +163,10 @@ A server is its Jellyfin server id, its name, and an ordered list of addresses, 
 - Several servers, and several users per server. Each (server, user) pair has its own access token in `SecretStore`.
 - **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
 - The core generates one random installation id and derives a device id per user from it, because Jellyfin tracks sign-ins by device id and users sharing one can sign each other out.
-- **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one starts their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
-- **Sign-out:** the core tells the server to revoke the token, then deletes it.
+- **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
+- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. The core tells the server to revoke the token, then deletes the token and the account. If its session is open, the app closes it.
+
+Open question: what signing out does when the server cannot be reached.
 
 ### Certificates and plain HTTP
 
@@ -183,8 +190,8 @@ The core stores the pages it fetches, so a page can show stored data at once and
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
-- **Kept per user,** and deleted when that user signs out.
-- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and after a reconnect or a return to the foreground, since changes reported during the gap are lost. Only the lists and items the change affects are marked. After a restart everything stored is out of date, so this is kept in memory only.
+- **Kept per user,** and deleted when that user signs out: in SQLite, deleting the account deletes its pages with it.
+- **Out of date** when a user change is accepted, when the server reports a change over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. Only the lists and items the change affects are marked. After a restart everything stored is out of date, so this is kept in memory only.
 
 #### Storage
 
@@ -361,15 +368,15 @@ The user sends the log files to their own Jellyfin server with a "Send logs" but
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session; `Unauthorized` remains for revoked tokens |
+| Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session, and must close the one they opened; signing in takes two calls |
 | A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Handles must be wrapped to stop work when dropped; a call from a UI is always a hop to another thread |
-| UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both |
+| UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a cache schema to migrate |
 | Watched and favorite marks are optimistic | A press shows at once | A refused change is visible for a moment |
 | Pages wait for changes with a plain call and a stamp | One mechanism for the user's changes, other devices and undo; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | No offline queue | No sync conflicts | Changes made without a connection fail |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |
-| Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on network changes; an id check before the token is sent |
+| Several addresses per server, chosen by the core | One sign-in works at home and away | Probing at launch and on `reconnect()`; an id check before the token is sent |
 | Self-signed certificates trusted one at a time, after a warning | Home servers work without a public certificate; a changed certificate is noticed | Core, OkHttp, Qt and mpv must each be given the saved certificate |
 | `tracing` for all logs, with Kotlin, Qt and the players bridged into it | An established library instead of our own; one timeline across languages | Four small bridges; one extra thread |
 | Log output behind a `LogSink` interface, with decorators | Secret stripping in one place; new destinations and behaviours added without touching the others | A small interface of our own on top of `tracing` |

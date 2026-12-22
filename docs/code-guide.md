@@ -212,6 +212,16 @@ pub struct Session { ... }
 impl Session { ... }
 ```
 
+Traits have no such attribute (UniFFI 0.33):
+
+- **Implemented only in Rust:** rename it in `uniffi.toml`. `media::Library` must be renamed, because it clashes with a `Library` that the generated code imports. Use the file only for traits; renaming an error there generates Kotlin that does not compile.
+- **Implemented in Kotlin,** such as `SecretStore`: do not rename it. The app builds, then crashes at launch. Choose a Rust name that makes sense alone.
+
+```toml
+[bindings.kotlin.rename]
+Library = "CoreLibrary"
+```
+
 ### Both
 
 Name a type for its job, not its pattern: `StripSecrets`, not `SecretStrippingSinkDecorator`.

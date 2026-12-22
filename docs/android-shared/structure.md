@@ -22,7 +22,7 @@ The only Kotlin code that calls the generated UniFFI bindings. View models see a
 
 ```kotlin
 class Library(
-    private val core: CoreLibrary,
+    private val core: CoreLibraryInterface,
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     fun find(query: Query): Flow<Page> = flow {
@@ -36,10 +36,12 @@ class Library(
 }
 ```
 
+- **Takes the interface UniFFI generates** for the core's `media::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/structure.md#live-changes). The view model exposes it with `stateIn(viewModelScope, SharingStarted.WhileSubscribed(), ...)` and the page collects that with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **Unchanged data is sent once.** The stamp is left out of the comparison, so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
+- **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.
 - Clearing a view model cancels its `viewModelScope` and drops the core's handles, which stops the work.
 
 ## Player
@@ -52,7 +54,7 @@ class Library(
 
 - ExoPlayer and Coil share one OkHttp client, set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
 - Cleartext traffic is enabled, so ExoPlayer and Coil can reach plain-HTTP home servers. The core's own networking does not use this setting.
-- The layer tells the core when the network changes.
+- The layer calls the core's [`reconnect()`](../core/structure.md#client-and-session) when the network changes and when the app becomes visible again.
 - Recent Android versions ask the user for permission to reach the local network; server discovery and home addresses need it.
 
 ## Images
