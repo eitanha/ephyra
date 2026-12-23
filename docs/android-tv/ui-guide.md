@@ -4,6 +4,8 @@
 **Covers:** how UI code is written with Android Views: folders, screens, navigation, components, lists, focus, styling and drawing cost.
 **Code in general:** [code guide](../code-guide.md). **What it looks like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p). **Component overview:** [structure.md](structure.md).
 
+Written for Views. Whether the app stays with Views is decided in [step 2 of the prototype plan](../prototype-plan.md#2-views-or-compose).
+
 ## Folders
 
 ```text
@@ -219,7 +221,7 @@ It belongs to the component, in XML, so it is the same on every screen. There ar
 
 ## Drawing cost
 
-A weak TV has to draw each frame in time. These rules are judgement until they are [measured on a TV](../prototype-plan.md#6-measure).
+A weak TV has to draw each frame in time. These rules are judgement until they are [measured on a TV](../prototype-plan.md#7-measure).
 
 - **Animate only position, size and transparency.** Anything else makes Android measure or redraw the views on every frame.
 - **No blur.** The design's glass surfaces blur what is behind them, which Android Views cannot do by themselves. Use the glass colour without the blur.

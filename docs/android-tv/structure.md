@@ -7,7 +7,7 @@
 The TV screens and D-pad focus, in Kotlin with Android Views. This app is the project's main performance target.
 
 - Screens bind to ViewModels from the Android shared layer; the app holds no Jellyfin rules.
-- No Compose, and no dependency on `app-mobile`.
+- No dependency on `app-mobile`.
 - Sign-in offers Quick Connect first, with username and password as the fallback ([core](../core/structure.md#signing-in)).
 - The [performance budgets](../structure.md#performance-budgets) are measured here first. Cold start matters most: low-RAM TVs kill background apps, so almost every launch is a cold start.
 
@@ -19,4 +19,5 @@ The TV screens and D-pad focus, in Kotlin with Android Views. This app is the pr
 
 ## Not decided yet
 
+- Views or Compose. Views is assumed until both are [compared on the TV](../prototype-plan.md#2-views-or-compose).
 - The list of screens and how they connect.

@@ -4,16 +4,17 @@
 **Covers:** the order to build things in, what to leave out, and what was already tested.
 **How the code should look:** [code guide](code-guide.md), and [UI guide](android-tv/ui-guide.md) for the screens. **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
 
-The prototype is the real code with fewer features, so nothing is thrown away. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
+The prototype is the real code with fewer features, so nothing is thrown away except the test in step 2. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
 
 | Step | On the TV you can | It proves |
 | --- | --- | --- |
 | [1. Empty app](#1-empty-app) | Type the server's address and see its name | Rust runs on the TV, and Kotlin can call it |
-| [2. Sign in](#2-sign-in) | Sign in, and pick your user the next time | Accounts and tokens are saved |
-| [3. Home](#3-home) | See your rows with pictures, and move around with the remote | Loading, pictures and focus are fast enough |
-| [4. Watch](#4-watch) | Play a movie or episode, and resume it on another device | The first usable app |
-| [5. Browse](#5-browse) | Browse all movies and TV shows, and see stored pages at once | Big lists and the cache |
-| [6. Measure](#6-measure) | Compare it with the official app | The [performance budgets](structure.md#performance-budgets) |
+| [2. Views or Compose](#2-views-or-compose) | Scroll the same made-up Home in both | Which one the TV app is written in |
+| [3. Sign in](#3-sign-in) | Sign in, and pick your user the next time | Accounts and tokens are saved |
+| [4. Home](#4-home) | See your rows with pictures, and move around with the remote | Loading, pictures and focus are fast enough |
+| [5. Watch](#5-watch) | Play a movie or episode, and resume it on another device | The first usable app |
+| [6. Browse](#6-browse) | Browse all movies and TV shows, and see stored pages at once | Big lists and the cache |
+| [7. Measure](#7-measure) | Compare it with the official app | The [performance budgets](structure.md#performance-budgets) |
 
 ## Working with the TV
 
@@ -58,7 +59,33 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 - Many TVs with a 64-bit chip run a 32-bit Android, so build both.
 - Reading Android's trusted certificates from Rust may need a call from Kotlin at launch. Find this out here, not later.
 
-### 2. Sign in
+### 2. Views or Compose
+
+The docs assume Views, to do less work per frame, but nobody measured it. Compose is less code, mobile already uses it, and since May 2026 Google only fixes critical bugs in Views, `Fragment` and `RecyclerView`. Google's own test shows equal scrolling, on a phone far faster than a TV. So the TV decides, before any real screen is written.
+
+Build the same Home twice, as two small apps: one in Views as the [UI guide](android-tv/ui-guide.md) describes, one in Compose.
+
+| Same in both | |
+| --- | --- |
+| Content | 8 rows of 100 made-up movies, and one Details page to open and leave |
+| Pictures | The same files, in the app, loaded with Coil at the same size |
+| Look | The design's poster card, with its focused look |
+| Build | Release, with R8 and a Baseline Profile that is installed before measuring |
+
+Measure each app 5 times, in turns, with the commands of [step 7](#7-measure):
+
+| Measure | How |
+| --- | --- |
+| Frame time | Hold Right through a row, then hold Down through all rows |
+| Cold start | Until the first row shows its pictures |
+| Memory | After scrolling through everything |
+| Focus | Open a movie and go back, scroll far away and back: is it the same movie? How much code did that take? |
+
+**Use Compose if** it meets the [frame time budget](structure.md#performance-budgets), its cold start and memory stay below the official app's, and it keeps the focus in place. It does not have to beat Views. Otherwise stay with Views.
+
+**Done when:** the user has seen the numbers and used both on the TV, and has chosen. Then write the numbers and the choice into the [Android TV doc](android-tv/structure.md#decisions), and delete the test apps. If it is Compose, rewrite the UI guide before step 3.
+
+### 3. Sign in
 
 | Build | From |
 | --- | --- |
@@ -74,7 +101,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 - When a Quick Connect code expires. The design shows a countdown.
 - What a server's row shows when it cannot be reached.
 
-### 3. Home
+### 4. Home
 
 | Build | From |
 | --- | --- |
@@ -94,7 +121,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | When do the rows appear? | Together, once each has an answer, so a slow row does not push the others down |
 | How does "Try again" ask again? | Today a page only asks again when it is reopened |
 
-### 4. Watch
+### 5. Watch
 
 | Build | From |
 | --- | --- |
@@ -112,7 +139,7 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 - How `Details` holds the file's video, audio and subtitle tracks.
 - "More like this": a new `Query`.
 
-### 5. Browse
+### 6. Browse
 
 | Build | From |
 | --- | --- |
@@ -128,7 +155,7 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 - The total number of items ("28 shows"), next to the list.
 - The layout with a heading for each year. The number of shows per year is only known once that whole year has loaded, so leave it out.
 
-### 6. Measure
+### 7. Measure
 
 Compare with the official app on the same TV, server and library, with a release build.
 
