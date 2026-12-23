@@ -11,9 +11,10 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as writing to Logcat in development builds |
 | [Core library](#core-library) | Kotlin | Wraps the generated bindings in idiomatic Kotlin |
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
-| ExoPlayer backend | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
+| [Session](#session) | Kotlin | Holds the open account, for every signed-in page |
+| [ExoPlayer backend](#player) | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
 | Capability probe | Kotlin | Answers `capabilities()` [before each playback](../core/structure.md#the-player): what the device, and the screen or sound system connected to it, can play now |
-| Token store | Kotlin | Implements `SecretStore` with the Android Keystore |
+| Token store | Kotlin | Implements `SecretStore` with [an encrypted file](#storage) |
 | Image loading | Kotlin | Coil, set up once for both apps |
 
 ## Core library
@@ -91,7 +92,6 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
-- **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/structure.md#calls-that-stop).
 
 ### Big lists
@@ -127,24 +127,115 @@ class MoviesViewModel(library: Library) : ViewModel() {
 - **The page calls `more()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
 - **What is on screen stays** while the longer list loads.
 
+## Session
+
+One view model holds the open account. Every signed-in page belongs to the same activity, and gets what it needs from here:
+
+```kotlin
+/** The open account. Its session closes when the signed-in screens are gone */
+class SessionViewModel(client: Client, state: SavedStateHandle) : ViewModel() {
+    private val session = client.open(state["account"]!!)
+
+    val library = Library(session.library())
+
+    override fun onCleared() = session.close()
+}
+```
+
+- **The `Client` belongs to the `Application`,** so there is one for the whole process.
+- **It survives rotation and the home button.** It closes when the user switches or signs out, because that closes the activity. Without `close()`, its connection stays open until the garbage collector frees the session.
+- **It comes back after Android kills the app.** `SavedStateHandle` is a small note Android keeps for us. It holds only the account's id.
+
 ## Player
 
+| Part | Its one job |
+| --- | --- |
+| `ExoPlayerBackend` | Plays what the core asks for |
+| `PlayerReporter` | Tells the core what the player does with one stream |
+| `CapabilityProbe` | Says what can be played right now |
+
+```kotlin
+/** Plays what the core asks for */
+class ExoPlayerBackend(
+    private val player: ExoPlayer,
+    private val http: OkHttpClient,
+    private val probe: CapabilityProbe,
+) : PlayerBackend {
+    private val main = Handler(player.applicationLooper)
+    private var reporter: PlayerReporter? = null
+
+    override fun capabilities() = probe.capabilities()
+
+    override fun load(stream: PlaybackStream, startMs: ULong, events: PlayerEventSender) = onMain {
+        reporter?.close()
+
+        player.setMediaSource(source(stream), startMs.toLong())
+        reporter = PlayerReporter(player, events)
+
+        player.prepare()
+        player.play()
+    }
+
+    // select and stop also go through onMain
+
+    private fun source(stream: PlaybackStream): MediaSource {
+        val connection = OkHttpDataSource.Factory(http).setDefaultRequestProperties(stream.headers)
+        return DefaultMediaSourceFactory(connection).createMediaSource(MediaItem.fromUri(stream.url))
+    }
+
+    private fun onMain(action: () -> Unit) {
+        main.post(action)
+    }
+}
+```
+
+- **ExoPlayer is used only on the main thread.** The core calls from its own threads, so each call is posted there and returns at once. `capabilities()` is the exception: it answers on the caller's thread.
+- **Each stream gets its own `PlayerReporter`,** with the `PlayerEventSender` that came with it. Closing the old one first means it cannot report about the new stream.
+- **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
+- **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
+- **The UI plays, pauses and seeks** on ExoPlayer directly.
 - Decoding is MediaCodec hardware.
-- ExoPlayer is used only on its own thread, the main thread. The core calls `PlayerBackend` from its own threads, so the backend posts each call to the main thread and returns at once. `capabilities()` is the exception: it answers from the decoder list, without the main thread.
-- ExoPlayer's listener, on the main thread, sends each event with the `PlayerEventSender` it got with the stream, which only queues it.
-- The UI plays, pauses and seeks on ExoPlayer directly.
+
+### Capabilities
+
+| Part of the answer | Read |
+| --- | --- |
+| What the device can decode | Once, as it never changes |
+| What the connected screen and sound system accept | Before each playback, as the user can plug in or turn on another one |
+
+The second part matters because sound the device cannot decode still plays directly if a connected receiver can decode it.
 
 ## Network
 
-- ExoPlayer and Coil share one OkHttp client, set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
+- ExoPlayer and Coil share one OkHttp client.
+- **Self-signed certificates:** for each new connection, OkHttp accepts what Android trusts, or a certificate for which the core's [`trusts(address, fingerprint)`](../core/structure.md#certificates-and-plain-http) is true. A certificate the user accepts therefore works at once. Two classes ask the core: the trust manager, and the hostname verifier, since a home server's certificate often has another name in it.
 - Cleartext traffic is enabled, so ExoPlayer and Coil can reach plain-HTTP home servers. The core's own networking does not use this setting.
 - The layer calls the core's [`reconnect()`](../core/structure.md#client-and-session) when the network changes and when the app becomes visible again.
-- Recent Android versions ask the user for permission to reach the local network; server discovery and home addresses need it.
+- An app that targets Android 17 or newer must ask the user for permission to reach the local network (`ACCESS_LOCAL_NETWORK`). Server discovery and home addresses need it.
 
 ## Images
 
-- **Cached by `Image` and width,** never by URL. Coil asks the core for the [URL](../core/structure.md#image-urls) only when a picture is in neither of its caches, off the main thread.
-- Coil works with both Views (TV) and Compose (mobile) and decodes at view size. Its disk and memory caches are used, with size limits set after measuring on the TV.
+Coil does the caching, downloading and decoding. Two small parts connect it to the core:
+
+- **A key,** made of the `Image` and the width. Coil's memory and disk caches both use it, never the [URL](../core/structure.md#image-urls).
+- **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
+
+```kotlin
+/** Downloads a picture from the address the server has at that moment */
+class ImageClient(
+    private val http: NetworkClient,
+    private val url: suspend () -> String,
+) : NetworkClient {
+
+    override suspend fun <T> executeRequest(
+        request: NetworkRequest,
+        block: suspend (NetworkResponse) -> T,
+    ): T = http.executeRequest(request.copy(url = url()), block)
+}
+```
+
+- **Saved pictures show at once,** also offline or before the server's address is known.
+- Coil works with both Views (TV) and Compose (mobile) and decodes at view size. The size limits of its caches are set after measuring on the TV.
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging
@@ -157,6 +248,7 @@ class MoviesViewModel(library: Library) : ViewModel() {
 
 ## Storage
 
-- Access token: Android Keystore.
+- **Access token:** a small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data.
+- **Not in Android's backups:** the token file and the core's databases are in `noBackupFilesDir`. The Keystore's key is never backed up, so a restored token could not be read.
 - **[Device id](../core/structure.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - App settings, such as TV refresh-rate switching: DataStore.

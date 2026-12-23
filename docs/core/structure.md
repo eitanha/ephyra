@@ -78,11 +78,12 @@ let server = client.servers().add("192.168.1.10".into()).await?;    // or one fr
 let account = client.accounts().sign_in(server.id, username, password).await?;   // returns an Account
 
 // Both continue the same way
-let session = client.open(account).await?;                          // saved token; returns Arc<Session>
+let session = client.open(account.id);                              // returns Arc<Session> at once
 let items = session.library().find(query, 100).await?;
 ```
 
 - **Only `Client::open` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
+- **Opening does no work.** The saved token is read with the first request, once, so stored answers show without waiting for it. An account without a token fails with `Unauthorized`.
 - **A `Session` is bound to its user for life.** It holds that user's token, so work started for one user can never show its data to, or write watched state for, another.
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
@@ -254,6 +255,7 @@ Jellyfin asks every client for a device id and name, and lists them on its Devic
 - HTTPS uses the operating system's trusted certificates, then the certificate saved for that address, if any.
 - **Self-signed certificates:** the core returns `UntrustedCertificate` with the fingerprint, and the UI shows a warning. If the user accepts, the UI calls `servers().trust(address, fingerprint)`, and the core saves that one certificate for that address. If it later changes, `changed` is true and the UI shows a stronger warning; trust never carries over to a new certificate.
 - **Every connection honours the saved certificate,** including the ones that do not go through the core. The platforms set it on theirs: [ExoPlayer and Coil](../android-shared/structure.md#network), [QML images](../desktop-ui/structure.md#images), [mpv](../desktop-player/structure.md#mpv).
+- **`servers().trusts(address, fingerprint)`** says whether the user accepted a certificate for an address. It answers from memory, so a platform can ask it during a connection.
 - Plain HTTP is allowed, for home networks.
 
 ## Server data
@@ -496,12 +498,12 @@ pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
 The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
 
 ```rust
-session.images().url(&item.poster, width)
+session.images().url(&item.poster, width).await?
 ```
 
 - **Items carry an `Image`, not a URL.** It names the picture and holds its tag, a fingerprint that changes when the picture changes. It never holds the server's address, which can [change](#servers-and-addresses).
 - **The platform caches by `Image` and width.** A changed picture gets a new entry, and moving to another address keeps every picture already downloaded.
-- **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment.
+- **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment. If there is none yet, the call waits until one is found.
 - **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files. It needs no token.
 
 ## Playback
