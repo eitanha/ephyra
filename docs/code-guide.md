@@ -2,6 +2,7 @@
 
 **Read when:** writing, designing or reviewing code in any component.
 **Covers:** what clean code means in this project: components, interfaces, dependencies, composition and naming.
+**UI code:** each UI has its own guide, since frameworks differ too much: [Android TV](android-tv/ui-guide.md). The others are not written yet.
 **Project overview:** [structure.md](structure.md).
 
 A **component** is a type with behaviour that other code depends on. Plain data (records, enums, ids) and pure functions are not components: they need no interface and are never injected.

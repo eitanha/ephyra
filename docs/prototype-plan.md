@@ -2,7 +2,7 @@
 
 **Read when:** building the first Android TV app.
 **Covers:** the order to build things in, what to leave out, and what was already tested.
-**How the code should look:** [code guide](code-guide.md). **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
+**How the code should look:** [code guide](code-guide.md), and [UI guide](android-tv/ui-guide.md) for the screens. **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
 
 The prototype is the real code with fewer features, so nothing is thrown away. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
 
@@ -156,29 +156,7 @@ Small tests made while writing the docs. They used simulated Android and stand-i
 | --- | --- |
 | The Kotlin in the Android shared doc | Runs: loading, growing lists, session, player, pictures |
 | The requests in the core doc | Both servers answer them as described |
+| The [UI guide](android-tv/ui-guide.md)'s Kotlin | Runs: focus in rows and grids, a screen that Android kills and rebuilds, a card and its focused look |
 | Genres, totals, "more like this", a series' next episode | Both servers have them: `/Genres`, `TotalRecordCount`, `/Items/{id}/Similar`, `/Shows/NextUp?seriesId=` |
 
 **Libraries used:** UniFFI 0.33, Media3 1.11.2, Coil 3.7.0, `leanback-grid` 1.0.0, Fragment 1.9.2, RecyclerView 1.4.0.
-
-### Focus
-
-Use `leanback-grid` for every row and grid. It is Google's small library of TV lists, separate from the deprecated Leanback screens. Android's normal list loses your place:
-
-| What happens | Normal list | `leanback-grid` |
-| --- | --- | --- |
-| Open a movie, then go back | Jumps to the first movie | Same movie |
-| The focused movie leaves the list | Jumps elsewhere | The next movie |
-| Scroll far down, then back up | A different movie | Same movie |
-
-It needs three things from us:
-
-- **`setSaveChildrenPolicy(SAVE_ALL_CHILD)`** on the outer list, so each row keeps its own place.
-- **Focus is requested once,** when the page's list is filled. A Details page puts it on Play or Resume.
-- **A reused row is emptied first.** Otherwise it is compared with another row's movies, and loses its place:
-
-```kotlin
-if (row.title != shown) {
-    cards.submitList(null)
-}
-cards.submitList(row.items)
-```
