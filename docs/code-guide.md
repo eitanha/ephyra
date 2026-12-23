@@ -76,7 +76,7 @@ pub trait Library: Send + Sync {
 // Good: one general method; a new screen is a new Query value
 #[async_trait]
 pub trait Library: Send + Sync {
-    async fn find(&self, query: &Query) -> Result<Page, Error>;
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
 }
 ```
 
@@ -151,8 +151,8 @@ pub struct Logged {
 
 #[async_trait]
 impl Library for Logged {
-    async fn find(&self, query: &Query) -> Result<Page, Error> {
-        self.inner.find(query).await.inspect_err(|error| tracing::warn!("{error}"))
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        self.inner.find(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
     }
 }
 

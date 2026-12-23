@@ -25,23 +25,23 @@ class Library(
     private val core: CoreLibraryInterface,
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    fun find(query: Query): Flow<Page> = flow {
+    fun find(query: Query, limit: Int = 100): Flow<List<Item>> = flow {
         while (true) {
             val version = core.version()
 
-            core.cached(query)?.let { emit(it) }
-            emit(core.find(query))
+            core.cached(query, limit.toUInt())?.let { emit(it) }
+            emit(core.find(query, limit.toUInt()))
 
             core.waitForChange(since = version)
         }
     }.distinctUntilChanged().flowOn(background)
 
-    fun item(id: ItemId): Flow<Item> = flow {
+    fun details(id: ItemId): Flow<Details> = flow {
         while (true) {
             val version = core.version()
 
-            core.cachedItem(id)?.let { emit(it) }
-            emit(core.item(id))
+            core.cachedDetails(id)?.let { emit(it) }
+            emit(core.details(id))
 
             core.waitForChange(since = version)
         }
@@ -54,10 +54,10 @@ class Library(
 A page asks for what it wants, and gets every update by itself:
 
 ```kotlin
-class MoviesViewModel(library: Library) : ViewModel() {
-    private val query = Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))
+class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
+    private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parent = season, sort = Sort.NAME))
 
-    val movies = library.find(query)
+    val episodes = library.find(query)
         .asUiState(viewModelScope)
 }
 ```
@@ -93,6 +93,39 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
 - **No cache rules.** Those are [the core's](../core/structure.md#caching).
 - **Sessions are closed by hand.** The layer calls `session.close()` when the user switches or signs out. Otherwise its connection stays open until the garbage collector frees the session.
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/structure.md#calls-that-stop).
+
+### Big lists
+
+A list that can be longer than 100 items uses a `GrowingList`, which [asks for a longer list](../core/structure.md#big-lists) as the user scrolls:
+
+```kotlin
+/** A list that gets longer as the user scrolls */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GrowingList(library: Library, query: Query, scope: CoroutineScope) {
+    private val limit = MutableStateFlow(100)
+
+    val items: StateFlow<UiState<List<Item>>> = limit
+        .flatMapLatest { library.find(query, it) }
+        .asUiState(scope)
+
+    /** Called when the user nears the end */
+    fun more() {
+        val isFull = items.value.value?.size == limit.value
+        if (isFull) limit.value *= 2
+    }
+}
+```
+
+```kotlin
+class MoviesViewModel(library: Library) : ViewModel() {
+    private val query = Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))
+
+    val movies = GrowingList(library, query, viewModelScope)
+}
+```
+
+- **The page calls `more()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
+- **What is on screen stays** while the longer list loads.
 
 ## Player
 

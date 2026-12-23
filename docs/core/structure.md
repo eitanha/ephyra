@@ -34,9 +34,9 @@ One crate, one folder in `src/` per module.
 
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
-| `Library` | Finding and marking items | `find`, `item`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
-| `CachedLibrary`, which extends `Library` | What pages use | `cached`, `cached_item`, `version`, `wait_for_change` | `media` | `Cached` |
-| `Storage` | Where stored things are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
+| `Library` | Finding and marking items | `find`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
+| `CachedLibrary`, which extends `Library` | What pages use | `cached`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
+| `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
 | `Auth` | Signing in and out on a server | `options`, `sign_in`, `sign_out` | `account` | `jellyfin`, over HTTP |
@@ -79,7 +79,7 @@ let account = client.accounts().sign_in(server.id, username, password).await?;  
 
 // Both continue the same way
 let session = client.open(account).await?;                          // saved token; returns Arc<Session>
-let page = session.library().find(query).await?;
+let items = session.library().find(query, 100).await?;
 ```
 
 - **Only `Client::open` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
@@ -95,7 +95,7 @@ The core exposes three call shapes. Each platform's view models turn them into s
 
 | Shape | Example | Use for | If the caller stops waiting |
 | --- | --- | --- | --- |
-| Read | `library().find(query)`, `library().cached(query)` | Data for a page. See [caching](#caching) | It stops |
+| Read | `library().find(query, limit)`, `library().cached(query, limit)` | Data for a page. See [caching](#caching) | It stops |
 | Wait | `library().wait_for_change(since)`, `request.approved()` | Returns once something has happened: that data [has changed](#live-changes), or a [Quick Connect](#signing-in) code was approved | It stops |
 | Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
@@ -233,9 +233,9 @@ let account = request.approved().await?;                    // waits for the app
 
 - Several servers, and several users per server. Each (server, user) pair is one account with its own access token in `SecretStore`. Signing in to it again replaces its token.
 - **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
-- **Nothing is saved until the server accepts.** Then the account is saved first and its token second. Signing out goes the other way: the token, the stored pages, then the account, so neither remains without its account.
+- **Nothing is saved until the server accepts.** Then the account is saved first and its token second. Signing out goes the other way: the token, the stored answers, then the account, so neither remains without its account.
 - **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
-- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, the app closes it first, so a page still loading is not stored afterwards. The core then deletes the token, that user's [stored pages](#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
+- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, the app closes it first, so a page still loading is not stored afterwards. The core then deletes the token, that user's [stored answers](#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
 
 ### Device id
 
@@ -262,7 +262,11 @@ The server is the source of truth.
 
 ### Asking for items
 
-A page says what it wants with a `Query`, which knows nothing about HTTP:
+A page says what it wants with a `Query`, which knows nothing about HTTP, and how many items it wants with a `limit`:
+
+```rust
+let movies = session.library().find(Query::Items(filter), 100).await?;    // Vec<Item>
+```
 
 ```rust
 pub enum Query {
@@ -272,7 +276,8 @@ pub enum Query {
 }
 
 pub struct Filter {
-    pub kinds: Vec<Kind>,         // empty means any kind
+    pub kinds: Vec<Kind>,         // Movie, Series, Season, Episode. Empty means any
+    pub parent: Option<ItemId>,   // only what is inside this series, season or library
     pub favorite: Option<bool>,
     pub watched: Option<bool>,
     pub search: Option<String>,
@@ -280,23 +285,79 @@ pub struct Filter {
 }
 ```
 
+Seasons and episodes are asked for with their parent. Sorted by name, they come in the right order, with the specials first:
+
+```rust
+Filter { kinds: vec![Kind::Season], parent: Some(series.id), ..Filter::default() }
+Filter { kinds: vec![Kind::Episode], parent: Some(season.id), ..Filter::default() }
+```
+
+#### Items and details
+
+An `Item` is what a list shows. `Details` is what an item's own page shows, and contains the `Item`:
+
+```rust
+pub struct Item {
+    pub id: ItemId,
+    pub kind: Kind,
+    pub name: String,
+    pub overview: Option<String>,
+    pub year: Option<u32>,
+    pub length_ms: Option<u64>,
+    pub poster: Option<Image>,      // the series' poster if it has none
+
+    pub series: Option<String>,     // for "Harbor Street, S2 E4"
+    pub season: Option<u32>,
+    pub episode: Option<u32>,
+
+    pub watched: bool,
+    pub unwatched: Option<u32>,     // episodes left in a series or season
+    pub favorite: bool,
+    pub position_ms: u64,
+}
+
+pub struct Details {
+    pub item: Item,
+    pub genres: Vec<String>,
+    pub people: Vec<Person>,
+}
+```
+
+- **Two types, because Jellyfin leaves things out of lists,** such as genres and cast. With one type, a page could not tell "none" from "not asked for".
+- **A field is added when a page needs it,** to `Item` only if lists show it.
+
+#### Big lists
+
+A big list grows from its start: the first 100 items, then the first 200, then 400, as the user scrolls. The UIs do this with `limit`: Android in [`GrowingList`](../android-shared/structure.md#big-lists), the desktop in [`MediaList`](../desktop-ui/structure.md#big-lists).
+
+- **Not in separate parts.** If something is marked between loading items 1 to 100 and 101 to 200, everything after it moves by one place, so an item goes missing or shows twice.
+- **A list as long as its `limit` may have more.** A shorter one is complete.
+
+#### Requests
+
 `jellyfin` implements `Library` by turning each call into one request, and the JSON it gets back into the core's own types. It stores nothing.
 
 | Call | Request |
 | --- | --- |
-| `find(Query::Items(filter))` | `GET /Items`, with the filter after the `?` |
-| `find(Query::ContinueWatching)` | `GET /UserItems/Resume` |
-| `find(Query::NextUp)` | `GET /Shows/NextUp` |
-| `item(id)` | `GET /Items/{id}` |
+| `find(Query::Items(filter), limit)` | `GET /Items`, with the filter after the `?` |
+| `find(Query::ContinueWatching, limit)` | `GET /UserItems/Resume` |
+| `find(Query::NextUp, limit)` | `GET /Shows/NextUp` |
+| `details(id)` | `GET /Items/{id}` |
 | `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
 | `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
 
 ```rust
-fn request(query: &Query) -> (&'static str, Params) {
+fn request(query: &Query, limit: u32) -> (&'static str, Params) {
+    let params = Params {
+        limit: Some(limit),
+        fields: Some("Overview"),
+        ..Params::default()
+    };
+
     match query {
-        Query::Items(filter) => ("/Items", filter.into()),
-        Query::ContinueWatching => ("/UserItems/Resume", Params::default()),
-        Query::NextUp => ("/Shows/NextUp", Params::default()),
+        Query::Items(filter) => ("/Items", params.with(filter)),
+        Query::ContinueWatching => ("/UserItems/Resume", Params { media_types: Some("Video"), ..params }),
+        Query::NextUp => ("/Shows/NextUp", params),
     }
 }
 ```
@@ -304,10 +365,11 @@ fn request(query: &Query) -> (&'static str, Params) {
 - **`Params` is private to `jellyfin`.** It holds Jellyfin's names for the filters. `reqwest` writes it into the address and leaves out what is not set.
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
+- **Continue watching asks for videos only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
 
 ### Caching
 
-The core stores the pages it fetches, so a page can show stored data at once and the server's answer after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
+The core stores every answer the server gives, so a page can show the stored one at once and the new one after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
 
 ```text
 pages  →  Cached  →  Cache       stores, and never asks the server
@@ -324,15 +386,17 @@ pub struct Cached {
 
 #[async_trait]
 impl Library for Cached {
-    async fn find(&self, query: &Query) -> Result<Page, Error> {
-        if let Some(page) = self.cache.fresh(query).await {
-            return Ok(page);
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        let key = List { query, limit };
+
+        if let Some(items) = self.cache.fresh(&key).await {
+            return Ok(items);
         }
 
         let version = self.cache.version();
-        let page = self.library.find(query).await?;
-        self.cache.put(query, &page, version).await;
-        Ok(page)
+        let items = self.library.find(query, limit).await?;
+        self.cache.put(&key, &items, version).await;
+        Ok(items)
     }
 
     async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
@@ -341,7 +405,7 @@ impl Library for Cached {
         Ok(())
     }
 
-    // item is written like find
+    // details is written like find, with the id as its key
 }
 ```
 
@@ -349,21 +413,21 @@ What pages get from it:
 
 | Call | Returns |
 | --- | --- |
-| `cached(query)`, `cached_item(id)` | The stored list or item, or nothing. Never asks the server |
-| `find(query)`, `item(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
+| `cached(query, limit)`, `cached_details(id)` | The stored answer, or nothing. Never asks the server |
+| `find(query, limit)`, `details(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
-- **One cache for lists and items.** A small trait says what is stored under what: a `Page` under a `Query`, an `Item` under an `ItemId`.
+- **One cache for lists and details.** A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`.
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](#signing-in).
-- **Any change makes every stored page out of date.** `invalidate()` does this, for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
 - **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `Cached` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
 #### Storage
 
-Where stored things are kept is an interface, so it can be swapped in the wiring. It holds text under a name, and knows nothing about media or about what is out of date; those rules are written once, on top of it, in `Cache`.
+Where stored answers are kept is an interface, so it can be swapped in the wiring. It holds text under a name, and knows nothing about media or about what is out of date; those rules are written once, on top of it, in `Cache`.
 
 ```rust
 #[async_trait]
@@ -384,7 +448,7 @@ pub trait Storage: Send + Sync {
 Stacked(vec![memory, sqlite])   // fastest first
 ```
 
-- **One storage per account.** It sees only that account's pages, so `clear()` deletes those and no others. `client` gives the function that creates one to the session and to `account`, which can then clear the pages of a user whose session is not open.
+- **One storage per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one to the session and to `account`, which can then clear the answers of a user whose session is not open.
 - **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
 - **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
 - **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
@@ -395,15 +459,15 @@ Stacked(vec![memory, sqlite])   // fastest first
 The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `version()` returns the count, and `wait_for_change(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
 
 ```text
-repeat:  version() → cached(query) → find(query) → wait_for_change(since that version)
+repeat:  version() → cached(query, limit) → find(query, limit) → wait_for_change(since that version)
 ```
 
 The user's own changes and changes from other devices reach a page the same way.
 
-- **Out of date means the count has moved on** since the server was asked for that page. The cache remembers that count for each page; no page needs a version of its own.
+- **Out of date means the count has moved on** since the server was asked. The cache remembers that count for each stored answer, so an answer needs no version of its own.
 - **Waiting holds no thread.**
 - **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `wait_for_change` return at once and is never missed.
-- **Storing a page is not a change,** so two pages showing the same list cannot wake each other forever.
+- **Storing an answer is not a change,** so two pages showing the same list cannot wake each other forever.
 - **An error ends the feed.** The page keeps what it shows; retrying is a reload.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
 
@@ -422,7 +486,7 @@ pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
 }
 ```
 
-- **Accepted:** every stored page is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
+- **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
 - **Showing a mark before the server answers** can be added later as a decorator around `CachedLibrary`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
@@ -589,7 +653,7 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | What | Lives in |
 | --- | --- |
 | Servers (addresses, trusted certificates) and remembered accounts | `ephyra.db`, SQLite, owned by the core |
-| Stored pages, per user | `cache.db`, SQLite, owned by the core |
+| Stored answers, per user | `cache.db`, SQLite, owned by the core |
 | Logs | `ephyra.log` and `ephyra.old.log`, written by the core |
 | App settings | With whoever uses them. So far that is the platforms: DataStore on Android, `QSettings` on desktop |
 | [Device id](#device-id) | Android: given by the system. Desktop: `QSettings` |
@@ -609,12 +673,13 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
 | Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
+| A big list grows from its start instead of loading in parts | No missing or repeated items, no parts to join, and one kind of call | Scrolling to the end of 2,000 films loads about 2.5 times as much data; a change after scrolling far asks for the whole loaded list again |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
-| Any change makes every stored page out of date | No rules for which pages a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
+| Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | One error kind per different message on screen | UIs handle nine kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
-| Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored pages keep working | One call to the core per picture downloaded |
+| Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored answers keep working | One call to the core per picture downloaded |
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
 | After a failure, the core only asks whether the stream played at all | No list of each player's errors, and nothing to remember between attempts | A connection lost just as a video opens can start transcoding for nothing; a missing file and an unsupported format show the same message |
 | `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
@@ -626,5 +691,5 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | `tracing` for all logs, with Kotlin, Qt and the players bridged into it | An established library instead of our own; one timeline across languages | Four small bridges |
 | Each log line written at once, with no background thread | A crash loses nothing; no waiting and no dropped lines | Logging waits on the disk, which is still to be measured on a TV |
 | Secrets tagged, and never put in a link | No searching through log text; no list of tokens to keep up to date | No safety net: a secret that becomes text some other way is not caught |
-| Stored pages in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |
+| Stored answers in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |
 | Settings kept by whoever uses them | No settings component or API in the core | The same setting on Android and desktop is stored twice, once by each |

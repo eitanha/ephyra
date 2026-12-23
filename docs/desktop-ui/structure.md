@@ -18,19 +18,19 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 
 | Part | Does |
 | --- | --- |
-| `Library` | Combines the core's [`cached`, `find`](../core/structure.md#caching) and [`wait_for_change`](../core/structure.md#live-changes) into a `Feed`: the stored page, the server's answer, then every later change. Skips a value equal to the last one |
-| `Feed` | Values that arrive over time. `receive` awaits them on the core's [async workers](../core/structure.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one. Knows nothing about Qt, so it is tested without it |
+| [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `find`, `details` and `mark`. The first two return a `Feed` |
+| `Feed` | Values that arrive over time, until an error ends it. `receive` awaits them on the core's [async workers](../core/structure.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one that differs from the one before. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
 | `Reload` | A trait with one method, `reload()`. [Automatic](#reloading) for types with a feed and a loader |
-| `Rows<T>` | The rows of a list: which ones changed, and the fields QML reads |
+| `Rows<T>` | The rows of a list: the steps from the old ones to the new, and the fields QML reads |
 
 The types QML uses, each named for what it holds:
 
 | Type | Holds |
 | --- | --- |
-| `MediaList` | Movies, series, seasons, episodes. Its properties mirror the core's `Query` |
-| `MediaDetails` | Everything about one of them |
+| `MediaList` | Movies, series, seasons, episodes. Its properties mirror the core's [`Query`](../core/structure.md#asking-for-items) |
+| `MediaDetails` | One item's [`Details`](../core/structure.md#items-and-details) |
 | `UserList` | The users to pick from at sign-in |
 | `ServerList` | Known and discovered servers |
 
@@ -46,6 +46,49 @@ BusyIndicator { running: movies.loading }
 - **One type per kind of data, not per page.** A new type is needed only when the fields differ. A page is QML that declares the types it needs. Only a page with logic of its own, such as the player or sign-in, gets its own `QObject`.
 - **Fields QML can see are changed through their generated setter,** which notifies QML. `rust_mut()` does not, so it is only for private fields.
 
+### Library
+
+```rust
+pub struct Library {
+    core: Arc<client::Library>,
+    runtime: Handle,
+}
+
+impl Library {
+    pub fn find(&self, query: Query, limit: u32) -> Feed<Vec<Item>> {
+        let core = self.core.clone();
+
+        Feed::new(self.runtime.clone(), try_stream! {
+            loop {
+                let version = core.version();
+
+                if let Some(items) = core.cached(query.clone(), limit).await {
+                    yield items;
+                }
+                yield core.find(query.clone(), limit).await?;
+
+                core.wait_for_change(version).await;
+            }
+        })
+    }
+
+    // details is the same loop, with cached_details and details
+    pub fn details(&self, id: ItemId) -> Feed<Details> { ... }
+
+    pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+        self.core.mark(id, mark).await
+    }
+}
+```
+
+QML does not call `find` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around this library:
+
+```qml
+onClicked: app.library.markWatched(movie.id, true)
+```
+
+The call returns at once. When the server has answered, the signal `marked(id, error)` says how it went, so a button can show that it is busy. `error` is empty if it worked.
+
 ### Reloading
 
 Any type can implement `Reload`. A type that has both a feed and a loader gets it automatically:
@@ -53,7 +96,7 @@ Any type can implement `Reload`. A type that has both a feed and a loader gets i
 | Trait | Implemented on | Says |
 | --- | --- | --- |
 | `Reload` | Any `QObject` | How to load again: `reload()` |
-| `HasFeed` | The `QObject` | Where the data comes from, `feed()`, and how to put it on the page, `show(value)` |
+| `HasFeed` | The `QObject` | Where the data comes from, `feed()`, and how to put it on the page, `show(result)` |
 | `HasLoader` | The plain Rust struct inside it | Where it keeps its running load: `loader()` |
 
 ```rust
@@ -68,11 +111,45 @@ where
 }
 ```
 
+`show` gets the value or the error:
+
+```rust
+fn show(mut self: Pin<&mut Self>, result: Result<Vec<Item>, Error>) {
+    self.as_mut().set_loading(false);
+    self.as_mut().set_error(kind(&result));
+
+    if let Ok(items) = result {
+        self.set_rows(items);
+    }
+}
+```
+
+`kind` gives the name of the [error's kind](../core/structure.md#errors), or nothing if there is no error. QML turns it into text.
+
 A type without a loader implements `Reload` by hand.
 
+- **After an error the page keeps what it shows.** The error goes away with the next answer.
 - **One load at a time per object.** A new load replaces the previous one, so an old answer never overwrites a newer one. Destroying the object stops its load.
 - **Property changes made together start one load.** The object queues the load, so it starts after QML has set every property.
-- **Only changed rows are updated,** so an answer that changes one item redraws one row and keeps the scroll position.
+- **Only changed rows are updated,** so an answer that changes one item redraws one row and keeps the scroll position. The `similar` crate compares the old and new rows by item id.
+
+### Big lists
+
+Qt's list and grid views ask their model for more by themselves near the end, through `canFetchMore` and `fetchMore`. `MediaList` answers by [asking for a longer list](../core/structure.md#big-lists):
+
+```rust
+fn can_fetch_more(&self, _: &QModelIndex) -> bool {
+    self.rows.count() == self.limit
+}
+
+fn fetch_more(mut self: Pin<&mut Self>, _: &QModelIndex) {
+    self.as_mut().rust_mut().limit *= 2;
+    self.reload();
+}
+```
+
+- **QML writes nothing for this.**
+- **Changing what the list shows,** such as its kind, starts again at 100.
 
 ## Window and player
 
