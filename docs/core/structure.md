@@ -64,8 +64,8 @@ The core exposes two facades.
 
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
-| `Client` | One per app, created at launch | The servers, the accounts, opening a session | The process. Owns the runtime and works signed out |
-| `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
+| `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Owns the runtime and works signed out |
+| `Session` | One per opened account | That user's library and playback | Until it is closed |
 
 ```rust
 let client = Client::new(secrets, folder, device)?;                 // at launch
@@ -223,7 +223,7 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 ```rust
 let accounts = client.accounts();
 
-let options = accounts.sign_in_options(server.id).await?;   // Quick Connect on or off, and the public users
+let options = accounts.sign_in_options(server.id).await?;   // Quick Connect on or off, and the public users with their pictures
 
 let account = accounts.sign_in(server.id, username, password).await?;
 
@@ -233,7 +233,7 @@ let account = request.approved().await?;                    // waits for the app
 ```
 
 - Several servers, and several users per server. Each (server, user) pair is one account with its own access token in `SecretStore`. Signing in to it again replaces its token.
-- **Remembered accounts:** after a sign-in the core keeps the user (id, name, server) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out.
+- **Remembered accounts:** after a sign-in the core keeps the user (id, name, server, picture) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out. The picture is an [`Image`](#image-urls), updated each time the account is opened.
 - **Nothing is saved until the server accepts.** Then the account is saved first and its token second. Signing out goes the other way: the token, the stored answers, then the account, so neither remains without its account.
 - **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
 - **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, the app closes it first, so a page still loading is not stored afterwards. The core then deletes the token, that user's [stored answers](#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
@@ -498,11 +498,12 @@ pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
 The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
 
 ```rust
-session.images().url(&item.poster, width).await?
+client.images().url(&item.poster, width).await?
 ```
 
-- **Items carry an `Image`, not a URL.** It names the picture and holds its tag, a fingerprint that changes when the picture changes. It never holds the server's address, which can [change](#servers-and-addresses).
-- **The platform caches by `Image` and width.** A changed picture gets a new entry, and moving to another address keeps every picture already downloaded.
+- **Items and accounts carry an `Image`, not a URL.** It holds which picture it is, the id of its server, and its tag, a fingerprint that changes when the picture changes. It never holds the server's address, which can [change](#servers-and-addresses).
+- **It works without a session,** because the `Image` says which server it is on. The user selection screen shows pictures the same way as every other page. Only `jellyfin` fills in the server, so pages never deal with it.
+- **The platform caches by `Image` and width.** Pictures of two servers never mix, a changed picture gets a new entry, and moving to another address keeps every picture already downloaded.
 - **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment. If there is none yet, the call waits until one is found.
 - **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files. It needs no token.
 
@@ -681,7 +682,7 @@ A "Send logs" button calls `session.send_logs()`, which uploads both files to th
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | One error kind per different message on screen | UIs handle nine kinds; the cause stays readable in `detail` | A new kind of message needs a new kind of error |
 | A request is repeated only if connecting failed | A command never acts twice | A request cut off halfway is left to the user to retry |
-| Items carry an `Image`, not a URL | Changing address keeps every cached picture, and stored answers keep working | One call to the core per picture downloaded |
+| Items and accounts carry an `Image` with its server's id, not a URL | Changing address keeps every cached picture, and stored answers keep working; pictures show before sign-in, and each platform sets up image loading once | One call to the core per picture downloaded; every `Image` repeats the server's id |
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
 | After a failure, the core only asks whether the stream played at all | No list of each player's errors, and nothing to remember between attempts | A connection lost just as a video opens can start transcoding for nothing; a missing file and an unsupported format show the same message |
 | `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
