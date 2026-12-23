@@ -1,6 +1,6 @@
 # Android TV prototype: plan
 
-**Read when:** building the first Android TV app.
+**Read when:** building any part of the first Android TV app, in the core, the Android shared layer or the TV app.
 **Covers:** the order to build things in, what to leave out, and what was already tested.
 **How the code should look:** [code guide](code-guide.md), and [UI guide](android-tv/ui-guide.md) for the screens. **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
 
