@@ -65,7 +65,7 @@ The core exposes two facades.
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
 | `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Owns the runtime and works signed out |
-| `Session` | One per opened account | That user's library and playback | Until it is closed |
+| `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
 
 ```rust
 let client = Client::new(secrets, folder, device)?;                 // at launch
@@ -498,10 +498,12 @@ pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
 The core builds image URLs; the platforms download, cache and draw them. Image bytes never pass through the core.
 
 ```rust
-client.images().url(&item.poster, width).await?
+client.images().url(&account.picture, width).await?     // works signed out
+session.images().url(&item.poster, width).await?        // the same, from a session
 ```
 
 - **Items and accounts carry an `Image`, not a URL.** It holds which picture it is, the id of its server, and its tag, a fingerprint that changes when the picture changes. It never holds the server's address, which can [change](#servers-and-addresses).
+- **Two ways to the same `Images`.** `client.images()` and `session.images()` return the same type and make the same URLs, so code that holds only one of the two can use it.
 - **It works without a session,** because the `Image` says which server it is on. The user selection screen shows pictures the same way as every other page. Only `jellyfin` fills in the server, so pages never deal with it.
 - **The platform caches by `Image` and width.** Pictures of two servers never mix, a changed picture gets a new entry, and moving to another address keeps every picture already downloaded.
 - **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment. If there is none yet, the call waits until one is found.

@@ -215,7 +215,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 ## Images
 
-Coil does the caching, downloading and decoding. It is set up once, when the app starts, and serves every page, also before sign-in. Two small parts connect it to the core:
+Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Two small parts connect it to the core:
 
 - **A key,** made of everything in the `Image` (server, picture and tag) and the width. Coil's memory and disk caches both use it, never the [URL](../core/structure.md#image-urls).
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
