@@ -2,7 +2,7 @@
 
 **Read when:** changing anything in `android/app-tv/`.
 **Covers:** what the TV app owns and the limits it works within.
-**Building the first version:** [prototype plan](prototype-plan.md). **Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
+**Building the first version:** [prototype plan](../prototype-plan.md). **Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
 
 The TV screens and D-pad focus, in Kotlin with Android Views. This app is the project's main performance target.
 

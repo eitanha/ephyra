@@ -2,7 +2,7 @@
 
 **Read when:** building the first Android TV app.
 **Covers:** the order to build things in, what to leave out, and what was already tested.
-**How the code should look:** [code guide](../code-guide.md). **How the parts fit together:** [structure.md](../structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
+**How the code should look:** [code guide](code-guide.md). **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
 
 The prototype is the real code with fewer features, so nothing is thrown away. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
 
@@ -13,7 +13,7 @@ The prototype is the real code with fewer features, so nothing is thrown away. E
 | [3. Home](#3-home) | See your rows with pictures, and move around with the remote | Loading, pictures and focus are fast enough |
 | [4. Watch](#4-watch) | Play a movie or episode, and resume it on another device | The first usable app |
 | [5. Browse](#5-browse) | Browse all movies and TV shows, and see stored pages at once | Big lists and the cache |
-| [6. Measure](#6-measure) | Compare it with the official app | The [performance budgets](../structure.md#performance-budgets) |
+| [6. Measure](#6-measure) | Compare it with the official app | The [performance budgets](structure.md#performance-budgets) |
 
 ## Working with the TV
 
@@ -43,11 +43,11 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 | Build | From |
 | --- | --- |
-| The Cargo workspace, the Gradle build and the folders | [Repository layout](../structure.md#repository-layout) |
-| Core: `server` (read a server's public info), `jellyfin`, `log`, `client`, the runtime | [Core](../core/structure.md#modules) |
-| `ephyra-ffi-kotlin`, and one screen with an address field | [Android shared layer](../android-shared/structure.md) |
+| The Cargo workspace, the Gradle build and the folders | [Repository layout](structure.md#repository-layout) |
+| Core: `server` (read a server's public info), `jellyfin`, `log`, `client`, the runtime | [Core](core/structure.md#modules) |
+| `ephyra-ffi-kotlin`, and one screen with an address field | [Android shared layer](android-shared/structure.md) |
 
-**Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](../core/structure.md#errors). Try both `http` and `https`.
+**Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](core/structure.md#errors). Try both `http` and `https`.
 
 **To settle:**
 
@@ -62,9 +62,9 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 | Build | From |
 | --- | --- |
-| Core: `account`, `store` with `ephyra.db` | [Signing in](../core/structure.md#signing-in) |
-| The token store and the device id | [Storage](../android-shared/structure.md#storage) |
-| `SessionViewModel` | [Session](../android-shared/structure.md#session) |
+| Core: `account`, `store` with `ephyra.db` | [Signing in](core/structure.md#signing-in) |
+| The token store and the device id | [Storage](android-shared/structure.md#storage) |
+| `SessionViewModel` | [Session](android-shared/structure.md#session) |
 | Screens: Who's watching, Add a server, Sign in | The design |
 
 **Done when:** you can sign in with Quick Connect and with a password, close the app, open it, and pick your user without signing in again. Killing the app in the background and returning to it works too.
@@ -78,11 +78,11 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 | Build | From |
 | --- | --- |
-| Core: `media`, `cache` with a `Storage` that keeps answers in memory, `image` | [Server data](../core/structure.md#server-data), [image URLs](../core/structure.md#image-urls) |
-| `Library`, `UiState`, Coil | [Core library](../android-shared/structure.md#core-library), [images](../android-shared/structure.md#images) |
+| Core: `media`, `cache` with a `Storage` that keeps answers in memory, `image` | [Server data](core/structure.md#server-data), [image URLs](core/structure.md#image-urls) |
+| `Library`, `UiState`, Coil | [Core library](android-shared/structure.md#core-library), [images](android-shared/structure.md#images) |
 | Screens: Home, with the bar at the top | The design |
 
-**Done when:** Home shows its rows, the remote moves through them without losing its place, and scrolling a row stays within its [budget](../structure.md#performance-budgets).
+**Done when:** Home shows its rows, the remote moves through them without losing its place, and scrolling a row stays within its [budget](structure.md#performance-budgets).
 
 **To settle:**
 
@@ -98,8 +98,8 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 | Build | From |
 | --- | --- |
-| Core: `playback`, with direct play, transcoding when the server asks for it, and reports | [Playback](../core/structure.md#playback) |
-| `ExoPlayerBackend`, `PlayerReporter`, `CapabilityProbe` | [Player](../android-shared/structure.md#player) |
+| Core: `playback`, with direct play, transcoding when the server asks for it, and reports | [Playback](core/structure.md#playback) |
+| `ExoPlayerBackend`, `PlayerReporter`, `CapabilityProbe` | [Player](android-shared/structure.md#player) |
 | Screens: Details for a movie, a series and an episode; Player | The design |
 
 The player's buttons, seek bar and menus are our own, as the design shows. Media3 plays, and shows the picture and the subtitles.
@@ -116,8 +116,8 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 
 | Build | From |
 | --- | --- |
-| Core: `Storage` over SQLite, in `cache.db` | [Caching](../core/structure.md#caching) |
-| `GrowingList` | [Big lists](../android-shared/structure.md#big-lists) |
+| Core: `Storage` over SQLite, in `cache.db` | [Caching](core/structure.md#caching) |
+| `GrowingList` | [Big lists](android-shared/structure.md#big-lists) |
 | Screens: Movies, TV Shows, See all | The design |
 
 **Done when:** a list of 1,000 or more movies scrolls smoothly, and Home shows its stored rows right after a cold start, also with the server turned off.
@@ -144,7 +144,7 @@ Then replace the numbers the docs call provisional.
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
 - **Player:** Up next, pictures while seeking, quality, speed, subtitle style and offset, and the info overlay.
-- **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](../core/structure.md#when-playback-fails).
+- **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/structure.md#when-playback-fails).
 
 Leaving something out means not writing it yet. The interfaces stay as the docs describe them.
 

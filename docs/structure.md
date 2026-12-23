@@ -3,6 +3,7 @@
 **Read when:** before any change, and whenever a change crosses a component boundary.
 **Covers:** the components and how they depend on each other, how they work together, project-wide rules, budgets and decisions, and the repo layout.
 **In depth:** each component has its own `docs/<component>/structure.md`, linked in the table below.
+**Building the first version:** [Android TV prototype plan](prototype-plan.md), across the core, the Android shared layer and the TV app.
 
 Ephyra is the codename of this Jellyfin client. Every Rust crate name starts with `ephyra-`.
 
