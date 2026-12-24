@@ -111,8 +111,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
             event.isOk -> playOrPause()
             event.key == Key.DirectionLeft -> startSeeking(-1)
             event.key == Key.DirectionRight -> startSeeking(1)
-            event.key == Key.DirectionUp -> show(exitButton)
-            event.key == Key.DirectionDown -> show(playButton)
+            event.key == Key.DirectionUp || event.key == Key.DirectionDown -> show(playButton)
             else -> return false
         }
         return true

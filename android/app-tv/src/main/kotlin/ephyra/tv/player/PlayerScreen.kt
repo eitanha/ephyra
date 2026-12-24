@@ -105,6 +105,6 @@ private fun Film(player: Player, playing: Boolean, under: Float?) = AndroidView(
 @OptIn(UnstableApi::class)
 private fun subtitlesUnder(controls: ControlsState) = when {
     controls.seeking -> null
-    controls.shown -> .24f
+    controls.shown -> .27f
     else -> SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 }

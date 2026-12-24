@@ -36,6 +36,11 @@ class Parts(private val saved: MutableIntState) {
 /** The remote always comes in at [start], and not at the nearest one or at the last */
 fun Modifier.entersAt(start: FocusRequester) = focusProperties { onEnter = { start.requestFocus() } }.focusGroup()
 
+/** Goes to [to] with Down. While there is nothing in it, the remote goes to what is there */
+fun Modifier.entersFromAbove(to: FocusRequester) = focusProperties {
+    onEnter = { if (requestedFocusDirection == FocusDirection.Down) to.requestFocus() }
+}.focusGroup()
+
 /** Left and Right end at the ends of a row. Otherwise they would go on to whatever is there in another row */
 fun Modifier.staysInRow() = focusProperties {
     onExit = {

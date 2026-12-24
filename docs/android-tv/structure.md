@@ -119,13 +119,13 @@ Our own controls over Media3's picture and subtitles.
 | --- | --- | --- |
 | OK | Pauses, and shows them. While paused: goes on | Presses what has the focus |
 | Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
-| Up | Shows them, on the button that leaves the player | Moves the focus |
-| Down | Shows them, on Play | Moves the focus. From the bar: to Play |
+| Up, Down | Shows them, on Play | Moves the focus |
 | Back | Leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
-- **Down from the bar goes to Play,** wherever the mark is, and Up from Play to the bar. Up from the bar goes to the button that leaves the player, whichever was used last.
+- **Play is beside the bar,** and the other buttons are under them: Restart and Next episode at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
+- **Up and Down leave the bar,** since Left and Right seek there. Down goes to Play, wherever the mark is, and Up to the button that leaves the player.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.

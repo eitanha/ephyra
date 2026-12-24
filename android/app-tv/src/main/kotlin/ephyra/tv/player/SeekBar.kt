@@ -51,13 +51,16 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
     val mark = controls.markMs / whole
     val time = clock(controls.markMs)
 
-    Row(modifier, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+    Row(modifier, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         Box(
             Modifier
                 .weight(1f)
                 .height(24.dp)
                 .focusRequester(controls.bar)
-                .focusProperties { down = controls.playButton } // The nearest one is a menu, since the bar is so wide
+                .focusProperties { // The bar is so wide that the nearest buttons are not the expected ones
+                    up = controls.exitButton
+                    down = controls.playButton
+                }
                 .onKeyEvent { seeks(it, controls) }
                 .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }, focused) }
                 .clickable(remote, indication = null, onClick = controls::playOrPause)
