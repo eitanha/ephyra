@@ -8,7 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
 import ephyra.tv.R
@@ -30,17 +31,21 @@ fun ServerLine(server: Server, modifier: Modifier = Modifier) {
 /** Its address, as short as a person would say it */
 fun Server.place() = addresses.first().substringAfter("://")
 
-/** The [dot] says whether it answers. Null means that nobody knows yet */
+/** The [dot] says whether it answers. Null means that nobody knows yet. [ground] is what is behind it, to set it apart from the icon */
 @Composable
-fun ServerIcon(color: Color, dot: Color?, modifier: Modifier = Modifier) =
-    Icon(R.drawable.ic_server, color, modifier.drawWithContent { withDot(dot) })
+fun ServerIcon(color: Color, dot: Color?, radius: Dp = 2.5.dp, ground: Color = Colors.Ground, modifier: Modifier = Modifier) =
+    Icon(
+        R.drawable.ic_server,
+        color,
+        modifier.drawWithContent {
+            drawContent()
+            if (dot != null) dot(dot, radius.toPx(), ground)
+        },
+    )
 
-private fun ContentDrawScope.withDot(color: Color?) {
-    val middle = Offset(size.width, size.height)
+private fun DrawScope.dot(color: Color, radius: Float, ground: Color) {
+    val middle = Offset(size.width, size.height) - Offset(.5.dp.toPx(), .5.dp.toPx())
 
-    drawContent()
-    if (color == null) return
-
-    drawCircle(Colors.Ground, 2.5.dp.toPx(), middle)
-    drawCircle(color, 1.5.dp.toPx(), middle)
+    drawCircle(ground, radius * 1.5f, middle)
+    drawCircle(color, radius, middle)
 }

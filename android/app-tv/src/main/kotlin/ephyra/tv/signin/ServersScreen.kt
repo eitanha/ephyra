@@ -22,6 +22,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -104,7 +105,13 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
         Arrangement.spacedBy(14.dp),
         Alignment.CenterVertically,
     ) {
-        ServerIcon(if (focused) Colors.Text else Colors.Label, dot, Modifier.size(15.dp))
+        ServerIcon(
+            if (focused) Colors.Text else Colors.Label,
+            dot,
+            radius = 3.dp,
+            ground = if (focused) Colors.PanelFocus.compositeOver(Colors.Ground) else Colors.Ground,
+            Modifier.size(15.dp),
+        )
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
             Label(if (off) stringResource(R.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
