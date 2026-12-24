@@ -49,7 +49,7 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds up SQLite or an async worker |
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
-- **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given its `Handle`. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
+- **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given a share of it. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
 
 | Work | Uses |
 | --- | --- |
@@ -58,6 +58,7 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | SQLite, `SecretStore` | `spawn_blocking` |
 
 - **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.
+- **It stops when the last share is dropped,** not when the `Client` is. Android's garbage collector can take the `Client` while a page still uses the `Servers` it handed out, and a plain `Handle` would not keep the threads. This happened in the first release build: every request failed with `Internal`.
 - **The desktop shares the runtime** through `client.runtime()`, which is not exported to Kotlin.
 - Shared state sits behind short locks, never held across an `.await`.
 - mpv's and ExoPlayer's own decoding threads are outside this budget.

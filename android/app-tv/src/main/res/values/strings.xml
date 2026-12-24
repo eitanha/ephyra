@@ -1,0 +1,11 @@
+<resources>
+    <string name="app_name">Ephyra</string>
+
+    <string name="add_server_title">Add a server</string>
+    <string name="add_server_address">Server address</string>
+    <string name="add_server_hint">The address you open Jellyfin with in a browser.</string>
+    <string name="add_server_connect">Connect</string>
+    <string name="add_server_connecting">Connecting…</string>
+    <string name="add_server_added">Connected to %1$s.</string>
+    <string name="cancel">Cancel</string>
+</resources>

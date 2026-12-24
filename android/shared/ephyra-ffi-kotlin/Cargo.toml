@@ -1,0 +1,29 @@
+[package]
+name = "ephyra-ffi-kotlin"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+# Writes the Kotlin side of the bindings. Runs on the computer that builds the app
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bindgen.rs"
+required-features = ["bindgen"]
+
+[features]
+bindgen = ["uniffi/cli"]
+
+[dependencies]
+ephyra-core = { workspace = true, features = ["uniffi"] }
+uniffi.workspace = true
+
+[target.'cfg(target_os = "android")'.dependencies]
+jni = "0.22.5"
+rustls-platform-verifier = "0.7.1"
+
+[lints]
+workspace = true

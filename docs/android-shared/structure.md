@@ -209,6 +209,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 - ExoPlayer and Coil share one OkHttp client.
 - **Self-signed certificates:** for each new connection, OkHttp accepts what Android trusts, or a certificate for which the core's [`trusts(address, fingerprint)`](../core/servers.md#certificates-and-plain-http) is true. A certificate the user accepts therefore works at once. Two classes ask the core: the trust manager, and the hostname verifier, since a home server's certificate often has another name in it.
+- **The core asks Android which certificates it trusts.** This needs two things in this layer: `Certificates.useAndroid(context)`, called at launch before the first connection, and rustls's small Kotlin library, whose version must be the one in `Cargo.lock`. The call goes through JNI, since UniFFI cannot pass a `Context`.
 - Cleartext traffic is enabled, so ExoPlayer and Coil can reach plain-HTTP home servers. The core's own networking does not use this setting.
 - The layer calls the core's [`reconnect()`](../core/structure.md#client-and-session) when the network changes and when the app becomes visible again.
 - An app that targets Android 17 or newer must ask the user for permission to reach the local network (`ACCESS_LOCAL_NETWORK`). Server discovery and home addresses need it.

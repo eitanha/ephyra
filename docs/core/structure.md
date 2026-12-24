@@ -70,7 +70,7 @@ The core exposes two facades.
 
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
-| `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Owns the runtime and works signed out |
+| `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Starts [the runtime](calls.md#runtime-and-threads) and works signed out |
 | `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
 
 ```rust

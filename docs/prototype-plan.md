@@ -69,7 +69,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 **Watch out for:**
 
 - Many TVs with a 64-bit chip run a 32-bit Android, so build both.
-- Reading Android's trusted certificates from Rust may need a call from Kotlin at launch. Find this out here, not later.
+- Reading Android's trusted certificates from Rust needs [a call from Kotlin at launch](android-shared/structure.md#network).
 
 ### 2. Sign in
 

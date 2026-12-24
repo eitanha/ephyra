@@ -1,0 +1,133 @@
+package ephyra.tv.signin
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import ephyra.tv.R
+import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Label
+import ephyra.tv.ui.TextStyles
+
+/** A text the user types, with what it is above it, and a hint or a problem below it */
+@Composable
+fun Field(
+    label: String,
+    text: TextFieldState,
+    keyboard: KeyboardOptions,
+    enter: () -> Unit,
+    hint: String? = null,
+    problem: String? = null,
+    modifier: Modifier = Modifier,
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Label(label, TextStyles.FieldLabel, Colors.Label)
+        Input(label, text, keyboard, enter, wrong = problem != null, modifier)
+
+        when {
+            problem != null -> Problem(problem)
+            hint != null -> Label(hint, TextStyles.FieldHint, Colors.Detail)
+        }
+    }
+}
+
+@Composable
+private fun Input(
+    label: String,
+    text: TextFieldState,
+    keyboard: KeyboardOptions,
+    enter: () -> Unit,
+    wrong: Boolean,
+    modifier: Modifier,
+) {
+    val remote = remember { MutableInteractionSource() }
+    val focused by remote.collectIsFocusedAsState()
+    val onScreen = LocalSoftwareKeyboardController.current
+    var typing by remember { mutableStateOf(false) }
+
+    BasicTextField(
+        text,
+        modifier
+            .onFocusChanged { if (!it.isFocused) typing = false }
+            .onPreviewKeyEvent {
+                if (it.key == Key.DirectionCenter) typing = true
+                false
+            }
+            .fillMaxWidth()
+            .height(36.dp)
+            .drawBehind { box(focused, wrong) }
+            .semantics { contentDescription = label },
+        // The remote can pass by without opening the keyboard: only OK does
+        keyboardOptions = keyboard.copy(showKeyboardOnFocus = typing),
+        onKeyboardAction = {
+            onScreen?.hide()
+            enter()
+        },
+        lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = TextStyles.FieldText.copy(color = Colors.Text),
+        cursorBrush = SolidColor(Colors.Text),
+        interactionSource = remote,
+        decorator = { input -> Box(Modifier.padding(horizontal = 11.dp), Alignment.CenterStart) { input() } },
+    )
+}
+
+private fun DrawScope.box(focused: Boolean, wrong: Boolean) {
+    val corner = 6.dp.toPx()
+    val (line, color) = when {
+        focused -> 1.5.dp to Colors.Focus
+        wrong -> 1.5.dp to Colors.FieldProblem
+        else -> .5.dp to Colors.FieldLine
+    }
+
+    drawRoundRect(if (focused || wrong) Colors.FieldInUse else Colors.Field, cornerRadius = CornerRadius(corner))
+    inset(line.toPx() / 2) {
+        drawRoundRect(color, cornerRadius = CornerRadius(corner - line.toPx() / 2), style = Stroke(line.toPx()))
+    }
+}
+
+@Composable
+private fun Problem(text: String) {
+    Row(
+        Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+        Arrangement.spacedBy(5.dp),
+        Alignment.CenterVertically,
+    ) {
+        Image(painterResource(R.drawable.ic_problem), contentDescription = null, colorFilter = ColorFilter.tint(Colors.Problem))
+        Label(text, TextStyles.FieldHint, Colors.Problem)
+    }
+}

@@ -1,0 +1,5 @@
+[bindings.kotlin]
+package_name = "ephyra.core"
+cdylib_name = "ephyra_ffi_kotlin"
+generate_immutable_records = true
+android = true

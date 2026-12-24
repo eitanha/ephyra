@@ -1,0 +1,11 @@
+<resources>
+    <color name="ground">#0A0A0B</color>
+
+    <style name="Theme" parent="android:Theme.Material.NoActionBar">
+        <!-- Moving and pressing OK make no sound -->
+        <item name="android:soundEffectsEnabled">false</item>
+        <item name="android:windowBackground">@color/ground</item>
+        <item name="android:windowSplashScreenBackground">@color/ground</item>
+        <item name="android:defaultFocusHighlightEnabled">false</item>
+    </style>
+</resources>

@@ -11,6 +11,16 @@ The UIs draw the screens; each platform supplies `SecretStore`, its [`Device`](#
 A server is its Jellyfin server id, its name, and its addresses, such as a home address and a public one. Sign-in and settings belong to the server id, so they hold whichever address is in use. The core supports Jellyfin 10.10 and newer.
 
 - **Adding a server:** picked from automatic discovery on the local network (Jellyfin's UDP broadcast), or typed. For a typed address the core fills in a missing scheme and port, then reads the server's public info for its id, name and version. A server older than 10.10 is refused with `OutdatedServer`; versions are compared as numbers, so 10.9 is older than 10.10. An address whose id is already known is added to that server.
+- **A typed address** can be copied from a browser: `/web` and what follows it, and a user name in it, are left out. What is missing is tried, all at once, and the first of these that works is used:
+
+| Typed | Tried, best first |
+| --- | --- |
+| Neither scheme nor port | `https://host`, `http://host:8096`, `http://host`, `https://host:8920` |
+| A port | `https`, then `http`, both with that port |
+| A scheme | That scheme as typed, then with Jellyfin's usual port: 8920 for `https`, 8096 for `http` |
+| Both | Only that |
+
+- **When none works, the user sees the problem that tells the most:** `OutdatedServer`, then `UntrustedCertificate`, `Server`, `NotFound`, and last `Unreachable`. A redirect is followed, and the address it ends at is the one that is kept.
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.

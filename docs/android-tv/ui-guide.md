@@ -315,6 +315,28 @@ class Place(private var key: String = "", private var index: Int = 0) {
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
 - **Never take the focus from somewhere else.** `inside` is false while the user is on a button, so a list that changes leaves them there.
 
+### Text fields
+
+**OK opens the keyboard, not the focus,** so the remote can pass over a field. Compose does not do this by itself. With `showKeyboardOnFocus = false`, OK does nothing at all, so the field turns it on when OK is pressed, and off when the focus leaves:
+
+```kotlin
+var typing by remember { mutableStateOf(false) }
+
+BasicTextField(
+    text,
+    modifier
+        .onFocusChanged { if (!it.isFocused) typing = false }
+        .onPreviewKeyEvent {
+            if (it.key == Key.DirectionCenter) typing = true
+            false
+        },
+    keyboardOptions = keyboard.copy(showKeyboardOnFocus = typing),
+)
+```
+
+- **The keyboard's own Enter closes it,** then does what the page's main button does.
+- **Test with the remote's keys.** `adb shell input text` types without the keyboard, so it works even when the keyboard never opens.
+
 ### The focused look
 
 It belongs to the component, so it is the same on every screen. Cards use `FocusRing`:

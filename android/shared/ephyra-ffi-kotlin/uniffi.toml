@@ -1,0 +1,7 @@
+[bindings.kotlin]
+package_name = "ephyra.core.android"
+cdylib_name = "ephyra_ffi_kotlin"
+android = true
+
+[bindings.kotlin.external_packages]
+ephyra_core = "ephyra.core"

@@ -1,0 +1,33 @@
+package ephyra.tv.ui
+
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import ephyra.tv.R
+
+private val Inter = FontFamily(
+    Font(R.font.inter_regular, FontWeight.Normal),
+    Font(R.font.inter_medium, FontWeight.Medium),
+    Font(R.font.inter_semibold, FontWeight.SemiBold),
+)
+
+/** The design's text styles, by their role. Whoever uses one gives it a color */
+object TextStyles {
+    val FormTitle = inter(26.sp, 30.sp, FontWeight.SemiBold).copy(letterSpacing = (-.5).sp)
+    val FieldLabel = inter(10.sp, 12.sp, FontWeight.Medium)
+    val FieldText = inter(13.sp, 16.sp)
+    val FieldHint = inter(10.sp, 13.sp)
+    val PrimaryButton = inter(12.sp, 15.sp, FontWeight.SemiBold)
+    val GlassButton = inter(12.sp, 15.sp, FontWeight.Medium)
+}
+
+private fun inter(size: TextUnit, line: TextUnit, weight: FontWeight = FontWeight.Normal) = TextStyle(
+    fontSize = size,
+    lineHeight = line,
+    fontWeight = weight,
+    fontFamily = Inter,
+    fontFeatureSettings = "'cv11', 'ss01'",
+)

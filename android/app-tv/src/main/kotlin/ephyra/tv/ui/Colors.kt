@@ -1,0 +1,27 @@
+package ephyra.tv.ui
+
+import androidx.compose.ui.graphics.Color
+
+/** The design's colors, by their role */
+object Colors {
+    val Ground = Color(0xFF0A0A0B)
+
+    val Text = Color(0xFFF2F2F3)
+    val Label = Color(0xFFB5B5BA)
+    val Detail = Color(0xFF8F8F96)
+    val Problem = Color(0xFFF2A0A6)
+
+    val Focus = Color.White
+    val FocusHalo = Color.White.copy(alpha = .28f)
+
+    val Primary = Color(0xFFF4F6F8)
+    val OnPrimary = Color(0xFF0A0E12)
+    val Glass = Color.White.copy(alpha = .03f)
+    val GlassLine = Color.White.copy(alpha = .12f)
+    val OnGlass = Color(0xFFE4E4E6)
+
+    val Field = Color.White.copy(alpha = .07f)
+    val FieldLine = Color.White.copy(alpha = .06f)
+    val FieldInUse = Color.White.copy(alpha = .1f)
+    val FieldProblem = Color(0xFFD9707A)
+}
