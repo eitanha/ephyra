@@ -151,10 +151,9 @@ Compare with the official app on the same TV, server and library, with a release
 
 Then replace the numbers the docs call provisional.
 
-**Not done yet.** It needs the TV with both apps on it. An emulator has the computer's fast processor, so its numbers say nothing about the budgets. Known already: opening Home takes 5 requests to the server. Still to measure or see on the TV:
+**Not done yet.** It needs the TV with both apps on it. [How smooth every page is](android-tv/performance.md#details) was measured there, but not next to the official app. Known already: opening Home takes 5 requests to the server. Still to measure or see on the TV:
 
 - The whole comparison with the official app.
-- The [grid of posters](android-tv/performance.md#the-grid-of-posters) while Down is held, and whether its rehearsal helps on the very first use.
 - Movies and TV Shows with a real library, and pictures while seeking from a server's own previews.
 
 ## Left out for now

@@ -64,13 +64,14 @@ fun DetailsContent(
 ) {
     val resources = LocalResources.current
     val texts = remember(resources) { DetailsTexts(resources) }
+    val cards = remember(texts) { DetailsCards(texts) }
     val item = page.details.item
 
     fun playFrom(startMs: ULong?) = play(Choice(item.id, page.file?.version?.id, page.file?.tracks, startMs))
 
     Sections(
         item.topHeight(),
-        sections(page, texts, choose, play, open, ::playFrom),
+        sections(page, texts, cards, choose, play, open, ::playFrom),
         modifier,
         behind = { gone -> item.backdrop?.let { Backdrop(it, item.shades(), gone) } },
     ) { row ->
@@ -82,6 +83,7 @@ fun DetailsContent(
 private fun sections(
     page: DetailsPage,
     texts: DetailsTexts,
+    cards: DetailsCards,
     choose: DetailsChoices,
     play: (Choice) -> Unit,
     open: (ItemId) -> Unit,
@@ -90,15 +92,19 @@ private fun sections(
     val details = page.details
     val episodes = page.episodes ?: return@buildList
     if (episodes.seasons.isNotEmpty()) {
-        add(Section { row, below -> EpisodesSection(episodes, page.play, details.item, texts, choose.season, open, row, below) })
+        add(
+            Section { remote, row, below ->
+                EpisodesSection(episodes, page.play, details.item, texts, cards, remote, choose.season, open, row, below)
+            },
+        )
     }
 
     val similar = page.similar ?: return@buildList
-    if (similar.isNotEmpty()) add(Section { row, _ -> SimilarSection(similar, open, row(0)) })
-    if (details.chapters.isNotEmpty()) add(Section { row, _ -> ChaptersSection(details.chapters, texts, playFrom, row(0)) })
-    if (details.people.isNotEmpty()) add(Section { row, _ -> CastSection(details.people, texts, row(0)) })
-    if (details.extras.isNotEmpty()) add(Section { row, _ -> ExtrasSection(details.extras, texts, { play(Choice(it.id)) }, row(0)) })
-    add(Section { _, _ -> AboutSection(details, page.file?.version) })
+    if (similar.isNotEmpty()) add(Section { remote, row, _ -> SimilarSection(similar, cards, remote, open, row(0)) })
+    if (details.chapters.isNotEmpty()) add(Section { remote, row, _ -> ChaptersSection(details.chapters, cards, remote, playFrom, row(0)) })
+    if (details.people.isNotEmpty()) add(Section { remote, row, _ -> CastSection(details.people, cards, remote, row(0)) })
+    if (details.extras.isNotEmpty()) add(Section { remote, row, _ -> ExtrasSection(details.extras, cards, remote, { play(Choice(it.id)) }, row(0)) })
+    add(Section { _, _, _ -> AboutSection(details, page.file?.version) })
 }
 
 /** Where the first section starts. The same for every item of a kind, however long its texts are */

@@ -25,6 +25,7 @@ Everything here was first tried on 24 December 2026 in a test app with a made-up
 - **[One loop moves a list](#each-key-press-stopped-the-movement)** and never restarts while a key is held.
 - **[Pictures and texts are prepared in the background](#loading-pictures-took-the-processor),** on two threads with a low priority.
 - **[Home rehearses its movement](#the-first-scrolls-froze)** once after opening, behind the backdrop.
+- **[All of this is a rule for every page](ui-guide.md#always-make-it-fast),** not only for Home.
 - **A held key is not slowed down.** Android repeats it about every 50 ms, so Home moves about 20 cards or rows a second. A lower speed hides slow code and feels slow.
 
 ## What went wrong, and what fixed it
@@ -174,7 +175,7 @@ A library that comes with Compose loads an emoji font shortly after launch, and 
 
 - **Read the scroll position only while drawing,** such as inside `graphicsLayer { }`. Reading it anywhere else rebuilds the page in every frame.
 - **A remembered place** for the page and for each row, in `Places`. Without it, going back from Details lost the place.
-- **A Baseline Profile,** recorded again after larger changes to a screen. An old one does not cover the new code. [`profile.sh`](#measuring-smoothness) records it.
+- **A Baseline Profile** that [covers every page](#the-profile-must-cover-every-page).
 
 ## The grid of posters
 
@@ -184,12 +185,50 @@ Movies, TV Shows and See all show all of a library, 7 posters in a line. The fir
 
 - **Five layers take turns showing the lines,** one more than can be on the screen at once.
 - **The texts of a line are measured first, then its pictures load,** both [in the background](#loading-pictures-took-the-processor). Only the lines on the screen and one above and below are ready.
+- **Each poster is a layer of its own.** [Why](#one-change-drew-everything-again).
 - **The corners are cut into the picture** when it loads, so nothing is clipped while drawing.
 - **While a key is held, the ring goes over at once,** since the next poster comes before it could fade.
 - **A longer list changes nothing on the screen.** Where each line is, is worked out again for the whole list, but no line that is shown is made again.
 - **It rehearses once after opening,** like [Home](#the-first-scrolls-froze). There is no backdrop to hide that, so it happens under the grid, behind a curtain in the color of the page.
 
-Holding Down and then Up through 1,200 movies, in an emulator with the TV's 4 cores, 2 GB of memory, Android 14 and 1080p at 60 Hz: 6 late frames in 264 and 10 in 339, none of them later than one frame. **An emulator has the computer's fast processor and graphics,** so this only shows that nothing is wrong with how the grid moves. It still has to be measured on a TV, and so does whether its rehearsal helps: the emulator had no drawing program to build in either case.
+### One change drew everything again
+
+In an emulator the grid had 6 late frames in 264. On the TV, the same version had about 40 in 240. **An emulator has the computer's fast processor and hides all of this.** Three things were wrong:
+
+- **Every line was drawn again for every step and every picture.** Which poster has the remote was one state that all lines read, so each step drew 35 posters and 70 texts again, for 10 ms of a frame on average and up to 36. Now each poster is a layer of its own, and is only drawn again when something on it changes.
+- **Every poster had values that depended on the scroll position,** each a `derivedStateOf`. Compose has to work each of them out again to find out that it did not change: a third of the main thread's time. Now the loop that moves the grid sets plain values on each layer, `ShownLine`. Setting the same value again does nothing.
+- **A poster got its texts one by one,** and was drawn for each. Now they are one state.
+
+| Holding Down, then Up, through 1,200 movies on the Skyworth TV | Late frames | Later than one frame |
+| --- | --- | --- |
+| Before | 42 of 236, 39 of 246 | 5, 3 |
+| A layer for each poster | 22 of 281 | 2 |
+| Without `derivedStateOf` | 9 of 298 | 1 |
+| With [a profile that covers it](#the-profile-must-cover-every-page) | 7 of 301 | 0 |
+
+Its rehearsal works: in the first scrolls after installing, the TV had no drawing program to build.
+
+## Details
+
+Its rows were a `LazyRow` with an element for each card. That was 13 late frames in 119 while Right was held, 7 or 8 in 91 from section to section, and a freeze of 66 to 100 ms when a page opened.
+
+- **A row is now a [`CardRow`](ui-guide.md#rows-of-cards),** built as the grid is: one element, layers that take turns, one loop, and the pictures and texts made in the background.
+- **The page itself moves with [`Motion`](#each-key-press-stopped-the-movement)** too, in place of an animation for each section.
+
+| Late frames on the Skyworth TV | Before | Now |
+| --- | --- | --- |
+| Right held, then Left | 13 of 119, 2 of them later than one frame | 0 of 95 |
+| Down and up through the sections | 7 of 91 and 8 of 91 | 2 of 86, none later than one frame |
+| Opening the page | 5 or 6, up to 66 and 100 ms | 3, up to 67 ms |
+
+Opening still has a freeze of about 0.07 s, while nothing on the screen moves. In the same run, the grid had 10 late frames of 296, 1 of them later than one frame, and Home 1 or 2 in each test. The app took 128 MB of memory (PSS) after all of it and some seconds of a film.
+
+## The profile must cover every page
+
+A Baseline Profile holds what ran while it was recorded. The first one was recorded on Home only, so Movies and Details ran uncompiled the first time.
+
+- **`profile.sh` goes to every page.** At its end it says how much it has of each, which has to be hundreds.
+- **It saves after every page.** Android only stores what ran shortly before, so with one save at the end, all of Movies was missing.
 
 ## The widening card
 
@@ -237,9 +276,9 @@ The scripts are in [`android/app-tv/measure`](../../android/app-tv/measure). The
 | Script | What it does |
 | --- | --- |
 | `install.sh` | Installs the release with its Baseline Profile compiled, as an app store would |
-| `smooth.py` | Moves around Home and Movies, and counts the late frames and the frames in which nothing moved. About a minute |
+| `smooth.py` | Moves around Home, Movies and a Details page, and counts the late frames and the frames in which nothing moved. About a minute |
 | `start.py` | Starts any app cold, also the official one, and says when its first frame shows, when the screen stops changing, and its memory. From a recording of the screen |
-| `profile.sh` | Records the Baseline Profile, from the `record` build |
+| `profile.sh` | Records the Baseline Profile of every page, from the `record` build. Plays something, so use a server for testing |
 | `remote.py` | Presses or really holds a key: `remote.py hold:RIGHT:2000 wait:500 press:OK` |
 
 What they do, and why:
@@ -258,5 +297,9 @@ Before measuring:
 ### Check that the movement is even
 
 A list that stands still for a frame is not late, so the number of late frames misses it. `Motion` therefore writes its place into the recording on every frame, with a counter called "page", "row" or "grid", and `smooth.py` counts the frames in the middle of a movement in which it did not change. This needs `<profileable android:shell="true" />` in the manifest.
+
+### Find what takes the time
+
+The same line in the manifest lets `simpleperf` sample a release build: `adb shell simpleperf record --app <app> -e task-clock -f 2000 -g --duration 6 -o /data/local/tmp/p.data`. The names it reports are in `build/outputs/mapping/release/mapping.txt`. This is how the time spent on `derivedStateOf` was found, which no recording of frames showed.
 
 While Right is held, each frame should move a third of a card and its gap, because a new one comes every 3 frames: 72 pixels in "Continue watching" and 92 in the current row.

@@ -3,13 +3,13 @@ package ephyra.tv.browse
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import ephyra.tv.components.PosterSize
+import ephyra.tv.components.CardLook
 import ephyra.tv.components.Shapes
 
 private val Pictures = List(2 * COLUMNS) { number ->
     val left = 48.dp + 125.67.dp * (number % COLUMNS)
     val top = 114.dp + 224.dp * (number / COLUMNS)
-    DpRect(left, top, left + PosterSize.width, top + PosterSize.height)
+    DpRect(left, top, left + CardLook.Poster.picture.width, top + CardLook.Poster.picture.height)
 }
 private val Lines = Pictures.flatMap {
     listOf(

@@ -5,6 +5,7 @@ import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.tv.R
+import ephyra.tv.components.CardContent
 import ephyra.tv.components.ItemTexts
 import ephyra.tv.components.line
 
@@ -13,6 +14,7 @@ class BrowseTexts(private val resources: Resources, private val kind: Kind) {
     private val items = ItemTexts(resources)
 
     fun card(item: Item) = items.short(item)
+    fun poster(item: Item) = CardContent(item.id, item.name, card(item), item.poster, unwatched = item.unwatched?.toInt() ?: 0)
 
     /** Such as "Name A–Z · 28 shows" */
     fun sorted(sort: Sort, count: Int?) = line(sort(sort), count?.let(::count))

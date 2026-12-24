@@ -10,8 +10,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -33,17 +33,17 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Sort
+import ephyra.tv.components.CardStudio
 import ephyra.tv.components.line
+import ephyra.tv.components.rememberCardStudio
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
@@ -59,12 +59,13 @@ class GridState(
     private val place: Place,
     private val texts: BrowseTexts,
     private val sizes: GridSizes,
-    studio: PosterStudio,
+    studio: CardStudio,
     scope: CoroutineScope,
 ) {
     val remote = Remote()
-    val motion = GridMotion(scope, remote, sizes)
-    val parts = GridParts(studio, scope)
+    val layers = List(LAYERS) { GridLayer() }
+    val motion = GridMotion(scope, remote, sizes, moved = ::turn)
+    private val parts = GridParts(studio, texts, scope)
     private var shown by mutableStateOf(emptyList<Item>())
 
     /** How far the grid has moved up, in pixels. Read only while drawing */
@@ -99,9 +100,6 @@ class GridState(
     /** What the user reads about the poster with the remote, for screen readers */
     fun describe() = selected?.let { line(it.name, texts.card(it)) }.orEmpty()
 
-    /** Has the posters near the screen ready, for as long as the page is open */
-    suspend fun keepReady() = snapshotFlow { motion.plan.lines to near() }.collect { (lines, near) -> parts.prepare(lines, near) }
-
     /** Asks for more when the remote is past the middle, so that a held key does not reach the end first */
     suspend fun keepGrowing(more: () -> Unit) = snapshotFlow { shown.size to (motion.selected * 2 >= shown.size) }
         .distinctUntilChanged()
@@ -112,24 +110,41 @@ class GridState(
         selected?.let { place.set(it.id, motion.selected) }
     }
 
-    /** The lines on the screen, and one more on both sides */
-    private fun near(): IntRange {
-        val first = motion.plan.firstShown(motion.scroll)
-        return (first - 1).coerceAtLeast(0)..(first + 3).coerceAtMost(motion.plan.lines.lastIndex)
+    /**
+     * Gives every layer what it shows now, and has the posters near the screen ready: the lines on it, and one more on both sides.
+     * It runs in every frame of a movement, so it sets plain values. With a `derivedStateOf` in each poster, Compose took a third
+     * of the main thread's time to find out that nearly nothing had changed.
+     */
+    private fun turn() {
+        val plan = motion.plan
+        val first = plan.firstShown(scrolled)
+
+        parts.prepare(plan.lines, (first - 1).coerceAtLeast(0)..(first + 3).coerceAtMost(plan.lines.lastIndex))
+        for (number in first until first + LAYERS) {
+            val layer = layers[number % LAYERS]
+            val line = plan.lines.getOrNull(number)
+            layer.shown.show(line, parts[number], motion::look)
+            if (line != null) layer.top = plan.top(number) - scrolled
+        }
     }
+}
+
+/** Takes turns with the others. [top] is where its line is on the screen, in pixels */
+class GridLayer {
+    val shown = ShownLine()
+    var top by mutableIntStateOf(0)
 }
 
 @Composable
 fun rememberGrid(texts: BrowseTexts): GridState {
-    val context = LocalContext.current.applicationContext
     val density = LocalDensity.current
-    val measurer = rememberTextMeasurer(cacheSize = 0) // Its cache is not made for several threads
+    val studio = rememberCardStudio()
     val scope = rememberCoroutineScope()
     val height = LocalWindowInfo.current.containerSize.height
     val place = rememberSaveable(saver = Place.Saver) { Place() }
 
-    return remember(context, density, measurer, height, texts) {
-        GridState(place, texts, GridSizes(density, height), PosterStudio(context, density, measurer, texts), scope)
+    return remember(density, studio, height, texts) {
+        GridState(place, texts, GridSizes(density, height), studio, scope)
     }
 }
 
@@ -137,8 +152,8 @@ fun rememberGrid(texts: BrowseTexts): GridState {
  * All of a list, by its posters. They are one element that has the focus and draws them itself, as on Home. With an element for
  * each poster, a line took the TV about twice the time that a held key has for it.
  *
- * The layers take turns showing the lines, so going down builds nothing. Each only draws again when it gets another line, or when
- * something changes on it. [up] is for the first line, and says whether the remote could leave.
+ * The layers take turns showing the lines, so going down builds nothing. A [poster][PosterLine] only draws again when it is another
+ * one, or when something changes on it. [up] is for the first line, and says whether the remote could leave.
  */
 @Composable
 fun PosterGrid(
@@ -153,12 +168,11 @@ fun PosterGrid(
     val latest by rememberUpdatedState(more)
 
     SideEffect { state.show(items, sort) }
-    LaunchedEffect(state) { state.keepReady() }
     LaunchedEffect(state) { state.keepGrowing { latest() } }
 
     Box(Modifier.fillMaxSize()) {
         GridRehearsal(state)
-        repeat(LAYERS) { layer -> Layer(state, layer) }
+        state.layers.forEach { Layer(it) }
         // Under the header, so that the remote finds the way up
         Spacer(
             modifier
@@ -185,27 +199,11 @@ private fun moves(event: KeyEvent, state: GridState, up: () -> Boolean) = when {
 }
 
 @Composable
-private fun Layer(state: GridState, layer: Int) {
-    val motion = state.motion
-
-    /** Which line this layer shows now. It changes much less often than the place of the grid */
-    val number by remember(state) {
-        derivedStateOf {
-            val first = motion.plan.firstShown(motion.scroll)
-            (first until first + LAYERS).first { it % LAYERS == layer }.takeIf { it <= motion.plan.lines.lastIndex }
-        }
-    }
-
-    Spacer(
-        Modifier
-            .fillMaxSize()
-            .graphicsLayer {
-                val line = number
-                val top = if (line == null) 0 else motion.plan.top(line) - motion.scroll
-                translationY = top.toFloat()
-                alpha = if (line == null) 0f else (1f + (top - 69.dp.toPx()) / 198.dp.toPx()).coerceIn(0f, 1f)
-                compositingStrategy = CompositingStrategy.ModulateAlpha
-            }
-            .drawBehind { number?.let { line -> motion.plan.lines.getOrNull(line)?.let { drawLine(it, state.parts[line], motion::look) } } },
-    )
-}
+private fun Layer(layer: GridLayer) = PosterLine(
+    layer.shown,
+    Modifier.fillMaxSize().graphicsLayer {
+        translationY = layer.top.toFloat()
+        alpha = if (layer.shown.line == null) 0f else (1f + (layer.top - 69.dp.toPx()) / 198.dp.toPx()).coerceIn(0f, 1f)
+        compositingStrategy = CompositingStrategy.ModulateAlpha
+    },
+)

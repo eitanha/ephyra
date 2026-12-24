@@ -35,7 +35,33 @@ Page(state, loading = { DetailsShapes() }) { details ->
 }
 ```
 
-The [rows on Home](#rows-on-home) and the [grid of posters](#grids) cannot be this simple, because they have to be fast. The complexity stays inside: from outside each takes rows of items and `open(item)`, like any other list.
+Lists of cards cannot be this simple, because they have to be [fast](#always-make-it-fast). The complexity stays inside: from outside each takes its cards and what OK does, like any other list.
+
+## Always make it fast
+
+**Every page gets these optimizations from the start, not after it stutters.** A TV has a weak processor. An emulator and a fast phone hide all of this, so code that skips a rule looks fine until it runs on a TV. Leaving one out needs a reason, in a comment.
+
+| Rule | Instead of | What it cost on the TV |
+| --- | --- | --- |
+| **A list of cards is one element that draws its cards:** [`CardRow`](#lists), [`PosterGrid`](#grids), or Home's rows | `LazyRow`, `LazyColumn` or an element for each card | Compose needed more than a frame to build a row |
+| **Layers take turns showing the cards or lines,** so moving builds nothing | Making a card when it comes on the screen | The same |
+| **Each card is a layer of its own,** and is only drawn again when something on it changes | Drawing the whole list when one picture arrives | 10 ms of each frame |
+| **The loop that moves a list sets plain values,** on each layer | A `derivedStateOf` in each card that depends on the scroll position | A third of the main thread's time |
+| **What belongs together is one state,** such as all texts of a card | A state for each text | Each card drawn three times |
+| **[`Motion`](performance.md#each-key-press-stopped-the-movement) moves everything the remote moves,** also from section to section | `animateTo`, `animateScrollToItem` or an animation for each key | The list stood still at each repeat of a held key |
+| **Pictures and texts are made on [`Background`](performance.md#loading-pictures-took-the-processor),** for what is near the screen only | Loading or measuring while drawing or composing | Late frames while pictures load |
+| **Pictures are cut, rounded and shaded once,** when they load | `clip`, a gradient or a shape over a picture | A layer in every frame |
+| **What moves is read only while drawing,** in `graphicsLayer { }` or `drawBehind` | Reading it while composing | The page built again in every frame |
+| **A page with much on it is built over several frames** when it opens | Everything in the first frame | A freeze when it opens |
+| **The [Baseline Profile](performance.md#the-profile-must-cover-every-page) covers the page.** Add it to `profile.sh`, and record again | An old profile | The page runs uncompiled at first |
+
+A text shortened with "…" also needs a layer that is big enough for it: Android leaves out one that is outside its layer.
+
+**Use what exists.** A new kind of card is a new `CardLook`, not a new list. Only a list that moves in a way none of these do is built anew, by the same rules.
+
+Buttons, chips, menus and forms are ordinary elements. There are few, and they stand still.
+
+**When a page is finished,** `smooth.py` gets a test for it, and it runs once on a TV. The goal is no frame that is later than one frame. [How](performance.md#measuring-smoothness).
 
 ## Folders
 
@@ -48,7 +74,7 @@ app-tv/
 ├─ details/
 ├─ player/
 ├─ browse/                   Movies, TV Shows and See all, with their grid
-├─ components/               what more than one screen uses: PosterCard, GlassButton
+├─ components/               what more than one screen uses: CardRow, GlassButton
 └─ ui/                       the helpers in this guide, the loop that moves lists, colours and text styles
 ```
 
@@ -189,37 +215,57 @@ A component is a function with the name the design gives it.
 
 ```kotlin
 @Composable
-fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun Chip(text: String, press: () -> Unit, on: Boolean, height: Dp, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
+    val focused by remote.collectIsFocusedAsState()
 
-    Column(
+    Box(
         modifier
-            .width(110.dp)
-            .clickable(remote, indication = null) { open(item) },
+            .height(height)
+            .drawBehind { chip(on, focused) }
+            .clickable(remote, indication = null, role = Role.Button, onClick = press)
+            .padding(horizontal = 12.dp),
+        Alignment.Center,
     ) {
-        Picture(
-            item.poster,
-            Modifier
-                .size(110.dp, 165.dp)
-                .indication(remote, FocusRing(corner = 6.dp)),
-        )
-        Label(item.name, TextStyles.CardTitle)
-        Label(item.year.toString(), TextStyles.CardDetail)
+        Label(text, TextStyles.SmallButton, chipText(on, focused), lines = 1)
     }
 }
 ```
 
+- **A card is not a component of its own.** It is drawn by [its list](#always-make-it-fast).
 - **Compose's basic parts only** (`foundation`), no Material. The design has its own look, and Material would add its own shapes, colours and focus effects to remove again.
 - **`modifier` is the last parameter, with a default,** and goes on the outermost element. A component knows how it looks; whoever uses it decides where it goes and how it gets the focus.
 - **Plain values in, functions out.** Data classes with `val`s let Compose skip a component whose values did not change.
 
 ## Lists
 
+Every list of cards draws its cards itself, for the [reasons above](#always-make-it-fast).
+
 | List | Built as |
 | --- | --- |
-| Movies, TV Shows, See all | [`PosterGrid`](#grids): one element that draws its posters |
-| Rows on Home | [One element](#rows-on-home) that draws all the rows and their cards |
-| Short rows, such as cast and episodes | `CardRow`: a `LazyRow` that keeps the selected card at the left and remembers it by its position, until a measurement says otherwise |
+| Movies, TV Shows, See all | [`PosterGrid`](#grids) |
+| Rows on Home | [Elements of their own](#rows-on-home), since their cards widen |
+| Every other row, such as episodes and cast | [`CardRow`](#rows-of-cards) |
+| Seasons | `ChipRow`: a `LazyRow`, since a few chips are not cards |
+
+### Rows of cards
+
+```kotlin
+CardRow(episodes.map(cards::episode), DetailsLooks.Episode, remote, press = { open(episodes[it].id) }, modifier = row(1))
+```
+
+| Part | Its one job |
+| --- | --- |
+| `CardContent` | What a card shows: its picture and texts, and marks such as "watched" |
+| `CardLook` | How big the cards of a list are, and their text styles. The same for all of them |
+| `CardStudio` | Makes the pictures and texts, in the background |
+| `drawCard` | Draws one card. The grid uses it too |
+| `CardRowMotion` | Moves the remote and the row |
+| `CardRowState` | Connects them, has only the cards near the screen ready, and [keeps the remote's place](#focus) |
+
+- **The selected card stays at the left** and the row slides under it. At its end the row stops, and the remote goes on.
+- **`remote` is the page's own `Remote`,** which knows whether a key is held.
+- **It describes the selected card** to screen readers, since the cards are not elements.
 
 ### Grids
 
@@ -231,7 +277,7 @@ val grid = rememberGrid(texts)
 PosterGrid(grid, movies, Sort.NAME, more = list::more, open = open, modifier = Modifier.startFocus(inBar))
 ```
 
-Like the [rows on Home](#rows-on-home), it is one element that draws its posters. With an element for each, a line took the TV about twice the time a held key has for it. [How it is built, and why](performance.md#the-grid-of-posters).
+[How it is built, and why](performance.md#the-grid-of-posters).
 
 | Part | Its one job |
 | --- | --- |
@@ -239,7 +285,7 @@ Like the [rows on Home](#rows-on-home), it is one element that draws its posters
 | `GridPlan` | Knows where each line is, and how far the grid moves up for it |
 | `GridMotion` | Moves the remote and the grid |
 | `GridParts` | Has pictures and texts ready for the lines near the screen, and drops the others |
-| `drawLine` | Draws one line |
+| `PosterLine` | One line. Each of its posters is a layer of its own, drawn by `drawCard` |
 | `GridState` | Connects them, and [keeps the remote's place](#focus) |
 
 - **It asks for [`more`](../android-shared/structure.md#big-lists)** when the remote is past the middle of what is loaded.
@@ -248,9 +294,8 @@ Like the [rows on Home](#rows-on-home), it is one element that draws its posters
 
 ### Rows on Home
 
-Home's cards widen, and one row takes the place of another while a key is held. With an element for every card this stuttered, so the rows are one element that draws their cards. "Continue watching" is a second one, built the same way. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
+Home's cards widen, and one row takes the place of another while a key is held. The rows are one element that draws their cards. "Continue watching" is a second one, built the same way. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
 
-- **Only on Home and in grids,** where a held key brings a new row every 50 ms. Elsewhere a card is an element, which is less code and works with screen readers by itself.
 - **It describes the selected card** and its row to screen readers, since the cards are not elements.
 - **What the design asks:** below the top of Home, two rows show. The current one is enlarged, and has details below its selected card. The next one is smaller. The sizes are in the design.
 - **A new way of moving needs a new [rehearsal](performance.md#the-first-scrolls-froze).** Otherwise it freezes the first time, on a TV that has not used the app before.
@@ -344,44 +389,9 @@ BasicTextField(
 
 ### The focused look
 
-It belongs to the component, so it is the same on every screen. Cards use `FocusRing`:
+It belongs to the component, so it is the same on every screen.
 
-```kotlin
-/** A white ring around what has the focus, which also grows a little */
-data class FocusRing(private val corner: Dp, private val grow: Float = 1.05f) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode = FocusNode(interactionSource) { shown ->
-        val content = this
-        scale(1f + (grow - 1f) * shown) {
-            content.drawContent()
-            if (shown > 0f) ring(corner, shown)
-        }
-    }
-}
-
-/** It only draws, so moving the focus composes and measures nothing. The look gets how much of it shows, from 0 to 1 */
-private class FocusNode(
-    private val remote: InteractionSource,
-    private val look: ContentDrawScope.(shown: Float) -> Unit,
-) : Modifier.Node(), DrawModifierNode {
-    private val shown = Animatable(0f)
-
-    override fun onAttach() {
-        coroutineScope.launch {
-            remote.interactions.collectLatest { change ->
-                when (change) {
-                    is FocusInteraction.Focus -> shown.animateTo(1f, tween(MOVE, easing = Move))
-                    is FocusInteraction.Unfocus -> shown.animateTo(0f, tween(MOVE, easing = Move))
-                }
-            }
-        }
-    }
-
-    override fun ContentDrawScope.draw() = look(shown.value)
-}
-```
-
-- **It only draws.** `shown` is read while drawing, so nothing is composed or measured again.
-- **The whole card takes the focus,** and passes it to its picture through `remote`. The picture draws the ring and grows. The texts below it use `FocusDrop`, which moves them out of the ring's way.
+- **A card gets a white ring and grows a little.** `drawCard` draws both, and moves the texts out of the ring's way. How much of it shows, from 0 to 1, comes from `Looks`, which each list's motion has. While a key is held the ring goes over at once.
 - **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
 - **How much each component grows** is in the design, under "Interaction states: TV".
@@ -407,15 +417,13 @@ The sounds were also uneven. Android plays one only when the focus goes to anoth
 
 ## Drawing cost
 
-A weak TV has to draw each frame in time. Where these come from is in [making the TV app smooth](performance.md).
+More rules for anything that is drawn, besides those for [every page](#always-make-it-fast). Where they come from is in [making the TV app smooth](performance.md).
 
-- **Read what changes in every frame only while drawing:** in `drawBehind`, `graphicsLayer { }` or a draw node. Reading a scroll position while composing rebuilds the page in every frame.
 - **One full-screen layer.** A backdrop's gradients are drawn into the picture once, when it loads.
 - **Fade with `CompositingStrategy.ModulateAlpha`,** where nothing in the element overlaps.
 - **No blur.** The design's glass surfaces blur what is behind them. Use the glass colour without the blur.
 - **Ask for a picture at the size it is drawn.**
-- **Cut and shade a picture once,** when it loads, with a Coil `Transformation` such as `Cropped`. Clipping or shading it on the page costs a layer in every frame.
-- **Measure on the TV, in a release build** with a Baseline Profile. [How](performance.md#measuring-smoothness).
+- **`Cropped` cuts and shades a picture** when it loads. Another change is a Coil `Transformation` of its own.
 
 ## Decisions
 
@@ -424,4 +432,4 @@ A weak TV has to draw each frame in time. Where these come from is in [making th
 | Navigation 3 | The open screens are a plain list, saved for us; each page keeps its state and its view model | A young library, without anything for TV |
 | Compose's basic parts, no Material | No look to undo, and less code in the app | We write our own buttons and text component |
 | One grid for every page of posters | The code for moving and focus is written and tested once | A page with another kind of card needs its own |
-| Rows on Home and grids draw their cards | Smooth while a key is held | [Code of our own](performance.md#downsides) for what Compose does for elements |
+| All lists of cards draw their cards | Smooth while a key is held, on every page | [Code of our own](performance.md#downsides) for what Compose does for elements |

@@ -3,16 +3,17 @@ package ephyra.tv.browse
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import ephyra.tv.ui.Curtain
 import ephyra.tv.ui.rehearsed
@@ -46,11 +47,13 @@ private fun Stage(parts: LineParts, step: Int) {
     fun turn(every: Int) = step / every % 2 == 0
     fun look(index: Int) = if (index % 2 == 0) step % 3 * .5f else 0f
 
-    Spacer(Modifier.rehearsed(faded = turn(1), between = turn(2)).drawBehind { drawLine(parts.line, parts, ::look) })
-    Spacer(
-        Modifier.rehearsed(faded = turn(2), between = turn(1)).drawBehind {
-            translate(top = 224.dp.toPx()) { drawLine(parts.line, null, ::look) }
-        },
-    )
+    val ready = remember { ShownLine() }
+    val loading = remember { ShownLine() }
+    SideEffect {
+        ready.show(parts.line, parts, ::look)
+        loading.show(parts.line, null, ::look)
+    }
+    PosterLine(ready, Modifier.rehearsed(faded = turn(1), between = turn(2)))
+    PosterLine(loading, Modifier.padding(top = 224.dp).rehearsed(faded = turn(2), between = turn(1)))
     Spacer(Modifier.fillMaxSize().background(Curtain))
 }

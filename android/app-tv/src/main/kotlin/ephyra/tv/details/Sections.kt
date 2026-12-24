@@ -1,7 +1,5 @@
 package ephyra.tv.details
 
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -12,10 +10,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalDensity
@@ -37,11 +38,12 @@ import androidx.compose.ui.util.lerp
 import ephyra.tv.R
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
-import ephyra.tv.ui.MOVE
-import ephyra.tv.ui.Move
+import ephyra.tv.ui.LetGo
+import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Parts
+import ephyra.tv.ui.Remote
 import ephyra.tv.ui.rememberParts
-import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.CoroutineScope
 
 /** How many rows of a section the remote can be in, at most: the seasons and the episodes */
 private const val ROWS = 2
@@ -49,8 +51,8 @@ private const val ROWS = 2
 /** The section with the remote starts here */
 private val Landing = 69.dp
 
-/** [content] gets the modifier of each of its rows, by the row's number, and how far the page has left its top, from 0 to 1 */
-class Section(val content: @Composable (row: (Int) -> Modifier, below: () -> Float) -> Unit)
+/** [content] gets the page's remote, the modifier of each of its rows, by the row's number, and how far the page has left its top, from 0 to 1 */
+class Section(val content: @Composable (remote: Remote, row: (Int) -> Modifier, below: () -> Float) -> Unit)
 
 /**
  * A page with a [top] and sections under it, which Down goes through one at a time. The one with the remote moves up to under the
@@ -66,14 +68,14 @@ fun Sections(
     top: @Composable (row: (Int) -> Modifier) -> Unit,
 ) {
     val parts = rememberParts()
-    val state = rememberSections(parts)
+    val state = rememberSections(parts, sections.size)
     val shown = onePerFrame(sections.size, first = state.current)
     val gone = { state.at.coerceAtMost(1f) }
 
     fun row(section: Int, row: Int) = with(parts) { Modifier.part(section * ROWS + row) }
 
     with(parts) {
-        Box(modifier.fillMaxSize().parts()) {
+        Box(modifier.fillMaxSize().onPreviewKeyEvent(state.remote::watch).parts()) {
             behind(gone)
             Column(
                 Modifier
@@ -86,7 +88,7 @@ fun Sections(
                 sections.take(shown).forEachIndexed { index, section ->
                     val number = index + 1
                     Box(Modifier.onPlaced { state.place(number, it.positionInParent().y) }.padding(bottom = 28.dp).fades(state, number)) {
-                        section.content({ row(number, it) }, gone)
+                        section.content(state.remote, { row(number, it) }, gone)
                     }
                 }
             }
@@ -95,16 +97,21 @@ fun Sections(
     }
 }
 
+/** What the loop moves by for one section */
+private const val STEP = 1000
+
 /** 0 is the top of the page, and the sections count from 1 */
-private class SectionsState(private val parts: Parts, private val landing: Float) {
+private class SectionsState(private val parts: Parts, private val landing: Float, scope: CoroutineScope) : LetGo {
+    val remote = Remote()
+    private val motion = Motion("page", scope, remote)
     private val tops = mutableStateMapOf<Int, Float>()
+    var count = 0
 
     /** The one with the remote */
     val current get() = parts.last / ROWS
-    private val motion = Animatable(current.toFloat())
 
     /** Where the page is now. 1.5 is halfway from the first section to the second. Read only while drawing */
-    val at get() = motion.value
+    val at get() = motion.place / STEP.toFloat()
 
     /** How far the page has moved up, in pixels */
     val scrolled: Float
@@ -113,23 +120,41 @@ private class SectionsState(private val parts: Parts, private val landing: Float
             return lerp(goal(above), goal(above + 1), at - above)
         }
 
+    init {
+        remote.page = this
+        motion.jump(current * STEP)
+    }
+
     fun place(section: Int, top: Float) {
         tops[section] = top
     }
 
-    suspend fun follow() = snapshotFlow { current }.collectLatest { section ->
-        if (motion.targetValue != section.toFloat()) motion.animateTo(section.toFloat(), tween(MOVE, easing = Move))
+    /** Goes to the section with the remote. One loop, so a held key does not stop the page for each of them */
+    fun follow() {
+        val to = current * STEP
+        if (to == motion.place && !motion.isMoving) return
+
+        val spec = when {
+            remote.held && to != motion.place && current in 1 until count -> motion.steady(to, STEP)
+            remote.held || motion.isMoving -> motion.slowDown(to)
+            else -> motion.once()
+        }
+        motion.move(to, spec)
     }
+
+    override fun letGo() = follow()
 
     private fun goal(section: Int) = if (section == 0) 0f else (tops[section] ?: landing) - landing
 }
 
 @Composable
-private fun rememberSections(parts: Parts): SectionsState {
+private fun rememberSections(parts: Parts, count: Int): SectionsState {
     val landing = with(LocalDensity.current) { Landing.toPx() }
-    val state = remember(parts, landing) { SectionsState(parts, landing) }
+    val scope = rememberCoroutineScope()
+    val state = remember(parts, landing) { SectionsState(parts, landing, scope) }
 
-    LaunchedEffect(state) { state.follow() }
+    SideEffect { state.count = count }
+    LaunchedEffect(state) { snapshotFlow { state.current }.collect { state.follow() } }
     return state
 }
 
