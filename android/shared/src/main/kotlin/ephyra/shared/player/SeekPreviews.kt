@@ -3,77 +3,66 @@ package ephyra.shared.player
 import coil3.Image
 import ephyra.core.MediaVersion
 import ephyra.core.VideoPreviews
+import ephyra.shared.pictures.Sheet
+import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.runningFold
-import kotlinx.coroutines.flow.transformLatest
 
-/** The picture of one moment, which is a [part] of a sheet. Without one it still loads */
-data class Preview(val part: Part? = null) {
-    /** In pixels of the [sheet] */
-    data class Part(val sheet: Image, val left: Int, val top: Int, val width: Int, val height: Int)
-}
+/** The [picture] of one moment. Without one it still loads */
+data class Preview(val picture: Image? = null)
 
 /**
- * Finds the pictures that show where the user seeks to. They are drawn [drawnWidth] pixels wide. [load] gets one sheet of them, or
- * null when that fails, and is quick for one it had shortly before. [download] only stores a sheet on the device.
- *
- * While a key is held, the mark needs another sheet about every second. So a sheet is ready before the mark gets there.
+ * Finds the pictures that show where the user seeks to. They are drawn [drawnWidth] pixels wide. [load] opens one sheet of them, or
+ * gives null when that fails. [download] only stores it on the device, so that opening it is quick.
  */
 class SeekPreviews(
     private val drawnWidth: Int,
     private val download: suspend (VideoPreviews, number: Int) -> Unit,
-    private val load: suspend (VideoPreviews, number: Int) -> Image?,
+    private val load: suspend (VideoPreviews, number: Int) -> Sheet?,
 ) {
     private class Place(val sheet: Int, val column: Int, val row: Int)
-    private class Sheet(val number: Int, val image: Image?)
+    private class Shown(val number: Int?, val sheet: Sheet?, val preview: Preview?)
 
     /** Follows the [mark] on the bar, which is null while the user does not seek. Null means that there is no picture */
+    @OptIn(ExperimentalCoroutinesApi::class)
     fun of(version: MediaVersion, mark: Flow<Long?>): Flow<Preview?> {
         val previews = version.previews.best() ?: return flowOf(null)
-        val places = mark.map { ms -> ms?.let { previews.place(it) } }
 
-        return combine(places, sheets(previews, places), ::Pair)
-            .runningFold(null as Preview?) { last, (place, sheet) ->
-                when {
-                    place == null -> null
-                    sheet?.number == place.sheet -> sheet.image?.let { Preview(previews.cut(it, place)) }
-                    else -> last ?: Preview() // The last picture stays until the next sheet is there
-                }
-            }.distinctUntilChanged()
+        return mark.map { it != null }
+            .distinctUntilChanged()
+            .flatMapLatest { seeking -> if (seeking) pictures(previews, mark.filterNotNull()) else flowOf(null) }
     }
 
     /**
-     * Gets everything for a film that plays: all sheets are stored, and the one for its [position] is loaded. Then the first picture
-     * is there as soon as the user seeks. It goes on for as long as the film plays.
+     * Stores all sheets, the ones closest to [positionMs] first. While a key is held, the mark needs another one about every second,
+     * which is faster than some servers send them.
      */
-    suspend fun prepare(version: MediaVersion, position: Flow<Long>) {
+    suspend fun prepare(version: MediaVersion, positionMs: Long) {
         val previews = version.previews.best() ?: return
-        val current = position.map { previews.place(it).sheet }.distinctUntilChanged()
-
-        load(previews, current.first())
-        previews.sheets.forEach { download(previews, it) }
-        current.collect { load(previews, it) }
+        val current = previews.place(previews.number(positionMs)).sheet
+        previews.sheets.sortedBy { abs(it - current) }.forEach { download(previews, it) }
     }
 
-    /** The one at the mark, and then the ones beside it, for when the mark gets there */
-    @OptIn(ExperimentalCoroutinesApi::class)
-    private fun sheets(previews: VideoPreviews, places: Flow<Place?>): Flow<Sheet?> = places
-        .map { it?.sheet }
+    /** The last one stays until the next is there. When the mark is faster than the pictures, some are left out */
+    private fun pictures(previews: VideoPreviews, mark: Flow<Long>): Flow<Preview?> = mark
+        .map { previews.number(it) }
         .distinctUntilChanged()
-        .transformLatest { number ->
-            emit(number?.let { Sheet(it, load(previews, it)) })
-            if (number != null) listOf(number + 1, number - 1).filter { it in previews.sheets }.forEach { load(previews, it) }
+        .conflate()
+        .runningFold(Shown(number = null, sheet = null, Preview())) { last, number ->
+            val place = previews.place(number)
+            val sheet = if (last.number == place.sheet) last.sheet else load(previews, place.sheet)
+            Shown(place.sheet, sheet, sheet?.let { previews.cut(it, place) }?.let(::Preview))
         }
-        .onStart { emit(null) }
+        .map { it.preview }
 
-    /** The sharpest that is not wider than it is drawn. A wider one only takes memory */
+    /** The sharpest that is not wider than it is drawn. A wider one only takes longer */
     private fun List<VideoPreviews>.best() = lastOrNull { it.width.toInt() <= drawnWidth } ?: firstOrNull()
 
     /** How many pictures are on one */
@@ -81,16 +70,14 @@ class SeekPreviews(
 
     private val VideoPreviews.sheets get() = 0..(count.toInt() - 1) / onSheet
 
-    private fun VideoPreviews.place(ms: Long): Place {
-        val number = (ms / intervalMs.toLong()).coerceIn(0, count.toLong() - 1).toInt()
+    /** Which picture shows this moment */
+    private fun VideoPreviews.number(ms: Long) = (ms / intervalMs.toLong()).coerceIn(0, count.toLong() - 1).toInt()
+
+    private fun VideoPreviews.place(number: Int): Place {
         val index = number % onSheet
         return Place(number / onSheet, index % columns.toInt(), index / columns.toInt())
     }
 
-    /** By the width of the sheet, since it can be loaded smaller than it is, and the last one can have fewer rows */
-    private fun VideoPreviews.cut(sheet: Image, place: Place): Preview.Part {
-        val one = sheet.width / columns.toInt()
-        val high = one * height.toInt() / width.toInt()
-        return Preview.Part(sheet, place.column * one, place.row * high, one, high)
-    }
+    private suspend fun VideoPreviews.cut(sheet: Sheet, place: Place) =
+        sheet.cut(place.column * width.toInt(), place.row * height.toInt(), width.toInt(), height.toInt())
 }

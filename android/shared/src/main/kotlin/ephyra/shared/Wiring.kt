@@ -58,7 +58,7 @@ class Wiring(private val context: Context, development: Boolean) {
         return SeekPreviews(
             width,
             download = { of, number -> pictures.download(context, sheet(of, number)) },
-            load = { of, number -> pictures.sheet(context, sheet(of, number), of, width) },
+            load = { of, number -> pictures.sheet(context, sheet(of, number)) },
         )
     }
 

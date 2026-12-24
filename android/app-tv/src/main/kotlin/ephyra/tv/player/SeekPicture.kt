@@ -32,26 +32,25 @@ private val Shape = RoundedCornerShape(8.dp)
 /** The film at the mark. Grey until its picture is there */
 @Composable
 fun SeekPicture(preview: Preview, modifier: Modifier) {
-    val part = preview.part
-    val sheet = remember(part?.sheet) { part?.sheet?.toBitmap()?.asImageBitmap() }
+    val picture = remember(preview) { preview.picture?.toBitmap()?.asImageBitmap() }
 
     Spacer(
         modifier
             .size(PreviewSize)
             .clip(Shape)
             .background(Colors.NoPreview)
-            .drawBehind { if (sheet != null && part != null) drawPart(sheet, part) }
+            .drawBehind { if (picture != null) drawFilling(picture) }
             .border(1.dp, Colors.PreviewLine, Shape),
     )
 }
 
 /** Fills the place it has, and leaves out what is over at two sides */
-private fun DrawScope.drawPart(sheet: ImageBitmap, part: Preview.Part) {
-    val scale = minOf(part.width / size.width, part.height / size.height)
+private fun DrawScope.drawFilling(picture: ImageBitmap) {
+    val scale = minOf(picture.width / size.width, picture.height / size.height)
     val shown = IntSize((size.width * scale).roundToInt(), (size.height * scale).roundToInt())
-    val from = IntOffset(part.left + (part.width - shown.width) / 2, part.top + (part.height - shown.height) / 2)
+    val from = IntOffset((picture.width - shown.width) / 2, (picture.height - shown.height) / 2)
 
-    drawImage(sheet, srcOffset = from, srcSize = shown, dstSize = size.toIntSize())
+    drawImage(picture, srcOffset = from, srcSize = shown, dstSize = size.toIntSize())
 }
 
 /** In the middle over the mark on the bar, but never further than its ends. It takes no space of the bar's */

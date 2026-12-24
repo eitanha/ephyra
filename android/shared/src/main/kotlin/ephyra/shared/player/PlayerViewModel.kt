@@ -15,7 +15,6 @@ import ephyra.shared.core.Session
 import ephyra.shared.core.asUiState
 import ephyra.shared.details.nextEpisode
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -29,9 +28,6 @@ import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
-
-/** How often the previews hear where the film is, in ms. They only change after many minutes */
-private const val LOOK_AGAIN = 10_000L
 
 /**
  * What the user wants to play. Without a [version] or [tracks], the core takes the ones of their account, and without
@@ -93,14 +89,7 @@ class PlayerViewModel(
     /** Waits until the film plays, so that it does not start later */
     private fun preparing(version: MediaVersion): Flow<Nothing> = flow {
         status.first { !it.waiting }
-        previews.prepare(version, position())
-    }
-
-    private fun position() = flow {
-        while (true) {
-            emit(player.currentPosition)
-            delay(LOOK_AGAIN)
-        }
+        previews.prepare(version, player.currentPosition)
     }
 
     private fun playing(): Flow<NowPlaying> = channelFlow {

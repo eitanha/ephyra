@@ -4,6 +4,7 @@ import coil3.ColorImage
 import coil3.Image
 import ephyra.core.MediaVersion
 import ephyra.core.VideoPreviews
+import ephyra.shared.pictures.Sheet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -18,8 +19,11 @@ import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SeekPreviewsTest {
-    private val sheets = List(3) { ColorImage(width = 1000, height = 600) }
-    private val answers = List(3) { CompletableDeferred<Image?>() }
+    /** Says where it was cut out */
+    private data class Cut(val sheet: Int, val left: Int, val top: Int, val w: Int, val h: Int) : Image by ColorImage()
+
+    private val sheets = List(3) { number -> Sheet { left, top, width, height -> Cut(number, left, top, width, height) } }
+    private val answers = List(3) { CompletableDeferred<Sheet?>() }
     private val loaded = mutableListOf<Pair<Int, Int>>()
     private val stored = mutableListOf<Int>()
     private val mark = MutableStateFlow<Long?>(null)
@@ -38,43 +42,17 @@ class SeekPreviewsTest {
     )
 
     @Test
-    fun `the picture is cut from the sheet at the moment, also when the sheet was loaded smaller`() = runTest {
+    fun `the picture is cut from the sheet at the moment`() = runTest {
         follow(small)
         answers[0].complete(sheets[0])
 
         mark.value = 125_000
 
-        assertEquals(Preview(Preview.Part(sheets[0], left = 200, top = 50, width = 100, height = 50)), shown.last())
+        assertEquals(Preview(Cut(sheet = 0, left = 400, top = 100, w = 200, h = 100)), shown.last())
     }
 
     @Test
-    fun `the sheets beside the one at the mark are loaded next, and no others`() = runTest {
-        follow(small)
-        answers.forEach { it.complete(null) }
-
-        mark.value = 1_000_000
-        assertEquals(listOf(1, 2, 0), loaded.map { it.second })
-
-        loaded.clear()
-        mark.value = 2_000_000
-        assertEquals("there are only three", listOf(2, 1), loaded.map { it.second })
-    }
-
-    @Test
-    fun `while the film plays, the sheet of its position is loaded, and all are stored`() = runTest {
-        answers.forEach { it.complete(null) }
-        val position = MutableStateFlow(1_200_000L)
-        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { previews.prepare(version(small), position) }
-
-        assertEquals(1, loaded.first().second)
-        assertEquals(listOf(0, 1, 2), stored)
-
-        position.value = 2_000_000
-        assertEquals(2, loaded.last().second)
-    }
-
-    @Test
-    fun `the last picture stays until the next sheet is there, which goes on loading while the mark moves on`() = runTest {
+    fun `the last picture stays until the next sheet is there, which is opened once while the mark moves on`() = runTest {
         follow(small)
         mark.value = 990_000
         assertEquals("it still loads", Preview(), shown.last())
@@ -86,20 +64,20 @@ class SeekPreviewsTest {
         assertEquals(last, shown.last())
         answers[1].complete(sheets[1])
 
-        assertEquals(Preview(Preview.Part(sheets[1], left = 100, top = 0, width = 100, height = 50)), shown.last())
-        assertEquals("each once for the mark and once as a neighbour", listOf(0, 1, 1, 2), loaded.map { it.second })
+        assertEquals(Preview(Cut(sheet = 1, left = 200, top = 0, w = 200, h = 100)), shown.last())
+        assertEquals(listOf(200 to 0, 200 to 1), loaded)
     }
 
     @Test
-    fun `there is none without a sheet, or when the user stops seeking`() = runTest {
+    fun `there is none without a sheet, or as soon as the user stops seeking`() = runTest {
         follow(small)
         mark.value = 0
         answers[0].complete(null)
         assertEquals(null, shown.last())
 
         mark.value = 1_000_000
-        answers[1].complete(sheets[1])
         mark.value = null
+        answers[1].complete(sheets[1])
         assertEquals(null, shown.last())
     }
 
@@ -110,7 +88,14 @@ class SeekPreviewsTest {
 
         mark.value = 9_000_000
 
-        assertEquals(Preview(Preview.Part(sheets[2], left = 900, top = 200, width = 100, height = 50)), shown.last())
+        assertEquals(Preview(Cut(sheet = 2, left = 1800, top = 400, w = 200, h = 100)), shown.last())
+    }
+
+    @Test
+    fun `all sheets are stored while the film plays, the closest first`() = runTest {
+        previews.prepare(version(small), positionMs = 2_100_000)
+
+        assertEquals(listOf(2, 1, 0), stored)
     }
 
     @Test

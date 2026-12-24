@@ -276,17 +276,22 @@ The page tells the view model where the mark is, with `seekingTo(ms)`, and shows
 | `preview` | Means |
 | --- | --- |
 | Null | The user does not seek, or there is no picture |
-| A `Preview` without a part | The first sheet still loads |
-| A `Preview` with a part | A sheet, and where on it the picture is |
+| A `Preview` without a picture | The first one still loads |
+| A `Preview` with a picture | The picture of that place |
 
 - **It also takes a newer answer.** Playing starts with what is stored, which can be from before the server made the pictures. So `newest` gives what the server says about the file after that.
-- **A sheet is ready before the mark gets there.** While a key is held, the mark needs another one about every second, and downloading and decoding one can take longer than that. So the work is done ahead:
-  - Once the film plays, all its sheets are downloaded to the device, one after the other. For two hours that is about 4 MB.
-  - The sheet of the place where the film is waits decoded, so the first picture is there as soon as the user seeks.
-  - While they seek, the sheets on both sides of the mark are decoded too. No others are, since each takes much memory.
-- **The last picture stays while the next sheet loads,** for when it is not ready after all.
-- **It takes the sharpest one that is not wider than it is drawn.** A sheet of 10 × 10 pictures, 320 pixels wide, takes 11 MB in memory, with two bytes for a pixel instead of four.
-- **Coil loads the sheets,** so it also caches them, like [other pictures](#images).
+- **All sheets are stored on the device before the user seeks.** While a key is held, the mark needs another one about every second, which is faster than some servers send them. So they are downloaded as soon as the film plays, the closest ones first. For two hours that is about 4 MB.
+- **Only the one picture is decoded, never the whole sheet.** Measured on the TV with 10 × 10 pictures, 320 pixels wide:
+
+  | | Time | In memory |
+  | --- | --- | --- |
+  | One picture | 4 to 29 ms, more at the bottom of the sheet | 0.2 MB |
+  | The whole sheet | 155 ms | 22 MB |
+
+- **They keep all their colours,** with four bytes for a pixel. With two, dark scenes turned into blocks, as if they were compressed too much.
+- **The last picture stays until the next is there,** and when the mark is faster than the pictures, some are left out.
+- **It takes the sharpest ones that are not wider than they are drawn.**
+- **Coil downloads the sheets,** so it also stores them, like [other pictures](#images).
 
 ### Capabilities
 
