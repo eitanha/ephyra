@@ -66,7 +66,7 @@ fun SeeAllScreen(
     }
 
     BarPage(if (wide) bar else ({ PhoneTitle(title, back) }), top) {
-        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges) { PosterShapes() } }) { shown ->
+        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
             when {
                 shown.isEmpty() -> Nothing(texts.nothing, list::tryAgain)
                 else -> PosterGrid(shown, texts.grid(sort), list::more, open, edges, header = header)

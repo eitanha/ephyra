@@ -59,7 +59,7 @@ fun BrowseScreen(
     }
 
     BarPage(bar) {
-        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges) { PosterShapes() } }) { shown ->
+        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
             when {
                 shown.isNotEmpty() -> key(browsing.name) { // Other posters start at their top
                     PosterGrid(shown, texts.grid(browsing.sort), list::more, open, edges, header = header)

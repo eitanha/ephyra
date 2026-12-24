@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -30,7 +31,8 @@ import ephyra.shared.look.Label
 
 /**
  * What every page shows: its content, a problem, or grey shapes while it loads. [signIn] is for pages of a user. A problem that comes
- * while the content is there shows over it, [notice] from the edges of the screen.
+ * while the content is there shows over it, [notice] from the edges of the screen. [around] is what the page has around the shapes
+ * and a problem too.
  */
 @Composable
 fun <T : Any> Page(
@@ -38,6 +40,7 @@ fun <T : Any> Page(
     tryAgain: () -> Unit,
     signIn: () -> Unit = tryAgain,
     notice: PaddingValues = PaddingValues(top = 60.dp),
+    around: @Composable (@Composable () -> Unit) -> Unit = { it() },
     loading: @Composable () -> Unit = {},
     content: @Composable BoxScope.(T) -> Unit,
 ) {
@@ -46,8 +49,8 @@ fun <T : Any> Page(
     Box(Modifier.fillMaxSize().background(Colors.Ground), Alignment.Center) {
         when {
             value != null -> content(value)
-            error != null -> Problem(error, tryAgain, signIn)
-            else -> loading()
+            error != null -> around { Problem(error, tryAgain, signIn) }
+            else -> around(loading)
         }
 
         if (value != null && error != null) {
@@ -60,8 +63,8 @@ fun <T : Any> Page(
 private fun Problem(error: CoreException, tryAgain: () -> Unit, signIn: () -> Unit) {
     val (text, press) = wayOut(error, tryAgain, signIn)
 
-    Column(Modifier.widthIn(max = 320.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
-        Label(stringResource(error.text()), TextStyles.Message, Colors.Label)
+    Column(Modifier.fillMaxWidth().padding(32.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
+        Label(stringResource(error.text()), TextStyles.Message, Colors.Label, modifier = Modifier.widthIn(max = 320.dp))
         GlassButton(text, press, size = ButtonSize.Medium)
     }
 }

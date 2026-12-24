@@ -157,7 +157,7 @@ private fun WhenNearEnd(state: LazyGridState, more: () -> Unit) {
         snapshotFlow {
             val shown = state.layoutInfo
             val last = shown.visibleItemsInfo.lastOrNull()?.index ?: 0
-            shown.totalItemsCount.takeIf { last >= it - NEAR_END }
+            shown.totalItemsCount.takeIf { it > 0 && last >= it - NEAR_END } // It has none before it was drawn
         }.filterNotNull().collect { latest() }
     }
 }
