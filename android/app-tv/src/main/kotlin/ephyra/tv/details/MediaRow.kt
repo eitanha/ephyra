@@ -52,20 +52,20 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
         Row(modifier.parts(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Icon(R.drawable.ic_info, Colors.Secondary)
             if (video != null) {
-                Opens(stringResource(R.string.track_video), texts.quality(video), Modifier.part(0)) { close ->
-                    if (versions.size > 1) VersionMenu(versions, version, choose.version, close) else VideoPanel(video, close)
+                Opens(stringResource(R.string.track_video), texts.quality(video), Modifier.part(0)) { open, close ->
+                    if (versions.size > 1) VersionMenu(open, versions, version, choose.version, close) else VideoPanel(open, video, close)
                 }
             }
             if (version.audio.isNotEmpty()) {
                 val value = audio?.let(texts::short) ?: stringResource(R.string.track_unknown)
-                Opens(stringResource(R.string.track_audio), value, Modifier.part(1)) { close ->
-                    AudioMenu(version, tracks, choose.tracks, close)
+                Opens(stringResource(R.string.track_audio), value, Modifier.part(1)) { open, close ->
+                    AudioMenu(open, version, tracks, choose.tracks, close)
                 }
             }
             if (version.subtitles.isNotEmpty()) {
                 val value = subtitles?.let { texts.language(it.language) } ?: stringResource(R.string.track_off)
-                Opens(stringResource(R.string.track_subtitles), value, Modifier.part(2)) { close ->
-                    SubtitlesMenu(version, tracks, choose.tracks, close)
+                Opens(stringResource(R.string.track_subtitles), value, Modifier.part(2)) { open, close ->
+                    SubtitlesMenu(open, version, tracks, choose.tracks, close)
                 }
             }
         }
@@ -74,22 +74,23 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
 
 /** A chip with something that opens under it. Closing that brings the remote back to the chip by itself */
 @Composable
-private fun Opens(text: String, value: String, modifier: Modifier, panel: @Composable (close: () -> Unit) -> Unit) {
+private fun Opens(text: String, value: String, modifier: Modifier, panel: @Composable (open: Boolean, close: () -> Unit) -> Unit) {
     var opened by remember { mutableStateOf(false) }
 
     Box(modifier) {
         Chip(text, { opened = true }, on = opened, height = 28.dp, value = value)
-        if (opened) panel { opened = false }
+        panel(opened) { opened = false }
     }
 }
 
 @Composable
-private fun VersionMenu(versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit, close: () -> Unit) {
+private fun VersionMenu(open: Boolean, versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit, close: () -> Unit) {
     val resources = LocalResources.current
     val texts = trackTexts()
     val about = remember(resources) { AboutTexts(resources) }
 
     Menu(
+        open,
         stringResource(R.string.track_video),
         pluralStringResource(R.plurals.track_versions, versions.size, versions.size),
         versions.map { MenuLine(it.name, line(it.video?.let(texts::format), about.file(it))) },
@@ -101,12 +102,12 @@ private fun VersionMenu(versions: List<MediaVersion>, current: MediaVersion, cho
 
 /** Only tells, so OK closes it like Back */
 @Composable
-private fun VideoPanel(video: VideoTrack, close: () -> Unit) {
+private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
     val resources = LocalResources.current
     val texts = trackTexts()
     val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
 
-    Panel(stringResource(R.string.track_video), texts.format(video), close) {
+    Panel(open, stringResource(R.string.track_video), texts.format(video), close) {
         Column(
             Modifier.startFocus().clickable(null, indication = null, onClick = close).padding(10.dp, 4.dp, 10.dp, 6.dp),
             Arrangement.spacedBy(6.dp),

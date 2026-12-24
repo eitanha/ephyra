@@ -51,16 +51,10 @@ class DetailsTexts(private val resources: Resources) {
         return line(resources.getQuantityString(R.plurals.item_episodes, episodes.size, episodes.size), left)
     }
 
-    /** Such as "9. Blood Money" */
-    fun episodeTitle(episode: Item): String {
-        val number = episode.episode?.toInt() ?: return episode.name
-        return resources.getString(R.string.details_episode_title, number, episode.name)
-    }
+    fun episodeTitle(episode: Item) = items.episodeTitle(episode)
 
-    fun episodeDetail(episode: Item, current: Boolean): String {
-        val time = if (episode.positionMs > 0UL) items.left(episode) else length(episode)
-        return line(resources.getString(R.string.details_this_episode).takeIf { current }, time)
-    }
+    fun episodeDetail(episode: Item, current: Boolean) =
+        line(resources.getString(R.string.details_this_episode).takeIf { current }, items.time(episode))
 
     /** Where the chapter starts, such as "0:14:32" */
     fun time(chapter: Chapter) = clock(chapter.startMs.toLong(), withHours = true)

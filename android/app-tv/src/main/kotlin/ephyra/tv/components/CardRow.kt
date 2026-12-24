@@ -34,6 +34,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import ephyra.tv.R
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
@@ -126,7 +128,7 @@ class CardRowState(
 /**
  * A row of cards. It is one element that has the focus and draws them itself, as on Home. It opens at the card [first], and later
  * at the one the remote was on. [press] gets the number of a card, and is null when OK does nothing. [about] is how visible the
- * text under the cards is, from 0 to 1.
+ * text under the cards is, from 0 to 1. [margin] is free at both ends of the row.
  *
  * The layers take turns showing the cards, so moving along the row composes nothing. A card is only drawn again when it is
  * another one, or when something changes on it.
@@ -139,9 +141,10 @@ fun CardRow(
     press: ((Int) -> Unit)?,
     modifier: Modifier = Modifier,
     first: Int = 0,
+    margin: Dp = 48.dp,
     about: () -> Float = { 1f },
 ) {
-    val state = rememberCardRow(look, remote, first)
+    val state = rememberCardRow(look, remote, first, margin)
     val icons = rememberCardIcons()
     val watched = stringResource(R.string.details_watched)
 
@@ -161,15 +164,15 @@ fun CardRow(
 }
 
 @Composable
-private fun rememberCardRow(look: CardLook, remote: Remote, first: Int): CardRowState {
+private fun rememberCardRow(look: CardLook, remote: Remote, first: Int, margin: Dp): CardRowState {
     val density = LocalDensity.current
     val width = LocalWindowInfo.current.containerSize.width
     val studio = rememberCardStudio()
     val scope = rememberCoroutineScope()
     val place = rememberSaveable(saver = Place.Saver) { Place(index = first) }
 
-    return remember(look, remote, density, width, studio) {
-        CardRowState(look, place, CardRowSizes(density, look, width), studio, scope, remote)
+    return remember(look, remote, density, width, margin, studio) {
+        CardRowState(look, place, CardRowSizes(density, look, width, margin), studio, scope, remote)
     }
 }
 

@@ -124,11 +124,14 @@ Our own controls over Media3's picture and subtitles.
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
-- **Play is beside the bar,** and the other buttons are under them: Restart and Next episode at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
+- **Play is beside the bar,** and the other buttons are under them: Restart, Next episode and Episodes at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
 - **Up and Down leave the bar,** since Left and Right seek there. Down goes to Play, wherever the mark is, and Up to the button that leaves the player.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
-- **The controls and the name of what is paused fade in and out together.**
+- **Episodes opens a list over the lower part of the film,** in the place of the controls. It has the seasons and the episodes of one of them, and starts at the one that plays. Another one plays at once. OK on the one that plays goes on with it. Back brings the controls again, on Episodes.
+- **A movie has Chapters in its place,** and no Next episode. OK plays from the start of a chapter. Without chapters there is no button.
+- **The film goes on under the list,** unless it was paused.
+- **The controls and the name of what is paused fade in and out together.** Menus and lists fade too.
 - **At the end the player closes.** The next episode has a button, and [does not start by itself yet](../prototype-plan.md#left-out-for-now).
 - **"More settings" is left out,** since nothing that belongs in it is built.

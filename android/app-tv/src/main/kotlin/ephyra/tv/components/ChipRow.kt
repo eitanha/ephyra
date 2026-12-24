@@ -1,4 +1,4 @@
-package ephyra.tv.details
+package ephyra.tv.components
 
 import androidx.compose.foundation.gestures.BringIntoViewSpec
 import androidx.compose.foundation.gestures.LocalBringIntoViewSpec

@@ -4,17 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
 import ephyra.tv.ui.LetGo
 import ephyra.tv.ui.Looks
 import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
 
-/** In pixels. The row is [width] wide, with [edge] free at both ends */
-class CardRowSizes(density: Density, look: CardLook, private val width: Int) {
+/** In pixels. The row is [width] wide, with [margin] free at both ends */
+class CardRowSizes(density: Density, look: CardLook, private val width: Int, margin: Dp) {
     private val card = with(density) { look.width.roundToPx() }
-    private val edge = with(density) { 48.dp.roundToPx() }
+    private val edge = with(density) { margin.roundToPx() }
     private val gap = with(density) { look.gap.roundToPx() }
     val step = card + gap
 

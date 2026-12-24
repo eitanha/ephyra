@@ -12,11 +12,12 @@ import kotlinx.coroutines.flow.map
 
 /** Chooses the audio at a button. [short] leaves out what only matters before the film. It opens under the button, or above when short */
 @Composable
-fun AudioMenu(version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
+fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
     val texts = trackTexts()
     val audio = version.audio
 
     Menu(
+        open,
         stringResource(R.string.track_audio),
         pluralStringResource(R.plurals.track_count, audio.size, audio.size),
         audio.map { if (short) MenuLine(texts.line(it)) else MenuLine(texts.language(it.language), texts.detail(it)) },
@@ -29,12 +30,13 @@ fun AudioMenu(version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTr
 
 /** The same for subtitles, which can also be off */
 @Composable
-fun SubtitlesMenu(version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
+fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
     val texts = trackTexts()
     val subtitles = version.subtitles
     val off = MenuLine(stringResource(R.string.track_off))
 
     Menu(
+        open,
         stringResource(R.string.track_subtitles),
         pluralStringResource(R.plurals.track_count, subtitles.size, subtitles.size),
         listOf(off) + subtitles.map { if (short) MenuLine(texts.line(it)) else MenuLine(texts.language(it.language), texts.detail(it)) },

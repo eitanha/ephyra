@@ -2,6 +2,7 @@ package ephyra.shared.player
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import ephyra.core.Chapter
 import ephyra.core.CoreException
 import ephyra.core.Details
 import ephyra.core.Item
@@ -12,20 +13,28 @@ import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackTracks
 import ephyra.core.Query
 import ephyra.shared.core.Session
+import ephyra.shared.core.UiState
 import ephyra.shared.core.asUiState
+import ephyra.shared.details.episodes
 import ephyra.shared.details.nextEpisode
+import ephyra.shared.details.orElse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.runningReduce
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -41,7 +50,13 @@ data class Choice(
 )
 
 /** What plays. [next] is the episode after it */
-data class NowPlaying(val item: Item, val version: MediaVersion, val next: Item? = null, val ended: Boolean = false)
+data class NowPlaying(
+    val item: Item,
+    val version: MediaVersion,
+    val chapters: List<Chapter> = emptyList(),
+    val next: Item? = null,
+    val ended: Boolean = false,
+)
 
 /** Plays one item for as long as its page is visible. Coming back to the page goes on from the same position */
 class PlayerViewModel(
@@ -72,6 +87,23 @@ class PlayerViewModel(
         .flatMapLatest { merge(previews.of(it, mark), preparing(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
+    /** The season the user looks at. Null means the one that plays */
+    private val season = MutableStateFlow<ItemId?>(null)
+
+    /** The seasons of the series that plays. Each time the page collects them, they start anew at what plays */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val episodes = now.mapNotNull { it.value?.item }
+        .distinctUntilChangedBy { it.id }
+        .flatMapLatest { library.episodes(it.seriesId, it, season) }
+        .map { UiState(it) }
+        .catch { error -> if (error is CoreException) emit(UiState(error = error)) else throw error }
+        .runningReduce { old, new -> UiState(new.value.orElse(old.value), new.error) }
+        .onStart { season.value = null }
+
+    fun chooseSeason(id: ItemId) {
+        season.value = id
+    }
+
     fun seekingTo(ms: Long?) {
         mark.value = ms
     }
@@ -94,7 +126,7 @@ class PlayerViewModel(
 
     private fun playing(): Flow<NowPlaying> = channelFlow {
         val details = details()
-        val now = NowPlaying(details.item, version(details))
+        val now = NowPlaying(details.item, version(details), details.chapters)
         send(now)
 
         val finding = launch { next(details.item)?.let { send(now.copy(next = it)) } }

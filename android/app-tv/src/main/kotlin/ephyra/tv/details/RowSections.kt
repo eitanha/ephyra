@@ -8,8 +8,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Chapter
 import ephyra.core.Extra
@@ -19,10 +17,8 @@ import ephyra.core.Person
 import ephyra.tv.R
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.CardRow
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
+import ephyra.tv.components.SectionTitle
 import ephyra.tv.ui.Remote
-import ephyra.tv.ui.TextStyles
 
 @Composable
 fun SimilarSection(similar: List<Item>, cards: DetailsCards, remote: Remote, open: (ItemId) -> Unit, modifier: Modifier = Modifier) =
@@ -56,7 +52,3 @@ private fun RowSection(@StringRes title: Int, row: @Composable () -> Unit) = Col
     SectionTitle(stringResource(title), Modifier.padding(start = 48.dp))
     row()
 }
-
-@Composable
-fun SectionTitle(title: String, modifier: Modifier = Modifier) =
-    Label(title, TextStyles.SectionTitle, Colors.Text, lines = 1, modifier = modifier.semantics { heading() })

@@ -57,7 +57,7 @@ fun Controls(
     next: (() -> Unit)?,
     leave: () -> Unit,
 ) {
-    val shown by animateFloatAsState(if (controls.shown) 1f else 0f, fade())
+    val shown by animateFloatAsState(if (controls.shown && !controls.inList) 1f else 0f, fade())
 
     Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown }, Arrangement.SpaceBetween) {
         TopBar(now.item) {
@@ -78,6 +78,7 @@ fun Controls(
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)
                 if (next != null) RoundButton(R.drawable.ic_next, stringResource(R.string.player_next), next)
+                ListButton(now, open = { controls.inList = true })
                 Spacer(Modifier.weight(1f))
                 if (tracks != null) TrackButtons(now.version, tracks, select, inMenu = { controls.inMenu = it })
             }
@@ -104,6 +105,14 @@ private fun TopBar(item: Item, exit: @Composable () -> Unit) {
             if (episode != null) Label(line(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, lines = 1)
         }
     }
+}
+
+/** The episodes of a series, or the chapters of a movie that has any */
+@Composable
+private fun ListButton(now: NowPlaying, open: () -> Unit) = when {
+    now.item.seriesId != null -> PlayerButton(R.drawable.ic_episodes, stringResource(R.string.details_episodes), open)
+    now.chapters.isNotEmpty() -> PlayerButton(R.drawable.ic_chapters, stringResource(R.string.details_chapters), open)
+    else -> Unit
 }
 
 @Composable

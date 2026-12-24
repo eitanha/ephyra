@@ -71,6 +71,7 @@
 
     <string name="item_years">%1$d–%2$d</string>
     <string name="item_episode">S%1$d · E%2$d</string>
+    <string name="item_episode_title">%1$d. %2$s</string>
     <plurals name="item_seasons">
         <item quantity="one">%1$d season</item>
         <item quantity="other">%1$d seasons</item>
@@ -95,7 +96,6 @@
     <string name="details_favorite">In favorites</string>
     <string name="details_series">Series Details</string>
     <string name="details_episodes">Episodes</string>
-    <string name="details_episode_title">%1$d. %2$s</string>
     <string name="details_this_episode">This episode</string>
     <string name="details_unwatched">%1$d left to watch</string>
     <string name="details_all_watched">all watched</string>
@@ -179,6 +179,7 @@
     <string name="player_pause">Pause</string>
     <string name="player_paused">Paused</string>
     <string name="player_position">Position</string>
+    <string name="player_playing">Playing</string>
     <string name="player_problem">Can’t play this</string>
     <string name="player_problem_movie">Can’t play this movie</string>
     <string name="player_problem_episode">Can’t play this episode</string>

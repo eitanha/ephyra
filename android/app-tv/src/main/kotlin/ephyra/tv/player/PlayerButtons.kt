@@ -70,14 +70,14 @@ fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (Playbac
     val off = stringResource(R.string.track_off)
 
     if (version.audio.isNotEmpty()) {
-        TrackButton(R.drawable.ic_audio, stringResource(R.string.track_audio), texts.language(audio?.language), inMenu) { close ->
-            AudioMenu(version, tracks, select, close, short = true)
+        TrackButton(R.drawable.ic_audio, stringResource(R.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
+            AudioMenu(open, version, tracks, select, close, short = true)
         }
     }
     if (version.subtitles.isNotEmpty()) {
         val value = subtitles?.let { texts.language(it.language) } ?: off
-        TrackButton(R.drawable.ic_subtitles, stringResource(R.string.track_subtitles), value, inMenu) { close ->
-            SubtitlesMenu(version, tracks, select, close, short = true)
+        TrackButton(R.drawable.ic_subtitles, stringResource(R.string.track_subtitles), value, inMenu) { open, close ->
+            SubtitlesMenu(open, version, tracks, select, close, short = true)
         }
     }
 }
@@ -89,7 +89,7 @@ private fun TrackButton(
     name: String,
     value: String,
     inMenu: (Boolean) -> Unit,
-    menu: @Composable (close: () -> Unit) -> Unit,
+    menu: @Composable (open: Boolean, close: () -> Unit) -> Unit,
 ) {
     var opened by remember { mutableStateOf(false) }
 
@@ -100,7 +100,7 @@ private fun TrackButton(
 
     Box {
         PlayerButton(icon, value, { open(true) }, Modifier.semantics { contentDescription = name }, on = opened, opens = R.drawable.ic_open)
-        if (opened) menu { open(false) }
+        menu(opened) { open(false) }
     }
 }
 

@@ -15,6 +15,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Details
 import ephyra.core.MediaVersion
 import ephyra.tv.R
+import ephyra.tv.components.SectionTitle
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles

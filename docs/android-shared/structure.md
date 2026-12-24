@@ -180,7 +180,7 @@ data class Featured(val about: Item, val play: Item)
 | A series | The episode to go on with, the seasons with the episodes of one of them, and what is like it |
 | An episode | The seasons of its series, with the episodes of one of them |
 
-- **The seasons are the same part on both pages.** It opens at the season of the episode that will play. The specials come last.
+- **The seasons are the same part on both pages, and in the player:** `Library.episodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
 - **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
@@ -263,6 +263,7 @@ class ExoPlayerBackend(
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
+- **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.
 - **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position.

@@ -394,6 +394,13 @@ When what has the remote goes away, such as a page the user leaves, Android give
 - **`BarPage` has a place where the remote waits,** which nobody sees. It gets the remote when the content cannot have it yet. The content takes it from there with `startFocus`.
 - **Never correct it afterwards.** Moving the focus from a wrong place to the right one is what the user sees as a flash.
 
+### What opens over a page
+
+Menus, and the lists in the player, are a `FadingPopup`: a window of its own, which has the remote until Back closes it. After that the remote is on the button that opened it, without any code for it.
+
+- **It is always on the page, with `open`,** and not inside an `if`. Otherwise it would be gone before it can fade out.
+- **It lets go of the remote as soon as it closes,** not when it has faded. So a key pressed meanwhile reaches the page.
+
 ### Text fields
 
 **OK opens the keyboard, not the focus,** so the remote can pass over a field. Compose does not do this by itself. With `showKeyboardOnFocus = false`, OK does nothing at all, so the field turns it on when OK is pressed, and off when the focus leaves:

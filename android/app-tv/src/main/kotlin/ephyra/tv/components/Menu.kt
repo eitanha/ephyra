@@ -38,9 +38,7 @@ import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
-import androidx.compose.ui.window.PopupProperties
 import ephyra.tv.R
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
@@ -53,9 +51,10 @@ private val Margin = 24.dp
 /** One choice in a [Menu] */
 data class MenuLine(val text: String, val detail: String? = null)
 
-/** Choices next to the button that opened them, with the remote on the one that is [selected]. Choosing closes it */
+/** Choices next to the button that [opens][open] them, with the remote on the one that is [selected]. Choosing closes it */
 @Composable
 fun Menu(
+    open: Boolean,
     title: String,
     detail: String,
     lines: List<MenuLine>,
@@ -64,7 +63,7 @@ fun Menu(
     close: () -> Unit,
     above: Boolean = false,
 ) {
-    Panel(title, detail, close, above) {
+    Panel(open, title, detail, close, above) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             lines.forEachIndexed { index, line ->
                 val start = if (index == maxOf(0, selected)) Modifier.startFocus() else Modifier
@@ -80,10 +79,10 @@ fun Menu(
  * screen scrolls. Back closes it.
  */
 @Composable
-fun Panel(title: String, detail: String, close: () -> Unit, above: Boolean = false, content: @Composable () -> Unit) {
+fun Panel(open: Boolean, title: String, detail: String, close: () -> Unit, above: Boolean = false, content: @Composable () -> Unit) {
     val place = with(LocalDensity.current) { remember(above) { AtButton(above, 8.dp.roundToPx(), Margin.roundToPx()) } }
 
-    Popup(place, close, PopupProperties(focusable = true)) {
+    FadingPopup(open, place, close) {
         Column(
             Modifier
                 .heightIn(max = 540.dp - Margin * 2)

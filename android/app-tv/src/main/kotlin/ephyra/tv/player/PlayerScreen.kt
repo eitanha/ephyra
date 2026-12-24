@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
@@ -23,6 +24,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import ephyra.core.ItemId
 import ephyra.core.PlaybackTracks
+import ephyra.shared.core.UiState
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
@@ -45,10 +47,26 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Spinner(Modifier.align(Alignment.Center))
-            else -> PlayerContent(viewModel.player, now, status, tracks, preview, actions)
+            else -> PlayerContent(viewModel.player, now, status, tracks, preview, actions) { PlayerList(viewModel, now, it, playNext) }
         }
     }
 }
+
+/** What the button under the bar opens: the episodes of a series, or the chapters of a movie */
+@Composable
+private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: ControlsState, playNext: (ItemId) -> Unit) =
+    Sheet(controls.inList, close = { controls.inList = false }) { remote ->
+        val positionMs = remember { controls.positionMs } // As it was when it opened, so that the cards do not change all the time
+
+        if (now.item.seriesId == null) {
+            ChaptersList(now, positionMs, controls.lengthMs() ?: 0, remote, controls::playFrom)
+        } else {
+            val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
+            EpisodesList(episodes, now.item, positionMs, remote, viewModel::chooseSeason) {
+                if (it == now.item.id) controls.playFrom(null) else playNext(it)
+            }
+        }
+    }
 
 /** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
 class PlayerActions(
@@ -58,7 +76,7 @@ class PlayerActions(
     val leave: () -> Unit,
 )
 
-/** The film, and over it the controls when they show. [tracks] is null until the film is open */
+/** The film, and over it the controls when they show, or the [list] they open. [tracks] is null until the film is open */
 @Composable
 fun PlayerContent(
     player: Player,
@@ -67,6 +85,7 @@ fun PlayerContent(
     tracks: PlaybackTracks?,
     preview: Preview?,
     actions: PlayerActions,
+    list: @Composable (ControlsState) -> Unit,
 ) {
     val controls = rememberControls(player, status, lengthMs = status.lengthMs ?: now.item.lengthMs?.toLong(), actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }
@@ -75,10 +94,11 @@ fun PlayerContent(
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.key(it, next) }) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls))
         if (status.waiting) Spinner(Modifier.align(Alignment.Center))
-        AnimatedVisibility(status.paused && controls.shown && !controls.seeking, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+        AnimatedVisibility(status.paused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PausedInfo(now.item)
         }
         Controls(controls, now, status, tracks, preview, actions.select, next, actions.leave)
+        list(controls)
     }
 }
 

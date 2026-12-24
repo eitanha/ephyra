@@ -31,7 +31,7 @@ private const val TICK = 250L
  * The controls over the film: whether they show, where the film is, and what the keys of the remote do. While the user seeks, only
  * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away, and pausing brings them.
  */
-class ControlsState(private val player: Player, private val lengthMs: () -> Long?) {
+class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
     val playButton = FocusRequester()
     val bar = FocusRequester()
     val exitButton = FocusRequester()
@@ -49,6 +49,9 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     /** A menu has the remote. The controls stay for as long */
     var inMenu by mutableStateOf(false)
 
+    /** The episodes or the chapters are open. They take the place of the controls, which come back after them */
+    var inList by mutableStateOf(false)
+
     val seeking get() = seekTo != null
 
     /** Where the mark on the bar is */
@@ -65,6 +68,12 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     }
 
     fun restart() = goOnFrom(0)
+
+    /** Closes the list, and plays from there, or on from where the film is */
+    fun playFrom(ms: Long?) {
+        inList = false
+        goOnFrom(ms)
+    }
 
     /** Back only leaves the player when there is nothing to close first */
     val backStays get() = seeking || shown
@@ -99,7 +108,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     }
 
     /** After a while without a key, unless the film does not [run] or the user is not done */
-    suspend fun hideLater(run: () -> Boolean) = snapshotFlow { used to (run() && !seeking && !inMenu) }.collectLatest { (_, mayHide) ->
+    suspend fun hideLater(run: () -> Boolean) = snapshotFlow { used to (run() && !seeking && !inMenu && !inList) }.collectLatest { (_, mayHide) ->
         if (!mayHide) return@collectLatest
         delay(HIDE_AFTER)
         shown = false
