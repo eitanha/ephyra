@@ -184,6 +184,7 @@
     <string name="player_problem_episode">Can’t play this episode</string>
 
     <string name="back">Back</string>
+    <string name="loading">Loading</string>
 
     <string name="cancel">Cancel</string>
     <string name="try_again">Try again</string>

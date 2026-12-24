@@ -105,7 +105,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 - **OK on a person does nothing yet.** The design has no page for a person.
 - **Audio and Subtitles are menus,** Video only tells. Only an item with more than one version gets a menu there, to choose one. The design has none for this.
 - **A menu too long for the space under its button** moves up, and scrolls when it is taller than the screen.
-- **A button that is on,** such as Watched, has the purple of an open one.
+- **A button that is on,** such as Watched, has the purple of an open one. With the remote on it, it is purple with a white ring, so the user sees what a press did.
 
 ### Player
 

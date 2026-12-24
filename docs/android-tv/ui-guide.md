@@ -360,8 +360,16 @@ class Place(key: String = "", index: Int = 0) {
 - **`Places` holds a `Place` for each list of a page,** by the list's name. Home has one for its rows and one for the cards of each row.
 - **A page asks for the focus once,** when its content first arrives, with `Modifier.startFocus()`. A Details page puts it on Play or Resume.
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
-- **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page. While a page loads, the remote waits in the bar, and moves into the page unless the user has used the bar meanwhile.
+- **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page, and says where the remote enters. See [below](#the-remote-is-always-somewhere).
 - **Never take the focus from somewhere else.** A list that changes only moves its own place, so a user who is on a button stays there.
+
+### The remote is always somewhere
+
+When what has the remote goes away, such as a page the user leaves, Android gives it to the first thing on the screen that can have it, in the same frame. A new page is not laid out by then, or still loads, so that was the bar: its tab lit up for a moment, each time a page opened.
+
+- **Every page says where the remote enters,** with `onEnter`. `BarPage` leads it to the content, or to the bar when the user left it there. `Parts` does the same for a group of buttons.
+- **`BarPage` has a place where the remote waits,** which nobody sees. It gets the remote when the content cannot have it yet. The content takes it from there with `startFocus`.
+- **Never correct it afterwards.** Moving the focus from a wrong place to the right one is what the user sees as a flash.
 
 ### Text fields
 
@@ -393,7 +401,7 @@ It belongs to the component, so it is the same on every screen.
 
 - **A card gets a white ring and grows a little.** `drawCard` draws both, and moves the texts out of the ring's way. How much of it shows, from 0 to 1, comes from `Looks`, which each list's motion has. While a key is held the ring goes over at once.
 - **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fade()`.
-- **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
+- **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`. One that can be on, such as Watched or a season, still shows that with the remote on it.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 
 ### No navigation sounds

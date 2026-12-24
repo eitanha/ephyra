@@ -22,7 +22,10 @@ import androidx.compose.ui.unit.dp
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
 
-/** A round button. [name] says what it does. Purple when it is [on]. Without its [glass], only the icon shows */
+/**
+ * A round button. [name] says what it does. Purple when it is [on], also with the remote on it, so a press shows at once. Without
+ * its [glass], only the icon shows.
+ */
 @Composable
 fun IconButton(
     @DrawableRes icon: Int,
@@ -45,6 +48,10 @@ fun IconButton(
             .size(size)
             .drawBehind {
                 when {
+                    focused && on -> {
+                        pill(Colors.Accent)
+                        outline(Colors.Focus, 1.5.dp)
+                    }
                     focused -> pill(Colors.Primary)
                     glass -> glass(on)
                 }
@@ -56,6 +63,13 @@ fun IconButton(
             },
         Alignment.Center,
     ) {
-        Icon(icon, if (focused) Colors.OnPrimary else if (on) Colors.OnText else Colors.OnGlass)
+        Icon(icon, iconColor(on, focused))
     }
+}
+
+private fun iconColor(on: Boolean, focused: Boolean) = when {
+    focused && on -> Colors.Focus
+    focused -> Colors.OnPrimary
+    on -> Colors.OnText
+    else -> Colors.OnGlass
 }
