@@ -50,5 +50,6 @@ dependencies {
     implementation(libs.profileinstaller)
     implementation(libs.serialization.core)
 
+    testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)
 }

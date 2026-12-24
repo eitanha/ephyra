@@ -10,7 +10,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | --- | --- | --- |
 | [2. No CI](#2-no-ci) | Missing | Medium |
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
-| [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
 
 ## 2. No CI
@@ -51,17 +50,6 @@ Each decides between the same three ways to move: `steady` while a key is held a
 **Done when:** `steady` and `slowDown` are called in one place, that place has tests, and the [smoothness measurements](android-tv/performance.md#measuring-smoothness) on the TV are no worse.
 
 After that, look at what else Home shares with the other rows: `home/Studio.kt`, `RowParts.kt` and `HomeCard.kt` do the same jobs as `components/CardStudio.kt`, `CardRow.kt` and `DrawCard.kt`. Join only what is truly the same. Home's card widens, and the others do not.
-
-## 4. The player's controls have no tests
-
-**Where:** `app-tv/…/player/ControlsState.kt` (219 lines) and `app-tv/…/player/IntroSkip.kt`
-
-They decide what every key does during a film: showing and hiding the controls, seeking, pausing, and skipping the intro. This is some of the hardest logic in the TV app, and only trying it on the TV checks it now.
-
-**Fix:** unit tests with a fake `Player`. `app-tv` needs `coroutines-test` for the waiting.
-
-1. **`IntroSkip` can be tested as it is.** Skip intro is offered once, and again only after the film has left the intro.
-2. **`ControlsState` first needs its logic apart from Android.** It moves the focus itself and takes Android's `KeyEvent`, which does not work in a plain unit test. Then test that the controls hide after a while, but not while paused or in a menu, and that seeking moves only the mark until OK goes there.
 
 ## 10. The Baseline Profile is old
 

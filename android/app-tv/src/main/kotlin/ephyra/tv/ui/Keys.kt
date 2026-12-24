@@ -14,10 +14,8 @@ import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.input.key.type
 
 /** The key in the middle of a remote. Some send the Enter of a keyboard for it */
-val KeyEvent.isOk get() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter
-
-/** Sent again while the key is down */
-val KeyEvent.held get() = nativeKeyEvent.repeatCount > 0
+val Key.isOk get() = this == Key.DirectionCenter || this == Key.Enter || this == Key.NumPadEnter
+val KeyEvent.isOk get() = key.isOk
 
 /**
  * For an element that OK would do something else to. It gets none of the key, [unless] it should.

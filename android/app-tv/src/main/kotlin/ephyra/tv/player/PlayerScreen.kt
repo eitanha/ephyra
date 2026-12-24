@@ -92,11 +92,12 @@ fun PlayerContent(
     list: @Composable (ControlsState) -> Unit,
 ) {
     val length = status.lengthMs ?: now.item.lengthMs?.toLong()
-    val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
+    val open = tracks != null
+    val controls = rememberControls(player, open, status, length, intro, actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }
 
     BackHandler(controls.backStays, controls::back)
-    Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.key(it, next) }) {
+    Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.handle(KeyPress(it), open, next) }) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls))
         if (status.waiting) Spinner(Modifier.align(Alignment.Center))
         AnimatedVisibility(status.paused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {

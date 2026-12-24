@@ -11,16 +11,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEvent
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.type
 import androidx.media3.common.Player
 import ephyra.core.Intro
 import ephyra.shared.player.PlayerStatus
-import ephyra.tv.ui.held
-import ephyra.tv.ui.isOk
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -31,10 +24,14 @@ private const val STEP = 10_000L
 private const val TICK = 250L
 
 /**
- * The controls over the film: whether they show, where the film is, and what the keys of the remote do. While the user seeks, only
- * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away, and pausing brings them.
+ * The controls over the film: whether they show, and where the film is. While the user seeks, only [seekTo] moves, and the film
+ * waits. Whatever makes the film play also takes the controls away, and pausing brings them. [moveTo] gives something the remote.
  */
-class ControlsState(private val player: Player, private val open: () -> Boolean, val lengthMs: () -> Long?) {
+class ControlsState(
+    private val player: Player,
+    val lengthMs: () -> Long?,
+    private val moveTo: (FocusRequester) -> Unit = { it.requestFocus() },
+) {
     val playButton = FocusRequester()
     val bar = FocusRequester()
     val exitButton = FocusRequester()
@@ -48,6 +45,8 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
     /** Where the user seeks to, and null while they do not */
     var seekTo by mutableStateOf<Long?>(null)
         private set
+
+    /** Counts the keys, so that each one starts the wait of [hideLater] again */
     private var used by mutableIntStateOf(0)
 
     /** A menu has the remote. The controls stay for as long */
@@ -58,7 +57,7 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
 
     /** Skip intro has the remote. When it goes, Play gets it */
     var onSkip = false
-    private val intro = IntroSkip(player, over = { if (onSkip) playButton.requestFocus() })
+    private val intro = IntroSkip(player, over = { if (onSkip) moveTo(playButton) })
 
     /** Not while the user seeks, since the preview is there */
     val offersSkip get() = intro.to != null && !seeking && !inList
@@ -67,6 +66,13 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
 
     /** Where the mark on the bar is */
     val markMs get() = seekTo ?: positionMs
+
+    /** Brings the controls, with the remote at Play. It stays where it is when they are there already */
+    fun show() {
+        if (shown) return
+        shown = true
+        moveTo(playButton)
+    }
 
     /** Goes on from the mark while seeking. Otherwise it pauses or plays */
     fun playOrPause() {
@@ -77,6 +83,14 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
             else -> play()
         }
     }
+
+    fun pause() {
+        player.pause()
+        show()
+    }
+
+    /** Plays from the mark while seeking, and otherwise from where the film is */
+    fun goOn() = goOnFrom(seekTo)
 
     fun restart() = goOnFrom(0)
 
@@ -104,24 +118,15 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
         else -> intro.close()
     }
 
-    /**
-     * Every key comes here before what has the focus gets it. Returns whether it ends here. Until the film is [open] the keys of the
-     * player do nothing: the player is at 0 then, and not where the film starts
-     */
-    fun key(event: KeyEvent, next: (() -> Unit)?): Boolean {
-        val isDown = event.type == KeyEventType.KeyDown
-        if (isDown) used++
-        if (event.presses && event.held) return true // Otherwise Play, which has the focus by then, gets the rest of the press that paused
-
-        val press = mediaKey(event, next) ?: (if (shown) null else firstKey(event)) ?: return false
-        if (isDown && open()) press()
-        return true
+    /** The user has pressed a key, so they still use the controls */
+    fun use() {
+        used++
     }
 
     /** Seeks one step on the bar, which gets longer while the key is held. [by] is -1 or 1 */
     fun seek(by: Int, repeat: Int = 0) {
-        show(bar)
-        bar.requestFocus()
+        shown = true
+        moveTo(bar)
         val length = lengthMs() ?: return
         val step = STEP * (1 + repeat / 8).coerceAtMost(6)
         if (!seeking) stopHere()
@@ -142,33 +147,6 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
         shown = false
     }
 
-    /** What a key does without the controls. Null for keys that are not for the player, which go on to the system */
-    private fun firstKey(event: KeyEvent): (() -> Unit)? = when {
-        event.presses -> { { if (offersSkip) skipIntro() else playOrPause() } }
-        event.key == Key.DirectionLeft -> { { seek(-1) } }
-        event.key == Key.DirectionRight -> { { seek(1) } }
-        event.key == Key.DirectionUp || event.key == Key.DirectionDown -> { { show(playButton) } }
-        else -> null
-    }
-
-    /** The keys that say what they do, wherever the remote is */
-    private fun mediaKey(event: KeyEvent, next: (() -> Unit)?): (() -> Unit)? = when (event.key) {
-        Key.MediaPlayPause -> { { if (!event.held) playOrPause() } }
-        Key.MediaPlay -> { { goOnFrom(seekTo) } }
-        Key.MediaPause -> ::pause
-        Key.MediaRewind -> { { seek(-1, event.nativeKeyEvent.repeatCount) } }
-        Key.MediaFastForward -> { { seek(1, event.nativeKeyEvent.repeatCount) } }
-        Key.MediaNext -> next
-        else -> null
-    }
-
-    /** Brings the controls, with the remote at [start]. It stays where it is when they are there already */
-    private fun show(start: FocusRequester) {
-        if (shown) return
-        shown = true
-        start.requestFocus()
-    }
-
     /** The position on the screen is only renewed while the controls show, so it can be an old one */
     private fun stopHere() {
         player.pause()
@@ -186,15 +164,7 @@ class ControlsState(private val player: Player, private val open: () -> Boolean,
         player.play()
         shown = false
     }
-
-    private fun pause() {
-        player.pause()
-        show(playButton)
-    }
 }
-
-/** All keys that press a button in Compose */
-private val KeyEvent.presses get() = isOk || key == Key.Spacebar
 
 @Composable
 fun rememberControls(
@@ -206,10 +176,9 @@ fun rememberControls(
     seekingTo: (Long?) -> Unit,
 ): ControlsState {
     val latest by rememberUpdatedState(seekingTo)
-    val isOpen by rememberUpdatedState(open)
     val length by rememberUpdatedState(lengthMs)
     val runs by rememberUpdatedState(!status.paused && !status.waiting)
-    val controls = remember(player) { ControlsState(player, open = { isOpen }) { length } }
+    val controls = remember(player) { ControlsState(player, lengthMs = { length }) }
 
     LaunchedEffect(controls) { controls.hideLater { runs } }
     LaunchedEffect(controls, open, intro) { if (open && intro != null) controls.watchIntro(intro) }
