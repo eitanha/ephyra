@@ -35,6 +35,22 @@ The code is written on the computer that is on the same network as the TV, and t
 
 **A Jellyfin server** the TV can reach, over plain HTTP or with a normal certificate. Test with a few movies and one series, not only with one file.
 
+## The test app
+
+The [smoothness tests](android-tv/performance.md) were made in a small app of their own, with made-up data. **The real app starts from scratch, and takes the good parts over** in the step that needs them:
+
+| Part of the test app | What to do | Step |
+| --- | --- | --- |
+| Build setup: a release build with R8, a Baseline Profile, no emoji loader, [no navigation sounds](android-tv/ui-guide.md#no-navigation-sounds) | Copy | 1 |
+| The rows and cards, the loop that moves them, the rehearsal, the two background threads | Move over, and clean up | 3 |
+| The scripts that record and measure | Copy | 3 |
+| Made-up data, the Details page, moving between screens | Write new, from the [UI guide](android-tv/ui-guide.md) | When needed |
+
+- **Do not rewrite the drawing code from memory.** Small details make it smooth, such as moving on the very first frame. Move it over in pieces and measure after each one, so a slowdown shows which piece caused it.
+- **Cleaning up** means making it follow the [code guide](code-guide.md). `Motion`, for example, is an abstract class in the test app. Here it is a normal class that is given what it moves.
+- **Keep the test app.** If the real Home stutters, run both on the same TV: that shows whether the drawing or the real data is the cause.
+- **Its code is not on GitHub yet.** Push it to a branch of its own, `prototype/compose-home`, and never merge that into `main`.
+
 ## The steps
 
 Each step has a list of decisions that are not in the docs yet. Settle them with the user before writing that code, then write the answer into the component's doc.
@@ -46,6 +62,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | The Cargo workspace, the Gradle build and the folders | [Repository layout](structure.md#repository-layout) |
 | Core: `server` (read a server's public info), `jellyfin`, `log`, `client`, the runtime | [Core](core/structure.md#modules) |
 | `ephyra-ffi-kotlin`, and one screen with an address field | [Android shared layer](android-shared/structure.md) |
+| The app's build setup | [The test app](#the-test-app) |
 
 **Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](core/errors.md). Try both `http` and `https`.
 
@@ -78,7 +95,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | `Library`, `UiState`, Coil | [Core library](android-shared/structure.md#core-library), [images](android-shared/structure.md#images) |
 | Screens: Home, with the bar at the top | The design, and [how Home stays smooth](android-tv/performance.md) |
 
-**Build Home the way the test did.** The design's Home already ran on a TV with made-up data, and [every step that made it smooth](android-tv/performance.md) is written down. New here are rows and pictures that arrive from a server while the user is already moving, so measure again with those.
+**Take the drawing of Home from the [test app](#the-test-app).** The design's Home already ran there with made-up data, and [every step that made it smooth](android-tv/performance.md) is written down. New here are rows and pictures that arrive from a server while the user is already moving, so measure again with those.
 
 **Done when:** Home shows its rows, the remote moves through them without losing its place, and holding Right or Down stays within its [budget](structure.md#performance-budgets). The test does not meet it yet: [each run had one stutter longer than one frame](android-tv/performance.md#how-smooth-it-is-now).
 
