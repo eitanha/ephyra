@@ -101,7 +101,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 - **Down goes through the sections one at a time.** The one with the focus moves to the top of the screen, the ones above it and the picture fade out, and the bar stays. `Sections` does this, so a page only lists its sections.
 - **About has nothing to select,** so it shows under the section before it. Lines without a value are left out.
 - **In a row, the selected card stays at the left and the row slides under it,** as on Home. At the end the row stops, and the selection moves on.
-- **Episodes opens at the episode that will play.** OK on a season shows its episodes. Moving over the seasons does not, so passing them loads nothing.
+- **Episodes opens at the episode that will play.** Down leads to the episodes at once, and Up from them to the seasons. OK on a season shows its episodes. Moving over the seasons does not, so passing them loads nothing.
 - **A person's picture shows the head and shoulders.** Servers have high portraits close to the face, so the circle holds more of the height than fits. The narrow gap at its sides is filled with the picture's own edges in mirror image.
 - **OK on a person does nothing yet.** The design has no page for a person.
 - **Audio and Subtitles are menus,** Video only tells. Only an item with more than one version gets a menu there, to choose one. The design has none for this.
