@@ -48,6 +48,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 | Which part of a backdrop does a narrow card show? | The middle. Jellyfin does not say where the subject is |
 | An episode's card | The episode's own picture with the logo of its series. Without a picture, the backdrop of the series |
 | A card without a logo | Its title |
+| A card in Continue watching | How far it is, as a bar, and when open what is left. A next episode has no bar, only which one it is and its length |
 | A card without a backdrop | Its poster while narrow. Open, it is dark, with the poster at the right and the logo or title at the left |
 | A card without any picture | Dark, with its title |
 | The details under the selected card, while a key is held | Hidden. They come back when the key is let go |

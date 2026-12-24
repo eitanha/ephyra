@@ -17,8 +17,8 @@ enum class Ground { Backdrop, Poster, Plain }
 /** A title in the place of a missing logo. Pictures, because they change their size */
 class CardTitle(val narrow: TextPicture, val open: TextPicture)
 
-/** How much of it was watched, from 0 to 1, and what is left as a text */
-class Progress(val watched: Float, val left: TextLayoutResult)
+/** How much of it was watched, from 0 to 1, or null when it was not started. And the text about it, such as what is left */
+class Progress(val watched: Float?, val text: TextLayoutResult)
 
 /** What stands under the selected card */
 class About(val facts: TextLayoutResult, val overview: TextLayoutResult)

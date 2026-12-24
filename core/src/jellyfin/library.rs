@@ -99,6 +99,15 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
         Query::Items(filter) => ("/Items".into(), items(filter)),
         // Without the kinds, Jellyfin 12 also sends whole series and seasons
         Query::ContinueWatching => ("/UserItems/Resume".into(), vec![("includeItemTypes", "Movie,Episode".into())]),
+        Query::History => (
+            "/Items".into(),
+            vec![
+                ("recursive", "true".into()),
+                ("includeItemTypes", kinds(&[Kind::Movie, Kind::Episode])),
+                ("sortBy", "DatePlayed".into()),
+                ("sortOrder", "Descending".into()),
+            ],
+        ),
         Query::NextUp { series } => {
             ("/Shows/NextUp".into(), series.iter().map(|series| ("seriesId", series.to_string())).collect())
         }

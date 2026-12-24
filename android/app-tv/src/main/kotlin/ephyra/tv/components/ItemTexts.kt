@@ -43,8 +43,8 @@ class ItemTexts(private val resources: Resources) {
         return resources.getString(R.string.item_episode, season, episode)
     }
 
-    /** Such as "S5 · E9 · 31 min left" */
-    fun progress(item: Item) = line(episode(item), left(item))
+    /** Such as "S5 · E9 · 31 min left", or "S5 · E9 · 48 min" when it was not started */
+    fun progress(item: Item) = line(episode(item), if (item.positionMs > 0UL) left(item) else item.lengthMs?.let { length(it.toLong()) })
 
     /** What the button plays, such as "Resume S5 · E9". [withEpisode] is for where the page does not say which */
     fun play(item: Item, withEpisode: Boolean = true): String {

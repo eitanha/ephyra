@@ -28,6 +28,7 @@ import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.pictures.Background
 import ephyra.tv.components.ItemTexts
+import ephyra.tv.components.progress
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
@@ -106,11 +107,8 @@ class Studio(
         return (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
     }
 
-    private fun progress(item: Item): Progress? {
-        val whole = item.lengthMs?.takeIf { it > 0u } ?: return null
-        val watched = (item.positionMs.toFloat() / whole.toFloat()).coerceIn(0f, 1f)
-        return Progress(watched, measure(texts.progress(item), TextStyles.CardDetail, lines = 1))
-    }
+    private fun progress(item: Item) =
+        Progress(item.progress().takeIf { it > 0f }, measure(texts.progress(item), TextStyles.CardDetail, lines = 1))
 
     /** As wide as the open card */
     private fun about(item: Item, scale: Float) = About(

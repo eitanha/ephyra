@@ -19,6 +19,7 @@ class FakeLibrary : CoreLibraryInterface {
     val details = mutableMapOf<ItemId, Details>()
     val watching = MutableStateFlow(emptyList<Item>())
     val next = MutableStateFlow(emptyList<Item>())
+    val history = MutableStateFlow(emptyList<Item>())
     val version = MutableStateFlow(0UL)
     val stored = mutableMapOf<Query, List<Item>>()
     val storedDetails = mutableMapOf<ItemId, Details>()
@@ -29,6 +30,7 @@ class FakeLibrary : CoreLibraryInterface {
         return when (query) {
             is Query.Items -> items.filter { query.v1.matches(it) }.take(limit.toInt())
             is Query.NextUp -> next.value
+            is Query.History -> history.value
             else -> watching.value
         }
     }

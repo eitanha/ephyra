@@ -7,6 +7,8 @@ pub enum Query {
     Items(Filter),
     /// Movies and episodes that were started, the last one first
     ContinueWatching,
+    /// Movies and episodes that were watched or started, the last one first
+    History,
     /// The episode to go on with, of every series that was started or only of this one
     NextUp {
         #[cfg_attr(feature = "uniffi", uniffi(default))]

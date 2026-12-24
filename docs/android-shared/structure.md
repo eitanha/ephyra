@@ -156,10 +156,13 @@ data class Featured(val about: Item, val play: Item)
 
 | Row | What is in it |
 | --- | --- |
-| Continue watching | What was started and not finished, the last one first |
-| Recently added in TV Shows, and in Movies | The newest first |
-| A genre, such as "Crime TV Shows" | The newest of that genre. At most 5 of these rows, for the genres most common in Continue watching. Shows and movies count apart |
+| Continue watching | What to go on with: movies that were started, and one episode of each series. What was watched last comes first |
+| Recently added in Movies, and in TV Shows | The newest first |
+| A genre, such as "Crime TV Shows" | The newest of that genre. At most 4 of these rows for movies and 4 for shows (provisional) |
 
+- **Continue watching is Jellyfin's Resume and Next Up in one row.** `goingOn` merges them. A series shows the episode that was watched last when it was not finished, and otherwise the next one. An episode left halfway long ago therefore does not hold a series back.
+- **The user's history gives the order,** since Jellyfin does not say when the series of a next episode was watched. Home looks at the last 50 (provisional). What is older comes last.
+- **Movies and shows take turns,** in the recent additions and in the genres. `genreRows` picks the genres: first the most common in Continue watching, then the most common among the recent additions. So a user who has not watched anything has them too.
 - **Featured is the first of Continue watching,** or the newest addition when there is nothing to continue.
 - **Home waits until every row has an answer,** so a slow row does not push the others down when it arrives.
 - **An empty row is left out.** Then the next one takes its place, also on the first screen.

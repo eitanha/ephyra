@@ -151,7 +151,7 @@ Compare with the official app on the same TV, server and library, with a release
 
 Then replace the numbers the docs call provisional.
 
-**Not done yet.** It needs the TV with both apps on it. [How smooth every page is](android-tv/performance.md#details) was measured there, but not next to the official app. Known already: opening Home takes 5 requests to the server. Still to measure or see on the TV:
+**Not done yet.** It needs the TV with both apps on it. [How smooth every page is](android-tv/performance.md#details) was measured there, but not next to the official app. Known already: opening Home takes up to 14 small requests to the server, 8 of them for the genres. Still to measure or see on the TV:
 
 - The whole comparison with the official app.
 - Movies and TV Shows with a real library, and pictures while seeking from a server's own previews.

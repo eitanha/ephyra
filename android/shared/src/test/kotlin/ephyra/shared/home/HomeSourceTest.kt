@@ -30,7 +30,7 @@ class HomeSourceTest {
     private val episode = item("episode", Kind.EPISODE, of = harbor)
 
     @Test
-    fun `an episode is featured with its series, and its genres get a row`() = test {
+    fun `an episode is featured with its series, and the genres of movies and shows take turns`() = test {
         core.watching.value = listOf(episode, item("other", Kind.EPISODE, of = winter), coast)
         core.items += listOf(harbor, winter, coast)
 
@@ -39,21 +39,22 @@ class HomeSourceTest {
         assertEquals(Featured(about = harbor, play = episode), home.featured)
         val expected = listOf(
             RowTitle.ContinueWatching,
-            RowTitle.Added(Kind.SERIES),
             RowTitle.Added(Kind.MOVIE),
+            RowTitle.Added(Kind.SERIES),
+            RowTitle.Genre("Comedy", Kind.MOVIE),
             RowTitle.Genre("Drama", Kind.SERIES),
             RowTitle.Genre("Crime", Kind.SERIES),
-            RowTitle.Genre("Comedy", Kind.MOVIE),
         )
         assertEquals(expected, home.rows.map { it.title })
-        assertEquals(listOf(harbor, winter), home.rows[3].items)
+        assertEquals(listOf(harbor, winter), home.rows[4].items)
     }
 
     @Test
     fun `without anything to continue, the newest addition is featured`() = test {
         core.items += coast
 
-        assertEquals(Home(Featured(coast, coast), listOf(HomeRow(RowTitle.Added(Kind.MOVIE), listOf(coast)))), home())
+        val rows = listOf(RowTitle.Added(Kind.MOVIE), RowTitle.Genre("Comedy", Kind.MOVIE)).map { HomeRow(it, listOf(coast)) }
+        assertEquals(Home(Featured(coast, coast), rows), home())
     }
 
     @Test
@@ -71,12 +72,25 @@ class HomeSourceTest {
         assertEquals(emptyList<Home>(), seen)
 
         slow.complete(Unit)
-        assertEquals(2, seen.single().rows.size)
+        assertEquals(listOf(Kind.MOVIE, Kind.SERIES), seen.single().rows.take(2).map { (it.title as RowTitle.Added).kind })
 
         core.watching.value = listOf(coast)
         core.version.value++
         assertEquals(RowTitle.ContinueWatching, seen.last().rows.first().title)
         assertEquals(coast, seen.last().featured?.play)
+    }
+
+    @Test
+    fun `the next episode of a series is in Continue watching too`() = test {
+        core.watching.value = listOf(coast)
+        core.next.value = listOf(episode)
+        core.history.value = listOf(item("the one before", Kind.EPISODE, of = harbor), coast)
+        core.items += listOf(harbor, coast)
+
+        val home = home()
+
+        assertEquals(HomeRow(RowTitle.ContinueWatching, listOf(episode, coast)), home.rows.first())
+        assertEquals(Featured(about = harbor, play = episode), home.featured)
     }
 
     @Test
@@ -114,7 +128,7 @@ class HomeSourceTest {
     fun `a row that was cut off has more`() = test {
         core.items += List(30) { item("$it", Kind.MOVIE) } + coast + harbor
 
-        assertEquals(listOf(false, true), home().rows.map { it.hasMore })
+        assertEquals(listOf(true, false), home().rows.take(2).map { it.hasMore })
     }
 
     private fun source() = HomeSource(Library(core, main), main)

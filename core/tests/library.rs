@@ -126,6 +126,18 @@ async fn a_filter_becomes_jellyfins_own_words() {
 }
 
 #[tokio::test]
+async fn the_history_starts_with_the_last_one() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(EMPTY)).await;
+
+    find(&jellyfin, Query::History).await;
+
+    let request = &jellyfin.requests("/Items").await[0];
+    let asked = "recursive=true&includeItemTypes=Movie%2CEpisode&sortBy=DatePlayed&sortOrder=Descending&limit=20";
+    assert!(request.url.query().unwrap().starts_with(asked), "{}", request.url);
+}
+
+#[tokio::test]
 async fn lists_about_one_item_name_it() {
     let jellyfin = Jellyfin::start().await;
     let session = jellyfin.open(&Tv::new().start()).await;

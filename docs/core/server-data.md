@@ -38,7 +38,8 @@ let movies = session.library().find(Query::Items(filter), 100).await?;    // Vec
 ```rust
 pub enum Query {
     Items(Filter),
-    ContinueWatching,
+    ContinueWatching,                                   // movies and episodes that were started, the last one first
+    History,                                            // those that were watched or started, the last one first
     NextUp { series: Option<ItemId> },                  // every series that was started, or only this one
     EpisodesFrom { series: ItemId, episode: ItemId },   // this episode and the ones after it, also of the next seasons
     Similar { to: ItemId },                             // "More like this"
@@ -191,6 +192,7 @@ impl Library for ServerLibrary {
 | --- | --- |
 | `find(Query::Items(filter), limit)` | `GET /Items`, with the filter after the `?` |
 | `find(Query::ContinueWatching, limit)` | `GET /UserItems/Resume` |
+| `find(Query::History, limit)` | `GET /Items`, movies and episodes, sorted by `DatePlayed` |
 | `find(Query::NextUp { series }, limit)` | `GET /Shows/NextUp`, for one series with `seriesId` |
 | `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId` |
 | `find(Query::Similar { to }, limit)` | `GET /Items/{to}/Similar` |
@@ -221,6 +223,7 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
+- **Next up for every series** has only those that the user has started, and does not say when. `History` gives the order.
 - **Next up for one series** is the episode to go on with: the one that was started, or the first one that is not watched. A series that is watched to the end has none.
 - **A list does not ask for the total,** which saves the server from counting.
 

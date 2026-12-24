@@ -13,6 +13,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -52,9 +53,11 @@ private fun DrawScope.drawCard(parts: CardParts?, scale: Float, width: Float, op
     clipPath(outline) { drawGround(parts, scale, shown, open) }
     if (parts == null) return
 
-    val progress = parts.progress
-    drawBrand(parts, open, up = if (progress == null) 12.dp.toPx() else 20.dp.toPx())
-    if (progress != null) drawProgress(progress, open, shown.width)
+    val watched = parts.progress?.watched
+    val up = if (watched == null) 12.dp.toPx() else 20.dp.toPx()
+    drawBrand(parts, open, up)
+    if (watched != null) drawWatched(watched, open, shown.width)
+    if (open > 0f) parts.progress?.text?.let { drawText(it, Colors.CardDetail, beside(it, shown.width, up), alpha = open) }
 }
 
 private fun DrawScope.drawRing(card: Size, corner: Float, line: Float, alpha: Float) = drawRoundRect(
@@ -157,17 +160,16 @@ private fun DrawScope.drawTitle(title: CardTitle, open: Float, up: Float, alpha:
     if (open > 0f) with(title.open) { draw(12.dp.toPx(), bottom - wide.size.height, alpha = open * alpha) }
 }
 
-private fun DrawScope.drawProgress(progress: Progress, open: Float, width: Float) {
+private fun DrawScope.drawWatched(watched: Float, open: Float, width: Float) {
     val inset = lerp(8f, 12f, open).dp.toPx()
     val bar = Size(width - 2 * inset, 2.5.dp.toPx())
     val at = Offset(inset, CardHeight.toPx() - 10.dp.toPx() - bar.height)
     val corner = CornerRadius(bar.height / 2)
 
     drawRoundRect(Colors.ProgressLine, at, bar, corner)
-    drawRoundRect(Colors.Progress, at, bar.copy(width = bar.width * progress.watched), corner)
-    if (open == 0f) return
-
-    val left = progress.left
-    val beside = Offset(width - 12.dp.toPx() - left.size.width, CardHeight.toPx() - 20.dp.toPx() - left.size.height)
-    drawText(left, Colors.CardDetail, beside, alpha = open)
+    drawRoundRect(Colors.Progress, at, bar.copy(width = bar.width * watched), corner)
 }
+
+/** At the right, across from the logo. [up] is how far both are from the bottom */
+private fun DrawScope.beside(text: TextLayoutResult, width: Float, up: Float) =
+    Offset(width - 12.dp.toPx() - text.size.width, CardHeight.toPx() - up - text.size.height)

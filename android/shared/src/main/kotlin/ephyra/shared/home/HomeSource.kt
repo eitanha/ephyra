@@ -25,17 +25,17 @@ import kotlinx.coroutines.flow.transform
 /** How many items a row has at most. Provisional */
 private const val LENGTH = 20
 
-/** How many genres get a row at most */
-private const val GENRES = 5
+/** How far back Home looks for the order of what to go on with. Provisional */
+private const val HISTORY = 50
 
 /** Puts Home together from the library. It is ready once every row has an answer, so no row pushes another down later */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HomeSource(private val library: Library, private val background: CoroutineDispatcher = Dispatchers.Default) {
 
     /** When the server fails, Home is there with what is stored, and then the flow fails too */
-    fun home(): Flow<Home> = combine(watching(), added(Kind.SERIES), added(Kind.MOVIE)) { watching, series, movies ->
-        listOf(watching.row, series, movies) + watching.genres to watching.featured
-    }.transform { (rows, featured) ->
+    fun home(): Flow<Home> = combine(watching(), added(Kind.MOVIE), added(Kind.SERIES), ::Top).flatMapLatest { top ->
+        genres(top).map { genres -> top.watching.featured to top.rows + genres }
+    }.transform { (featured, rows) ->
         val shown = rows.map { it.value }.filter { it.items.isNotEmpty() }
         val error = rows.firstNotNullOfOrNull { it.error }
 
@@ -46,15 +46,29 @@ class HomeSource(private val library: Library, private val background: Coroutine
     /** What is known, and what went wrong with the rest */
     private class Known<T>(val value: T, val error: CoreException?)
 
-    /** What the user is watching, and the rows that follow from it */
-    private class Watching(val row: Known<HomeRow>, val featured: Featured?, val genres: List<Known<HomeRow>>)
+    /** What the user is watching, and the movies and series that it belongs to */
+    private class Watching(val row: Known<HomeRow>, val titles: List<Item>) {
+        val featured = row.value.items.firstOrNull()?.let { Featured(titles.first(), it) }
+    }
 
-    private fun watching(): Flow<Watching> = known(Query.ContinueWatching, LENGTH).flatMapLatest { items ->
-        titles(items.value).flatMapLatest { titles ->
-            val row = Known(HomeRow(RowTitle.ContinueWatching, items.value), items.error ?: titles.error)
-            val featured = items.value.firstOrNull()?.let { Featured(titles.value.first(), it) }
-            genres(titles.value).map { Watching(row, featured, it) }
+    /** The rows that every Home has. The others follow from them */
+    private class Top(val watching: Watching, movies: Known<HomeRow>, series: Known<HomeRow>) {
+        val rows = listOf(watching.row, movies, series)
+        val new = movies.value.items + series.value.items
+    }
+
+    private fun watching(): Flow<Watching> = goingOn().flatMapLatest { items ->
+        titles(items.value).map { titles ->
+            Watching(Known(HomeRow(RowTitle.ContinueWatching, items.value), items.error ?: titles.error), titles.value)
         }
+    }
+
+    private fun goingOn(): Flow<Known<List<Item>>> = combine(
+        known(Query.ContinueWatching, LENGTH),
+        known(Query.NextUp(series = null), LENGTH),
+        known(Query.History, HISTORY),
+    ) { started, next, history ->
+        Known(goingOn(started.value, next.value, history.value).take(LENGTH), started.error ?: next.error ?: history.error)
     }
 
     /** The movies and series that these belong to, in the same order. An episode knows too little about its series */
@@ -69,8 +83,8 @@ class HomeSource(private val library: Library, private val background: Coroutine
         }
     }
 
-    private fun genres(titles: List<Item>): Flow<List<Known<HomeRow>>> {
-        val rows = commonGenres(titles).take(GENRES).map(::row)
+    private fun genres(top: Top): Flow<List<Known<HomeRow>>> {
+        val rows = genreRows(top.watching.titles, top.new).map(::row)
         return if (rows.isEmpty()) flowOf(emptyList()) else combine(rows) { it.toList() }
     }
 
@@ -90,11 +104,3 @@ class HomeSource(private val library: Library, private val background: Coroutine
 
     private fun HomeRow.featured() = Featured(items.first(), items.first())
 }
-
-/** The most common first. Among equals, the one that was watched last */
-internal fun commonGenres(titles: List<Item>): List<RowTitle.Genre> = titles
-    .filter { it.kind == Kind.SERIES || it.kind == Kind.MOVIE }
-    .flatMap { title -> title.genres.map { RowTitle.Genre(it, title.kind) } }
-    .groupingBy { it }.eachCount().entries
-    .sortedByDescending { it.value }
-    .map { it.key }
