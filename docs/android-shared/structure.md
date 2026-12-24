@@ -218,7 +218,8 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | `CapabilityProbe` | Says what can be played right now |
 | `SeekPreviews` | Finds the picture of the place the user seeks to |
 | `LeftAt` | Where the user left a film, kept while Android has the app closed |
-| `PlayerViewModel` | Plays one item for the player page, and knows what the page shows |
+| `PlayerSource` | Finds what to play: the item, its file, and the episode after it |
+| `PlayerViewModel` | Plays that for as long as the page is visible, and knows what the page shows |
 
 ```kotlin
 /** Plays what the core asks for */

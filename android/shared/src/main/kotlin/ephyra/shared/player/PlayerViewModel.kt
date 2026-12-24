@@ -6,7 +6,6 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ephyra.core.Chapter
 import ephyra.core.CoreException
-import ephyra.core.Details
 import ephyra.core.Intro
 import ephyra.core.Item
 import ephyra.core.ItemId
@@ -15,13 +14,10 @@ import ephyra.core.MediaVersion
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
-import ephyra.core.Query
 import ephyra.shared.core.Session
 import ephyra.shared.core.UiState
 import ephyra.shared.core.asUiState
-import ephyra.shared.core.orError
 import ephyra.shared.details.episodes
-import ephyra.shared.details.nextEpisode
 import ephyra.shared.details.orElse
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -35,8 +31,6 @@ import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
@@ -55,13 +49,13 @@ data class Choice(
     val startMs: ULong? = null,
 )
 
-/** What plays. [next] is the episode after it */
+/** What plays, and the file of it. [next] is the episode after it */
 data class NowPlaying(
     val item: Item,
     val version: MediaVersion,
     val chapters: List<Chapter>,
     val next: Item?,
-    val ended: Boolean,
+    val ended: Boolean = false,
 )
 
 /** Plays one item for as long as its page is visible. Coming back to the page goes on from the same place */
@@ -73,6 +67,7 @@ class PlayerViewModel(
     private val saved: SavedStateHandle,
 ) : ViewModel() {
     private val library = session.library
+    private val source = PlayerSource(library, choice)
     private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val selected = MutableSharedFlow<PlaybackSelection>(extraBufferCapacity = 1)
 
@@ -138,12 +133,9 @@ class PlayerViewModel(
 
     private fun playing(): Flow<NowPlaying> = flow {
         val left = leftAt()
-        val first = details(left)
-        val item = first.item
+        val open = source.open(left?.item)
 
-        emitAll(combine(newest(first), next(item), play(item, left)) { details, next, ended ->
-            NowPlaying(details.item, version(details), details.chapters, next, ended)
-        })
+        emitAll(source.follow(open).combine(play(open.item, left)) { now, ended -> now.copy(ended = ended) })
     }
 
     /** Whether it has ended. It goes on from where the page was [left], if it was */
@@ -166,34 +158,6 @@ class PlayerViewModel(
         if (item == null || open == null) return saved.get<Bundle>(LEFT_AT)?.let(LeftAt::of)
 
         return LeftAt(item.id, player.currentPosition.coerceAtLeast(0).toULong(), !player.playWhenReady, open)
-    }
-
-    /** A series plays the episode to go on with */
-    private suspend fun details(left: LeftAt?): Details {
-        val details = library.details(left?.item ?: choice.item).first()
-        if (details.item.kind != Kind.SERIES) return details
-
-        val next = library.fresh().nextEpisode(details.item.id).first()
-        next.error?.let { throw it }
-        val episode = next.value?.item ?: throw CoreException.Unplayable("a series without episodes")
-        return library.details(episode.id).first()
-    }
-
-    /** What is stored can be from before the server made its previews, or got another file. Without an answer it stays as it is */
-    private fun newest(details: Details): Flow<Details> = library.details(details.item.id).orError()
-        .mapNotNull { state -> state.value?.takeIf { it.versions.isNotEmpty() } }
-        .onStart { emit(details) }
-
-    private fun version(details: Details) = details.versions.find { it.id == choice.version }
-        ?: details.versions.firstOrNull()
-        ?: throw CoreException.Unplayable("${details.item.id} has no file")
-
-    /** Playing does not wait for it. Without an answer there is only no button for it */
-    private fun next(item: Item): Flow<Item?> {
-        val series = item.seriesId ?: return flowOf(null)
-        return library.find(Query.EpisodesFrom(series, item.id), 2).orError()
-            .map { it.value?.getOrNull(1) }
-            .onStart { emit(null) }
     }
 
     /** Without an answer there is only no button for it. A server older than Jellyfin 10.10 has none */

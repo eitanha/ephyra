@@ -11,7 +11,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | [2. No CI](#2-no-ci) | Missing | Medium |
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
-| [5. `PlayerViewModel` does several jobs](#5-playerviewmodel-does-several-jobs) | Clean code | Medium |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
 
 ## 2. No CI
@@ -63,18 +62,6 @@ They decide what every key does during a film: showing and hiding the controls, 
 
 1. **`IntroSkip` can be tested as it is.** Skip intro is offered once, and again only after the film has left the intro.
 2. **`ControlsState` first needs its logic apart from Android.** It moves the focus itself and takes Android's `KeyEvent`, which does not work in a plain unit test. Then test that the controls hide after a while, but not while paused or in a menu, and that seeking moves only the mark until OK goes there.
-
-## 5. `PlayerViewModel` does several jobs
-
-**Where:** `shared/…/player/PlayerViewModel.kt` (209 lines, 182 before the last fixes)
-
-It chooses what to play, plays it, remembers the place where the page went away, and holds the state of the previews, the intro and the episodes list. The code guide: "When helpers pile up, or a helper uses only some of the fields, there is a second component inside the first."
-
-**Fix:** move the choosing (lines 171 to 197: `details`, `newest`, `version` and `next`) into a component of its own, which needs only the library and the `Choice`. It can then be tested without a player:
-
-- A series plays the episode to go on with.
-- A series without episodes, and an item without a file, are `Unplayable`.
-- A newer answer without files does not replace the stored one.
 
 ## 10. The Baseline Profile is old
 
