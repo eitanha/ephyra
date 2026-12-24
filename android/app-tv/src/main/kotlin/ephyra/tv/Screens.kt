@@ -43,7 +43,8 @@ import kotlinx.serialization.Serializable
 sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
 
-    @Serializable data class Details(val item: String) : Destination
+    /** Each [visit] has its own number, so a page opened again does not remember where the user was in it before */
+    @Serializable data class Details(val item: String, val visit: Int) : Destination
 
     @Serializable data class Player(
         val item: String,
@@ -77,8 +78,18 @@ fun Screens(
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     fun back() = open.removeAt(open.lastIndex)
-    fun details(item: ItemId) = open.add(Destination.Details(item))
     fun play(choice: Choice) = open.add(choice.destination())
+
+    /** A Details page that opens another one starts again, so Back shows it from its top */
+    fun details(item: ItemId) {
+        (open.last() as? Destination.Details)?.let { open[open.lastIndex] = open.visit(it.item) }
+        open.add(open.visit(item))
+    }
+
+    /** A series and its episodes take each other's place, so Back leaves them all at once */
+    fun inSeries(item: ItemId) {
+        open[open.lastIndex] = open.visit(item)
+    }
 
     /** The pages of the bar all lie on Home, so Back always ends there */
     fun goTo(tab: Tab) {
@@ -113,6 +124,7 @@ fun Screens(
                 bar = { tab, down, modifier -> UserBar(tab, down, modifier) },
                 play = ::play,
                 open = ::details,
+                openInSeries = ::inSeries,
                 signIn,
             )
         }
@@ -144,6 +156,9 @@ fun Screens(
         }
     }
 }
+
+private fun List<NavKey>.visit(item: ItemId) =
+    Destination.Details(item, visit = 1 + (filterIsInstance<Destination.Details>().maxOfOrNull { it.visit } ?: 0))
 
 private fun RowTitle.OfKind.destination() = Destination.SeeAll(kind, (this as? RowTitle.Genre)?.name)
 

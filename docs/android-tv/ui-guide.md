@@ -148,13 +148,13 @@ The page has to be closed when it leaves. Otherwise it still has its result when
 
 ## Moving between screens
 
-Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list: adding to it opens a screen, and Back removes the last.
+Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list: adding to it opens a screen, and Back removes the last. A page remembers its place under its `Destination`, so one that should start again gets a new one: that is what `visit` is for.
 
 ```kotlin
 @Serializable
 sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
-    @Serializable data class Details(val item: String) : Destination
+    @Serializable data class Details(val item: String, val visit: Int) : Destination
     @Serializable data class Player(val item: String) : Destination
 }
 ```
@@ -169,7 +169,7 @@ fun Screens(library: Library) {
         entry<Destination.Home> {
             HomeScreen(
                 viewModel = viewModel { HomeViewModel(library) },
-                open = { item -> open.add(Destination.Details(item.id)) },
+                open = { item -> open.add(open.visit(item.id)) },
             )
         }
         entry<Destination.Details> { details ->
@@ -392,7 +392,7 @@ BasicTextField(
 It belongs to the component, so it is the same on every screen.
 
 - **A card gets a white ring and grows a little.** `drawCard` draws both, and moves the texts out of the ring's way. How much of it shows, from 0 to 1, comes from `Looks`, which each list's motion has. While a key is held the ring goes over at once.
-- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one.
+- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fade()`.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 

@@ -26,7 +26,7 @@ import ephyra.tv.ui.TextStyles
 
 private val LogoSize = DpSize(360.dp, 140.dp)
 
-/** What the film is, while it is paused */
+/** What the film is, while it is paused. It comes and goes with the controls */
 @Composable
 fun PausedInfo(item: Item) {
     val resources = LocalResources.current

@@ -66,9 +66,9 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     fun restart() = goOnFrom(0)
 
     /** Back only leaves the player when there is nothing to close first */
-    fun backStays(paused: Boolean) = seeking || (shown && !paused)
+    val backStays get() = seeking || shown
 
-    /** Ends seeking where the film was, or closes the controls */
+    /** Ends seeking where the film was, or closes the controls. A paused film stays paused */
     fun back() = if (seeking) play() else shown = false
 
     /** Every key comes here before what has the focus gets it. Returns whether it ends here */
@@ -107,7 +107,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     private fun firstKey(event: KeyEvent): Boolean {
         show()
         when (event.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> pause()
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> playOrPause()
             Key.DirectionLeft -> startSeeking(-1)
             Key.DirectionRight -> startSeeking(1)
         }

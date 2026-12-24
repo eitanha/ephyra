@@ -39,6 +39,7 @@ fun DetailsScreen(
     bar: @Composable (Tab?, FocusRequester, Modifier) -> Unit,
     play: (Choice) -> Unit,
     open: (ItemId) -> Unit,
+    openInSeries: (ItemId) -> Unit,
     signIn: () -> Unit,
 ) {
     val state by viewModel.page.collectAsStateWithLifecycle()
@@ -48,7 +49,7 @@ fun DetailsScreen(
 
     BarPage({ down, modifier -> bar(state.value?.run { details.item.kind.tab() }, down, modifier) }) { inBar ->
         Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->
-            DetailsContent(page, choose, play, open, Modifier.startFocus(inBar))
+            DetailsContent(page, choose, play, open, openInSeries, Modifier.startFocus(inBar))
         }
     }
 }
@@ -60,6 +61,7 @@ fun DetailsContent(
     choose: DetailsChoices,
     play: (Choice) -> Unit,
     open: (ItemId) -> Unit,
+    openInSeries: (ItemId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
@@ -71,11 +73,11 @@ fun DetailsContent(
 
     Sections(
         item.topHeight(),
-        sections(page, texts, cards, choose, play, open, ::playFrom),
+        sections(page, texts, cards, choose, play, open, openInSeries, ::playFrom),
         modifier,
         behind = { gone -> item.backdrop?.let { Backdrop(it, item.shades(), gone) } },
     ) { row ->
-        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.play?.let { play(Choice(it.id)) } else playFrom(null) }, open, row)
+        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.play?.let { play(Choice(it.id)) } else playFrom(null) }, openInSeries, row)
     }
 }
 
@@ -87,6 +89,7 @@ private fun sections(
     choose: DetailsChoices,
     play: (Choice) -> Unit,
     open: (ItemId) -> Unit,
+    openInSeries: (ItemId) -> Unit,
     playFrom: (ULong) -> Unit,
 ): List<Section> = buildList {
     val details = page.details
@@ -94,7 +97,7 @@ private fun sections(
     if (episodes.seasons.isNotEmpty()) {
         add(
             Section { remote, row, below ->
-                EpisodesSection(episodes, page.play, details.item, texts, cards, remote, choose.season, open, row, below)
+                EpisodesSection(episodes, page.play, details.item, texts, cards, remote, choose.season, openInSeries, row, below)
             },
         )
     }

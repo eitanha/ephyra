@@ -86,7 +86,9 @@ A movie, a series and an episode each have a page, which look alike. The [design
 | A chapter | The player, from the start of that chapter |
 | An extra | The player, from its start |
 
-- **The focus starts on Play or Resume,** so OK twice on an episode's card plays it. Back returns to the card.
+- **The focus starts on Play or Resume,** so OK twice on an episode's card plays it.
+- **A series and its episodes are one page for Back.** They take each other's place, so Back returns to where the user came from, such as the card on Home, however many episodes they looked at.
+- **A page always opens at its top.** After going from one movie to another in More like this, Back shows the first one from its top again. Only the player returns to the place it was started from.
 - **Below the buttons are sections,** and a page leaves out those it has nothing for:
 
 | Page of | Sections, from the top |
@@ -111,14 +113,16 @@ Our own controls over Media3's picture and subtitles.
 
 | Key | Without the controls | With them |
 | --- | --- | --- |
-| OK | Pauses, and shows them | Presses what has the focus |
+| OK | Pauses, and shows them. While paused: goes on | Presses what has the focus |
 | Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
 | Up, Down | Shows them | Moves the focus |
-| Back | Leaves the player | Ends seeking, otherwise hides them. While paused: leaves |
+| Back | Leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
+- **Down from the bar goes to Play,** wherever the mark is.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
+- **The controls and the name of what is paused fade in and out together.**
 - **At the end the player closes.** The next episode has a button, and [does not start by itself yet](../prototype-plan.md#left-out-for-now).
 - **"More settings" is left out,** since nothing that belongs in it is built.

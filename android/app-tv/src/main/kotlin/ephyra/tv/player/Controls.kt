@@ -2,7 +2,6 @@ package ephyra.tv.player
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
@@ -53,9 +52,8 @@ import ephyra.tv.components.trackTexts
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
-import ephyra.tv.ui.MOVE
-import ephyra.tv.ui.Move
 import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.fade
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
 
@@ -73,7 +71,7 @@ fun Controls(
     next: (() -> Unit)?,
     leave: () -> Unit,
 ) {
-    val shown by animateFloatAsState(if (controls.shown) 1f else 0f, tween(MOVE, easing = Move))
+    val shown by animateFloatAsState(if (controls.shown) 1f else 0f, fade())
     val parts = rememberParts(first = 1)
 
     with(parts) {

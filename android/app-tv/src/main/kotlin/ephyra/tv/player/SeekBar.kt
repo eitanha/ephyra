@@ -17,6 +17,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -56,6 +57,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                 .weight(1f)
                 .height(24.dp)
                 .focusRequester(controls.bar)
+                .focusProperties { down = controls.playButton } // The nearest one is a menu, since the bar is so wide
                 .onKeyEvent { seeks(it, controls) }
                 .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }, focused) }
                 .clickable(remote, indication = null, onClick = controls::playOrPause)

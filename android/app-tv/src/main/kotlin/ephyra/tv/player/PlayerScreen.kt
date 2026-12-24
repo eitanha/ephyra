@@ -2,6 +2,9 @@ package ephyra.tv.player
 
 import androidx.activity.compose.BackHandler
 import androidx.annotation.OptIn
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,6 +29,7 @@ import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.Preview
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.WhenDone
+import ephyra.tv.ui.fade
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
@@ -67,11 +71,13 @@ fun PlayerContent(
     val controls = rememberControls(player, status, lengthMs = status.lengthMs ?: now.item.lengthMs?.toLong(), actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }
 
-    BackHandler(controls.backStays(status.paused), controls::back)
+    BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.key(it, next) }) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls))
         if (status.waiting) Spinner(Modifier.align(Alignment.Center))
-        if (status.paused && !controls.seeking) PausedInfo(now.item)
+        AnimatedVisibility(status.paused && controls.shown && !controls.seeking, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+            PausedInfo(now.item)
+        }
         Controls(controls, now, status, tracks, preview, actions.select, next, actions.leave)
     }
 }
