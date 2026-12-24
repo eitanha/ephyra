@@ -14,7 +14,9 @@ import ephyra.shared.core.details
 import ephyra.shared.core.item
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
@@ -89,6 +91,17 @@ class DetailsSourceTest {
 
         slow.completeExceptionally(CoreException.Unreachable("gone"))
         assertEquals(emptyList<Item>(), pages.last().similar)
+    }
+
+    @Test
+    fun `coming back to the page shows all of it at once`() = test {
+        core.details[coast.id] = details(coast, listOf(file))
+        core.watching.value = listOf(harbor)
+        val source = DetailsSource(Library(core, main), coast.id)
+        source.page(choices).first { it.similar != null }
+        core.before = { awaitCancellation() }
+
+        assertEquals(listOf(harbor), source.page(choices).first().similar)
     }
 
     @Test

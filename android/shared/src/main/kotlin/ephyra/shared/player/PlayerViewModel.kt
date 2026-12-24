@@ -64,8 +64,9 @@ class PlayerViewModel(
     private val mark = MutableStateFlow<Long?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val preview = now.mapNotNull { it.value?.version }
+    val preview = now.mapNotNull { state -> state.value?.let { it.item.id to it.version } }
         .distinctUntilChanged()
+        .flatMapLatest { (item, version) -> library.newest(version, of = item) }
         .flatMapLatest { previews.of(it, mark) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 

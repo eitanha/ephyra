@@ -181,7 +181,7 @@ data class Featured(val about: Item, val play: Item)
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
 - **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
-- **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here.
+- **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.
 
 ## Session
 
@@ -276,6 +276,7 @@ The page tells the view model where the mark is, with `seekingTo(ms)`, and shows
 | A `Preview` without a part | The first sheet still loads |
 | A `Preview` with a part | A sheet, and where on it the picture is |
 
+- **It also takes a newer answer.** Playing starts with what is stored, which can be from before the server made the pictures. So `newest` gives what the server says about the file after that.
 - **The last picture stays while the next sheet loads,** and each sheet is loaded once, however fast the mark moves over it.
 - **It takes the sharpest one that is not wider than it is drawn.** A sheet of 10 × 10 pictures, 320 pixels wide, takes 11 MB in memory, with two bytes for a pixel instead of four.
 - **Coil loads the sheets,** so it also caches them, like [other pictures](#images).

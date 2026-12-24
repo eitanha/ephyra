@@ -18,8 +18,8 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
-import kotlinx.coroutines.flow.runningReduce
 
 /** How many "More like this" has at most */
 private const val SIMILAR = 20
@@ -33,10 +33,13 @@ data class Choices(val season: ItemId? = null, val version: String? = null, val 
 /** Puts the page of one item together from the library */
 @OptIn(ExperimentalCoroutinesApi::class)
 class DetailsSource(private val library: Library, private val id: ItemId) {
+    /** Also while nobody looks at the page, so coming back to it finds everything where it was */
+    private var last: DetailsPage? = null
 
     fun page(choices: Flow<Choices>): Flow<DetailsPage> = library.details(id)
         .flatMapLatest { page(it, choices.map { chosen -> chosen.season }.distinctUntilChanged()) }
-        .runningReduce { old, new -> new.orElse(old) }
+        .map { new -> last?.let(new::orElse) ?: new }
+        .onEach { last = it }
         .combine(choices) { page, chosen -> page.copy(file = file(page.details, chosen)) }
 
     private fun page(details: Details, season: Flow<ItemId?>): Flow<DetailsPage> {

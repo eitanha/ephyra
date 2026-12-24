@@ -1,5 +1,6 @@
 package ephyra.shared.core
 
+import ephyra.core.CoreException
 import ephyra.core.CoreLibraryInterface
 import ephyra.core.Details
 import ephyra.core.Filter
@@ -20,6 +21,7 @@ class FakeLibrary : CoreLibraryInterface {
     val next = MutableStateFlow(emptyList<Item>())
     val version = MutableStateFlow(0UL)
     val stored = mutableMapOf<Query, List<Item>>()
+    val storedDetails = mutableMapOf<ItemId, Details>()
     var before: suspend (Query) -> Unit = {}
 
     override suspend fun find(query: Query, limit: UInt): List<Item> {
@@ -46,8 +48,8 @@ class FakeLibrary : CoreLibraryInterface {
     override suspend fun cachedCount(filter: Filter) = null
     override suspend fun genres(kind: Kind) = items.filter { it.kind == kind }.flatMap { it.genres }.distinct().sorted()
     override suspend fun cachedGenres(kind: Kind) = null
-    override suspend fun cachedDetails(id: ItemId) = null
-    override suspend fun details(id: ItemId) = details.getValue(id)
+    override suspend fun cachedDetails(id: ItemId) = storedDetails[id]
+    override suspend fun details(id: ItemId) = details[id] ?: throw CoreException.Unreachable("no $id")
     override suspend fun mark(id: ItemId, mark: Mark) = Unit
 }
 
