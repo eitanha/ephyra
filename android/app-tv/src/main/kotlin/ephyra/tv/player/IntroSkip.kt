@@ -10,26 +10,30 @@ import kotlinx.coroutines.delay
 /** How often it looks where the film is, in ms */
 private const val TICK = 250L
 
-/** Knows whether the intro plays, and where it ends. [over] runs just before it is gone */
+/** How long the button stays, in ms */
+private const val SHOW_FOR = 5_000L
+
+/** Offers to skip the intro when it starts, for a few seconds. [over] runs just before the offer is gone */
 class IntroSkip(private val player: Player, private val over: () -> Unit) {
-    /** Where the film goes on after the intro. Null when it does not play, or when the user closed the button */
+    /** Where the film goes on after the intro. Null when there is no offer */
     var to by mutableStateOf<Long?>(null)
         private set
 
-    /** Until the film leaves the intro, so going back into it offers it again */
-    private var closed = false
+    /** How long the button still stays. It is only full again once the film leaves the intro, so going back into it offers it again */
+    private var leftMs = SHOW_FOR
 
     suspend fun watch(intro: Intro) {
         while (true) {
             val plays = player.currentPosition in intro.startMs.toLong() until intro.endMs.toLong()
-            if (!plays) closed = false
-            show(intro.endMs.toLong().takeIf { plays && !closed })
+            if (!plays) leftMs = SHOW_FOR
+            show(intro.endMs.toLong().takeIf { plays && leftMs > 0 })
             delay(TICK)
+            if (to != null && player.isPlaying) leftMs -= TICK // A paused film does not use it up
         }
     }
 
     fun close() {
-        closed = true
+        leftMs = 0
         show(null)
     }
 

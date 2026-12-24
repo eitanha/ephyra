@@ -130,8 +130,8 @@ Our own controls over Media3's picture and subtitles.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
-- **Skip intro shows by itself while the intro plays,** when [the server has marked it](../core/server-data.md#asking-jellyfin), and goes with it. OK goes on at its end. It stays when the controls go, and is above the bar while they show, where Up from the bar leads to it.
-- **While Skip intro shows without the controls, OK never pauses.** Down and then OK does, or Back first. Once closed, it only comes back when the film goes back into the intro.
+- **Skip intro shows by itself for 5 seconds when the intro starts,** when [the server has marked it](../core/server-data.md#asking-jellyfin). A paused film does not use them up. OK goes on at the end of the intro. It does not go with the controls, and is above the bar while they show, where Up from the bar leads to it.
+- **While Skip intro shows without the controls, OK never pauses.** Down and then OK does, or Back first. Once gone, it only comes back when the film goes back into the intro.
 - **Episodes opens a list over the lower part of the film,** in the place of the controls. It has the seasons and the episodes of one of them, and starts at the one that plays. Another one plays at once. OK on the one that plays goes on with it. Back brings the controls again, on Episodes.
 - **A movie has Chapters in its place,** and no Next episode. OK plays from the start of a chapter. Without chapters there is no button.
 - **The film goes on under the list,** unless it was paused.

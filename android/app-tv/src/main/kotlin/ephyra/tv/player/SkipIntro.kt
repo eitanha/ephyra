@@ -38,7 +38,7 @@ import ephyra.tv.ui.Move
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.fade
 
-/** Shows while the intro plays, also without the controls. It makes room for them, so it is never over the bar */
+/** Shows when the intro starts, also without the controls. It makes room for them, so it is never over the bar */
 @Composable
 fun SkipIntro(controls: ControlsState, modifier: Modifier = Modifier) {
     val bottom by animateDpAsState(if (controls.shown) 148.dp else 36.dp, tween(MOVE, easing = Move))
