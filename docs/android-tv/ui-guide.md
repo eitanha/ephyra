@@ -75,10 +75,10 @@ app-tv/
 ├─ player/
 ├─ browse/                   Movies, TV Shows and See all, with their grid
 ├─ components/               what more than one screen uses: CardRow, GlassButton
-└─ ui/                       the helpers in this guide, the loop that moves lists, colours and text styles
+└─ ui/                       the helpers in this guide, the loop that moves lists, and text styles
 ```
 
-A component starts in the folder of its screen, and moves to `components/` when a second screen needs it.
+A component starts in the folder of its screen, and moves to `components/` when a second screen needs it. What the mobile app needs in the same way is in the [shared layer](../android-shared/structure.md#what-both-apps-share).
 
 ## Screens
 
@@ -168,7 +168,7 @@ sealed interface Destination : NavKey {
 fun Screens(library: Library) {
     val open = rememberOpenScreens(Destination.Home)
 
-    Pages(open) {
+    Pages(open, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel = viewModel { HomeViewModel(library) },
@@ -208,8 +208,7 @@ Both activities show their list with `Pages`, so it is set up once:
 ```kotlin
 /** Shows the last of the open screens. Each visit has its own state and view model, and keeps them until it is closed */
 @Composable
-fun Pages(open: OpenScreens, screens: EntryProviderScope<NavKey>.() -> Unit) {
-    val still = EnterTransition.None togetherWith ExitTransition.None
+fun Pages(open: OpenScreens, change: ContentTransform, screens: EntryProviderScope<NavKey>.() -> Unit) {
     val screenOf = entryProvider(builder = screens)
 
     NavDisplay(
@@ -219,9 +218,9 @@ fun Pages(open: OpenScreens, screens: EntryProviderScope<NavKey>.() -> Unit) {
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        transitionSpec = { still },
-        popTransitionSpec = { still },
-        predictivePopTransitionSpec = { still },
+        transitionSpec = { change },
+        popTransitionSpec = { change },
+        predictivePopTransitionSpec = { change },
         entryProvider = { visit ->
             val screen = screenOf(visit.screen)
             NavEntry(visit, contentKey = visit.number) { screen.Content() }
@@ -439,7 +438,7 @@ BasicTextField(
 It belongs to the component, so it is the same on every screen.
 
 - **A card gets a white ring and grows a little.** `drawCard` draws both, and moves the texts out of the ring's way. How much of it shows, from 0 to 1, comes from `Looks`, which each list's motion has. While a key is held the ring goes over at once.
-- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fade()`.
+- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in the shared `look/Movement.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fade()`.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`. One that can be on, such as Watched or a season, still shows that with the remote on it.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 
@@ -457,10 +456,10 @@ The sounds were also uneven. Android plays one only when the focus goes to anoth
 
 - **Halve the design's sizes.** It is drawn at 1920 × 1080, and Android TV counts that screen as 960 × 540. So 40 becomes `20.dp`, and text of 22 becomes `11.sp`.
 - **Colours and text styles are named by their role** in the design: `Colors.Accent`, `TextStyles.RowTitle`. Not by how they look: `Grey2`, `Bold14`.
-- **A component holds no colour and no text size of its own.** It uses a name from `ui/`.
+- **A component holds no colour and no text size of its own.** It uses a name from `Colors` or `TextStyles`.
 - **One dark theme,** so these are plain objects.
-- **What the user reads is in `strings.xml`,** also when it is built from parts, such as "31 min left".
-- **The font, Inter, is in the app.** It is not downloaded.
+- **What the user reads is in `strings.xml`,** [the shared one](../android-shared/structure.md#what-both-apps-share) when the mobile app says it too, also when it is built from parts, such as "31 min left".
+- **The font, Inter, is in the app.** It is not downloaded. `inter()` makes a text style with it.
 
 ## Drawing cost
 

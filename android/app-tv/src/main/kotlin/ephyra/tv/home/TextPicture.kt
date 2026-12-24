@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextPainter
-import ephyra.tv.ui.onGpu
+import ephyra.shared.look.onGpu
 import kotlin.math.roundToInt
 
 /**

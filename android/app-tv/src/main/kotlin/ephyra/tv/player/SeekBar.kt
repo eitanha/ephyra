@@ -34,20 +34,20 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.shared.player.Preview
-import ephyra.tv.R
+import ephyra.shared.texts.clock
 import ephyra.tv.components.drawProgressLine
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.clock
 
 /** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */
 @Composable
 fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
-    val name = stringResource(R.string.player_position)
+    val name = stringResource(Shared.string.player_position)
     val whole = lengthMs.coerceAtLeast(1).toFloat()
     val mark = controls.markMs / whole
     val time = clock(controls.markMs)

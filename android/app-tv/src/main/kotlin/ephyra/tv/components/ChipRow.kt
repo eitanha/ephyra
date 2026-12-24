@@ -15,6 +15,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ephyra.shared.texts.line
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.staysInRow
 

@@ -18,17 +18,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.shared.signin.PasswordState
 import ephyra.tv.R
 import ephyra.tv.components.ButtonSize
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
-import ephyra.shared.R as Shared
 
 private val UsernameKeyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next)
 private val PasswordKeyboard = KeyboardOptions(
@@ -58,14 +58,14 @@ fun Password(
             modifier = Modifier.semantics { heading() },
         )
         Field(
-            stringResource(R.string.sign_in_username),
+            stringResource(Shared.string.sign_in_username),
             username,
             UsernameKeyboard,
             enter = { focus.moveFocus(FocusDirection.Down) },
             modifier = Modifier.startFocus(),
         )
         Field(
-            stringResource(R.string.sign_in_password),
+            stringResource(Shared.string.sign_in_password),
             password,
             PasswordKeyboard,
             enter,
@@ -76,7 +76,7 @@ fun Password(
         GlassButton(
             stringResource(R.string.sign_in_change_server),
             changeServer,
-            R.drawable.ic_server,
+            Shared.drawable.ic_server,
             ButtonSize.Medium,
             Modifier.fillMaxWidth(),
         )
@@ -91,6 +91,6 @@ private fun problem(state: PasswordState) = when (state) {
 
 @Composable
 private fun signInText(state: PasswordState) = when (state) {
-    PasswordState.Checking -> stringResource(R.string.sign_in_checking)
-    else -> stringResource(R.string.sign_in_sign_in)
+    PasswordState.Checking -> stringResource(Shared.string.sign_in_checking)
+    else -> stringResource(Shared.string.sign_in_sign_in)
 }

@@ -13,7 +13,8 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.size
-import ephyra.tv.ui.Colors
+import ephyra.shared.look.Colors
+import ephyra.shared.texts.line
 
 /** A page while it loads: grey where its content will be. [lines] are texts and buttons, with round ends */
 @Composable

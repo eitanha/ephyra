@@ -19,7 +19,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import ephyra.tv.R
+import ephyra.shared.R as Shared
 import ephyra.tv.ui.Parts
 
 private const val CONTENT = 0
@@ -72,7 +72,7 @@ private class Waiting {
 /** In the middle of the page, so that Up leads to the bar */
 @Composable
 private fun WaitingPlace(waiting: Waiting) {
-    val name = stringResource(R.string.loading)
+    val name = stringResource(Shared.string.loading)
 
     Spacer(
         Modifier

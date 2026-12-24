@@ -20,10 +20,10 @@ import androidx.compose.ui.unit.roundToIntSize
 import coil3.request.transformations
 import coil3.size.Scale
 import ephyra.core.Image
+import ephyra.shared.look.load
+import ephyra.shared.look.request
 import ephyra.shared.pictures.Background
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.load
-import ephyra.tv.ui.request
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext

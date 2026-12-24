@@ -2,7 +2,7 @@ package ephyra.tv
 
 import androidx.navigation3.runtime.NavKey
 import ephyra.core.Server
-import ephyra.tv.ui.OpenScreens
+import ephyra.shared.navigation.OpenScreens
 import kotlinx.serialization.Serializable
 
 /**

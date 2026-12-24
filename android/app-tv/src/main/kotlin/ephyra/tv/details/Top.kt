@@ -19,17 +19,19 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
+import ephyra.shared.R as Shared
 import ephyra.shared.details.DetailsPage
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.look.Name
+import ephyra.shared.texts.DetailsTexts
+import ephyra.shared.texts.progress
 import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
-import ephyra.tv.components.Name
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.components.ProgressLine
-import ephyra.tv.components.progress
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 
@@ -105,19 +107,19 @@ private fun TopButtons(
             if (next != null) PrimaryButton(texts.play(item, next), play, R.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
             IconButton(
                 R.drawable.ic_check,
-                stringResource(if (item.watched) R.string.details_watched else R.string.details_mark_watched),
+                stringResource(if (item.watched) Shared.string.details_watched else Shared.string.details_mark_watched),
                 press = { mark(Mark.Watched(!item.watched)) },
                 on = item.watched,
                 modifier = Modifier.part(1),
             )
             IconButton(
                 R.drawable.ic_heart,
-                stringResource(if (item.favorite) R.string.details_favorite else R.string.details_mark_favorite),
+                stringResource(if (item.favorite) Shared.string.details_favorite else Shared.string.details_mark_favorite),
                 press = { mark(Mark.Favorite(!item.favorite)) },
                 on = item.favorite,
                 modifier = Modifier.part(2),
             )
-            if (series != null) GlassButton(stringResource(R.string.details_series), { open(series) }, modifier = Modifier.part(3))
+            if (series != null) GlassButton(stringResource(Shared.string.details_series), { open(series) }, modifier = Modifier.part(3))
             if (next != null && next.positionMs > 0UL) Progress(next, texts.progress(item, next))
         }
     }

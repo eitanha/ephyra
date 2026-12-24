@@ -29,12 +29,13 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.shared.signin.QuickConnectState
 import ephyra.tv.R
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import kotlin.time.Duration
 
@@ -48,7 +49,7 @@ fun QuickConnect(state: QuickConnectState, modifier: Modifier = Modifier) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Icon(R.drawable.ic_quick_connect, Colors.Text)
             Label(
-                stringResource(R.string.quick_connect_title),
+                stringResource(Shared.string.quick_connect_title),
                 TextStyles.SectionTitle,
                 Colors.Text,
                 modifier = Modifier.semantics { heading() },
@@ -72,7 +73,7 @@ fun QuickConnect(state: QuickConnectState, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Code(code: String) {
-    val spoken = stringResource(R.string.quick_connect_code, code.toList().joinToString(" "))
+    val spoken = stringResource(Shared.string.quick_connect_code, code.toList().joinToString(" "))
 
     Row(
         Modifier.clearAndSetSemantics { if (code.isNotEmpty()) contentDescription = spoken },
@@ -101,9 +102,9 @@ private fun Waiting(left: Duration) {
     Row(Modifier.fillMaxWidth().padding(end = 26.dp), Arrangement.SpaceBetween, Alignment.CenterVertically) {
         Row(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
             Spinner()
-            Label(stringResource(R.string.quick_connect_waiting), TextStyles.Status, Colors.Secondary)
+            Label(stringResource(Shared.string.quick_connect_waiting), TextStyles.Status, Colors.Secondary)
         }
-        Label(stringResource(R.string.quick_connect_expires, minutes, seconds), TextStyles.Countdown, Colors.Faint)
+        Label(stringResource(Shared.string.quick_connect_expires, minutes, seconds), TextStyles.Countdown, Colors.Faint)
     }
 }
 

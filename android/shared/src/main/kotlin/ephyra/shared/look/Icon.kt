@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.look
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image

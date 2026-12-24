@@ -20,15 +20,15 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
 import ephyra.core.Server
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.Users
 import ephyra.shared.signin.UsersViewModel
-import ephyra.tv.R
 import ephyra.tv.components.Page
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.WhenDone
 import ephyra.tv.ui.placed
 
 /** [addUser] gets the servers to sign in to. [addServer] replaces this page while there is none */
@@ -54,7 +54,7 @@ fun UsersScreen(
 fun UsersContent(users: Users, open: (Account) -> Unit, manage: (Account) -> Unit, addUser: () -> Unit) {
     SignInPage(Modifier.drawBehind { glow() }) {
         Column(verticalArrangement = Arrangement.spacedBy(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(stringResource(R.string.users_title), TextStyles.PageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+            Label(stringResource(Shared.string.users_title), TextStyles.PageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
             Everyone(users.accounts, open, manage, addUser)
         }
     }

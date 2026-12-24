@@ -1,9 +1,9 @@
-package ephyra.tv.components
+package ephyra.shared.texts
 
 import android.content.res.Resources
 import ephyra.core.Kind
+import ephyra.shared.R
 import ephyra.shared.home.RowTitle
-import ephyra.tv.R
 
 /** What the rows of Home are called, in the user's language */
 class RowTexts(private val resources: Resources) {

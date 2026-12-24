@@ -36,20 +36,24 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Kind
 import ephyra.core.Server
+import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.home.Home
+import ephyra.shared.look.Avatar
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.look.ServerIcon
 import ephyra.shared.session.Viewer
+import ephyra.shared.texts.line
 import ephyra.tv.R
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersAt
 
 /** The pages that the bar leads to */
 enum class Tab(@StringRes val title: Int) {
-    Home(R.string.bar_home),
-    Movies(R.string.bar_movies),
-    Shows(R.string.bar_shows),
+    Home(Shared.string.bar_home),
+    Movies(Shared.string.bar_movies),
+    Shows(Shared.string.bar_shows),
 }
 
 /** The page of the bar that items of this kind belong to */
@@ -97,7 +101,7 @@ private fun User(viewer: Viewer, switchUser: () -> Unit, modifier: Modifier) {
     Avatar(
         viewer.account,
         viewer.place,
-        AvatarSize.Bar,
+        AvatarSizes.Bar,
         modifier
             .drawBehind { if (focused) inset(-3.dp.toPx()) { ring() } }
             .clickable(remote, indication = null, role = Role.Button, onClick = switchUser)
@@ -134,7 +138,7 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit, modifier: Modif
 
 @Composable
 private fun ServerName(server: Server, offline: Boolean) {
-    val text = stringResource(if (offline) R.string.bar_server_offline else R.string.bar_server, server.name)
+    val text = stringResource(if (offline) Shared.string.bar_server_offline else Shared.string.bar_server, server.name)
 
     Row(
         Modifier.clearAndSetSemantics { contentDescription = text },

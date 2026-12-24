@@ -32,16 +32,17 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.look.ServerIcon
 import ephyra.shared.signin.KnownServer
 import ephyra.shared.signin.ServersViewModel
 import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
-import ephyra.tv.components.ServerIcon
 import ephyra.tv.components.focusedLine
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.placed
@@ -62,7 +63,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
 
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(390.dp).padding(vertical = 64.dp)) { // Clear of the logo, however many servers there are
-            Label(stringResource(R.string.servers_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+            Label(stringResource(Shared.string.servers_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
             Column(
                 Modifier.padding(top = 18.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 2.dp),
                 Arrangement.spacedBy(5.dp),
@@ -75,7 +76,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
             }
             Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(.5.dp).background(Colors.Line))
             GlassButton(
-                stringResource(R.string.servers_add),
+                stringResource(Shared.string.servers_add),
                 addServer,
                 R.drawable.ic_add,
                 modifier = Modifier.placed(place, ADD_SERVER, servers.size, start),
@@ -113,7 +114,7 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
         )
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
             Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
-            Label(if (off) stringResource(R.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
+            Label(if (off) stringResource(Shared.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
         }
         Icon(R.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
     }

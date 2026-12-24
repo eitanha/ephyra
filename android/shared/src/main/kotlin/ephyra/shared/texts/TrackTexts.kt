@@ -1,11 +1,11 @@
-package ephyra.tv.components
+package ephyra.shared.texts
 
 import android.content.res.Resources
 import ephyra.core.AudioTrack
 import ephyra.core.SubtitleTrack
 import ephyra.core.VideoRange
 import ephyra.core.VideoTrack
-import ephyra.tv.R
+import ephyra.shared.R
 import java.util.Locale
 
 /** Codecs by the names their makers gave them. The same in every language */

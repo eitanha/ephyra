@@ -20,18 +20,17 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
+import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.AddServerState
 import ephyra.shared.signin.AddServerViewModel
-import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.WhenDone
 import ephyra.tv.ui.startFocus
-import ephyra.shared.R as Shared
 
 private val AddressKeyboard = KeyboardOptions(
     autoCorrectEnabled = false,
@@ -54,19 +53,19 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, cancel: (
 
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(320.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
-            Label(stringResource(R.string.add_server_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+            Label(stringResource(Shared.string.add_server_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
             Field(
-                stringResource(R.string.add_server_address),
+                stringResource(Shared.string.add_server_address),
                 address,
                 AddressKeyboard,
                 enter,
-                stringResource(R.string.add_server_hint),
+                stringResource(Shared.string.add_server_hint),
                 problem(state),
                 modifier = Modifier.startFocus(),
             )
             Column(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(connectText(state), enter, modifier = Modifier.fillMaxWidth())
-                GlassButton(stringResource(R.string.cancel), cancel, modifier = Modifier.fillMaxWidth())
+                GlassButton(stringResource(Shared.string.cancel), cancel, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -80,6 +79,6 @@ private fun problem(state: AddServerState) = when (state) {
 
 @Composable
 private fun connectText(state: AddServerState) = when (state) {
-    AddServerState.Connecting, is AddServerState.Added -> stringResource(R.string.add_server_connecting)
-    else -> stringResource(R.string.add_server_connect)
+    AddServerState.Connecting, is AddServerState.Added -> stringResource(Shared.string.add_server_connecting)
+    else -> stringResource(Shared.string.add_server_connect)
 }

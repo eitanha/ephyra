@@ -41,10 +41,11 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Sort
+import ephyra.shared.look.Colors
+import ephyra.shared.texts.BrowseTexts
+import ephyra.shared.texts.line
 import ephyra.tv.components.CardStudio
-import ephyra.tv.components.line
 import ephyra.tv.components.rememberCardStudio
-import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope

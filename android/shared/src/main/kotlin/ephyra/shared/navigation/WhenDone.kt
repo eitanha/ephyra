@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect

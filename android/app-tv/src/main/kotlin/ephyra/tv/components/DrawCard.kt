@@ -21,8 +21,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
+import ephyra.shared.look.Colors
+import ephyra.shared.texts.line
 import ephyra.tv.R
-import ephyra.tv.ui.Colors
 
 /** How much bigger the picture of the card with the remote is */
 private const val GROWN = 1.05f

@@ -7,8 +7,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
+import ephyra.shared.look.Colors
 import ephyra.tv.components.Shapes
-import ephyra.tv.ui.Colors
 
 /** Where the parts of Featured will be. The lines are texts and buttons, with round ends */
 private val FeaturedLines = listOf(

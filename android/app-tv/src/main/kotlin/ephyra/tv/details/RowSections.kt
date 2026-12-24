@@ -14,7 +14,7 @@ import ephyra.core.Extra
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Person
-import ephyra.tv.R
+import ephyra.shared.R as Shared
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SectionTitle
@@ -22,27 +22,27 @@ import ephyra.tv.ui.Remote
 
 @Composable
 fun SimilarSection(similar: List<Item>, cards: DetailsCards, remote: Remote, open: (ItemId) -> Unit, modifier: Modifier = Modifier) =
-    RowSection(R.string.details_similar) {
+    RowSection(Shared.string.details_similar) {
         CardRow(remember(similar, cards) { similar.map(cards::similar) }, CardLook.Poster, remote, { open(similar[it].id) }, modifier)
     }
 
 /** Each plays from its start */
 @Composable
 fun ChaptersSection(chapters: List<Chapter>, cards: DetailsCards, remote: Remote, play: (ULong) -> Unit, modifier: Modifier = Modifier) =
-    RowSection(R.string.details_chapters) {
+    RowSection(Shared.string.details_chapters) {
         CardRow(remember(chapters, cards) { chapters.map(cards::chapter) }, DetailsLooks.Chapter, remote, { play(chapters[it].startMs) }, modifier)
     }
 
 @Composable
 fun ExtrasSection(extras: List<Extra>, cards: DetailsCards, remote: Remote, play: (Extra) -> Unit, modifier: Modifier = Modifier) =
-    RowSection(R.string.details_extras) {
+    RowSection(Shared.string.details_extras) {
         CardRow(remember(extras, cards) { extras.map(cards::extra) }, DetailsLooks.Extra, remote, { play(extras[it]) }, modifier)
     }
 
 /** OK does nothing yet, since people have no page */
 @Composable
 fun CastSection(people: List<Person>, cards: DetailsCards, remote: Remote, modifier: Modifier = Modifier) =
-    RowSection(R.string.details_cast) {
+    RowSection(Shared.string.details_cast) {
         val shown = remember(people, cards) { people.mapIndexed { number, person -> cards.person(person, number) } }
         CardRow(shown, DetailsLooks.Person, remote, press = null, modifier)
     }

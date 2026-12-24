@@ -1,4 +1,4 @@
-package ephyra.tv.details
+package ephyra.shared.look
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -10,7 +10,6 @@ import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
-import ephyra.tv.ui.onGpu
 
 /**
  * Cuts a circle out of the top of a portrait, with the neck and the shoulders in it.

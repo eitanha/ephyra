@@ -27,9 +27,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.tv.ui.TextStyles
 
 /** How big a button is. [gap] is between its icon and its text */

@@ -19,13 +19,14 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.core.Item
 import ephyra.core.Kind
+import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
@@ -44,18 +45,18 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
         Label(stringResource(error.text()), TextStyles.ProblemText, Colors.Secondary, modifier = Modifier.widthIn(max = 450.dp))
         Row(Modifier.padding(top = 7.dp), Arrangement.spacedBy(13.dp)) {
             PrimaryButton(
-                stringResource(if (signedOut) R.string.sign_in_sign_in else R.string.try_again),
+                stringResource(if (signedOut) Shared.string.sign_in_sign_in else Shared.string.try_again),
                 if (signedOut) signIn else tryAgain,
                 modifier = Modifier.startFocus(),
             )
-            GlassButton(stringResource(R.string.back), leave)
+            GlassButton(stringResource(Shared.string.back), leave)
         }
     }
 }
 
 @StringRes
 private fun title(kind: Kind?) = when (kind) {
-    Kind.MOVIE -> R.string.player_problem_movie
-    Kind.EPISODE -> R.string.player_problem_episode
-    else -> R.string.player_problem
+    Kind.MOVIE -> Shared.string.player_problem_movie
+    Kind.EPISODE -> Shared.string.player_problem_episode
+    else -> Shared.string.player_problem
 }

@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.navigation
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -24,8 +24,11 @@ internal object AnyScreen : NavKeySerializer<NavKey>()
  *   can still get a second press, or be done with its work.
  * - Opening the screen that the user sees does nothing.
  */
-class OpenScreens(internal val list: MutableList<Visit>) {
-    private var visits = list.maxOf { it.number }
+class OpenScreens(private val visits: MutableList<Visit>) {
+    private var newest = visits.maxOf { it.number }
+
+    /** To show and to test them. A screen gets none of it */
+    val list: List<Visit> get() = visits
 
     val last get() = list.last().screen
 
@@ -56,14 +59,14 @@ class OpenScreens(internal val list: MutableList<Visit>) {
 
     /** The first one never closes */
     fun close(from: NavKey) {
-        if (from == last && list.size > 1) list.removeAt(list.lastIndex)
+        if (from == last && list.size > 1) visits.removeAt(visits.lastIndex)
     }
 
     private fun change(from: NavKey, to: NavKey, change: MutableList<Visit>.() -> Unit) {
-        if (from == last && to != from) list.change()
+        if (from == last && to != from) visits.change()
     }
 
-    private fun visit(screen: NavKey) = Visit(++visits, screen)
+    private fun visit(screen: NavKey) = Visit(++newest, screen)
 }
 
 /** They stay open when Android stops the app. At first it is [start] */
@@ -73,4 +76,5 @@ fun rememberOpenScreens(vararg start: NavKey): OpenScreens {
     return remember(list) { OpenScreens(list) }
 }
 
-internal fun firstVisits(vararg screens: NavKey) = Array(screens.size) { Visit(it, screens[it]) }
+/** What is open at first */
+fun firstVisits(vararg screens: NavKey) = Array(screens.size) { Visit(it, screens[it]) }

@@ -10,7 +10,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
-import ephyra.tv.ui.Colors
+import ephyra.shared.look.Colors
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope

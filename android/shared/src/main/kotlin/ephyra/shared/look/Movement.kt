@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.look
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec

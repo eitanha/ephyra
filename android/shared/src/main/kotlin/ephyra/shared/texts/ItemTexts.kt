@@ -1,9 +1,9 @@
-package ephyra.tv.components
+package ephyra.shared.texts
 
 import android.content.res.Resources
 import ephyra.core.Item
 import ephyra.core.Kind
-import ephyra.tv.R
+import ephyra.shared.R
 
 private const val MINUTE = 60_000L
 private const val DOT = " · "

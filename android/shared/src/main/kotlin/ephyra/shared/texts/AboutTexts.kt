@@ -1,4 +1,4 @@
-package ephyra.tv.details
+package ephyra.shared.texts
 
 import android.content.res.Resources
 import ephyra.core.Airing
@@ -8,9 +8,7 @@ import ephyra.core.Kind
 import ephyra.core.MediaVersion
 import ephyra.core.PersonJob
 import ephyra.core.VideoTrack
-import ephyra.tv.R
-import ephyra.tv.components.TrackTexts
-import ephyra.tv.components.line
+import ephyra.shared.R
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter

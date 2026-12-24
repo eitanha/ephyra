@@ -7,7 +7,8 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.transform.Transformation
 import ephyra.core.Image
-import ephyra.tv.ui.Cropped
+import ephyra.shared.look.Cropped
+import ephyra.shared.texts.progress
 import ephyra.tv.ui.TextStyles
 
 private val Corner = 6.dp

@@ -5,13 +5,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import ephyra.core.Chapter
+import ephyra.shared.R as Shared
 import ephyra.shared.player.NowPlaying
-import ephyra.tv.R
+import ephyra.shared.texts.clock
+import ephyra.shared.texts.line
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardRow
-import ephyra.tv.components.line
 import ephyra.tv.ui.Remote
-import ephyra.tv.ui.clock
 import ephyra.tv.ui.startFocus
 
 /** The chapters of a movie. The remote starts on the one that plays, at [positionMs] */
@@ -19,7 +19,7 @@ import ephyra.tv.ui.startFocus
 fun ChaptersList(now: NowPlaying, positionMs: Long, lengthMs: Long, remote: Remote, playFrom: (Long) -> Unit) {
     val chapters = now.chapters
     val current = chapters.indexOfLast { it.startMs.toLong() <= positionMs }.coerceAtLeast(0)
-    val playing = stringResource(R.string.player_playing)
+    val playing = stringResource(Shared.string.player_playing)
     val cards = remember(chapters, current, playing) {
         chapters.mapIndexed { index, chapter ->
             if (index != current) return@mapIndexed card(chapter)
@@ -27,7 +27,7 @@ fun ChaptersList(now: NowPlaying, positionMs: Long, lengthMs: Long, remote: Remo
         }
     }
 
-    SheetHeader(stringResource(R.string.details_chapters), now.item.name)
+    SheetHeader(stringResource(Shared.string.details_chapters), now.item.name)
     CardRow(cards, SheetCard, remote, { playFrom(chapters[it].startMs.toLong()) }, Modifier.startFocus(), current, SheetMargin)
 }
 

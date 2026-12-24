@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.texts
 
 /** A time in a film, such as "30:40", or "1:02:03" once it has hours */
 fun clock(ms: Long, withHours: Boolean = false): String {

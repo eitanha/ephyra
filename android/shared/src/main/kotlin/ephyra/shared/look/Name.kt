@@ -1,4 +1,4 @@
-package ephyra.tv.components
+package ephyra.shared.look
 
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
@@ -16,9 +16,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.DpSize
 import ephyra.core.Image
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
-import ephyra.tv.ui.Picture
 
 /** The logo of a movie or series, or its [name] when there is none or it cannot be loaded */
 @Composable

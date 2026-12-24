@@ -25,11 +25,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.FadingPopup
 import ephyra.tv.components.SectionTitle
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
 

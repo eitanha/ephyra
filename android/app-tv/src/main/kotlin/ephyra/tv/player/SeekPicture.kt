@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import coil3.toBitmap
+import ephyra.shared.look.Colors
 import ephyra.shared.player.Preview
-import ephyra.tv.ui.Colors
 import kotlin.math.roundToInt
 
 val PreviewSize = DpSize(256.dp, 144.dp)

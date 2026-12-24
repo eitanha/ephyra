@@ -26,18 +26,19 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.look.fade
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.Preview
+import ephyra.shared.texts.ItemTexts
+import ephyra.shared.texts.line
 import ephyra.tv.R
 import ephyra.tv.components.IconButton
-import ephyra.tv.components.ItemTexts
-import ephyra.tv.components.line
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersFromAbove
-import ephyra.tv.ui.fade
 import ephyra.tv.ui.startFocus
 
 private val Above = Brush.verticalGradient(listOf(Colors.Film.copy(alpha = .7f), Color.Transparent))
@@ -63,7 +64,7 @@ fun Controls(
 
     Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown }, Arrangement.SpaceBetween) {
         TopBar(now.item) {
-            RoundButton(R.drawable.ic_back, stringResource(R.string.back), leave, glass = false, Modifier.focusRequester(controls.exitButton))
+            RoundButton(R.drawable.ic_back, stringResource(Shared.string.back), leave, glass = false, Modifier.focusRequester(controls.exitButton))
         }
         Column(
             Modifier
@@ -82,8 +83,8 @@ fun Controls(
                 SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
             }
             Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
-                RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)
-                if (next != null) RoundButton(R.drawable.ic_next, stringResource(R.string.player_next), next)
+                RoundButton(R.drawable.ic_restart, stringResource(Shared.string.player_restart), controls::restart)
+                if (next != null) RoundButton(R.drawable.ic_next, stringResource(Shared.string.player_next), next)
                 ListButton(now, open = { controls.inList = true })
                 Spacer(Modifier.weight(1f))
                 if (tracks != null) TrackButtons(now.version, tracks, select, inMenu = { controls.inMenu = it })
@@ -116,8 +117,8 @@ private fun TopBar(item: Item, exit: @Composable () -> Unit) {
 /** The episodes of a series, or the chapters of a movie that has any */
 @Composable
 private fun ListButton(now: NowPlaying, open: () -> Unit) = when {
-    now.item.seriesId != null -> PlayerButton(R.drawable.ic_episodes, stringResource(R.string.details_episodes), open)
-    now.chapters.isNotEmpty() -> PlayerButton(R.drawable.ic_chapters, stringResource(R.string.details_chapters), open)
+    now.item.seriesId != null -> PlayerButton(R.drawable.ic_episodes, stringResource(Shared.string.details_episodes), open)
+    now.chapters.isNotEmpty() -> PlayerButton(R.drawable.ic_chapters, stringResource(Shared.string.details_chapters), open)
     else -> Unit
 }
 

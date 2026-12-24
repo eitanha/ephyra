@@ -3,10 +3,10 @@ package ephyra.tv.home
 import android.content.res.Resources
 import ephyra.core.Item
 import ephyra.shared.home.RowTitle
+import ephyra.shared.texts.ItemTexts
+import ephyra.shared.texts.RowTexts
+import ephyra.shared.texts.progress
 import ephyra.tv.R
-import ephyra.tv.components.ItemTexts
-import ephyra.tv.components.RowTexts
-import ephyra.tv.components.progress
 
 /** What the user reads on Home, in their language */
 class HomeTexts(private val resources: Resources) {

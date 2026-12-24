@@ -15,7 +15,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.dp
-import ephyra.tv.ui.Colors
+import ephyra.shared.look.Colors
 
 /** While the film loads */
 @Composable

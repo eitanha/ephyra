@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.look
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader

@@ -4,8 +4,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.tv.ui.TextStyles
 
 /** What a row of cards has */

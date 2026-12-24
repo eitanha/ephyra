@@ -1,12 +1,12 @@
 package ephyra.tv
 
 import ephyra.core.Server
+import ephyra.shared.navigation.OpenScreens
+import ephyra.shared.navigation.firstVisits
 import ephyra.tv.SignInDestination.AddServer
 import ephyra.tv.SignInDestination.ChooseServer
 import ephyra.tv.SignInDestination.SignIn
 import ephyra.tv.SignInDestination.Users
-import ephyra.tv.ui.OpenScreens
-import ephyra.tv.ui.firstVisits
 import org.junit.Assert.assertEquals
 import org.junit.Test
 

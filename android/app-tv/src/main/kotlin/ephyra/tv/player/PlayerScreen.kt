@@ -27,13 +27,13 @@ import ephyra.core.ItemId
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.core.UiState
+import ephyra.shared.look.Colors
+import ephyra.shared.look.fade
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.Preview
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.WhenDone
-import ephyra.tv.ui.fade
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {

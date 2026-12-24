@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import ephyra.tv.ui.fade
+import ephyra.shared.look.fade
 
 /**
  * Shows [content] over the page while it is [open], and has the remote for as long. Back closes it, and the remote is where it was.

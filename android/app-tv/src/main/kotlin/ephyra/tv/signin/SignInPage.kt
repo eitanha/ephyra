@@ -13,15 +13,16 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
 import ephyra.tv.R
-import ephyra.tv.ui.Colors
 import ephyra.tv.ui.aboveKeyboard
 
 /** What every page before sign-in has: the logo at the top, and its [content] in the middle */
 @Composable
 fun SignInPage(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
     Box(modifier.fillMaxSize().aboveKeyboard(), Alignment.Center) {
-        Image(painterResource(R.drawable.logo), stringResource(R.string.app_name), Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
+        Image(painterResource(R.drawable.logo), stringResource(Shared.string.app_name), Modifier.align(Alignment.TopCenter).padding(top = 28.dp))
         content()
     }
 }

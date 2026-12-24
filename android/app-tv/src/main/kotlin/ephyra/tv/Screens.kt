@@ -16,6 +16,8 @@ import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.RowTitle
 import ephyra.shared.home.filter
+import ephyra.shared.navigation.Pages
+import ephyra.shared.navigation.rememberOpenScreens
 import ephyra.shared.player.Choice
 import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.SeekPreviews
@@ -30,8 +32,7 @@ import ephyra.tv.details.DetailsScreen
 import ephyra.tv.home.HomeScreen
 import ephyra.tv.player.PlayerScreen
 import ephyra.tv.player.PreviewSize
-import ephyra.tv.ui.Pages
-import ephyra.tv.ui.rememberOpenScreens
+import ephyra.tv.ui.NoMovement
 
 /** Creates every screen of a signed-in user with what it needs, and moves between them */
 @Composable
@@ -53,7 +54,7 @@ fun Screens(
         Bar(viewer, current, { open.goTo(page, it) }, switchUser, down, modifier)
     }
 
-    Pages(open) {
+    Pages(open, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel { HomeViewModel(HomeSource(library), retry) },

@@ -20,7 +20,13 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.MediaVersion
 import ephyra.core.VideoTrack
+import ephyra.shared.R as Shared
 import ephyra.shared.details.ChosenFile
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.texts.AboutTexts
+import ephyra.shared.texts.line
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.Chip
@@ -28,11 +34,7 @@ import ephyra.tv.components.Menu
 import ephyra.tv.components.MenuLine
 import ephyra.tv.components.Panel
 import ephyra.tv.components.SubtitlesMenu
-import ephyra.tv.components.line
 import ephyra.tv.components.trackTexts
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
@@ -52,19 +54,19 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
         Row(modifier.parts(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Icon(R.drawable.ic_info, Colors.Secondary)
             if (video != null) {
-                Opens(stringResource(R.string.track_video), texts.quality(video), Modifier.part(0)) { open, close ->
+                Opens(stringResource(Shared.string.track_video), texts.quality(video), Modifier.part(0)) { open, close ->
                     if (versions.size > 1) VersionMenu(open, versions, version, choose.version, close) else VideoPanel(open, video, close)
                 }
             }
             if (version.audio.isNotEmpty()) {
-                val value = audio?.let(texts::short) ?: stringResource(R.string.track_unknown)
-                Opens(stringResource(R.string.track_audio), value, Modifier.part(1)) { open, close ->
+                val value = audio?.let(texts::short) ?: stringResource(Shared.string.track_unknown)
+                Opens(stringResource(Shared.string.track_audio), value, Modifier.part(1)) { open, close ->
                     AudioMenu(open, version, tracks, choose.select, close)
                 }
             }
             if (version.subtitles.isNotEmpty()) {
-                val value = subtitles?.let { texts.language(it.language) } ?: stringResource(R.string.track_off)
-                Opens(stringResource(R.string.track_subtitles), value, Modifier.part(2)) { open, close ->
+                val value = subtitles?.let { texts.language(it.language) } ?: stringResource(Shared.string.track_off)
+                Opens(stringResource(Shared.string.track_subtitles), value, Modifier.part(2)) { open, close ->
                     SubtitlesMenu(open, version, tracks, choose.select, close)
                 }
             }
@@ -91,8 +93,8 @@ private fun VersionMenu(open: Boolean, versions: List<MediaVersion>, current: Me
 
     Menu(
         open,
-        stringResource(R.string.track_video),
-        pluralStringResource(R.plurals.track_versions, versions.size, versions.size),
+        stringResource(Shared.string.track_video),
+        pluralStringResource(Shared.plurals.track_versions, versions.size, versions.size),
         versions.map { MenuLine(it.name, line(it.video?.let(texts::format), about.file(it))) },
         selected = versions.indexOf(current),
         choose = { choose(versions[it].id) },
@@ -107,7 +109,7 @@ private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
     val texts = trackTexts()
     val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
 
-    Panel(open, stringResource(R.string.track_video), texts.format(video), close) {
+    Panel(open, stringResource(Shared.string.track_video), texts.format(video), close) {
         Column(
             Modifier.startFocus().clickable(null, indication = null, onClick = close).padding(10.dp, 4.dp, 10.dp, 6.dp),
             Arrangement.spacedBy(6.dp),

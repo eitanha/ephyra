@@ -35,9 +35,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
 import ephyra.tv.R
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
 import ephyra.tv.ui.LetGo
 import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Parts

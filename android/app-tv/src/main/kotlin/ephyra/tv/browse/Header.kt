@@ -29,14 +29,15 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
+import ephyra.shared.R as Shared
 import ephyra.shared.browse.Browsing
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.tv.R
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Notice
 import ephyra.tv.components.outline
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 
@@ -76,7 +77,7 @@ fun BrowseHeader(
                 horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
                 itemsIndexed(choices) { index, genre ->
-                    val text = genre ?: stringResource(R.string.browse_all)
+                    val text = genre ?: stringResource(Shared.string.browse_all)
                     Chip(text, { chooseGenre(genre) }, on = genre == browsing.genre, 26.dp, Modifier.part(index).leadsTo(down))
                 }
             }

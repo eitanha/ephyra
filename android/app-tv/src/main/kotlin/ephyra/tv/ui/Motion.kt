@@ -15,6 +15,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.util.lerp
+import ephyra.shared.look.MOVE
+import ephyra.shared.look.Move
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt

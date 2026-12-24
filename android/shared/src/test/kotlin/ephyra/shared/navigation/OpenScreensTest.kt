@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.navigation
 
 import androidx.navigation3.runtime.NavKey
 import org.junit.Assert.assertEquals

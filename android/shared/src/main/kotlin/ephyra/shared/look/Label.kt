@@ -1,4 +1,4 @@
-package ephyra.tv.ui
+package ephyra.shared.look
 
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable

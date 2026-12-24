@@ -14,15 +14,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
+import ephyra.shared.R as Shared
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.Browsing
 import ephyra.shared.core.UiState
-import ephyra.tv.R
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.texts.BrowseTexts
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
@@ -126,6 +127,6 @@ private fun HeaderEnd(
 @Composable
 private fun NoMatch(title: String, showAll: () -> Unit, modifier: Modifier) = Message {
     Label(title, TextStyles.ListTitle, Colors.Text)
-    Label(stringResource(R.string.browse_no_match_hint), TextStyles.Description, Colors.Secondary)
-    PrimaryButton(stringResource(R.string.browse_show_all), showAll, modifier = modifier)
+    Label(stringResource(Shared.string.browse_no_match_hint), TextStyles.Description, Colors.Secondary)
+    PrimaryButton(stringResource(Shared.string.browse_show_all), showAll, modifier = modifier)
 }

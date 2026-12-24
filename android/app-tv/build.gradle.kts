@@ -41,13 +41,9 @@ android {
 dependencies {
     implementation(project(":shared"))
     implementation(libs.activity.compose)
-    implementation(platform(libs.compose.bom))
-    implementation(libs.compose.foundation)
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
-    implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.ui)
-    implementation(libs.navigation3.ui)
     implementation(libs.profileinstaller)
     implementation(libs.serialization.core)
 

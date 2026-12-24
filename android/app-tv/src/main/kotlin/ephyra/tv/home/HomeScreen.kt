@@ -24,16 +24,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
+import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.RowTitle
-import ephyra.tv.R
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Places
 import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
@@ -116,7 +116,7 @@ fun HomeContent(
 @Composable
 private fun Empty(tryAgain: () -> Unit, modifier: Modifier) {
     Column(verticalArrangement = Arrangement.spacedBy(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Label(stringResource(R.string.home_empty), TextStyles.Body, Colors.Label)
-        GlassButton(stringResource(R.string.try_again), tryAgain, modifier = modifier)
+        Label(stringResource(Shared.string.home_empty), TextStyles.Body, Colors.Label)
+        GlassButton(stringResource(Shared.string.try_again), tryAgain, modifier = modifier)
     }
 }

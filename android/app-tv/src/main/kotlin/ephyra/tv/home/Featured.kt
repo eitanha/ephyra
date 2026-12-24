@@ -35,17 +35,18 @@ import androidx.compose.ui.unit.size
 import androidx.compose.ui.unit.width
 import ephyra.core.Image
 import ephyra.core.Item
+import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Cropped
+import ephyra.shared.look.Label
+import ephyra.shared.look.Name
+import ephyra.shared.look.Picture
+import ephyra.shared.look.Shade
+import ephyra.shared.texts.ItemTexts
 import ephyra.tv.R
 import ephyra.tv.components.GlassButton
-import ephyra.tv.components.ItemTexts
-import ephyra.tv.components.Name
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Cropped
-import ephyra.tv.ui.Label
-import ephyra.tv.ui.Picture
-import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.leaves
 import ephyra.tv.ui.rememberParts
@@ -111,7 +112,7 @@ fun Featured(
         modifier.focusGroup().padding(start = 76.dp, top = 64.dp).size(360.dp, 352.dp),
         Arrangement.spacedBy(10.dp, Alignment.Bottom),
     ) {
-        Label(stringResource(R.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+        Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
         Name(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle)
         if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
         about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
@@ -128,7 +129,7 @@ private fun Buttons(playText: String, play: () -> Unit, open: () -> Unit, down: 
     with(parts) {
         Row(Modifier.padding(top = 6.dp).parts(), Arrangement.spacedBy(10.dp)) {
             PrimaryButton(playText, play, R.drawable.ic_play, Modifier.part(0).focusProperties { this.down = down })
-            GlassButton(stringResource(R.string.home_more_info), open, R.drawable.ic_info, modifier = Modifier.part(1).focusProperties { this.down = down })
+            GlassButton(stringResource(Shared.string.home_more_info), open, R.drawable.ic_info, modifier = Modifier.part(1).focusProperties { this.down = down })
         }
     }
 }

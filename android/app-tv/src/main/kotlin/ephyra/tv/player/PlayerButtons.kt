@@ -27,22 +27,23 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.SubtitlesMenu
 import ephyra.tv.components.glass
 import ephyra.tv.components.pill
 import ephyra.tv.components.trackTexts
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 
 @Composable
 fun PlayButton(plays: Boolean, press: () -> Unit, modifier: Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
-    val name = stringResource(if (plays) R.string.player_pause else R.string.play)
+    val name = stringResource(if (plays) Shared.string.player_pause else Shared.string.play)
 
     Box(
         modifier
@@ -68,16 +69,16 @@ fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (Playbac
     val texts = trackTexts()
     val audio = version.audio.find { it.index == tracks.audio }
     val subtitles = version.subtitles.find { it.index == tracks.subtitles }
-    val off = stringResource(R.string.track_off)
+    val off = stringResource(Shared.string.track_off)
 
     if (version.audio.isNotEmpty()) {
-        TrackButton(R.drawable.ic_audio, stringResource(R.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
+        TrackButton(R.drawable.ic_audio, stringResource(Shared.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
             AudioMenu(open, version, tracks, select, close, short = true)
         }
     }
     if (version.subtitles.isNotEmpty()) {
         val value = subtitles?.let { texts.language(it.language) } ?: off
-        TrackButton(R.drawable.ic_subtitles, stringResource(R.string.track_subtitles), value, inMenu) { open, close ->
+        TrackButton(R.drawable.ic_subtitles, stringResource(Shared.string.track_subtitles), value, inMenu) { open, close ->
             SubtitlesMenu(open, version, tracks, select, close, short = true)
         }
     }

@@ -5,6 +5,8 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ephyra.core.Account
 import ephyra.shared.core.Accounts
 import ephyra.shared.core.Servers
+import ephyra.shared.navigation.Pages
+import ephyra.shared.navigation.rememberOpenScreens
 import ephyra.shared.signin.AddServerViewModel
 import ephyra.shared.signin.ManageViewModel
 import ephyra.shared.signin.ServersViewModel
@@ -15,8 +17,7 @@ import ephyra.tv.signin.ManageScreen
 import ephyra.tv.signin.ServersScreen
 import ephyra.tv.signin.SignInScreen
 import ephyra.tv.signin.UsersScreen
-import ephyra.tv.ui.Pages
-import ephyra.tv.ui.rememberOpenScreens
+import ephyra.tv.ui.NoMovement
 
 /** Creates every screen before sign-in with what it needs, and moves between them. [start] is what is open at first */
 @Composable
@@ -30,7 +31,7 @@ fun SignInScreens(
     val open = rememberOpenScreens(*start.toTypedArray())
     fun close(page: SignInDestination) = if (open.isOnly(page)) leave() else open.close(page)
 
-    Pages(open) {
+    Pages(open, NoMovement) {
         entry<SignInDestination.Users> { page ->
             UsersScreen(
                 viewModel { UsersViewModel(accounts, servers) },

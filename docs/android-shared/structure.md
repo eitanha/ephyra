@@ -1,10 +1,10 @@
 # Android shared layer: structure
 
 **Read when:** changing anything in `android/shared/`, or adding something both Android apps need.
-**Covers:** the Kotlin binding crate, the core library, view models, the ExoPlayer backend, networking, images, logging and storage on Android.
+**Covers:** the Kotlin binding crate, the core library, view models, the ExoPlayer backend, networking, images, logging and storage on Android, and the texts, the look and the list of open screens that both apps share.
 **Project overview:** [structure.md](../structure.md). **Contracts it implements:** [Rust core](../core/structure.md).
 
-Connects the core to Android, once, for both the TV and mobile apps. It holds no screens.
+Connects the core to Android, once, for both the TV and mobile apps, and has what both of them [draw and say in the same way](#what-both-apps-share). It holds no screens.
 
 | Part | Language | Does |
 | --- | --- | --- |
@@ -16,6 +16,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | Capability probe | Kotlin | Answers `capabilities()` [before each playback](../core/playback.md#the-player): what the device, and the screen or sound system connected to it, can play now |
 | Token store | Kotlin | Implements `SecretStore` with [an encrypted file](#storage) |
 | Image loading | Kotlin | Coil, set up once for both apps |
+| [Texts, look and navigation](#what-both-apps-share) | Kotlin, Compose | What the screens of both apps have in common |
 
 ## Core library
 
@@ -181,6 +182,21 @@ data class Featured(val about: Item, val play: Item)
 - **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
 - **A part that fails leaves the others as they are.** Without the server the page shows everything about it that is stored, and after a season that failed another can be chosen.
 - **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.
+
+## What both apps share
+
+The screens differ, but the design is one, and so are the rules for what the user reads and for Back. So this is written once:
+
+| Folder | Holds |
+| --- | --- |
+| `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
+| `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar` |
+| `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
+
+- **A text that both apps show is here,** so it is translated once. One that only a single app shows is in that app.
+- **No sizes.** A phone, a tablet and a TV have their own, so each app has its own text styles, made with `inter()`, and passes the size of a picture.
+- **Nothing about the remote or the finger.** Focus and presses belong to the app.
+- **View models use none of this.** They hold data, and the screen turns it into text.
 
 ## Session
 

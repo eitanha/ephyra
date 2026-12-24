@@ -1,4 +1,4 @@
-package ephyra.tv.details
+package ephyra.shared.texts
 
 import android.content.res.Resources
 import androidx.annotation.StringRes
@@ -10,10 +10,7 @@ import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Person
 import ephyra.core.PersonJob
-import ephyra.tv.R
-import ephyra.tv.components.ItemTexts
-import ephyra.tv.components.line
-import ephyra.tv.ui.clock
+import ephyra.shared.R
 import java.text.NumberFormat
 
 /** What the user reads on Details besides About, in their language */
@@ -88,4 +85,10 @@ private fun PersonJob.text() = when (this) {
     PersonJob.WRITER -> R.string.job_writer
     PersonJob.PRODUCER -> R.string.job_producer
     PersonJob.COMPOSER -> R.string.job_composer
+}
+
+/** Such as "VG" for Vince Gilligan */
+fun initials(name: String): String {
+    val words = name.split(' ').filter { it.isNotEmpty() }
+    return listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull()).joinToString("") { it.take(1).uppercase() }
 }

@@ -5,10 +5,10 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
 import ephyra.shared.home.RowTitle
+import ephyra.shared.navigation.OpenScreens
 import ephyra.shared.player.Choice
 import ephyra.tv.components.Tab
 import ephyra.tv.components.tab
-import ephyra.tv.ui.OpenScreens
 import kotlinx.serialization.Serializable
 
 /** Where a signed-in user can be. Ids, and not items, because the list of open screens is saved */

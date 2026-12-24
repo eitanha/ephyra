@@ -6,9 +6,12 @@ import ephyra.core.Chapter
 import ephyra.core.Extra
 import ephyra.core.Item
 import ephyra.core.Person
+import ephyra.shared.look.HeadAndShoulders
+import ephyra.shared.texts.DetailsTexts
+import ephyra.shared.texts.initials
+import ephyra.shared.texts.progress
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
-import ephyra.tv.components.progress
 import ephyra.tv.ui.TextStyles
 
 /** The kinds of cards on Details that only it has */
@@ -50,10 +53,4 @@ class DetailsCards(private val texts: DetailsTexts) {
 
     fun person(person: Person, number: Int) =
         CardContent("$number ${person.name}", person.name, texts.role(person), person.picture, initials(person.name))
-}
-
-/** Such as "VG" for Vince Gilligan */
-private fun initials(name: String): String {
-    val words = name.split(' ').filter { it.isNotEmpty() }
-    return listOfNotNull(words.firstOrNull(), words.drop(1).lastOrNull()).joinToString("") { it.take(1).uppercase() }
 }

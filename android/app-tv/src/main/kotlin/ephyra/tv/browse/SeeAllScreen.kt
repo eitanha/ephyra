@@ -13,9 +13,10 @@ import ephyra.core.ItemId
 import ephyra.shared.browse.SeeAllViewModel
 import ephyra.shared.home.RowTitle
 import ephyra.shared.home.filter
+import ephyra.shared.texts.BrowseTexts
+import ephyra.shared.texts.RowTexts
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
-import ephyra.tv.components.RowTexts
 import ephyra.tv.ui.startFocus
 
 /** All of what a row of Home shows the start of */

@@ -22,11 +22,12 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
+import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.core.text
-import ephyra.tv.R
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.texts.line
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
@@ -98,8 +99,8 @@ fun Notice(error: CoreException, page: FocusRequester, tryAgain: () -> Unit, sig
 @Composable
 private fun Way(error: CoreException, tryAgain: () -> Unit, signIn: () -> Unit, modifier: Modifier = Modifier) {
     val (text, press) = when (error) {
-        is CoreException.Unauthorized -> R.string.sign_in_sign_in to signIn
-        else -> R.string.try_again to tryAgain
+        is CoreException.Unauthorized -> Shared.string.sign_in_sign_in to signIn
+        else -> Shared.string.try_again to tryAgain
     }
     GlassButton(stringResource(text), press, size = ButtonSize.Small, modifier = modifier)
 }

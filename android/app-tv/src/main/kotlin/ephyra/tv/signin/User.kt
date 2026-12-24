@@ -30,13 +30,15 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Account
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Avatar
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
 import ephyra.tv.R
+import ephyra.tv.components.AvatarSizes
 import ephyra.tv.components.ButtonSize
-import ephyra.tv.components.Avatar
 import ephyra.tv.components.GlassButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 
 /** Someone who can be watching. "Manage" shows below them while the remote is here */
@@ -55,7 +57,7 @@ fun User(
         Arrangement.spacedBy(11.dp),
         Alignment.CenterHorizontally,
     ) {
-        Tile(account.name, account.server.name, { open(account) }, modifier) { Avatar(account, place, modifier = it) }
+        Tile(account.name, account.server.name, { open(account) }, modifier) { Avatar(account, place, AvatarSizes.Large, it) }
 
         Box(Modifier.height(ButtonSize.Small.height)) { // Always there, so that nothing moves when it shows
             if (here) Manage(account, manage)
@@ -65,7 +67,7 @@ fun User(
 
 @Composable
 fun AddUser(add: () -> Unit, modifier: Modifier = Modifier) {
-    Tile(stringResource(R.string.users_add), server = null, add, modifier) {
+    Tile(stringResource(Shared.string.users_add), server = null, add, modifier) {
         Box(it.size(92.dp).drawBehind { dashes() }, Alignment.Center) { Icon(R.drawable.ic_add, Colors.Secondary) }
     }
 }
@@ -75,7 +77,7 @@ private fun Manage(account: Account, manage: (Account) -> Unit) {
     val whom = stringResource(R.string.users_manage_name, account.name)
 
     GlassButton(
-        stringResource(R.string.users_manage),
+        stringResource(Shared.string.users_manage),
         press = { manage(account) },
         icon = R.drawable.ic_edit,
         size = ButtonSize.Small,

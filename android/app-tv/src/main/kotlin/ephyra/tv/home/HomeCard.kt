@@ -17,9 +17,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import ephyra.shared.look.Colors
 import ephyra.tv.components.drawProgressLine
 import ephyra.tv.components.drawRing
-import ephyra.tv.ui.Colors
 import kotlin.math.roundToInt
 
 /** Draws the cards of a row that are on the screen, with their top at [top]. For [grown], see [RowMotion] */

@@ -19,18 +19,18 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import ephyra.core.Item
 import ephyra.core.ItemId
+import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.core.text
 import ephyra.shared.details.Episodes
-import ephyra.tv.R
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.texts.ItemTexts
+import ephyra.shared.texts.line
+import ephyra.shared.texts.progress
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardRow
-import ephyra.tv.components.ItemTexts
 import ephyra.tv.components.SeasonChips
-import ephyra.tv.components.line
-import ephyra.tv.components.progress
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
@@ -51,7 +51,7 @@ fun EpisodesList(
     val cards = remember(items, resources) { items.map { card(it, plays, positionMs, resources) } }
     var inSeasons by remember { mutableStateOf(false) }
 
-    SheetHeader(stringResource(R.string.details_episodes), plays.series.orEmpty()) {
+    SheetHeader(stringResource(Shared.string.details_episodes), plays.series.orEmpty()) {
         // Not before the seasons are here, since they open at the one that plays
         if (episodes == null) Spacer(Modifier.weight(1f))
         else SeasonChips(episodes, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })
@@ -75,7 +75,7 @@ private fun card(episode: Item, plays: Item, positionMs: Long, resources: Resour
     return CardContent(
         episode.id,
         texts.episodeTitle(episode),
-        line(resources.getString(R.string.player_playing).takeIf { current }, texts.time(now)),
+        line(resources.getString(Shared.string.player_playing).takeIf { current }, texts.time(now)),
         episode.backdrop,
         watched = episode.watched,
         progress = now.progress(),

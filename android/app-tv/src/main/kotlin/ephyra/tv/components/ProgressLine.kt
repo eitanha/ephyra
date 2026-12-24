@@ -10,7 +10,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.unit.dp
-import ephyra.tv.ui.Colors
+import ephyra.shared.look.Colors
 
 /** How much of something is watched, from 0 to 1 */
 @Composable

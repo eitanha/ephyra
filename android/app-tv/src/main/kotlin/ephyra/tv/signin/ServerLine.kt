@@ -7,9 +7,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
-import ephyra.tv.components.ServerIcon
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.look.ServerIcon
 import ephyra.tv.ui.TextStyles
 
 /** Which server, and where it is */

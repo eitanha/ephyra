@@ -15,17 +15,18 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
+import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.look.Avatar
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.ManageState
 import ephyra.shared.signin.ManageViewModel
-import ephyra.tv.R
-import ephyra.tv.components.Avatar
+import ephyra.tv.components.AvatarSizes
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.WhenDone
 import ephyra.tv.ui.startFocus
 
 @Composable
@@ -44,8 +45,8 @@ fun ManageContent(state: ManageState, signOut: () -> Unit, done: () -> Unit) {
             state.problem?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Problem) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(stringResource(R.string.manage_done), done, modifier = Modifier.fillMaxWidth().startFocus())
-                GlassButton(stringResource(R.string.manage_sign_out), signOut, modifier = Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(Shared.string.manage_done), done, modifier = Modifier.fillMaxWidth().startFocus())
+                GlassButton(stringResource(Shared.string.manage_sign_out), signOut, modifier = Modifier.fillMaxWidth())
             }
         }
     }
@@ -54,7 +55,7 @@ fun ManageContent(state: ManageState, signOut: () -> Unit, done: () -> Unit) {
 @Composable
 private fun Who(account: Account, place: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Avatar(account, place)
+        Avatar(account, place, AvatarSizes.Large)
         Label(account.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, lines = 1)
         ServerLine(account.server)
     }

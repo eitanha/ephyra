@@ -19,9 +19,9 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import ephyra.shared.look.Colors
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.drawCard
-import ephyra.tv.ui.Colors
 
 /** What a [PosterLine] shows now. Setting the same again draws nothing */
 class ShownLine {

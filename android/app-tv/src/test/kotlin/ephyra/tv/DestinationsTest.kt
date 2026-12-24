@@ -1,10 +1,10 @@
 package ephyra.tv
 
 import ephyra.core.Kind
+import ephyra.shared.navigation.OpenScreens
+import ephyra.shared.navigation.firstVisits
 import ephyra.shared.player.Choice
 import ephyra.tv.components.Tab
-import ephyra.tv.ui.OpenScreens
-import ephyra.tv.ui.firstVisits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test

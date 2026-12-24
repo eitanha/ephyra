@@ -36,7 +36,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.tv.R
+import ephyra.shared.R as Shared
+import ephyra.shared.texts.line
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
@@ -149,7 +150,7 @@ fun CardRow(
 ) {
     val state = rememberCardRow(look, remote, first, margin)
     val icons = rememberCardIcons()
-    val watched = stringResource(R.string.details_watched)
+    val watched = stringResource(Shared.string.details_watched)
 
     SideEffect { state.show(cards) }
 

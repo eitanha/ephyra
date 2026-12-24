@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
 import ephyra.tv.ui.TextStyles
 
 /** A small choice. Purple when it is [on], which its text says too, and with a white ring while the remote is on it */

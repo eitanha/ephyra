@@ -5,6 +5,9 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextLayoutResult
+import ephyra.core.Item
+import ephyra.shared.texts.BrowseTexts
+import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.CardParts
 import ephyra.tv.components.CardStudio
@@ -42,7 +45,7 @@ class GridParts(private val studio: CardStudio, private val texts: BrowseTexts, 
         for (number in near) if (number !in ready) ready[number] = make(lines[number])
     }
 
-    private fun make(line: GridLine) = LineParts(line, line.items.map { CardParts(texts.poster(it)) }).also { parts ->
+    private fun make(line: GridLine) = LineParts(line, line.items.map { CardParts(poster(it, texts)) }).also { parts ->
         parts.job = scope.launch {
             parts.heading = studio.heading(line.heading, TextStyles.YearHeading)
             studio.make(parts.posters, CardLook.Poster)
@@ -50,3 +53,6 @@ class GridParts(private val studio: CardStudio, private val texts: BrowseTexts, 
         }
     }
 }
+
+private fun poster(item: Item, texts: BrowseTexts) =
+    CardContent(item.id, item.name, texts.card(item), item.poster, unwatched = item.unwatched?.toInt() ?: 0)

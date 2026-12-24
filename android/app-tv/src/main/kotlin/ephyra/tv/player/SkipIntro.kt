@@ -28,15 +28,16 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.look.MOVE
+import ephyra.shared.look.Move
+import ephyra.shared.look.fade
 import ephyra.tv.R
 import ephyra.tv.components.pill
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
-import ephyra.tv.ui.Label
-import ephyra.tv.ui.MOVE
-import ephyra.tv.ui.Move
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.fade
 
 /** Shows when the intro starts, also without the controls. It makes room for them, so it is never over the bar */
 @Composable
@@ -81,6 +82,6 @@ private fun SkipButton(controls: ControlsState) {
         Alignment.CenterVertically,
     ) {
         Icon(R.drawable.ic_skip, Colors.OnPrimary)
-        Label(stringResource(R.string.player_skip_intro), TextStyles.PlayerButton, Colors.OnPrimary, lines = 1)
+        Label(stringResource(Shared.string.player_skip_intro), TextStyles.PlayerButton, Colors.OnPrimary, lines = 1)
     }
 }

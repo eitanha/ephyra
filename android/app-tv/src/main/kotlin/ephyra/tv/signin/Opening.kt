@@ -18,8 +18,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
+import ephyra.shared.R as Shared
+import ephyra.shared.look.MOVE
 import ephyra.tv.R
-import ephyra.tv.ui.MOVE
 
 /** How long the app may take to open before the logo shows, in ms. Shown at once, it would only flash */
 private const val WAIT = 200
@@ -37,7 +38,7 @@ fun Opening() {
 
 /** Android plays the vector's movement on its own thread, so it goes on while the app is busy */
 private fun swimmingLogo(context: Context) = ImageView(context).apply {
-    contentDescription = context.getString(R.string.app_name)
+    contentDescription = context.getString(Shared.string.app_name)
     val logo = context.getDrawable(R.drawable.opening) as AnimatedVectorDrawable
     logo.registerAnimationCallback(object : Animatable2.AnimationCallback() {
         override fun onAnimationEnd(drawable: Drawable) {

@@ -17,13 +17,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
+import ephyra.shared.R as Shared
 import ephyra.shared.details.Episodes
-import ephyra.tv.R
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.texts.DetailsTexts
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SeasonChips
 import ephyra.tv.components.SectionTitle
-import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Label
 import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersFromAbove
@@ -63,7 +64,7 @@ fun EpisodesSection(
 @Composable
 private fun Seasons(episodes: Episodes, texts: DetailsTexts, choose: (ItemId) -> Unit, modifier: Modifier) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-        SectionTitle(stringResource(R.string.details_episodes))
+        SectionTitle(stringResource(Shared.string.details_episodes))
         SeasonChips(episodes, choose, modifier.weight(1f))
         episodes.items?.let { Label(texts.count(it), TextStyles.Status, Colors.Secondary, lines = 1) }
     }
