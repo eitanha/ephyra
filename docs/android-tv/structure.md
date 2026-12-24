@@ -119,7 +119,7 @@ Our own controls over Media3's picture and subtitles.
 | --- | --- | --- |
 | OK | Pauses, and shows them. While paused: goes on | Presses what has the focus |
 | Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
-| Up | Shows them, and starts seeking where the film is, with its picture. While paused: only shows them, on the bar | Moves the focus |
+| Up | Shows them, on the bar, to seek from there | Moves the focus |
 | Down | Shows them, on Play | Moves the focus. From the bar: to Play |
 | Back | Leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
