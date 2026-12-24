@@ -46,7 +46,7 @@ flowchart TD
 | --- | --- | --- | --- |
 | [Rust core](core/structure.md) | `core/` | Rust | Every Jellyfin rule: API, sign-in, caching, playback decisions, progress reports, persistent state, logging |
 | [Android shared layer](android-shared/structure.md) | `android/shared/` | Kotlin, Rust (UniFFI) | Connects the core to both Android apps: binding crate, core library, view models, ExoPlayer, image loading, token store |
-| [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Android Views | TV screens and D-pad focus |
+| [Android TV UI](android-tv/structure.md) | `android/app-tv/` | Kotlin, Jetpack Compose | TV screens and D-pad focus |
 | [Android mobile UI](android-mobile/structure.md) | `android/app-mobile/` | Kotlin, Jetpack Compose | Phone and tablet screens |
 | [Desktop UI](desktop-ui/structure.md) | `desktop/ui/` | QML, Rust (CXX-Qt), a little C++ | Desktop screens, view models, app window, image loading |
 | [Desktop player](desktop-player/structure.md) | `desktop/player/` | Rust, plus OS-specific native code | libmpv and the video output |
@@ -108,7 +108,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 
 ## Performance budgets
 
-Measured on the TV (quad Cortex-A35, 2 GB RAM) before each release, with a release build. The reference is the official Jellyfin app for Android TV, on the same TV, server and library. Mobile and desktop are measured only when something feels slow.
+Measured on the TV (quad Cortex-A55, 2 GB RAM) before each release, with a release build. The reference is the official Jellyfin app for Android TV, on the same TV, server and library. Mobile and desktop are measured only when something feels slow.
 
 | Metric | Target |
 | --- | --- |

@@ -16,7 +16,7 @@ The phone and tablet screens, in Kotlin with Jetpack Compose.
 | Decision | Buys | Costs |
 | --- | --- | --- |
 | One app for phones and tablets | One app to build and ship; Compose adapts layouts by screen size | Every screen needs a layout that also uses a large screen well |
-| Jetpack Compose, not Views | Fast building | A different UI style from the TV app |
+| Jetpack Compose, not Views | Fast building, and the same UI style as the TV app | [More memory and a later first screen](../android-tv/compose-test.md#results) than Views |
 
 ## Not decided yet
 

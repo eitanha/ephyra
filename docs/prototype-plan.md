@@ -50,10 +50,6 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 **Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](core/structure.md#errors). Try both `http` and `https`.
 
-**To settle:**
-
-- The oldest Android version supported. It must include the TV, and what the libraries need.
-
 **Watch out for:**
 
 - Many TVs with a 64-bit chip run a 32-bit Android, so build both.
@@ -61,29 +57,9 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 ### 2. Views or Compose
 
-The docs assume Views, to do less work per frame, but nobody measured it. Compose is less code, mobile already uses it, and since May 2026 Google only fixes critical bugs in Views, `Fragment` and `RecyclerView`. Google's own test shows equal scrolling, on a phone far faster than a TV. So the TV decides, before any real screen is written.
+**Done: the TV app is written in Compose.** The same made-up Home was built in both and measured on the TV. [Results, and what Compose needs to be smooth](android-tv/compose-test.md).
 
-Build the same Home twice, as two small apps: one in Views as the [UI guide](android-tv/ui-guide.md) describes, one in Compose.
-
-| Same in both | |
-| --- | --- |
-| Content | 8 rows of 100 made-up movies, and one Details page to open and leave |
-| Pictures | The same files, in the app, loaded with Coil at the same size |
-| Look | The design's poster card, with its focused look |
-| Build | Release, with R8 and a Baseline Profile that is installed before measuring |
-
-Measure each app 5 times, in turns, with the commands of [step 7](#7-measure):
-
-| Measure | How |
-| --- | --- |
-| Frame time | Hold Right through a row, then hold Down through all rows |
-| Cold start | Until the first row shows its pictures |
-| Memory | After scrolling through everything |
-| Focus | Open a movie and go back, scroll far away and back: is it the same movie? How much code did that take? |
-
-**Use Compose if** it meets the [frame time budget](structure.md#performance-budgets), its cold start and memory stay below the official app's, and it keeps the focus in place. It does not have to beat Views. Otherwise stay with Views.
-
-**Done when:** the user has seen the numbers and used both on the TV, and has chosen. Then write the numbers and the choice into the [Android TV doc](android-tv/structure.md#decisions), and delete the test apps. If it is Compose, rewrite the UI guide before step 3.
+**Left to do before step 3:** rewrite the [UI guide](android-tv/ui-guide.md) for Compose.
 
 ### 3. Sign in
 
@@ -162,7 +138,7 @@ Compare with the official app on the same TV, server and library, with a release
 | Budget | Measure with |
 | --- | --- |
 | Cold start | `adb shell am force-stop <app>`, then `adb shell am start -W <app>/<activity>`, and a screen recording to see when the rows appear |
-| Frame time | `adb shell dumpsys gfxinfo <app>` |
+| Frame time | [Android's record of every frame](android-tv/compose-test.md#measuring-smoothness). Not `dumpsys gfxinfo`: its times include waiting in a queue |
 | Memory | `adb shell dumpsys meminfo <app>` |
 
 Then replace the numbers the docs call provisional.
@@ -177,13 +153,14 @@ Leaving something out means not writing it yet. The interfaces stay as the docs 
 
 ## Already tested
 
-Small tests made while writing the docs. They used simulated Android and stand-ins for the core, or real Jellyfin 12.4 and 10.10.7 servers. **None ran on a TV.**
+Small tests made while writing the docs. They used simulated Android and stand-ins for the core, or real Jellyfin 12.4 and 10.10.7 servers. **Only the comparison of Views and Compose ran on a TV.**
 
 | What | Result |
 | --- | --- |
 | The Kotlin in the Android shared doc | Runs: loading, growing lists, session, player, pictures |
 | The requests in the core doc | Both servers answer them as described |
 | The [UI guide](android-tv/ui-guide.md)'s Kotlin | Runs: focus in rows and grids, a screen that Android kills and rebuilds, a card and its focused look |
+| Home in Views and in Compose, on the TV | [Compose is smooth](android-tv/compose-test.md) |
 | Genres, totals, "more like this", a series' next episode | Both servers have them: `/Genres`, `TotalRecordCount`, `/Items/{id}/Similar`, `/Shows/NextUp?seriesId=` |
 
 **Libraries used:** UniFFI 0.33, Media3 1.11.2, Coil 3.7.0, `leanback-grid` 1.0.0, Fragment 1.9.2, RecyclerView 1.4.0.

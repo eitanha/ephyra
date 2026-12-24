@@ -235,7 +235,7 @@ class ImageClient(
 ```
 
 - **Saved pictures show at once,** also offline or before the server's address is known.
-- Coil works with both Views (TV) and Compose (mobile) and decodes at view size. The size limits of its caches are set after measuring on the TV.
+- Coil decodes a picture at the size it is drawn, in both apps. The size limits of its caches are set after measuring on the TV.
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging

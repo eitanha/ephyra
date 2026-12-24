@@ -2,9 +2,9 @@
 
 **Read when:** changing anything in `android/app-tv/`.
 **Covers:** what the TV app owns and the limits it works within.
-**How UI code is written:** [UI guide](ui-guide.md). **Building the first version:** [prototype plan](../prototype-plan.md). **Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
+**How UI code is written:** [UI guide](ui-guide.md). **Keeping Compose smooth:** [the test on the TV](compose-test.md). **Building the first version:** [prototype plan](../prototype-plan.md). **Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
 
-The TV screens and D-pad focus, in Kotlin with Android Views. This app is the project's main performance target.
+The TV screens and D-pad focus, in Kotlin with Jetpack Compose. This app is the project's main performance target.
 
 - Screens bind to ViewModels from the Android shared layer; the app holds no Jellyfin rules.
 - No dependency on `app-mobile`.
@@ -15,9 +15,9 @@ The TV screens and D-pad focus, in Kotlin with Android Views. This app is the pr
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Android Views, not Compose | Less work per frame on a weak TV | A different UI style from the mobile app |
+| Jetpack Compose, not Views | One UI style for both Android apps, on the toolkit Google still develops. [Smooth on the TV](compose-test.md) | About 17 MB more memory, a first screen about 0.1 s later, and [a few workarounds](compose-test.md#what-made-compose-smooth) |
+| Android 12 (API 31) or newer | Fewer versions to support, and emoji that come with Android | Does not install on older TVs |
 
 ## Not decided yet
 
-- Views or Compose. Views is assumed until both are [compared on the TV](../prototype-plan.md#2-views-or-compose).
 - The list of screens and how they connect.

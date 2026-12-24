@@ -4,7 +4,7 @@
 **Covers:** how UI code is written with Android Views: folders, screens, navigation, components, lists, focus, styling and drawing cost.
 **Code in general:** [code guide](../code-guide.md). **What it looks like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p). **Component overview:** [structure.md](structure.md).
 
-Written for Views. Whether the app stays with Views is decided in [step 2 of the prototype plan](../prototype-plan.md#2-views-or-compose).
+**Out of date:** this guide describes Views, and the app is now written in [Compose](structure.md#decisions). Rewrite it before the first real screen, starting from [what made Compose smooth](compose-test.md#what-made-compose-smooth).
 
 ## Folders
 
