@@ -45,6 +45,9 @@ private val Tops = floatArrayOf(-320f, 69f, 360f, 560f)
 /** Where the first row looks in on the first screen */
 private const val PEEKING = 462f
 
+/** How far the first screen moves up: as far as the first row, so they scroll as one */
+val FirstScreenStep = (PEEKING - Tops[1]).dp
+
 /** Only the current row and the next one are there to see */
 private val Alphas = floatArrayOf(0f, 1f, 1f, 0f)
 

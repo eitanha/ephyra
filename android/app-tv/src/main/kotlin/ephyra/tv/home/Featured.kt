@@ -65,13 +65,13 @@ private val ForText = Cropped(
     show = .25f,
 )
 
-/** The picture of what Home opens with. [gone] is how far it has faded, from 0 to 1. [done] also when it could not be loaded */
+/** The picture of what Home opens with. [gone] is how far it has scrolled away, from 0 to 1. [done] also when it could not be loaded */
 @Composable
 fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
     var loaded by remember(image) { mutableStateOf(false) }
 
     Box(
-        Modifier.padding(start = Card.left, top = Card.top).size(Card.size).leaves(gone).drawWithContent {
+        Modifier.padding(start = Card.left, top = Card.top).size(Card.size).leaves(gone, up = FirstScreenStep).drawWithContent {
             if (!loaded) drawRoundRect(Colors.Surface, cornerRadius = CornerRadius(Corner.toPx()))
             drawContent()
             featuredLine()

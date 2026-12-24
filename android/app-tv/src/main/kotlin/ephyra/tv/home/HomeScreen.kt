@@ -67,8 +67,8 @@ fun HomeScreen(
 }
 
 /**
- * Home has a first screen with [featured], where the first of the [rows] looks in at the bottom. The first screen fades while the rows
- * come in. [remote] hears every key of the page.
+ * Home has a first screen with [featured], where the first of the [rows] looks in at the bottom. The first screen scrolls away with
+ * them and fades. [remote] hears every key of the page.
  */
 @Composable
 fun HomeContent(
@@ -104,7 +104,7 @@ fun HomeContent(
                     .part(0)
                     .focusRequester(top)
                     .onFocusChanged { if (it.hasFocus) state.toFirstScreen() }
-                    .leaves(::gone, up = 80.dp),
+                    .leaves(::gone, up = FirstScreenStep),
                 down = below,
             )
             HomeRows(state, texts, open, seeAll, Modifier.part(1).focusRequester(below).focusProperties { up = top })

@@ -58,7 +58,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 | Genres in the details | The first two |
 
 - **Home opens with Featured,** a picture with round corners under the bar. The first row looks in below it. A Details page has its picture over the whole screen and no bar, so the user can tell the two apart.
-- **From the first Down on, Home shows two rows:** the current one, enlarged, and the next one. Up from the first row returns to Featured.
+- **From the first Down on, Home shows two rows:** the current one, enlarged, and the next one. Featured scrolls up together with the first row, and fades on the way. Up from the first row returns to it.
 - **The bar leads to Movies and TV Shows,** and the user's picture to Who's watching. It has no Search yet.
 - **The dot at the server's name turns grey** when the server cannot be reached.
 - **A row that has more than it shows ends in a "See all" card,** which opens its page.
