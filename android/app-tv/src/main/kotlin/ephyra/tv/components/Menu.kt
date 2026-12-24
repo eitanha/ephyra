@@ -45,7 +45,6 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.texts.line
-import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
@@ -135,7 +134,7 @@ private fun Selected() {
         Arrangement.spacedBy(4.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(R.drawable.ic_check, Colors.OnText, Modifier.size(10.dp))
+        Icon(Shared.drawable.ic_check, Colors.OnText, Modifier.size(10.dp))
         Label(stringResource(Shared.string.menu_selected), TextStyles.MenuSelected, Colors.OnText, lines = 1)
     }
 }

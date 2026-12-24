@@ -15,6 +15,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.isInvisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -28,6 +29,7 @@ import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.core.UiState
 import ephyra.shared.look.Colors
+import ephyra.shared.look.Spinner
 import ephyra.shared.look.fade
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.player.NowPlaying
@@ -49,7 +51,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
-            now == null -> Spinner(Modifier.align(Alignment.Center))
+            now == null -> Spinner(44.dp, Modifier.align(Alignment.Center))
             else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, actions) { PlayerList(viewModel, now, it, playNext) }
         }
     }
@@ -99,7 +101,7 @@ fun PlayerContent(
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.handle(KeyPress(it), open, next) }) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls))
-        if (status.waiting) Spinner(Modifier.align(Alignment.Center))
+        if (status.waiting) Spinner(44.dp, Modifier.align(Alignment.Center))
         AnimatedVisibility(status.paused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PausedInfo(now.item)
         }

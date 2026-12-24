@@ -40,10 +40,10 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.onOk
 
@@ -155,7 +155,7 @@ private fun Problem(text: String) {
         Arrangement.spacedBy(5.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(R.drawable.ic_problem, Colors.Problem)
+        Icon(Shared.drawable.ic_problem, Colors.Problem)
         Label(text, TextStyles.FieldHint, Colors.Problem)
     }
 }

@@ -1,0 +1,5 @@
+<!-- What Android draws before the app does: its window, its icon and its banner -->
+<resources>
+    <color name="ground">#0A0A0B</color>
+    <color name="icon">#141416</color>
+</resources>

@@ -1,0 +1,53 @@
+package ephyra.mobile.signin
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ephyra.core.Account
+import ephyra.mobile.components.GlassButton
+import ephyra.mobile.ui.TextStyles
+import ephyra.shared.R as Shared
+import ephyra.shared.core.text
+import ephyra.shared.look.Avatar
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.navigation.WhenDone
+import ephyra.shared.signin.ManageState
+import ephyra.shared.signin.ManageViewModel
+import ephyra.shared.texts.place
+
+@Composable
+fun ManageScreen(viewModel: ManageViewModel, back: () -> Unit) {
+    val state by viewModel.state.collectAsStateWithLifecycle()
+
+    WhenDone(state.takeIf { it.signedOut }) { back() }
+    ManageContent(state, viewModel::signOut, back)
+}
+
+@Composable
+fun ManageContent(state: ManageState, signOut: () -> Unit, back: () -> Unit) {
+    val text = stringResource(Shared.string.manage_sign_out)
+
+    SignInPage(back, { GlassButton(text, signOut, modifier = Modifier.fillMaxWidth()) }) {
+        Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
+            state.account?.let { Who(it, state.place) }
+            state.problem?.let { Problem(stringResource(it.text())) }
+        }
+    }
+}
+
+@Composable
+private fun Who(account: Account, place: Int) {
+    Avatar(account, place, LargeAvatar)
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+        Title(account.name)
+        Label("${account.server.name} · ${account.server.place()}", TextStyles.ServerDetail, Colors.Faint, lines = 1)
+    }
+}

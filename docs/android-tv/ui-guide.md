@@ -200,7 +200,7 @@ open.close(page)
   - **Only the page that the user sees changes something.** A quick second press still reaches the page that was just left, and would open a second one.
   - **Opening the page that the user sees does nothing.** Otherwise Back would lead to the same page again.
 - **What a page remembers belongs to a `Visit`,** and not to its `Destination`. Every opening is a new `Visit` with its own number, so nothing passes from one to the next: neither the place, nor the view model, nor the focus.
-- **What a move means is in `Destinations.kt`,** and before sign-in in `SignInDestinations.kt`, such as a series and its episodes being one page for Back. A screen only says what the user chose.
+- **What a move means is in `Destinations.kt`,** and before sign-in in the shared `SignInDestinations.kt`, such as a series and its episodes being one page for Back. A screen only says what the user chose.
 - **Every new rule about Back gets a test,** in `DestinationsTest` or `SignInDestinationsTest`. It needs no device.
 
 Both activities show their list with `Pages`, so it is set up once:

@@ -1,13 +1,13 @@
 # Android mobile UI: structure
 
 **Read when:** changing anything in `android/app-mobile/`.
-**Covers:** what the mobile app owns and the limits it works within.
-**Project overview:** [structure.md](../structure.md). **View models, player and images:** [Android shared layer](../android-shared/structure.md).
+**Covers:** what the mobile app owns, its screens and how they connect, and the limits it works within.
+**How UI code is written:** [UI guide](ui-guide.md). **Project overview:** [structure.md](../structure.md). **View models, player, images, texts and look:** [Android shared layer](../android-shared/structure.md).
 
 The phone and tablet screens, in Kotlin with Jetpack Compose.
 
 - Screens bind to ViewModels from the Android shared layer; the app holds no Jellyfin rules.
-- No dependency on `app-tv`.
+- No dependency on `app-tv`. What both apps need is in the [shared layer](../android-shared/structure.md#what-both-apps-share).
 - Layouts adapt to screen size, so every screen also uses a tablet well.
 - Sign-in offers username and password first, with Quick Connect as the alternative ([core](../core/servers.md#signing-in)).
 
@@ -17,7 +17,25 @@ The phone and tablet screens, in Kotlin with Jetpack Compose.
 | --- | --- | --- |
 | One app for phones and tablets | One app to build and ship; Compose adapts layouts by screen size | Every screen needs a layout that also uses a large screen well |
 | Jetpack Compose, not Views | Fast building, and the same UI style as the TV app | [More memory and a later first screen](../android-tv/structure.md#decisions) than Views |
+| Compose's own lists, such as `LazyColumn`, not the TV's | Scrolling, flinging and accessibility come with them. A phone is fast enough for them | The TV's cards cannot be reused |
+| One border between the phone's and the tablet's layout, at 600 dp wide | Each page has two layouts at most, those of the design | A phone on its side gets the tablet's |
+| Android 12 (API 31) or newer, as on the TV | Emoji and the opening screen come with Android | Does not install on older phones |
 
-## Not decided yet
+## Screens
 
-- The list of screens and how they connect.
+Two activities, since [closing the signed-in one closes the user's session](../android-shared/structure.md#session). Each keeps its own list of open screens.
+
+| Activity | Screens | Opens the other |
+| --- | --- | --- |
+| `SignInActivity`, where the app starts | Who's watching, Manage, Choose a server, Add a server, Sign in | When a user is picked or signs in, with the account's id |
+| `MainActivity` | Every page of a signed-in user | To switch user, or at Sign in for the user's server when their sign-in has ended |
+
+### Before sign-in
+
+The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks. Where Back leads is [the same as on the TV](../android-tv/structure.md#screens), and written once, in the shared `SignInDestinations.kt`.
+
+- **"Manage" makes Who's watching a page to manage the users.** A tap on one then leads to their page, where they can be signed out. "Done" and Back return.
+- **Quick Connect is another side of Sign in,** not a page of its own, so both ways are open at once and Back leads to the password. It is not offered when the server has it turned off.
+- **The wall of posters is left out.** The design has one behind the forms, but before the first sign-in the app has no pictures. The glow of Who's watching is in its place.
+- **Android itself shows the app's icon while the app opens,** so there is no page for that.
+- **The buttons are at the bottom of a phone,** near the thumb, and under the form on a tablet.

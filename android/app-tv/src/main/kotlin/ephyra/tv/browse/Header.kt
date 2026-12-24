@@ -34,7 +34,6 @@ import ephyra.shared.browse.Browsing
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.tv.R
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Notice
 import ephyra.tv.components.outline
@@ -131,6 +130,6 @@ fun SortButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) {
 
 @Composable
 private fun Sorted(text: String, color: Color) {
-    Icon(R.drawable.ic_sort, color)
+    Icon(Shared.drawable.ic_sort, color)
     Label(text, TextStyles.Status, color, lines = 1)
 }

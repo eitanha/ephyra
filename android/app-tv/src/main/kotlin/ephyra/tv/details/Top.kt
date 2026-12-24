@@ -27,7 +27,6 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
-import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
 import ephyra.tv.components.PrimaryButton
@@ -80,7 +79,7 @@ private fun Facts(facts: String, score: String?) = Row(verticalAlignment = Align
     Label(if (score == null || facts.isEmpty()) facts else "$facts · ", TextStyles.Facts, Colors.Label, lines = 1)
     if (score == null) return@Row
 
-    Icon(R.drawable.ic_star, Colors.Label)
+    Icon(Shared.drawable.ic_star, Colors.Label)
     Label(score, TextStyles.Facts, Colors.Label, lines = 1, modifier = Modifier.padding(start = 3.dp))
 }
 
@@ -104,16 +103,16 @@ private fun TopButtons(
             Arrangement.spacedBy(10.dp),
             Alignment.CenterVertically,
         ) {
-            if (next != null) PrimaryButton(texts.play(item, next), play, R.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
+            if (next != null) PrimaryButton(texts.play(item, next), play, Shared.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
             IconButton(
-                R.drawable.ic_check,
+                Shared.drawable.ic_check,
                 stringResource(if (item.watched) Shared.string.details_watched else Shared.string.details_mark_watched),
                 press = { mark(Mark.Watched(!item.watched)) },
                 on = item.watched,
                 modifier = Modifier.part(1),
             )
             IconButton(
-                R.drawable.ic_heart,
+                Shared.drawable.ic_heart,
                 stringResource(if (item.favorite) Shared.string.details_favorite else Shared.string.details_mark_favorite),
                 press = { mark(Mark.Favorite(!item.favorite)) },
                 on = item.favorite,

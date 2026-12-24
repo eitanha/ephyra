@@ -43,6 +43,10 @@ object Colors {
 
     val Primary = Color(0xFFF4F6F8)
     val OnPrimary = Color(0xFF0A0E12)
+    /** Over something light or dark while a finger is on it */
+    val PressedLight = Color.Black.copy(alpha = .15f)
+    val PressedDark = Color.White.copy(alpha = .08f)
+
     val Glass = Color.White.copy(alpha = .03f)
     val GlassLine = Color.White.copy(alpha = .12f)
     val OnGlass = Color(0xFFE4E4E6)

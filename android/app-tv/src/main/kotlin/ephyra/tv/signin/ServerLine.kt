@@ -10,6 +10,7 @@ import ephyra.core.Server
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.ServerIcon
+import ephyra.shared.texts.place
 import ephyra.tv.ui.TextStyles
 
 /** Which server, and where it is */
@@ -21,6 +22,3 @@ fun ServerLine(server: Server, modifier: Modifier = Modifier) {
         Label(server.place(), TextStyles.ServerDetail, Colors.Secondary, lines = 1)
     }
 }
-
-/** Its address, as short as a person would say it */
-fun Server.place() = addresses.first().substringAfter("://")

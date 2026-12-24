@@ -60,7 +60,7 @@ fun PlayButton(plays: Boolean, press: () -> Unit, modifier: Modifier) {
             .semantics { contentDescription = name },
         Alignment.Center,
     ) {
-        Icon(if (plays) R.drawable.ic_player_pause else R.drawable.ic_player_play, Colors.OnPrimary)
+        Icon(if (plays) Shared.drawable.ic_player_pause else Shared.drawable.ic_player_play, Colors.OnPrimary)
     }
 }
 
@@ -72,13 +72,13 @@ fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (Playbac
     val off = stringResource(Shared.string.track_off)
 
     if (version.audio.isNotEmpty()) {
-        TrackButton(R.drawable.ic_audio, stringResource(Shared.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
+        TrackButton(Shared.drawable.ic_audio, stringResource(Shared.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
             AudioMenu(open, version, tracks, select, close, short = true)
         }
     }
     if (version.subtitles.isNotEmpty()) {
         val value = subtitles?.let { texts.language(it.language) } ?: off
-        TrackButton(R.drawable.ic_subtitles, stringResource(Shared.string.track_subtitles), value, inMenu) { open, close ->
+        TrackButton(Shared.drawable.ic_subtitles, stringResource(Shared.string.track_subtitles), value, inMenu) { open, close ->
             SubtitlesMenu(open, version, tracks, select, close, short = true)
         }
     }

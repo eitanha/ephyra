@@ -44,7 +44,6 @@ import ephyra.shared.look.Name
 import ephyra.shared.look.Picture
 import ephyra.shared.look.Shade
 import ephyra.shared.texts.ItemTexts
-import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -128,8 +127,8 @@ private fun Buttons(playText: String, play: () -> Unit, open: () -> Unit, down: 
 
     with(parts) {
         Row(Modifier.padding(top = 6.dp).parts(), Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(playText, play, R.drawable.ic_play, Modifier.part(0).focusProperties { this.down = down })
-            GlassButton(stringResource(Shared.string.home_more_info), open, R.drawable.ic_info, modifier = Modifier.part(1).focusProperties { this.down = down })
+            PrimaryButton(playText, play, Shared.drawable.ic_play, Modifier.part(0).focusProperties { this.down = down })
+            GlassButton(stringResource(Shared.string.home_more_info), open, Shared.drawable.ic_info, modifier = Modifier.part(1).focusProperties { this.down = down })
         }
     }
 }

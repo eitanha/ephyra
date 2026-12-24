@@ -20,4 +20,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ephyra"
-include(":shared", ":app-tv")
+include(":shared", ":app-tv", ":app-mobile")

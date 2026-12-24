@@ -27,7 +27,6 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.texts.AboutTexts
 import ephyra.shared.texts.line
-import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Menu
@@ -52,7 +51,7 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
 
     with(parts) {
         Row(modifier.parts(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-            Icon(R.drawable.ic_info, Colors.Secondary)
+            Icon(Shared.drawable.ic_info, Colors.Secondary)
             if (video != null) {
                 Opens(stringResource(Shared.string.track_video), texts.quality(video), Modifier.part(0)) { open, close ->
                     if (versions.size > 1) VersionMenu(open, versions, version, choose.version, close) else VideoPanel(open, video, close)

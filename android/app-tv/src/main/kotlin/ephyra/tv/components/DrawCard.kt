@@ -21,9 +21,9 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
+import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.texts.line
-import ephyra.tv.R
 
 /** How much bigger the picture of the card with the remote is */
 private const val GROWN = 1.05f
@@ -32,7 +32,7 @@ private const val GROWN = 1.05f
 class CardIcons(val check: Painter, val play: Painter)
 
 @Composable
-fun rememberCardIcons() = CardIcons(painterResource(R.drawable.ic_check), painterResource(R.drawable.ic_play))
+fun rememberCardIcons() = CardIcons(painterResource(Shared.drawable.ic_check), painterResource(Shared.drawable.ic_play))
 
 /** A card without its [about][drawAbout] text. [parts] is null until they are being made. [focused] is how much it shows that the remote is on it, from 0 to 1 */
 fun DrawScope.drawCard(parts: CardParts?, look: CardLook, focused: Float, icons: CardIcons? = null) {

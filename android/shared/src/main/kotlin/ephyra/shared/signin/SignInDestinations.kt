@@ -1,4 +1,4 @@
-package ephyra.tv
+package ephyra.shared.signin
 
 import androidx.navigation3.runtime.NavKey
 import ephyra.core.Server

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import ephyra.core.Account
+import ephyra.shared.signin.SignInDestination
 import ephyra.shared.wiring
 
 /** Where the app starts: who is watching, and signing in */

@@ -68,7 +68,7 @@ fun User(
 @Composable
 fun AddUser(add: () -> Unit, modifier: Modifier = Modifier) {
     Tile(stringResource(Shared.string.users_add), server = null, add, modifier) {
-        Box(it.size(92.dp).drawBehind { dashes() }, Alignment.Center) { Icon(R.drawable.ic_add, Colors.Secondary) }
+        Box(it.size(92.dp).drawBehind { dashes() }, Alignment.Center) { Icon(Shared.drawable.ic_add, Colors.Secondary) }
     }
 }
 
@@ -79,7 +79,7 @@ private fun Manage(account: Account, manage: (Account) -> Unit) {
     GlassButton(
         stringResource(Shared.string.users_manage),
         press = { manage(account) },
-        icon = R.drawable.ic_edit,
+        icon = Shared.drawable.ic_edit,
         size = ButtonSize.Small,
         modifier = Modifier.semantics { contentDescription = whom },
     )

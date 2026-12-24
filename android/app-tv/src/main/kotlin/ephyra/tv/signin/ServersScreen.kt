@@ -39,7 +39,7 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.ServerIcon
 import ephyra.shared.signin.KnownServer
 import ephyra.shared.signin.ServersViewModel
-import ephyra.tv.R
+import ephyra.shared.texts.place
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
 import ephyra.tv.components.focusedLine
@@ -78,7 +78,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
             GlassButton(
                 stringResource(Shared.string.servers_add),
                 addServer,
-                R.drawable.ic_add,
+                Shared.drawable.ic_add,
                 modifier = Modifier.placed(place, ADD_SERVER, servers.size, start),
             )
         }
@@ -116,7 +116,7 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
             Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
             Label(if (off) stringResource(Shared.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
         }
-        Icon(R.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
+        Icon(Shared.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
     }
 }
 

@@ -24,7 +24,6 @@ import ephyra.shared.core.text
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -40,7 +39,7 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
         Arrangement.spacedBy(14.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        Icon(R.drawable.ic_problem, Colors.Detail, Modifier.size(32.dp))
+        Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.size(32.dp))
         Label(stringResource(title(item?.kind)), TextStyles.ProblemTitle, Colors.Text, modifier = Modifier.semantics { heading() })
         Label(stringResource(error.text()), TextStyles.ProblemText, Colors.Secondary, modifier = Modifier.widthIn(max = 450.dp))
         Row(Modifier.padding(top = 7.dp), Arrangement.spacedBy(13.dp)) {

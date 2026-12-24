@@ -1,12 +1,12 @@
-package ephyra.tv
+package ephyra.shared.signin
 
 import ephyra.core.Server
 import ephyra.shared.navigation.OpenScreens
 import ephyra.shared.navigation.firstVisits
-import ephyra.tv.SignInDestination.AddServer
-import ephyra.tv.SignInDestination.ChooseServer
-import ephyra.tv.SignInDestination.SignIn
-import ephyra.tv.SignInDestination.Users
+import ephyra.shared.signin.SignInDestination.AddServer
+import ephyra.shared.signin.SignInDestination.ChooseServer
+import ephyra.shared.signin.SignInDestination.SignIn
+import ephyra.shared.signin.SignInDestination.Users
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
