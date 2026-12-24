@@ -364,13 +364,13 @@ private class FocusRingNode(
 
 ### No navigation sounds
 
-The app makes no sound when the user moves or presses OK. One setting in the app's theme does this for every screen:
+The app is silent when the user moves or presses OK. This is a choice: it is nicer to use without sounds. One setting in the app's theme does this for every screen:
 
 ```xml
 <item name="android:soundEffectsEnabled">false</item>
 ```
 
-Android plays a sound only when the focus goes to another element. The [rows on Home](#rows-on-home) are one element, so moving inside them was silent even with the sounds on. If the sounds ever come back, the rows have to call `View.playSoundEffect` themselves when the selection moves.
+The sounds were also uneven. Android plays one only when the focus goes to another element, and the [rows on Home](#rows-on-home) are one element, so moving inside them was silent anyway. If the sounds ever come back, the rows have to call `View.playSoundEffect` themselves when the selection moves.
 
 ## Styling
 
