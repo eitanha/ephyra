@@ -34,6 +34,7 @@ private const val TICK = 250L
 class ControlsState(private val player: Player, private val lengthMs: () -> Long?) {
     val playButton = FocusRequester()
     val bar = FocusRequester()
+    val exitButton = FocusRequester()
 
     var shown by mutableStateOf(false)
         private set
@@ -110,7 +111,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
             event.isOk -> playOrPause()
             event.key == Key.DirectionLeft -> startSeeking(-1)
             event.key == Key.DirectionRight -> startSeeking(1)
-            event.key == Key.DirectionUp -> show(bar)
+            event.key == Key.DirectionUp -> show(exitButton)
             event.key == Key.DirectionDown -> show(playButton)
             else -> return false
         }

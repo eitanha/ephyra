@@ -24,6 +24,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -53,6 +54,7 @@ import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.entersAt
 import ephyra.tv.ui.fade
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
@@ -76,7 +78,7 @@ fun Controls(
 
     with(parts) {
         Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown }, Arrangement.SpaceBetween) {
-            TopBar(now.item, controls::restart, next, leave, Modifier.part(0))
+            TopBar(now.item, controls.exitButton, controls::restart, next, leave, Modifier.part(0))
             Column(
                 Modifier
                     .part(1)
@@ -97,11 +99,17 @@ fun Controls(
 }
 
 @Composable
-private fun TopBar(item: Item, restart: () -> Unit, next: (() -> Unit)?, leave: () -> Unit, modifier: Modifier) {
+private fun TopBar(
+    item: Item,
+    exit: FocusRequester,
+    restart: () -> Unit,
+    next: (() -> Unit)?,
+    leave: () -> Unit,
+    modifier: Modifier,
+) {
     val resources = LocalResources.current
     val texts = remember(resources) { ItemTexts(resources) }
     val episode = texts.episode(item)
-    val parts = rememberParts()
 
     Row(
         modifier
@@ -110,12 +118,10 @@ private fun TopBar(item: Item, restart: () -> Unit, next: (() -> Unit)?, leave: 
             .padding(start = 40.dp, top = 28.dp, end = 40.dp, bottom = 48.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        with(parts) {
-            Row(Modifier.parts(), Arrangement.spacedBy(12.dp)) {
-                BarButton(R.drawable.ic_back, stringResource(R.string.back), leave, Modifier.part(0).padding(end = 8.dp))
-                BarButton(R.drawable.ic_restart, stringResource(R.string.player_restart), restart, Modifier.part(1))
-                if (next != null) BarButton(R.drawable.ic_next, stringResource(R.string.player_next), next, Modifier.part(2))
-            }
+        Row(Modifier.entersAt(exit), Arrangement.spacedBy(12.dp)) {
+            BarButton(R.drawable.ic_back, stringResource(R.string.back), leave, Modifier.focusRequester(exit).padding(end = 8.dp))
+            BarButton(R.drawable.ic_restart, stringResource(R.string.player_restart), restart)
+            if (next != null) BarButton(R.drawable.ic_next, stringResource(R.string.player_next), next)
         }
         Column(Modifier.weight(1f).padding(start = 24.dp), Arrangement.spacedBy(2.dp), Alignment.End) {
             Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, lines = 1)
@@ -125,7 +131,7 @@ private fun TopBar(item: Item, restart: () -> Unit, next: (() -> Unit)?, leave: 
 }
 
 @Composable
-private fun BarButton(@DrawableRes icon: Int, name: String, press: () -> Unit, modifier: Modifier) =
+private fun BarButton(@DrawableRes icon: Int, name: String, press: () -> Unit, modifier: Modifier = Modifier) =
     IconButton(icon, name, press, size = 40.dp, glass = false, modifier = modifier)
 
 @Composable
