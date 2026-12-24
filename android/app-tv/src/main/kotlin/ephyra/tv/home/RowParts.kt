@@ -33,7 +33,7 @@ sealed interface RowCard {
 }
 
 /** What a card shows. Each part is drawn once it is ready */
-class CardParts(val card: RowCard) {
+class HomeCardParts(val card: RowCard) {
     private val item = (card as? RowCard.Of)?.item
     val ground = when {
         item?.backdrop != null -> Ground.Backdrop
@@ -63,7 +63,7 @@ class RowParts(
     private val scope: CoroutineScope,
     before: RowParts? = null,
 ) {
-    private val ready = mutableStateMapOf<Int, CardParts>()
+    private val ready = mutableStateMapOf<Int, HomeCardParts>()
 
     init {
         if (before != null) keepFrom(before)
@@ -77,7 +77,7 @@ class RowParts(
         for (index in cards) if (index !in ready) ready[index] = make(row[index])
     }
 
-    private fun make(card: RowCard) = CardParts(card).also { parts ->
+    private fun make(card: RowCard) = HomeCardParts(card).also { parts ->
         parts.job = scope.launch { studio.make(parts, withProgress) }
     }
 

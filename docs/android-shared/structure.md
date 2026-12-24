@@ -217,7 +217,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
 | `SeekPreviews` | Finds the picture of the place the user seeks to |
-| `Place` | Where the user left a film, kept while Android has the app closed |
+| `LeftAt` | Where the user left a film, kept while Android has the app closed |
 | `PlayerViewModel` | Plays one item for the player page, and knows what the page shows |
 
 ```kotlin
@@ -265,7 +265,7 @@ class ExoPlayerBackend(
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.
-- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `Place` is in `SavedStateHandle`, read from the player when Android asks for it.
+- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `LeftAt` is in `SavedStateHandle`, read from the player when Android asks for it.
 - **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
 

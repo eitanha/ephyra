@@ -65,7 +65,7 @@ class Studio(
     }
 
     /** Fills [parts] in, one after the other */
-    suspend fun make(parts: CardParts, withProgress: Boolean) = withContext(Background) {
+    suspend fun make(parts: HomeCardParts, withProgress: Boolean) = withContext(Background) {
         when (val card = parts.card) {
             is RowCard.Of -> make(parts, card, withProgress)
             RowCard.SeeAll -> parts.title = title(texts.seeAll)
@@ -73,7 +73,7 @@ class Studio(
         parts.done = true
     }
 
-    private suspend fun make(parts: CardParts, card: RowCard.Of, withProgress: Boolean) {
+    private suspend fun make(parts: HomeCardParts, card: RowCard.Of, withProgress: Boolean) {
         if (withProgress) parts.progress = progress(card.item)
         parts.about = about(card.about)
         coroutineScope {
@@ -83,7 +83,7 @@ class Studio(
     }
 
     /** Its logo. Without one, its title */
-    private suspend fun brand(parts: CardParts, item: Item) {
+    private suspend fun brand(parts: HomeCardParts, item: Item) {
         parts.logo = item.logo?.let { load(it, OpenLogoBox) }
         if (parts.logo == null) parts.title = title(texts.title(item))
     }

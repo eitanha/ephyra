@@ -44,7 +44,7 @@ fun DrawScope.drawCards(motion: RowMotion, parts: RowParts, top: Float, grown: F
  * A tall part of the backdrop, or all of it when [open]. Everything has the size it has on the first screen, and the canvas makes it
  * [scale] times as big. Only the corners and the ring stay the same.
  */
-private fun DrawScope.drawCard(parts: CardParts?, scale: Float, width: Float, open: Float, ring: Float) {
+private fun DrawScope.drawCard(parts: HomeCardParts?, scale: Float, width: Float, open: Float, ring: Float) {
     val shown = Size(width, CardHeight.toPx())
     val corner = 6.dp.toPx() / scale
     val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, shown.width, shown.height, CornerRadius(corner))) }
@@ -69,7 +69,7 @@ private fun DrawScope.drawRing(card: Size, corner: Float, line: Float, alpha: Fl
     alpha,
 )
 
-private fun DrawScope.drawGround(parts: CardParts?, scale: Float, shown: Size, open: Float) {
+private fun DrawScope.drawGround(parts: HomeCardParts?, scale: Float, shown: Size, open: Float) {
     val picture = parts?.picture ?: return drawRect(Colors.Shape, size = shown)
 
     if (parts.ground == Ground.Poster) return drawPoster(picture, shown, open)
@@ -119,7 +119,7 @@ private fun DrawScope.drawCornerShade(open: Float) {
 }
 
 /** The logo, or the title without one. A poster says what it is by itself, so it only gets one beside it when open */
-private fun DrawScope.drawBrand(parts: CardParts, open: Float, up: Float) {
+private fun DrawScope.drawBrand(parts: HomeCardParts, open: Float, up: Float) {
     val onPoster = parts.ground == Ground.Poster
     val alpha = if (onPoster) open else 1f
     if (alpha == 0f) return

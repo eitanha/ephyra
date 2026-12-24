@@ -12,7 +12,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
 | [5. `PlayerViewModel` does several jobs](#5-playerviewmodel-does-several-jobs) | Clean code | Medium |
-| [6. Names with two meanings](#6-names-with-two-meanings) | Clean code | Small |
 | [7. `Library.fresh()` can give an old answer](#7-libraryfresh-can-give-an-old-answer) | Bug, rare | Small |
 | [8. An effect in `FeaturedPicture`](#8-an-effect-in-featuredpicture) | Clean code | Small |
 | [9. Small things](#9-small-things) | Clean code | Small |
@@ -79,15 +78,6 @@ It chooses what to play, plays it, remembers the place where the page went away,
 - A series plays the episode to go on with.
 - A series without episodes, and an item without a file, are `Unplayable`.
 - A newer answer without files does not replace the stored one.
-
-## 6. Names with two meanings
-
-The code guide: a Kotlin type name must make sense alone.
-
-| Name | Means | Also means | Suggestion |
-| --- | --- | --- | --- |
-| `Place` | `app-tv/…/ui/Place.kt:9`: where the remote is | `shared/…/player/Place.kt:8`: where a film was left | `LeftAt` for the second |
-| `CardParts` | `components/CardStudio.kt:35`: what a card draws | `home/RowParts.kt:36`: the same for Home's card | `HomeCardParts` for the second |
 
 ## 7. `Library.fresh()` can give an old answer
 

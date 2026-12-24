@@ -5,7 +5,7 @@ import ephyra.core.ItemId
 import ephyra.core.PlaybackTracks
 
 /** Where the user left a film, to go on from there when they come back to it */
-data class Place(val item: ItemId, val positionMs: ULong, val paused: Boolean, val tracks: PlaybackTracks) {
+data class LeftAt(val item: ItemId, val positionMs: ULong, val paused: Boolean, val tracks: PlaybackTracks) {
     /** Android keeps this when it closes the app in the background */
     fun toBundle() = Bundle().apply {
         putString(ITEM, item)
@@ -23,10 +23,10 @@ data class Place(val item: ItemId, val positionMs: ULong, val paused: Boolean, v
         private const val SUBTITLES = "subtitles"
 
         /** Null when [saved] holds none, because the film was not open yet */
-        fun of(saved: Bundle): Place? {
+        fun of(saved: Bundle): LeftAt? {
             val item = saved.getString(ITEM) ?: return null
             val tracks = PlaybackTracks(saved.number(AUDIO), saved.number(SUBTITLES))
-            return Place(item, saved.getLong(POSITION).toULong(), saved.getBoolean(PAUSED), tracks)
+            return LeftAt(item, saved.getLong(POSITION).toULong(), saved.getBoolean(PAUSED), tracks)
         }
 
         private fun Bundle.number(key: String) = if (containsKey(key)) getInt(key).toUInt() else null

@@ -109,7 +109,7 @@ class PlayerViewModel(
         .onStart { season.value = null }
 
     init {
-        saved.setSavedStateProvider(PLACE) { place()?.toBundle() ?: Bundle() }
+        saved.setSavedStateProvider(LEFT_AT) { leftAt()?.toBundle() ?: Bundle() }
     }
 
     fun chooseSeason(id: ItemId) {
@@ -137,22 +137,22 @@ class PlayerViewModel(
     }
 
     private fun playing(): Flow<NowPlaying> = flow {
-        val place = place()
-        val first = details(place)
+        val left = leftAt()
+        val first = details(left)
         val item = first.item
 
-        emitAll(combine(newest(first), next(item), play(item, place)) { details, next, ended ->
+        emitAll(combine(newest(first), next(item), play(item, left)) { details, next, ended ->
             NowPlaying(details.item, version(details), details.chapters, next, ended)
         })
     }
 
-    /** Whether it has ended. It goes on from the [place] where the page went away, if it did */
-    private fun play(item: Item, place: Place?): Flow<Boolean> = flow {
+    /** Whether it has ended. It goes on from where the page was [left], if it was */
+    private fun play(item: Item, left: LeftAt?): Flow<Boolean> = flow {
         val config = PlaybackConfig(
-            startMs = place?.positionMs ?: choice.startMs,
-            paused = place?.paused ?: false,
+            startMs = left?.positionMs ?: choice.startMs,
+            paused = left?.paused ?: false,
             version = choice.version,
-            tracks = place?.tracks ?: choice.tracks,
+            tracks = left?.tracks ?: choice.tracks,
         )
         emit(false)
         session.play(item.id, video, config, selected)
@@ -160,17 +160,17 @@ class PlayerViewModel(
     }
 
     /** Null until something was open. The player still knows it after it stopped, and otherwise it was another one */
-    private fun place(): Place? {
+    private fun leftAt(): LeftAt? {
         val item = now.value.value?.item
         val open = video.tracks.value
-        if (item == null || open == null) return saved.get<Bundle>(PLACE)?.let(Place::of)
+        if (item == null || open == null) return saved.get<Bundle>(LEFT_AT)?.let(LeftAt::of)
 
-        return Place(item.id, player.currentPosition.coerceAtLeast(0).toULong(), !player.playWhenReady, open)
+        return LeftAt(item.id, player.currentPosition.coerceAtLeast(0).toULong(), !player.playWhenReady, open)
     }
 
     /** A series plays the episode to go on with */
-    private suspend fun details(place: Place?): Details {
-        val details = library.details(place?.item ?: choice.item).first()
+    private suspend fun details(left: LeftAt?): Details {
+        val details = library.details(left?.item ?: choice.item).first()
         if (details.item.kind != Kind.SERIES) return details
 
         val next = library.fresh().nextEpisode(details.item.id).first()
@@ -204,6 +204,6 @@ class PlayerViewModel(
     }
 
     private companion object {
-        const val PLACE = "place"
+        const val LEFT_AT = "left at"
     }
 }
