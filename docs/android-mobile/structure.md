@@ -55,3 +55,22 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 - **One title is featured.** The tablet's design has dots for several, which the shared layer does not have.
 - **Continue watching has wide pictures,** with what is left of each. All other rows have posters. A tap opens the page of the item, and only the button on Featured plays at once.
 - **"See all" is beside the name of a row** that has more than it shows. Continue watching has none, since it is never cut short in a way that has a page.
+
+### Movies, TV Shows and See all
+
+A grid of posters. [Which lists they are](../android-shared/structure.md#browse) comes from the shared layer, and `PosterGrid` shows them all.
+
+- **As many posters in a line as fit:** 3 on a phone, 6 on a tablet on its side, and at least as wide as those.
+- **The genres, the number and the order scroll away with the posters.** Choosing another genre or order starts at the top.
+- **The order is chosen from a panel,** and not changed by pressing on, as on the TV.
+- **By release year, each year has a heading.** It has no number of its own, as on the TV.
+- **See all has a fixed order,** which stands with the number. On a phone the name of the row is in the place of the bar.
+- **The design's filter for shows with unwatched episodes is left out,** since the shared layer does not have it yet.
+
+### Search
+
+Finds movies and series by their name. The TV app does not have it yet, so only this app has a `Search` destination.
+
+- **It searches while the user types,** as soon as they pause. What was found before stays until there is a new answer. The keyboard's own button only puts the keyboard away.
+- **It looks at the names in the whole library,** which is what [the core's filter](../core/server-data.md) asks the server for.
+- **The keyboard opens with the page,** and not again when the user comes back to it from a title.

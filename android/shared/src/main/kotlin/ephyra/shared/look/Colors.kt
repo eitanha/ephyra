@@ -59,6 +59,10 @@ object Colors {
     val Panel = Color(0xFF141416)
     val PanelLine = Color.White.copy(alpha = .1f)
 
+    /** Between the lines of a panel, and what one is pulled down by */
+    val Divider = Color.White.copy(alpha = .08f)
+    val Grabber = Color.White.copy(alpha = .24f)
+
     /** Where the user seeks to, until its picture is there */
     val NoPreview = Color(0xFF3A404A)
     val PreviewLine = Color.White.copy(alpha = .18f)

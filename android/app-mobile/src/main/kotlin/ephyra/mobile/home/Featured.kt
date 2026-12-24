@@ -56,6 +56,7 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
     val resources = LocalResources.current
     val texts = remember(resources) { ItemTexts(resources) }
     val about = featured.about
+    val facts = texts.facts(about)
     val playText = texts.play(featured.play)
 
     Frame(about.backdrop, modifier) {
@@ -63,14 +64,14 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(14.dp)) {
                 Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
                 Name(about.name, about.logo, LargeLogoSize, TextStyles.LargeItemTitle)
-                Label(texts.facts(about), TextStyles.LargeFacts, Colors.Label, lines = 1)
+                if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, lines = 1)
                 about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, lines = 3) }
                 WideButtons(playText, { play(featured.play) }, { open(about) })
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(10.dp)) {
                 Name(about.name, about.logo, LogoSize, TextStyles.ItemTitle)
-                Label(texts.facts(about), TextStyles.Facts, Colors.Label, lines = 1)
+                if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
                 PhoneButtons(playText, { play(featured.play) }, { open(about) })
             }
         }

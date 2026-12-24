@@ -27,6 +27,17 @@ object TextStyles {
     val LargeCardTitle = inter(15.sp, 20.sp, FontWeight.Medium)
     val LargeCardDetail = inter(13.sp, 17.sp)
 
+    val PageDetail = inter(13.sp, 18.sp)
+    val LargePageTitle = inter(36.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-.9).sp)
+    val LargePageDetail = inter(15.sp, 20.sp)
+    val Heading = inter(20.sp, 26.sp, FontWeight.SemiBold).copy(letterSpacing = (-.4).sp)
+    val MessageTitle = Heading.copy(textAlign = TextAlign.Center)
+    val Badge = inter(12.sp, 14.sp, FontWeight.SemiBold)
+    val PanelTitle = inter(15.sp, 20.sp, FontWeight.SemiBold)
+    val PanelLine = inter(15.sp, 20.sp)
+    val PanelDetail = inter(13.sp, 18.sp)
+    val Selected = inter(11.sp, 16.sp, FontWeight.SemiBold)
+
     val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
     val ItemTitle = inter(38.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
     val LargeItemTitle = inter(52.sp, 56.sp, FontWeight.Bold).copy(letterSpacing = (-1.4).sp)

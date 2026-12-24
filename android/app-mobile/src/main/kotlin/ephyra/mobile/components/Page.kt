@@ -3,6 +3,7 @@ package ephyra.mobile.components
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -38,7 +39,7 @@ fun <T : Any> Page(
     signIn: () -> Unit = tryAgain,
     notice: PaddingValues = PaddingValues(top = 60.dp),
     loading: @Composable () -> Unit = {},
-    content: @Composable (T) -> Unit,
+    content: @Composable BoxScope.(T) -> Unit,
 ) {
     val (value, error) = state
 

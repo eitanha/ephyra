@@ -1,0 +1,112 @@
+package ephyra.mobile.search
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ephyra.core.Item
+import ephyra.core.ItemId
+import ephyra.core.Kind
+import ephyra.mobile.R
+import ephyra.mobile.components.BackButton
+import ephyra.mobile.components.GridTexts
+import ephyra.mobile.components.Message
+import ephyra.mobile.components.Page
+import ephyra.mobile.components.PosterGrid
+import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.WhenTyped
+import ephyra.mobile.ui.belowEdges
+import ephyra.mobile.ui.isWide
+import ephyra.mobile.ui.sideEdges
+import ephyra.mobile.ui.sizes
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.search.Found
+import ephyra.shared.search.SearchViewModel
+import ephyra.shared.texts.line
+
+/** Finds movies and series by their name, while the user types it. A tablet has the [bar] over it, and a phone has [back] */
+@Composable
+fun SearchScreen(
+    viewModel: SearchViewModel,
+    server: String?,
+    bar: @Composable () -> Unit,
+    open: (ItemId) -> Unit,
+    back: () -> Unit,
+    signIn: () -> Unit,
+) {
+    val found by viewModel.found.collectAsStateWithLifecycle()
+    val text = rememberTextFieldState()
+
+    WhenTyped(text, viewModel::type)
+    Column(Modifier.fillMaxSize().background(Colors.Ground).statusBarsPadding()) {
+        val wide = isWide()
+
+        if (wide) Box(Modifier.padding(sideEdges()).height(sizes().bar)) { bar() }
+        Row(Modifier.padding(sideEdges()).padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (!wide) BackButton(back)
+            SearchField(text, Modifier.weight(1f))
+        }
+        when (val now = found) {
+            null -> Start(server)
+            else -> key(now.text) { Results(now, open, signIn) }
+        }
+    }
+}
+
+@Composable
+private fun Start(server: String?) {
+    val text = if (server == null) stringResource(R.string.search_start_unknown) else stringResource(R.string.search_start, server)
+
+    Box(Modifier.fillMaxSize().padding(top = 120.dp), Alignment.TopCenter) {
+        Label(text, TextStyles.Message, Colors.Secondary, modifier = Modifier.widthIn(max = 280.dp))
+    }
+}
+
+@Composable
+private fun Results(found: Found, open: (ItemId) -> Unit, signIn: () -> Unit) {
+    val items by found.list.items.collectAsStateWithLifecycle()
+    val count by found.list.count.collectAsStateWithLifecycle()
+    val kinds = kindTexts()
+
+    Page(items, found.list::tryAgain, signIn) { shown ->
+        when {
+            shown.isEmpty() -> Message(
+                stringResource(R.string.search_nothing, found.text),
+                stringResource(R.string.search_nothing_hint),
+                Modifier.align(Alignment.TopCenter).padding(top = 80.dp, start = 16.dp, end = 16.dp),
+            )
+            else -> PosterGrid(shown, kinds, found.list::more, open, belowEdges()) {
+                Label(count.value?.let { pluralStringResource(R.plurals.search_results, it, it) }.orEmpty(), TextStyles.PageDetail, Colors.Detail)
+            }
+        }
+    }
+}
+
+/** Such as "TV show · 2008" */
+@Composable
+private fun kindTexts(): GridTexts {
+    val resources = LocalResources.current
+
+    return remember(resources) {
+        fun kind(item: Item) = resources.getString(if (item.kind == Kind.MOVIE) R.string.search_movie else R.string.search_show)
+        GridTexts({ line(kind(it), it.year?.toString()) })
+    }
+}

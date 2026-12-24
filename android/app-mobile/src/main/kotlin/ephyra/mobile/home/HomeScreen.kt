@@ -13,7 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -21,14 +20,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
 import ephyra.mobile.components.BarPage
-import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.CardRow
-import ephyra.mobile.components.GlassButton
+import ephyra.mobile.components.Nothing
 import ephyra.mobile.components.Page
 import ephyra.mobile.components.PosterCard
 import ephyra.mobile.components.RowShapes
 import ephyra.mobile.components.WideCard
-import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
@@ -37,8 +34,6 @@ import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.RowTitle
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.RowTexts
 import ephyra.shared.texts.progress
@@ -56,7 +51,7 @@ fun HomeScreen(
 
     BarPage(bar) {
         Page(state, viewModel::tryAgain, signIn, PaddingValues(top = sizes().bar), loading = { HomeShapes() }) { home ->
-            if (home.featured == null) Empty(viewModel::tryAgain) else HomeContent(home, play, open, seeAll)
+            if (home.featured == null) Nothing(stringResource(Shared.string.home_empty), viewModel::tryAgain) else HomeContent(home, play, open, seeAll)
         }
     }
 }
@@ -90,14 +85,6 @@ private fun Row(row: HomeRow, name: String, open: (Item) -> Unit, seeAll: (RowTi
             RowTitle.ContinueWatching -> WideCard(item.backdrop ?: item.poster, texts.title(item), texts.progress(item), item.progress(), { open(item) })
             is RowTitle.OfKind -> PosterCard(item.poster, item.name, item.year?.toString(), { open(item) })
         }
-    }
-}
-
-@Composable
-private fun Empty(tryAgain: () -> Unit) {
-    Column(Modifier.padding(horizontal = 32.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
-        Label(stringResource(Shared.string.home_empty), TextStyles.Message, Colors.Label)
-        GlassButton(stringResource(Shared.string.try_again), tryAgain, size = ButtonSize.Medium)
     }
 }
 

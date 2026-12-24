@@ -40,8 +40,13 @@ Modifier.press(open, PressLook.Card)
 - **`isWide()` is the only question about the size.** It is true from 600 dp, where the tablet's layout of the design fits. Never ask what kind of device it is.
 - **What only differs in size is in `sizes()`,** such as the width of a poster or the space beside a page. `isWide()` itself is for what is laid out in another way.
 - **A height is never taken for granted.** A phone on its side is wide and low, and a keyboard takes half of the page. So every page scrolls.
-- **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with `pageEdges()` and `sideEdges()`, or `safeDrawingPadding`.
+- **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with `pageEdges()`, `belowEdges()` and `sideEdges()`, or `safeDrawingPadding`.
 - **Turning the screen does not start the activity again.** Compose lays the page out anew.
+
+## Panels
+
+- **What opens for a button is a `Panel`,** or `Choices` when one of several is chosen. It comes up from the bottom of a phone, and stands next to its button on a wide screen. So it is written in the same `Box` as the button.
+- **It closes by itself** when something is chosen. Back, a tap beside it, and pulling it down close it too.
 
 ## Lists
 

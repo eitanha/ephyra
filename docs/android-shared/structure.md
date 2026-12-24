@@ -135,6 +135,7 @@ class GrowingList(library: Library, filter: Filter, scope: CoroutineScope, priva
 | `SeeAllViewModel` | All of what one row of Home shows the start of |
 
 - **One `GrowingList` for each genre and order,** kept while the page is open. So going back to a genre shows it at once.
+- **`SearchViewModel` finds movies and series by their name,** 300 ms (provisional) after the user stops typing. It has one `GrowingList` for the text, and shows it once that has an answer.
 - **What the user picked is in `SavedStateHandle`,** so it is still there after Android killed the app. Leaving the page forgets it.
 - **After Android killed the app, a list starts at 100 items again.** A place further down moves to the last of them. That is rare, and asking for thousands of items at launch would slow down every return.
 

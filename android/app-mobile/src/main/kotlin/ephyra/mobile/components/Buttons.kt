@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -14,6 +15,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
@@ -22,6 +24,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
+import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
@@ -80,6 +83,11 @@ fun IconButton(
         Icon(icon, color, Modifier.size(iconSide))
     }
 }
+
+/** Its arrow stands in line with the page */
+@Composable
+fun BackButton(back: () -> Unit, modifier: Modifier = Modifier) =
+    IconButton(Shared.drawable.ic_back, stringResource(Shared.string.back), back, modifier.offset(x = (-11).dp))
 
 /** The design's glass, without its blur. Purple for something that is [on] */
 fun Modifier.glass(on: Boolean = false) =

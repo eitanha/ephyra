@@ -5,6 +5,23 @@
     <string name="users_edit">Edit %1$s on %2$s</string>
 
     <string name="bar_search">Search</string>
+    <string name="browse_sort">Sort by</string>
+    <plurals name="browse_unwatched">
+        <item quantity="one">%1$d unwatched episode</item>
+        <item quantity="other">%1$d unwatched episodes</item>
+    </plurals>
+    <string name="search_field">Search movies and TV shows</string>
+    <string name="search_clear">Clear</string>
+    <string name="search_start">Search looks through movies and TV shows on %1$s.</string>
+    <string name="search_start_unknown">Search looks through movies and TV shows.</string>
+    <plurals name="search_results">
+        <item quantity="one">%1$d result</item>
+        <item quantity="other">%1$d results</item>
+    </plurals>
+    <string name="search_movie">Movie</string>
+    <string name="search_show">TV show</string>
+    <string name="search_nothing">No results for “%1$s”</string>
+    <string name="search_nothing_hint">Check the spelling, or try part of the title.</string>
     <string name="bar_user">Profile: %1$s</string>
 
     <string name="sign_in_change_server">Change</string>

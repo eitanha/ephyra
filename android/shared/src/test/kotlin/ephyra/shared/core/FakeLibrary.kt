@@ -37,6 +37,7 @@ class FakeLibrary : CoreLibraryInterface {
 
     private fun Filter.matches(item: Item) =
         (ids.isEmpty() || item.id in ids) && item.kind in kinds && (genre == null || genre in item.genres) &&
+            (search?.let { item.name.contains(it, ignoreCase = true) } ?: true) &&
             (parent == null || parent == item.seriesId || parent == item.seasonId)
 
     override fun version() = version.value

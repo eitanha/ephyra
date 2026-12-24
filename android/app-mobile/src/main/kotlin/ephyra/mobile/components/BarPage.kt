@@ -24,7 +24,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
@@ -34,11 +36,10 @@ import ephyra.shared.look.Move
 
 /**
  * A page with a [bar] over its top. The bar leaves while the user scrolls down and comes back as soon as they scroll up, so the other
- * pages are never far away. The [content] keeps the height of the bar free above it.
+ * pages are never far away. The [content] keeps its [height] free above it.
  */
 @Composable
-fun BarPage(bar: @Composable () -> Unit, content: @Composable () -> Unit) {
-    val height = sizes().bar
+fun BarPage(bar: @Composable () -> Unit, height: Dp = sizes().bar, content: @Composable () -> Unit) {
     val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
     val whole = with(LocalDensity.current) { height.toPx() } + statusBar
     val leaving = remember(whole) { Leaving(whole) }
@@ -49,6 +50,7 @@ fun BarPage(bar: @Composable () -> Unit, content: @Composable () -> Unit) {
             Modifier
                 .graphicsLayer { translationY = -leaving.gone }
                 .background(Colors.Ground)
+                .pointerInput(Unit) {} // A finger beside its buttons must not reach the page below it
                 .statusBarsPadding()
                 .padding(sideEdges())
                 .fillMaxWidth()

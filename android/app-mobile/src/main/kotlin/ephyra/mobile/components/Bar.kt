@@ -42,9 +42,12 @@ import ephyra.shared.session.Viewer
 private val PhoneAvatar = AvatarSize(32.dp, TextStyles.BarLetter)
 private val TabletAvatar = AvatarSize(36.dp, TextStyles.LargeBarLetter)
 
-/** The top of every main page: the server, the pages, Search and who is watching. In one line where there is room */
+/**
+ * The top of every main page: the server, the pages, Search and who is watching. In one line where there is room. [current] is null on
+ * Search.
+ */
 @Composable
-fun Bar(viewer: UiState<Viewer>, current: Tab, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
+fun Bar(viewer: UiState<Viewer>, current: Tab?, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
     when {
         isWide() -> Row(
             Modifier.fillMaxWidth().fillMaxHeight(),
@@ -53,13 +56,13 @@ fun Bar(viewer: UiState<Viewer>, current: Tab, goTo: (Tab) -> Unit, search: () -
         ) {
             ServerName(viewer, Modifier.widthIn(max = 200.dp))
             Tabs(current, goTo, Modifier.weight(1f))
-            Buttons(viewer, search, user)
+            Buttons(viewer, searching = current == null, search, user)
         }
 
         else -> Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 ServerName(viewer, Modifier.weight(1f))
-                Buttons(viewer, search, user)
+                Buttons(viewer, searching = current == null, search, user)
             }
             Tabs(current, goTo)
         }
@@ -87,7 +90,7 @@ private fun ServerName(server: Server, offline: Boolean) {
 }
 
 @Composable
-private fun Tabs(current: Tab, goTo: (Tab) -> Unit, modifier: Modifier = Modifier) {
+private fun Tabs(current: Tab?, goTo: (Tab) -> Unit, modifier: Modifier = Modifier) {
     Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         Tab.entries.forEach { tab -> BarTab(tab, tab == current) { goTo(tab) } }
     }
@@ -113,11 +116,11 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit) {
 }
 
 @Composable
-private fun Buttons(viewer: UiState<Viewer>, search: () -> Unit, user: () -> Unit) {
+private fun Buttons(viewer: UiState<Viewer>, searching: Boolean, search: () -> Unit, user: () -> Unit) {
     val (side, avatar) = if (isWide()) 48.dp to TabletAvatar else 44.dp to PhoneAvatar
 
     Row(horizontalArrangement = Arrangement.spacedBy(if (isWide()) 8.dp else 4.dp)) {
-        IconButton(R.drawable.ic_search, stringResource(R.string.bar_search), search, side = side, iconSide = 20.dp)
+        IconButton(R.drawable.ic_search, stringResource(R.string.bar_search), search, if (searching) Modifier.glass(on = true) else Modifier, side, iconSide = 20.dp)
         Box(Modifier.size(side), Alignment.Center) { viewer.value?.let { User(it, avatar, user) } }
     }
 }

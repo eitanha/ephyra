@@ -12,7 +12,10 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The sizes of the design that a phone and a tablet do not share. [edge] is the space beside a page, and [section] the one between its sections */
+/**
+ * The sizes of the design that a phone and a tablet do not share. [edge] is the space beside a page, and [section] the one between
+ * its sections. A [gridCard] is at least this wide.
+ */
 class Sizes(
     val edge: Dp,
     val bar: Dp,
@@ -22,6 +25,9 @@ class Sizes(
     val underPicture: Dp,
     val poster: Dp,
     val wideCard: Dp,
+    val gridCard: Dp,
+    val betweenLines: Dp,
+    val chip: Dp,
     val sectionTitle: TextStyle,
     val posterTitle: TextStyle,
     val cardTitle: TextStyle,
@@ -37,6 +43,9 @@ private val Phone = Sizes(
     underPicture = 8.dp,
     poster = 120.dp,
     wideCard = 240.dp,
+    gridCard = 100.dp,
+    betweenLines = 20.dp,
+    chip = 36.dp,
     TextStyles.SectionTitle,
     TextStyles.PosterTitle,
     TextStyles.CardTitle,
@@ -52,6 +61,9 @@ private val Tablet = Sizes(
     underPicture = 10.dp,
     poster = 160.dp,
     wideCard = 276.dp,
+    gridCard = 160.dp,
+    betweenLines = 28.dp,
+    chip = 44.dp,
     TextStyles.LargeSectionTitle,
     TextStyles.LargeCardTitle,
     TextStyles.LargeCardTitle,
@@ -63,14 +75,18 @@ fun sizes() = if (isWide()) Tablet else Phone
 
 /** Keeps what is in a page away from the screen's edges, Android's bars and a camera. [top] is what the page has above it */
 @Composable
-fun pageEdges(top: Dp = 0.dp): PaddingValues {
-    val edge = sizes().edge
-    return WindowInsets.safeDrawing.add(WindowInsets(edge, top, edge, bottom = 24.dp)).asPaddingValues()
-}
+fun pageEdges(top: Dp = 0.dp) = edges(WindowInsetsSides.Horizontal + WindowInsetsSides.Vertical, top)
+
+/** The same for the lower part of a page, whose upper part does not scroll */
+@Composable
+fun belowEdges() = edges(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom)
 
 /** Those at the sides, for a row that scrolls below them */
 @Composable
-fun sideEdges(): PaddingValues {
+fun sideEdges() = edges(WindowInsetsSides.Horizontal, bottom = 0.dp)
+
+@Composable
+private fun edges(sides: WindowInsetsSides, top: Dp = 0.dp, bottom: Dp = 24.dp): PaddingValues {
     val edge = sizes().edge
-    return WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal).add(WindowInsets(left = edge, right = edge)).asPaddingValues()
+    return WindowInsets.safeDrawing.only(sides).add(WindowInsets(edge, top, edge, bottom)).asPaddingValues()
 }
