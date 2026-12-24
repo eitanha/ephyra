@@ -41,8 +41,10 @@ pub enum Query {
 }
 
 pub struct Filter {
+    pub ids: Vec<ItemId>,         // only these. Empty means any
     pub kinds: Vec<Kind>,         // Movie, Series, Season, Episode. Empty means any
     pub parent: Option<ItemId>,   // only what is inside this series, season or library
+    pub genre: Option<String>,
     pub favorite: Option<bool>,
     pub watched: Option<bool>,
     pub search: Option<String>,
@@ -57,6 +59,11 @@ Filter { kinds: vec![Kind::Season], parent: Some(series.id), ..Filter::default()
 Filter { kinds: vec![Kind::Episode], parent: Some(season.id), ..Filter::default() }
 ```
 
+| `Sort` | Order |
+| --- | --- |
+| `Name` | As Jellyfin sorts names. The default |
+| `Added` | The newest first. A series is as new as its newest episode |
+
 ### Items and details
 
 An `Item` is what a list shows. `Details` is what an item's own page shows, and contains the `Item`:
@@ -68,10 +75,18 @@ pub struct Item {
     pub name: String,
     pub overview: Option<String>,
     pub year: Option<u32>,
+    pub last_year: Option<u32>,     // of a series that has ended
+    pub rating: Option<String>,     // for whom it is, such as "TV-MA"
+    pub genres: Vec<String>,        // an episode often has none of its own
+    pub seasons: Option<u32>,       // in a series, with its specials
     pub length_ms: Option<u64>,
-    pub poster: Option<Image>,      // the series' poster if it has none
+
+    pub poster: Option<Image>,      // tall. An episode shows its series'
+    pub backdrop: Option<Image>,    // wide. An episode shows its own picture, or its series' backdrop
+    pub logo: Option<Image>,        // the name as a picture. An episode shows its series'
 
     pub series: Option<String>,     // for "Harbor Street, S2 E4"
+    pub series_id: Option<ItemId>,
     pub season: Option<u32>,
     pub episode: Option<u32>,
 
@@ -83,12 +98,11 @@ pub struct Item {
 
 pub struct Details {
     pub item: Item,
-    pub genres: Vec<String>,
     pub people: Vec<Person>,
 }
 ```
 
-- **Two types, because Jellyfin leaves things out of lists,** such as genres and cast. With one type, a page could not tell "none" from "not asked for".
+- **Two types, because Jellyfin leaves things out of lists,** such as the cast. With one type, a page could not tell "none" from "not asked for".
 - **A field is added when a page needs it,** to `Item` only if lists show it.
 
 ### Big lists
@@ -103,22 +117,26 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 `ServerLibrary` turns each call into one request, and the JSON it gets back into the core's own types:
 
 ```rust
-/// The library as the server has it
+/// One user's library, as the server has it
 pub struct ServerLibrary {
-    http: Arc<Http>,
+    pub exchange: Arc<dyn Exchange>,
+    pub credentials: Arc<dyn Credentials>,
 }
 
 #[async_trait]
 impl Library for ServerLibrary {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
         let (path, params) = request(query, limit);
-        let list: ListJson = self.http.get(path, &params).await?;
-        Ok(list.items.into_iter().map(Item::from).collect())
+        let (server, answer) = self.send(Method::GET, path, params).await?;
+
+        let list: ListJson = read(&answer)?;
+        Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
     }
 
     async fn details(&self, id: ItemId) -> Result<Details, Error> {
-        let details: DetailsJson = self.http.get(&format!("/Items/{id}"), &Params::default()).await?;
-        Ok(details.into())
+        let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
+        let details: DetailsJson = read(&answer)?;
+        Ok(details.on(&server))
     }
 
     async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
@@ -128,7 +146,7 @@ impl Library for ServerLibrary {
         };
         let method = if on { Method::POST } else { Method::DELETE };
 
-        self.http.send(method, &format!("{path}/{id}"), &Params::default()).await?;
+        self.send(method, &format!("{path}/{id}"), Vec::new()).await?;
         Ok(())
     }
 }
@@ -147,26 +165,23 @@ impl Library for ServerLibrary {
 
 ```rust
 fn request(query: &Query, limit: u32) -> (&'static str, Params) {
-    let params = Params {
-        limit: Some(limit),
-        fields: Some("Overview"),
-        ..Params::default()
+    let (path, own) = match query {
+        Query::Items(filter) => ("/Items", items(filter)),
+        Query::ContinueWatching => ("/UserItems/Resume", vec![("includeItemTypes", "Movie,Episode".into())]),
+        Query::NextUp => ("/Shows/NextUp", Vec::new()),
     };
-
-    match query {
-        Query::Items(filter) => ("/Items", params.with(filter)),
-        Query::ContinueWatching => ("/UserItems/Resume", Params { media_types: Some("Video"), ..params }),
-        Query::NextUp => ("/Shows/NextUp", params),
-    }
+    // Every list also gets the limit, the fields and the kinds of picture
 }
 ```
 
-- **`Http` sends the requests of everything in `jellyfin`.** It adds the server's address and the token, turns a failed answer into an [`Error`](errors.md), and [repeats a request](errors.md#retries) that could not connect.
-- **`ListJson` and `DetailsJson` are Jellyfin's shapes,** private to `jellyfin`. `Item::from` and `Details::from` turn them into ours.
-- **`Params` is private to `jellyfin`.** It holds Jellyfin's names for the filters. `reqwest` writes it into the address and leaves out what is not set.
+- **`Exchange` sends the requests of everything in `jellyfin`.** `Http` adds the server's address and the token, turns a failed answer into an [`Error`](errors.md), and [repeats a request](errors.md#retries) that could not connect. `Logged` around it logs what failed.
+- **`Credentials` say whose library it is:** the server and the token of one account, [read once](structure.md#client-and-session).
+- **`ListJson` and `DetailsJson` are Jellyfin's shapes,** private to `jellyfin`. `on(server)` turns them into ours; pictures need to know their server.
+- **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`.
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
-- **Continue watching asks for videos only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
+- **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
+- **The total is not asked for,** which saves the server from counting.
 
 ## User changes
 

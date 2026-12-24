@@ -32,6 +32,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Account
 import ephyra.tv.R
 import ephyra.tv.components.ButtonSize
+import ephyra.tv.components.Avatar
 import ephyra.tv.components.GlassButton
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
@@ -54,7 +55,7 @@ fun User(
         Arrangement.spacedBy(11.dp),
         Alignment.CenterHorizontally,
     ) {
-        Tile(account.name, account.server.name, { open(account) }, modifier) { Avatar(account.name, place, it) }
+        Tile(account.name, account.server.name, { open(account) }, modifier) { Avatar(account, place, modifier = it) }
 
         Box(Modifier.height(ButtonSize.Small.height)) { // Always there, so that nothing moves when it shows
             if (here) Manage(account, manage)

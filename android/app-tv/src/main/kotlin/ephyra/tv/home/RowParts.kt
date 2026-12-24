@@ -1,0 +1,80 @@
+package ephyra.tv.home
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.text.TextLayoutResult
+import ephyra.core.Item
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+
+/** What is behind the logo or the title: the wide backdrop, the tall poster of an item without one, or nothing */
+enum class Ground { Backdrop, Poster, Plain }
+
+/** A title in the place of a missing logo. Pictures, because they change their size */
+class CardTitle(val narrow: TextPicture, val open: TextPicture)
+
+/** How much of it was watched, from 0 to 1, and what is left as a text */
+class Progress(val watched: Float, val left: TextLayoutResult)
+
+/** What stands under the selected card */
+class About(val facts: TextLayoutResult, val overview: TextLayoutResult)
+
+/** What a card shows. Each part is drawn once it is ready */
+class CardParts(val item: Item) {
+    val ground = when {
+        item.backdrop != null -> Ground.Backdrop
+        item.poster != null -> Ground.Poster
+        else -> Ground.Plain
+    }
+
+    var picture by mutableStateOf<ImageBitmap?>(null)
+    var logo by mutableStateOf<ImageBitmap?>(null)
+    var title by mutableStateOf<CardTitle?>(null)
+    var progress by mutableStateOf<Progress?>(null)
+    var about by mutableStateOf<About?>(null)
+
+    /** Nothing more will come, also when a picture could not be loaded */
+    var done by mutableStateOf(false)
+    var job: Job? = null
+}
+
+/**
+ * Has the pictures and texts of the cards on the screen and a few after them. The rest of the row takes no memory.
+ * Cards that were in the row [before] keep what they have.
+ */
+class RowParts(
+    private val items: List<Item>,
+    private val style: CardStyle,
+    private val studio: Studio,
+    private val scope: CoroutineScope,
+    before: RowParts? = null,
+) {
+    private val ready = mutableStateMapOf<Int, CardParts>()
+
+    init {
+        if (before != null) keepFrom(before)
+    }
+
+    operator fun get(index: Int) = ready[index]
+
+    /** Has these cards ready, and drops all others */
+    fun prepare(cards: IntRange) {
+        for (index in ready.keys.filter { it !in cards }) ready.remove(index)?.job?.cancel()
+        for (index in cards) if (index !in ready) ready[index] = make(items[index])
+    }
+
+    private fun make(item: Item) = CardParts(item).also { card ->
+        card.job = scope.launch { studio.make(card, style) }
+    }
+
+    private fun keepFrom(before: RowParts) {
+        val old = before.ready.values.associateBy { it.item }.toMutableMap()
+
+        items.forEachIndexed { index, item -> old.remove(item)?.let { ready[index] = it } }
+        old.values.forEach { it.job?.cancel() }
+    }
+}

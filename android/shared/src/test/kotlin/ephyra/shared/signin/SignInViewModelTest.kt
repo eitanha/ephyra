@@ -32,7 +32,7 @@ import org.junit.Before
 import org.junit.Test
 
 private val Home = Server("1", "Home", listOf("http://home.lan:8096"))
-private val Alice = Account("1/a", "alice", Home)
+private val Alice = Account("1/a", "alice", picture = null, Home)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignInViewModelTest {

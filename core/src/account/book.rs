@@ -23,8 +23,8 @@ impl Book {
     }
 
     pub async fn add(&self, server: Server, signed_in: SignedIn) -> Result<Account, Error> {
-        let User { id, name } = signed_in.user;
-        let account = Account { id: format!("{}/{id}", server.id), name, server };
+        let User { id, name, picture } = signed_in.user;
+        let account = Account { id: format!("{}/{id}", server.id), name, picture, server };
 
         self.remembered.save(&account).await?;
         self.tokens.put(&account.id, signed_in.token).await?;
@@ -40,11 +40,13 @@ impl Book {
         Ok((account, token))
     }
 
-    pub async fn rename(&self, account: Account, name: String) -> Result<Account, Error> {
-        if account.name == name {
+    /// Remembers the name and the picture that the user has now
+    pub async fn update(&self, account: &Account, user: User) -> Result<Account, Error> {
+        let old = account;
+        let account = Account { name: user.name, picture: user.picture, ..old.clone() };
+        if account == *old {
             return Ok(account);
         }
-        let account = Account { name, ..account };
         self.remembered.save(&account).await?;
         Ok(account)
     }

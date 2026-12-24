@@ -32,6 +32,24 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 - **Adding a server leads to Sign in,** and Back from there does not return to the address.
 - **Manage is where a user signs out.** The design has no TV page for it, so this one is ours: the user, "Done" and "Sign out". The session is closed by then, as [signing out needs](../core/servers.md#signing-in).
 
+### Home
+
+[What its rows are](../android-shared/structure.md#home) comes from the shared layer. The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks, and [performance](performance.md) how it is drawn. What the design leaves open:
+
+| Question | Answer |
+| --- | --- |
+| Which part of a backdrop does a narrow card show? | The middle. Jellyfin does not say where the subject is |
+| An episode's card | The episode's own picture with the logo of its series. Without a picture, the backdrop of the series |
+| A card without a logo | Its title |
+| A card without a backdrop | Its poster while narrow. Open, it is dark, with the poster at the right and the logo or title at the left |
+| A card without any picture | Dark, with its title |
+| The details under the selected card, while a key is held | Hidden. They come back when the key is let go |
+| Genres in the details | The first two |
+
+- **The bar leads to Movies and TV Shows,** and the user's picture to Who's watching. It has no Search yet.
+- **The dot at the server's name turns grey** when the server cannot be reached.
+- **Pages that are not built yet** open `LaterScreen`, which only says so.
+
 ## Not decided yet
 
 - The screens after Home and how they connect.

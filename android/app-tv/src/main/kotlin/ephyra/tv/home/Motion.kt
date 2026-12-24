@@ -1,0 +1,141 @@
+package ephyra.tv.home
+
+import android.os.Trace
+import androidx.compose.animation.core.AnimationVector1D
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.TargetBasedAnimation
+import androidx.compose.animation.core.VectorConverter
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.util.lerp
+import kotlin.math.abs
+import kotlin.math.roundToInt
+import kotlin.math.sqrt
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.launch
+
+private const val MS = 1_000_000L
+
+/** At 60 Hz. At another rate, only the first frame of a movement is a little off */
+private const val FRAME = 16_666_667L
+private val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
+
+/**
+ * Moves something to a [place] in pixels. One loop runs as long as it moves. A new place only changes where the loop goes: starting
+ * a new animation for every key would cost a frame without movement each time, and that is visible while a key is held.
+ *
+ * [name] is what the place is called in a recording, to measure how even the movement is.
+ */
+class Motion(private val name: String, private val scope: CoroutineScope, private val remote: Remote) {
+    private class Plan(
+        val slide: TargetBasedAnimation<Float, AnimationVector1D>,
+        val length: Long,
+        val each: (Float) -> Unit,
+        val then: () -> Unit,
+    )
+
+    var place by mutableIntStateOf(0)
+        private set
+
+    private var plan: Plan? = null
+    private var began = 0L
+    private var lastFrame = 0L
+    private var running = false
+    private var speed = 0f
+
+    /** Android's animations are turned off */
+    private val still get() = scope.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
+
+    /** Goes there at once */
+    fun jump(to: Int) {
+        plan = null
+        speed = 0f
+        place = to
+    }
+
+    /**
+     * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [DURATION], also when the place
+     * is reached earlier. [then] runs on arrival.
+     */
+    fun move(to: Int, spec: FiniteAnimationSpec<Float>, each: ((Float) -> Unit)? = null, then: () -> Unit = {}) {
+        if (still) {
+            jump(to)
+            each?.invoke(1f)
+            return then()
+        }
+        val slide = TargetBasedAnimation(spec, Float.VectorConverter, place.toFloat(), to.toFloat(), speed)
+        val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, DURATION * MS)
+
+        plan = Plan(slide, length, each ?: {}, then)
+        began = lastFrame
+        if (!running) scope.launch { loop() }
+    }
+
+    private suspend fun loop() {
+        if (running) return
+        running = true
+        try {
+            withFrameNanos { now ->
+                began = now - FRAME // Moves on the very first frame
+                frame(now)
+            }
+            while (plan != null) withFrameNanos(::frame)
+        } finally {
+            running = false
+            jump(place)
+        }
+    }
+
+    /** Runs inside withFrameNanos. After it, the change would only show in the next frame */
+    private fun frame(now: Long) {
+        val plan = plan ?: return
+        val time = now - began
+        lastFrame = now
+
+        place = plan.slide.getValueFromNanos(time).roundToInt()
+        speed = plan.slide.getVelocityVectorFromNanos(time).value
+        Trace.setCounter(name, place.toLong())
+        plan.each(Ease.transform((time / (DURATION * MS).toFloat()).coerceIn(0f, 1f)))
+
+        if (time < plan.length) return
+        this.plan = null
+        speed = 0f
+        plan.then()
+    }
+
+    /** For a single press */
+    fun once(): FiniteAnimationSpec<Float> = tween(DURATION, easing = Ease)
+
+    /**
+     * For a held key: one [step] for every repeat, at an even speed. It hardly changes when a repeat comes a frame early or late,
+     * because the list stays about one step behind. It starts slower to get that far behind.
+     */
+    fun steady(to: Int, step: Int): FiniteAnimationSpec<Float> {
+        val steps = abs(to - place) / step.toFloat()
+        val pace = when {
+            steps < 1.5f -> lerp(.6f, .96f, (steps - 1f).coerceAtLeast(0f) * 2)
+            else -> (.96f + (steps - 1.5f) * .1f).coerceAtMost(1.2f)
+        }
+        return tween((steps * remote.repeat / pace).roundToInt().coerceAtLeast(1), easing = LinearEasing)
+    }
+
+    /** For when the key is let go: goes on at the current speed and slows down, without going past [to] */
+    fun slowDown(to: Int): FiniteAnimationSpec<Float> {
+        val fastest = abs(speed) / abs(to - place).coerceAtLeast(1)
+        val rate = maxOf(sqrt(Spring.StiffnessMedium), fastest).coerceAtMost(200f)
+        return spring(stiffness = rate * rate)
+    }
+
+    companion object {
+        /** How long one press takes, in ms */
+        const val DURATION = 220
+    }
+}

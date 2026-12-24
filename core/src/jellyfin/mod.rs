@@ -4,15 +4,18 @@ mod auth;
 mod exchange;
 mod finder;
 mod identity;
+mod items;
+mod library;
 mod problem;
 mod tls;
 
 use std::time::Duration;
 
 pub use auth::ServerAuth;
-pub use exchange::{Call, Exchange, Http, Logged};
+pub use exchange::{Call, Exchange, Http, Logged, read};
 pub use finder::ServerFinder;
 pub use identity::{Device, Identity};
+pub use library::ServerLibrary;
 
 use crate::Error;
 

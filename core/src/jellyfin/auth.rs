@@ -8,10 +8,11 @@ use serde_json::json;
 use tokio::time::{Instant, sleep};
 use tokio_util::task::AbortOnDropHandle;
 
-use super::{Call, Exchange};
+use super::{Call, Exchange, read};
 use crate::{
     Error,
     account::{Auth, Code, Codes, Options, Proof, SignedIn, User},
+    image::{self, Image},
     runtime::Runtime,
 };
 
@@ -30,9 +31,7 @@ pub struct ServerAuth {
 
 impl ServerAuth {
     async fn ask<T: DeserializeOwned>(&self, call: Call) -> Result<T, Error> {
-        let body = self.exchange.send(call).await?;
-        serde_json::from_slice(&body)
-            .map_err(|error| Error::Server { detail: format!("an answer we do not understand: {error}") })
+        read(&self.exchange.send(call).await?)
     }
 
     async fn is_approved(&self, server: &str, secret: &SecretString) -> Result<bool, Error> {
@@ -71,12 +70,12 @@ impl Auth for ServerAuth {
             Proof::Code(secret) => ("/Users/AuthenticateWithQuickConnect", json!({ "Secret": secret.expose_secret() })),
         };
         let answer: SignedInJson = self.ask(Call { body: Some(body), ..post(server, path) }).await?;
-        Ok(SignedIn { user: answer.user.into(), token: answer.access_token })
+        Ok(SignedIn { user: answer.user.on(server), token: answer.access_token })
     }
 
     async fn user(&self, server: &str, token: &SecretString) -> Result<User, Error> {
         let user: UserJson = self.ask(Call { token: Some(token.clone()), ..get(server, "/Users/Me") }).await?;
-        Ok(user.into())
+        Ok(user.on(server))
     }
 
     async fn sign_out(&self, server: &str, token: &SecretString) -> Result<(), Error> {
@@ -100,15 +99,11 @@ impl Codes for ServerAuth {
 }
 
 fn get(server: &str, path: &str) -> Call {
-    call(Method::GET, server, path)
+    Call::new(Method::GET, server, path)
 }
 
 fn post(server: &str, path: &str) -> Call {
-    call(Method::POST, server, path)
-}
-
-fn call(method: Method, server: &str, path: &str) -> Call {
-    Call { server: server.into(), token: None, method, path: path.into(), params: Vec::new(), body: None }
+    Call::new(Method::POST, server, path)
 }
 
 #[derive(Deserialize)]
@@ -124,11 +119,13 @@ struct SignedInJson {
 struct UserJson {
     id: String,
     name: String,
+    primary_image_tag: Option<String>,
 }
 
-impl From<UserJson> for User {
-    fn from(json: UserJson) -> Self {
-        Self { id: json.id, name: json.name }
+impl UserJson {
+    fn on(self, server: &str) -> User {
+        let picture = |tag| Image { server: server.into(), of: self.id.clone(), kind: image::Kind::User, tag };
+        User { picture: self.primary_image_tag.map(picture), id: self.id, name: self.name }
     }
 }
 

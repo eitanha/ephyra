@@ -42,7 +42,7 @@ fun <T : Any> Page(
             else -> loading()
         }
 
-        if (value != null && error != null) Notice(error, tryAgain, signIn, Modifier.align(Alignment.BottomCenter))
+        if (value != null && error != null) Notice(error, tryAgain, signIn, Modifier.align(Alignment.TopEnd))
     }
 }
 
@@ -54,12 +54,12 @@ private fun Problem(error: CoreException, tryAgain: () -> Unit, signIn: () -> Un
     }
 }
 
-/** Leaves the page as it is, below it */
+/** Leaves the page as it is, under the bar */
 @Composable
 private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Unit, modifier: Modifier) {
     Row(
         modifier
-            .padding(bottom = 24.dp)
+            .padding(top = 62.dp, end = 48.dp)
             .background(Colors.Surface, CircleShape)
             .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
         Arrangement.spacedBy(12.dp),

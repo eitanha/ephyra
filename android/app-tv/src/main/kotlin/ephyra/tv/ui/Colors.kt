@@ -10,6 +10,9 @@ object Colors {
     val Glow = Color(0xFF1E1C22)
     val GlowEdge = Color(0xFF121115)
     val Surface = Color(0xFF17171A)
+
+    /** The grey shapes of a page that loads, and a card without its picture */
+    val Shape = Surface
     val Line = Color(0xFF232326)
 
     val Text = Color(0xFFF2F2F3)
@@ -19,6 +22,12 @@ object Colors {
     val Faint = Color(0xFF7D7D84)
     val Accent = Color(0xFFAA5CC3)
     val Problem = Color(0xFFF2A0A6)
+    val Eyebrow = Color(0xFFC990DD)
+    val Description = Color(0xFFC9C9CD)
+    val CardDetail = Color(0xFFE4E4E6)
+
+    val Progress = Color(0xFFB768D1)
+    val ProgressLine = Color.White.copy(alpha = .28f)
 
     val Focus = Color.White
     val FocusHalo = Color.White.copy(alpha = .28f)

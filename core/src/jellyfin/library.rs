@@ -1,0 +1,111 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use reqwest::Method;
+
+use super::{
+    Call, Exchange,
+    items::{DetailsJson, ListJson},
+    read,
+};
+use crate::{
+    Error,
+    account::Credentials,
+    media::{Details, Filter, Item, ItemId, Kind, Library, Mark, Query, Sort},
+};
+
+type Params = Vec<(&'static str, String)>;
+
+/// One user's library, as the server has it
+pub struct ServerLibrary {
+    pub exchange: Arc<dyn Exchange>,
+    pub credentials: Arc<dyn Credentials>,
+}
+
+impl ServerLibrary {
+    /// Also says which server answered, since pictures have to know
+    async fn send(&self, method: Method, path: &str, params: Params) -> Result<(String, Vec<u8>), Error> {
+        let (server, token) = self.credentials.get().await?;
+        let call = Call { token: Some(token), params, ..Call::new(method, &server, path) };
+        let answer = self.exchange.send(call).await?;
+        Ok((server, answer))
+    }
+}
+
+#[async_trait]
+impl Library for ServerLibrary {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        let (path, params) = request(query, limit);
+        let (server, answer) = self.send(Method::GET, path, params).await?;
+
+        let list: ListJson = read(&answer)?;
+        Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
+    }
+
+    async fn details(&self, id: &ItemId) -> Result<Details, Error> {
+        let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
+        let details: DetailsJson = read(&answer)?;
+        Ok(details.on(&server))
+    }
+
+    async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
+        let (path, on) = match mark {
+            Mark::Watched(on) => ("/UserPlayedItems", on),
+            Mark::Favorite(on) => ("/UserFavoriteItems", on),
+        };
+        let method = if on { Method::POST } else { Method::DELETE };
+
+        self.send(method, &format!("{path}/{id}"), Vec::new()).await?;
+        Ok(())
+    }
+}
+
+/// Where a list comes from, and what to say after the `?`
+fn request(query: &Query, limit: u32) -> (&'static str, Params) {
+    let (path, own) = match query {
+        Query::Items(filter) => ("/Items", items(filter)),
+        // Without the kinds, Jellyfin 12 also sends whole series and seasons
+        Query::ContinueWatching => ("/UserItems/Resume", vec![("includeItemTypes", "Movie,Episode".into())]),
+        Query::NextUp => ("/Shows/NextUp", Vec::new()),
+    };
+    let every = [
+        ("limit", limit.to_string()),
+        ("fields", "Overview,Genres,ChildCount".into()),
+        ("enableImageTypes", "Primary,Backdrop,Logo".into()),
+        ("imageTypeLimit", "1".into()),
+        ("enableTotalRecordCount", "false".into()),
+    ];
+    (path, own.into_iter().chain(every).collect())
+}
+
+fn items(filter: &Filter) -> Params {
+    let (by, order) = match filter.sort {
+        Sort::Name => ("SortName", "Ascending"),
+        Sort::Added => ("DateLastContentAdded,DateCreated", "Descending"),
+    };
+    let ids = filter.ids.iter().map(ItemId::to_string).collect::<Vec<_>>();
+
+    let mut params = vec![
+        ("recursive", "true".into()),
+        ("includeItemTypes", kinds(&filter.kinds)),
+        ("sortBy", by.into()),
+        ("sortOrder", order.into()),
+    ];
+    let optional = [
+        ("ids", (!ids.is_empty()).then(|| ids.join(","))),
+        ("parentId", filter.parent.as_ref().map(ItemId::to_string)),
+        ("genres", filter.genre.clone()),
+        ("isFavorite", filter.favorite.map(|on| on.to_string())),
+        ("isPlayed", filter.watched.map(|on| on.to_string())),
+        ("searchTerm", filter.search.clone()),
+    ];
+    params.extend(optional.into_iter().filter_map(|(name, value)| Some((name, value?))));
+    params
+}
+
+/// Always sent, since a server also has kinds that the app has no page for
+fn kinds(kinds: &[Kind]) -> String {
+    let all = [Kind::Movie, Kind::Series, Kind::Season, Kind::Episode];
+    let kinds = if kinds.is_empty() { &all } else { kinds };
+    kinds.iter().map(|kind| format!("{kind:?}")).collect::<Vec<_>>().join(",")
+}

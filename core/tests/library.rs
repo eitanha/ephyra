@@ -1,0 +1,229 @@
+//! A user's library, against a stand-in for Jellyfin.
+
+mod common;
+
+use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
+use ephyra_core::{
+    Error,
+    image::{self, Image},
+    media::{Filter, Item, ItemId, Kind, Mark, Query, Sort},
+};
+use futures_util::{FutureExt, future::join};
+use wiremock::ResponseTemplate;
+
+const SERVER: &str = "f0b3381645f04afb9a0e392e74b6a1b0";
+
+/// As Jellyfin sends them, with what the app does not read left out
+const EPISODE: &str = r#"{"Items":[{"Name":"Gliding Over All","Id":"e8","CanDelete":false,"Overview":"Walt covers his tracks.","OfficialRating":"TV-MA","Genres":[],"ProductionYear":2012,"RunTimeTicks":28800000000,"IndexNumber":8,"ParentIndexNumber":5,"Type":"Episode","UserData":{"PlaybackPositionTicks":10200000000,"PlayCount":1,"IsFavorite":false,"Played":false,"Key":"1"},"SeriesName":"Breaking Bad","SeriesId":"s1","SeriesPrimaryImageTag":"a1","ParentLogoItemId":"s1","ParentLogoImageTag":"b2","ParentBackdropItemId":"s1","ParentBackdropImageTags":["c3"],"ImageTags":{"Primary":"d4"},"BackdropImageTags":[]}],"TotalRecordCount":0,"StartIndex":0}"#;
+
+const SERIES: &str = r#"{"Items":[
+    {"Name":"Breaking Bad","Id":"s1","Type":"Series","ProductionYear":2008,"EndDate":"2013-09-29T00:00:00.0000000Z","Status":"Ended","ChildCount":6,"Genres":["Crime","Drama"],"ImageTags":{"Primary":"a1","Logo":"b2","Thumb":"z"},"BackdropImageTags":["c3"],"UserData":{"UnplayedItemCount":14,"PlaybackPositionTicks":0,"IsFavorite":true,"Played":false}},
+    {"Name":"Still going","Id":"s2","Type":"Series","ProductionYear":2019,"EndDate":"2026-01-01T00:00:00.0000000Z","Status":"Continuing","ImageTags":{},"BackdropImageTags":[]}
+]}"#;
+
+const EMPTY: &str = r#"{"Items":[]}"#;
+
+fn picture(of: &str, kind: image::Kind, tag: &str) -> Option<Image> {
+    Some(Image { server: SERVER.into(), of: of.into(), kind, tag: tag.into() })
+}
+
+async fn find(jellyfin: &Jellyfin, query: Query) -> Vec<Item> {
+    let session = jellyfin.open(&Tv::new().start()).await;
+    session.library().find(query, 20).await.unwrap()
+}
+
+#[tokio::test]
+async fn an_episode_shows_the_poster_and_logo_of_its_series() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
+
+    let items = find(&jellyfin, Query::ContinueWatching).await;
+
+    let expected = Item {
+        id: ItemId("e8".into()),
+        kind: Kind::Episode,
+        name: "Gliding Over All".into(),
+        overview: Some("Walt covers his tracks.".into()),
+        year: Some(2012),
+        last_year: None,
+        rating: Some("TV-MA".into()),
+        genres: vec![],
+        seasons: None,
+        length_ms: Some(48 * 60_000),
+        poster: picture("s1", image::Kind::Poster, "a1"),
+        backdrop: picture("e8", image::Kind::Poster, "d4"),
+        logo: picture("s1", image::Kind::Logo, "b2"),
+        series: Some("Breaking Bad".into()),
+        series_id: Some(ItemId("s1".into())),
+        season: Some(5),
+        episode: Some(8),
+        watched: false,
+        unwatched: None,
+        favorite: false,
+        position_ms: 17 * 60_000,
+    };
+    assert_eq!(items, [expected]);
+}
+
+#[tokio::test]
+async fn an_episode_without_a_picture_shows_the_backdrop_of_its_series() {
+    let jellyfin = Jellyfin::start().await;
+    let answer = EPISODE.replace(r#"{"Primary":"d4"}"#, "{}");
+    jellyfin.answer("GET", "/UserItems/Resume", json(&answer)).await;
+
+    let items = find(&jellyfin, Query::ContinueWatching).await;
+
+    assert_eq!(items[0].backdrop, picture("s1", image::Kind::Backdrop, "c3"));
+}
+
+#[tokio::test]
+async fn only_a_series_that_ended_has_a_last_year() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(SERIES)).await;
+
+    let items = find(&jellyfin, Query::Items(Filter::default())).await;
+
+    let facts = |item: &Item| (item.year, item.last_year, item.seasons, item.genres.clone(), item.unwatched);
+    assert_eq!(facts(&items[0]), (Some(2008), Some(2013), Some(6), vec!["Crime".into(), "Drama".into()], Some(14)));
+    assert_eq!(facts(&items[1]), (Some(2019), None, None, vec![], None));
+    assert_eq!((&items[1].poster, &items[1].backdrop, &items[1].logo), (&None, &None, &None));
+}
+
+#[tokio::test]
+async fn a_filter_becomes_jellyfins_own_words() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(EMPTY)).await;
+
+    let filter = Filter {
+        ids: vec![ItemId("s1".into()), ItemId("s2".into())],
+        kinds: vec![Kind::Series],
+        genre: Some("Sci-Fi & Fantasy".into()),
+        watched: Some(false),
+        sort: Sort::Added,
+        ..Filter::default()
+    };
+    find(&jellyfin, Query::Items(filter)).await;
+
+    let request = &jellyfin.requests("/Items").await[0];
+    let params: Vec<_> = request.url.query_pairs().map(|(name, value)| format!("{name}={value}")).collect();
+    let expected = [
+        "recursive=true",
+        "includeItemTypes=Series",
+        "sortBy=DateLastContentAdded,DateCreated",
+        "sortOrder=Descending",
+        "ids=s1,s2",
+        "genres=Sci-Fi & Fantasy",
+        "isPlayed=false",
+        "limit=20",
+        "fields=Overview,Genres,ChildCount",
+        "enableImageTypes=Primary,Backdrop,Logo",
+        "imageTypeLimit=1",
+        "enableTotalRecordCount=false",
+    ];
+    assert_eq!(params, expected);
+    assert!(request.headers["authorization"].to_str().unwrap().contains(TOKEN));
+}
+
+#[tokio::test]
+async fn a_new_answer_is_not_asked_for_again() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+    assert_eq!(library.cached(Query::ContinueWatching, 20).await, None);
+
+    let first = library.find(Query::ContinueWatching, 20).await.unwrap();
+    let second = library.find(Query::ContinueWatching, 20).await.unwrap();
+
+    assert_eq!(first, second);
+    assert_eq!(library.cached(Query::ContinueWatching, 20).await, Some(first));
+    assert_eq!(library.cached(Query::ContinueWatching, 10).await, None);
+    assert_eq!(jellyfin.requests("/UserItems/Resume").await.len(), 1);
+}
+
+#[tokio::test]
+async fn a_mark_wakes_the_open_pages() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
+    jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+    library.find(Query::ContinueWatching, 20).await.unwrap();
+
+    let version = library.version();
+    let (_, marked) =
+        join(library.wait_for_change(version), library.mark(ItemId("e8".into()), Mark::Watched(true))).await;
+
+    marked.unwrap();
+    library.find(Query::ContinueWatching, 20).await.unwrap();
+    assert_eq!(jellyfin.requests("/UserItems/Resume").await.len(), 2);
+}
+
+#[tokio::test]
+async fn a_mark_that_was_refused_changes_nothing() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("DELETE", "/UserFavoriteItems/e8", ResponseTemplate::new(500)).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+
+    let refused = library.mark(ItemId("e8".into()), Mark::Favorite(false)).await;
+
+    assert!(matches!(refused, Err(Error::Server { .. })));
+    assert_eq!(library.wait_for_change(library.version()).now_or_never(), None);
+}
+
+#[tokio::test]
+async fn a_mark_finishes_when_the_page_closes() {
+    stop_everywhere(
+        async || {
+            let jellyfin = Jellyfin::start().await;
+            jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
+            let library = jellyfin.open(&Tv::new().start()).await.library();
+            (jellyfin, library)
+        },
+        |(_, library)| {
+            let library = library.clone();
+            async move { library.mark(ItemId("e8".into()), Mark::Watched(true)).await }
+        },
+        async |(jellyfin, library)| {
+            library.wait_for_change(0).await;
+            assert_eq!(jellyfin.requests("/UserPlayedItems/e8").await.len(), 1);
+        },
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn details_have_the_people_too() {
+    let jellyfin = Jellyfin::start().await;
+    let answer = r#"{"Name":"Harbor","Id":"m1","Type":"Movie","People":[{"Name":"Ana","Id":"p1","Role":"","Type":"Director","PrimaryImageTag":"9a"},{"Name":"Ben","Id":"p2","Role":"The captain","Type":"Actor"}]}"#;
+    jellyfin.answer("GET", "/Items/m1", json(answer)).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+
+    let details = library.details(ItemId("m1".into())).await.unwrap();
+
+    assert_eq!(details.item.name, "Harbor");
+    assert_eq!(details.people[0].picture, picture("p1", image::Kind::Poster, "9a"));
+    assert_eq!((&details.people[0].role, details.people[1].role.as_deref()), (&None, Some("The captain")));
+}
+
+#[tokio::test]
+async fn a_user_who_is_signed_out_has_to_sign_in() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/UserItems/Resume", ResponseTemplate::new(401)).await;
+    let session = jellyfin.open(&Tv::new().start()).await;
+
+    let answer = session.library().find(Query::ContinueWatching, 20).await;
+
+    assert!(matches!(answer, Err(Error::Unauthorized { .. })));
+}
+
+#[tokio::test]
+async fn a_picture_comes_from_the_address_that_works() {
+    let jellyfin = Jellyfin::start().await;
+    let tv = Tv::new();
+    let client = tv.start();
+    let server = jellyfin.add_to(&client).await;
+
+    let url = client.images().url(picture("s1", image::Kind::Logo, "b2").unwrap(), 241).await.unwrap();
+
+    let address = &server.addresses[0];
+    assert_eq!(url, format!("{address}/Items/s1/Images/Logo?tag=b2&format=webp&maxWidth=241"));
+}

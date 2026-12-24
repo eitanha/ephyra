@@ -15,12 +15,13 @@ impl Remembered for RememberedAccounts {
         self.0
             .run(|database| {
                 let servers = servers::all(database)?;
-                let mut accounts = database.prepare("SELECT id, name, server FROM account ORDER BY rowid")?;
+                let mut accounts = database.prepare("SELECT id, name, picture, server FROM account ORDER BY rowid")?;
                 let accounts = accounts.query_map((), |row| {
-                    let (id, name, server): (_, _, String) = row.try_into()?;
+                    let (id, name, picture, server): (_, _, Option<String>, String) = row.try_into()?;
+                    let picture = picture.and_then(|json| serde_json::from_str(&json).ok());
                     // Always there: the database refuses an account without its server
                     let server = servers.iter().find(|known| known.id == server).cloned();
-                    Ok(server.map(|server| Account { id, name, server }))
+                    Ok(server.map(|server| Account { id, name, picture, server }))
                 })?;
                 accounts.filter_map(Result::transpose).collect()
             })
@@ -29,11 +30,13 @@ impl Remembered for RememberedAccounts {
 
     async fn save(&self, account: &Account) -> Result<(), Error> {
         let account = account.clone();
+        let picture = account.picture.as_ref().map(serde_json::to_string).transpose().map_err(Error::internal)?;
         self.0
             .run(move |database| {
                 database.execute(
-                    "INSERT INTO account (id, server, name) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET name = ?3",
-                    (&account.id, &account.server.id, &account.name),
+                    "INSERT INTO account (id, server, name, picture) VALUES (?1, ?2, ?3, ?4)
+                     ON CONFLICT (id) DO UPDATE SET name = ?3, picture = ?4",
+                    (&account.id, &account.server.id, &account.name, &picture),
                 )?;
                 Ok(())
             })
@@ -51,6 +54,7 @@ impl Remembered for RememberedAccounts {
 mod tests {
     use super::*;
     use crate::{
+        image::{self, Image},
         runtime::Runtime,
         server::{Known, Server},
         store::{KnownServers, ephyra},
@@ -62,7 +66,8 @@ mod tests {
     }
 
     fn account(id: &str, name: &str, server: Server) -> Account {
-        Account { id: id.into(), name: name.into(), server }
+        let picture = Image { server: server.id.clone(), of: name.into(), kind: image::Kind::User, tag: "3f".into() };
+        Account { id: id.into(), name: name.into(), picture: Some(picture), server }
     }
 
     #[test]

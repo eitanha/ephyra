@@ -11,6 +11,7 @@ android {
 
     defaultConfig {
         applicationId = "ephyra.tv"
+        applicationIdSuffix = providers.gradleProperty("suffix").orNull // To install one more next to the app in use
         minSdk = 31
         targetSdk = 36
         versionCode = 1

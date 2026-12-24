@@ -96,18 +96,16 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 **Done when:** Home shows its rows, the remote moves through them without losing its place, and holding Right or Down stays within its [budget](structure.md#performance-budgets). The test does not meet it yet: [each run had one stutter longer than one frame](android-tv/performance.md#how-smooth-it-is-now).
 
-**To settle:**
+**Settled:**
 
-| Question | Suggestion |
+| Question | Answer |
 | --- | --- |
-| What is Featured? | The last thing you were watching, or the newest addition |
-| Which genres get a row? | The genres of what you are watching now |
-| New fields in `Item` | Backdrop, logo, genres, rating, last year and number of seasons, since the cards show all of them. Jellyfin sends the pictures and the rating with every list. It sends genres and the number of seasons when asked |
-| Which picture does an episode's card show? | The episode's own, with the logo of its series, as in the design. Without one, the backdrop of the series |
-| Which part of a backdrop does a narrow card show? | The middle. The design chose it by hand, and Jellyfin does not say where the subject is |
-| What does a card show without a backdrop? | Its poster while narrow, and a dark card with the poster on it when selected |
-| Do the details under the selected card show while a key is held? | No, they come back when the key is let go, as in the test |
-| When do the rows appear? | Together, once each has an answer, so a slow row does not push the others down |
+| What is Featured, and which genres get a row? | [What Home shows](android-shared/structure.md#home) |
+| Which pictures and texts does a card show? | [Home](android-tv/structure.md#home) |
+| New fields in `Item` | [Server data](core/server-data.md) |
+| When do the rows appear? | Together, once each has an answer |
+
+**Still open:** when the server cannot be reached and only some rows have a stored answer, Home shows a problem instead of those rows. This matters once answers are kept on disk.
 
 ### 4. Watch
 
@@ -139,7 +137,7 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 
 **To settle:**
 
-- A list of genres, and `genre` in `Filter`.
+- A list of genres. `Filter` can already ask for one.
 - The total number of items ("28 shows"), next to the list.
 - The layout with a heading for each year. The number of shows per year is only known once that whole year has loaded, so leave it out.
 
@@ -159,7 +157,7 @@ Then replace the numbers the docs call provisional.
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
 - **Player:** Up next, pictures while seeking, quality, speed, subtitle style and offset, and the info overlay.
-- **Sign-in:** the pictures of the users, which come with the other pictures in step 3, and picking a name from the server's public users.
+- **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 
 Leaving something out means not writing it yet. The interfaces stay as the docs describe them.

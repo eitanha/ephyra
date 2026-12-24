@@ -16,14 +16,14 @@ import ephyra.shared.wiring
 /** Everything one signed-in user sees. Another user gets another one, so closing it closes their session */
 class MainActivity : ComponentActivity() {
     private val user: SessionViewModel by viewModels {
-        viewModelFactory { initializer { SessionViewModel(wiring.client, createSavedStateHandle()) } }
+        viewModelFactory { initializer { SessionViewModel(wiring.client, wiring.accounts, createSavedStateHandle()) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val server = intent.getStringExtra(SERVER)
 
-        setContent { Screens(user.session, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
+        setContent { Screens(user, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
     }
 
     private fun leaveTo(server: String?) {

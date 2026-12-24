@@ -2,6 +2,7 @@
 
 mod accounts;
 mod book;
+mod opened;
 mod quick_connect;
 mod tokens;
 
@@ -12,10 +13,11 @@ use secrecy::SecretString;
 
 pub use accounts::Accounts;
 pub(crate) use book::Book;
+pub(crate) use opened::Opened;
 pub use quick_connect::QuickConnect;
 pub(crate) use tokens::Tokens;
 
-use crate::{Error, server::Server};
+use crate::{Error, image::Image, server::Server};
 
 /// A user who signed in on this device. The same person on two servers has two
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -23,6 +25,7 @@ use crate::{Error, server::Server};
 pub struct Account {
     pub id: String,
     pub name: String,
+    pub picture: Option<Image>,
     pub server: Server,
 }
 
@@ -38,6 +41,7 @@ pub struct Options {
 pub struct User {
     pub id: String,
     pub name: String,
+    pub picture: Option<Image>,
 }
 
 /// How a user proves who they are
@@ -66,6 +70,12 @@ pub trait Auth: Send + Sync {
     /// Whose token this is
     async fn user(&self, server: &str, token: &SecretString) -> Result<User, Error>;
     async fn sign_out(&self, server: &str, token: &SecretString) -> Result<(), Error>;
+}
+
+/// Which server an account is on, and its token
+#[async_trait]
+pub trait Credentials: Send + Sync {
+    async fn get(&self) -> Result<(String, SecretString), Error>;
 }
 
 /// A Quick Connect code. The user reads `code`; the server knows this device by `secret`

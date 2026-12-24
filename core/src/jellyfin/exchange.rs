@@ -3,6 +3,7 @@ use std::{sync::Arc, time::Duration};
 use async_trait::async_trait;
 use reqwest::{Method, header::AUTHORIZATION};
 use secrecy::{ExposeSecret, SecretString};
+use serde::de::DeserializeOwned;
 use tokio_util::task::AbortOnDropHandle;
 
 use super::{Identity, problem};
@@ -27,10 +28,23 @@ pub struct Call {
     pub body: Option<serde_json::Value>,
 }
 
+impl Call {
+    /// Signed out, and with nothing but its path
+    pub fn new(method: Method, server: &str, path: &str) -> Self {
+        Self { server: server.into(), token: None, method, path: path.into(), params: Vec::new(), body: None }
+    }
+}
+
 /// Sends a request, and returns what the server answered when it succeeded
 #[async_trait]
 pub trait Exchange: Send + Sync {
     async fn send(&self, call: Call) -> Result<Vec<u8>, Error>;
+}
+
+/// What an answer says
+pub fn read<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
+    let answer = serde_json::from_slice(answer);
+    answer.map_err(|error| Error::Server { detail: format!("an answer we do not understand: {error}") })
 }
 
 /// Sends requests over HTTP, to the address that works.

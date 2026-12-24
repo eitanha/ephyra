@@ -32,17 +32,17 @@ import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 
-/** How big a button is */
-enum class ButtonSize(val height: Dp, val padding: Dp, val glass: TextStyle) {
-    Small(28.dp, 12.dp, TextStyles.SmallButton),
-    Medium(32.dp, 16.dp, TextStyles.MediumButton),
-    Large(36.dp, 18.dp, TextStyles.GlassButton),
+/** How big a button is. [gap] is between its icon and its text */
+enum class ButtonSize(val height: Dp, val padding: Dp, val gap: Dp, val glass: TextStyle) {
+    Small(28.dp, 12.dp, 5.dp, TextStyles.SmallButton),
+    Medium(32.dp, 16.dp, 5.dp, TextStyles.MediumButton),
+    Large(36.dp, 18.dp, 7.dp, TextStyles.GlassButton),
 }
 
 /** What the page is for. Already white, so the focus enlarges it and adds a halo */
 @Composable
-fun PrimaryButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) {
-    Pill(text, null, ButtonSize.Large, TextStyles.PrimaryButton, { Colors.OnPrimary }, press, modifier) { focused ->
+fun PrimaryButton(text: String, press: () -> Unit, @DrawableRes icon: Int? = null, modifier: Modifier = Modifier) {
+    Pill(text, icon, ButtonSize.Large, TextStyles.PrimaryButton, { Colors.OnPrimary }, press, modifier) { focused ->
         if (focused) inset(-2.dp.toPx()) { pill(Colors.FocusHalo) }
         pill(Colors.Primary)
     }
@@ -90,8 +90,8 @@ private fun Pill(
             .height(size.height)
             .drawBehind { look(focused) }
             .clickable(remote, indication = null, role = Role.Button, onClick = press)
-            .padding(horizontal = size.padding),
-        Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+            .padding(start = if (icon == null) size.padding else size.padding - 3.dp, end = size.padding),
+        Arrangement.spacedBy(size.gap, Alignment.CenterHorizontally),
         Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color(focused))

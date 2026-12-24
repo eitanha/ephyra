@@ -67,7 +67,7 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, cancel: (
                 modifier = Modifier.startFocus(),
             )
             Column(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(connectText(state), enter, Modifier.fillMaxWidth())
+                PrimaryButton(connectText(state), enter, modifier = Modifier.fillMaxWidth())
                 GlassButton(stringResource(R.string.cancel), cancel, modifier = Modifier.fillMaxWidth())
             }
         }

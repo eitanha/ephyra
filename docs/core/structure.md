@@ -49,11 +49,12 @@ One crate, one folder in `src/` per module.
 | --- | --- | --- | --- | --- |
 | `Library` | [Finding and marking items](server-data.md#library) | `find`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
 | `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
-| `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
+| `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `Memory`; `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
 | `Addresses` | Which address of a server works now | `current`, `lost` | `server` | `Reachable`, over `Finder` and `Known` |
 | `Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `account` | `jellyfin`, over HTTP |
+| `Credentials` | The server and the token of one account | `get` | `account` | `Opened`, which reads them once |
 | `Codes` | Quick Connect codes | `request`, `approved` | `account` | `jellyfin`, over HTTP |
 | `Remembered` | Remembering accounts | `all`, `save`, `delete` | `account` | `store`, over SQLite |
 | `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
@@ -91,7 +92,7 @@ let items = session.library().find(query, 100).await?;
 
 - **Only `Client::open` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
 - **Opening does no work.** The saved token is read with the first request, once, so stored answers show without waiting for it. An account without a token fails with `Unauthorized`.
-- **`session.account()` asks the server who the user is,** and remembers a new name. It is how the first page knows that the saved token still works.
+- **`session.account()` asks the server who the user is,** and remembers a new name or picture. It is how the first page knows that the saved token still works. `session.remembered_account()` is the account as this device knows it, so the bar at the top never waits for the server.
 - **A `Session` is bound to its user for life.** It holds that user's token, so work started for one user can never show its data to, or write watched state for, another.
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.

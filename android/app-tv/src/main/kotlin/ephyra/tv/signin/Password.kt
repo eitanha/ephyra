@@ -72,7 +72,7 @@ fun Password(
             problem = problem(state),
             secret = true,
         )
-        PrimaryButton(signInText(state), enter, Modifier.padding(top = 4.dp).fillMaxWidth())
+        PrimaryButton(signInText(state), enter, modifier = Modifier.padding(top = 4.dp).fillMaxWidth())
         GlassButton(
             stringResource(R.string.sign_in_change_server),
             changeServer,

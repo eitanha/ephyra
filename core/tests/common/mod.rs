@@ -11,7 +11,7 @@ use std::{
 use ephyra_core::{
     Error,
     account::SecretStore,
-    client::{Client, Device},
+    client::{Client, Device, Session},
     server::Server,
 };
 use tempfile::TempDir;
@@ -74,7 +74,7 @@ impl Jellyfin {
         let jellyfin = Self(MockServer::start().await);
         jellyfin.answer("GET", "/System/Info/Public", json(INFO)).await;
         jellyfin.answer("GET", "/QuickConnect/Enabled", json("true")).await;
-        jellyfin.answer("GET", "/Users/Me", json(r#"{"Id":"a1","Name":"alice"}"#)).await;
+        jellyfin.answer("GET", "/Users/Me", json(r#"{"Id":"a1","Name":"alice","PrimaryImageTag":"3f"}"#)).await;
         jellyfin.answer("POST", "/Sessions/Logout", ResponseTemplate::new(204)).await;
         jellyfin.answer("POST", "/Users/AuthenticateByName", ResponseTemplate::new(401)).await;
 
@@ -118,6 +118,13 @@ impl Jellyfin {
         client.servers().add(self.0.address().to_string()).await.unwrap()
     }
 
+    /// Opens alice's session
+    pub async fn open(&self, client: &Client) -> Arc<Session> {
+        let server = self.add_to(client).await;
+        let account = client.accounts().sign_in(server.id, "alice".into(), "correct".into()).await.unwrap();
+        client.open(account.id)
+    }
+
     pub async fn requests(&self, to: &str) -> Vec<Request> {
         let all = self.0.received_requests().await.unwrap();
         all.into_iter().filter(|request| request.url.path() == to).collect()
@@ -129,7 +136,9 @@ pub fn json(body: &str) -> ResponseTemplate {
 }
 
 fn signed_in() -> String {
-    format!(r#"{{"User":{{"Id":"a1","Name":"alice","ServerId":"x"}},"AccessToken":"{TOKEN}","ServerId":"x"}}"#)
+    format!(
+        r#"{{"User":{{"Id":"a1","Name":"alice","PrimaryImageTag":"3f","ServerId":"x"}},"AccessToken":"{TOKEN}","ServerId":"x"}}"#
+    )
 }
 
 /// Waits until something is so, for work that nobody waits for

@@ -85,17 +85,20 @@ async fn the_app_can_start_again_without_signing_in() {
 }
 
 #[tokio::test]
-async fn a_new_name_on_the_server_is_remembered() {
+async fn a_new_name_and_picture_on_the_server_are_remembered() {
     let (jellyfin, tv) = (Jellyfin::start().await, Tv::new());
     let client = tv.start();
     let server = jellyfin.add_to(&client).await;
     let account = client.accounts().sign_in(server.id, "alice".into(), "correct".into()).await.unwrap();
 
     jellyfin.0.reset().await;
-    jellyfin.answer("GET", "/Users/Me", json(r#"{"Id":"a1","Name":"Alice B"}"#)).await;
-    client.open(account.id).account().await.unwrap();
+    jellyfin.answer("GET", "/Users/Me", json(r#"{"Id":"a1","Name":"Alice B","PrimaryImageTag":"4d"}"#)).await;
+    client.open(account.id.clone()).account().await.unwrap();
+    drop(client);
 
-    assert_eq!(client.accounts().remembered().await.unwrap()[0].name, "Alice B");
+    let session = tv.start().open(account.id);
+    let remembered = session.remembered_account().await.unwrap();
+    assert_eq!((remembered.name.as_str(), remembered.picture.unwrap().tag.as_str()), ("Alice B", "4d"));
 }
 
 #[tokio::test]

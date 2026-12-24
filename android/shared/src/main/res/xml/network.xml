@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Home servers are often reached over plain HTTP. In place of rustls-platform-verifier's own settings, which forbid it, except
+     to fetch the lists of certificates that are no longer valid -->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true" />
+</network-security-config>

@@ -1,10 +1,13 @@
 //! Every Jellyfin rule of Ephyra. What each module does is in `docs/core/structure.md`.
 
 pub mod account;
+pub mod cache;
 pub mod client;
 mod error;
+pub mod image;
 mod jellyfin;
 pub mod log;
+pub mod media;
 mod runtime;
 pub mod server;
 mod store;

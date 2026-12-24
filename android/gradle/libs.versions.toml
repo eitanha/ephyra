@@ -1,6 +1,7 @@
 [versions]
 activity = "1.13.1"
 agp = "9.5.3"
+coil = "3.7.0"
 compose = "2026.12.00"
 coroutines = "1.11.0"
 jna = "5.19.1"
@@ -13,6 +14,8 @@ serialization = "1.13.0"
 
 [libraries]
 activity-compose = { module = "androidx.activity:activity-compose", version.ref = "activity" }
+coil-compose = { module = "io.coil-kt.coil3:coil-compose", version.ref = "coil" }
+coil-network-okhttp = { module = "io.coil-kt.coil3:coil-network-okhttp", version.ref = "coil" }
 compose-bom = { module = "androidx.compose:compose-bom", version.ref = "compose" }
 compose-foundation = { module = "androidx.compose.foundation:foundation" }
 coroutines-android = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-android", version.ref = "coroutines" }

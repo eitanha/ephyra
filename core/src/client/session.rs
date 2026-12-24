@@ -1,36 +1,37 @@
 use std::sync::Arc;
 
-use secrecy::SecretString;
-use tokio::sync::OnceCell;
-
+use super::Library;
 use crate::{
     Error,
-    account::{Account, Auth, Book},
+    account::{Account, Auth, Book, Credentials, Opened},
 };
 
 /// One user's open account. It is theirs for life: another user gets another session
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreSession"))]
 pub struct Session {
-    id: String,
-    auth: Arc<dyn Auth>,
-    book: Arc<Book>,
-    /// Read with the first request, once
-    opened: OnceCell<(Account, SecretString)>,
-}
-
-impl Session {
-    pub(super) fn new(id: String, auth: Arc<dyn Auth>, book: Arc<Book>) -> Self {
-        Self { id, auth, book, opened: OnceCell::new() }
-    }
+    pub(super) library: Arc<Library>,
+    pub(super) auth: Arc<dyn Auth>,
+    pub(super) book: Arc<Book>,
+    pub(super) opened: Arc<Opened>,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreSession"))]
 impl Session {
+    pub fn library(&self) -> Arc<Library> {
+        self.library.clone()
+    }
+
+    /// The account, as this device knows it
+    pub async fn remembered_account(&self) -> Result<Account, Error> {
+        self.opened.account().await.cloned()
+    }
+
     /// The account, as the server has it now. `Unauthorized` when the user has to sign in again
     pub async fn account(&self) -> Result<Account, Error> {
-        let (account, token) = self.opened.get_or_try_init(|| self.book.open(&self.id)).await?;
+        let account = self.opened.account().await?;
+        let (server, token) = self.opened.get().await?;
 
-        let user = self.auth.user(&account.server.id, token).await?;
-        self.book.rename(account.clone(), user.name).await
+        let user = self.auth.user(&server, &token).await?;
+        self.book.update(account, user).await
     }
 }

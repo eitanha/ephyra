@@ -8,14 +8,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 
-/** Puts the remote on this element when the page opens */
+/** Puts the remote on this element when it first shows, except when it should stay [elsewhere] */
 @Composable
-fun Modifier.startFocus(): Modifier {
+fun Modifier.startFocus(elsewhere: () -> Boolean = { false }): Modifier {
     val focus = remember { FocusRequester() }
 
     LaunchedEffect(focus) {
         withFrameNanos { } // The page exists from the next frame
-        focus.requestFocus()
+        if (!elsewhere()) focus.requestFocus()
     }
     return focusRequester(focus)
 }

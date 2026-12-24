@@ -4,6 +4,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import ephyra.tv.R
@@ -12,6 +13,7 @@ private val Inter = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
+    Font(R.font.inter_bold, FontWeight.Bold),
 )
 
 /** The design's text styles, by their role. Whoever uses one gives it a color */
@@ -24,7 +26,20 @@ object TextStyles {
     val Countdown = inter(9.sp, 11.sp).copy(fontFeatureSettings = "'cv11', 'ss01', 'tnum'")
     val CodeDigit = inter(24.sp, 28.sp, FontWeight.SemiBold)
 
+    val Eyebrow = inter(9.sp, 11.sp, FontWeight.SemiBold).copy(letterSpacing = 1.sp)
+    val FeaturedTitle = inter(44.sp, 46.sp, FontWeight.Bold).copy(letterSpacing = (-1.25).sp)
+    val Facts = inter(11.sp, 14.sp)
+    val Description = inter(12.sp, 18.sp)
+
+    val CardTitle = inter(13.sp, 15.sp, FontWeight.Bold).copy(letterSpacing = (-.2).sp, textAlign = TextAlign.Center)
+    val OpenCardTitle = inter(18.sp, 21.sp, FontWeight.Bold).copy(letterSpacing = (-.2).sp)
+    val CardDetail = inter(10.sp, 13.sp, FontWeight.Medium)
+
+    val Tab = inter(12.sp, 15.sp, FontWeight.Medium)
+    val CurrentTab = inter(12.sp, 15.sp, FontWeight.SemiBold)
+
     val AvatarLetter = inter(34.sp, 34.sp, FontWeight.SemiBold)
+    val BarAvatarLetter = inter(10.sp, 10.sp, FontWeight.SemiBold)
     val UserName = inter(13.sp, 16.sp, FontWeight.Medium)
     val ServerName = inter(11.sp, 14.sp, FontWeight.Medium)
     val ServerDetail = inter(11.sp, 14.sp)

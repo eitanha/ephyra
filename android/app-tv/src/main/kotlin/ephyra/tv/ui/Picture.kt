@@ -1,0 +1,46 @@
+package ephyra.tv.ui
+
+import android.content.Context
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.roundToIntSize
+import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import ephyra.core.Image
+import ephyra.shared.pictures.Picture
+
+/** A picture from the server, asked for at the [size] it is drawn. Decoration only: a text says what it is */
+@Composable
+fun Picture(
+    image: Image,
+    size: DpSize,
+    modifier: Modifier = Modifier,
+    scale: ContentScale = ContentScale.Crop,
+    alignment: Alignment = Alignment.Center,
+    failed: () -> Unit = {},
+) {
+    val context = LocalContext.current
+    val pixels = with(LocalDensity.current) { size.toSize().roundToIntSize() }
+    val request = remember(image, pixels) { context.request(image, pixels).build() }
+
+    AsyncImage(
+        request,
+        contentDescription = null,
+        modifier,
+        onError = { failed() },
+        contentScale = scale,
+        alignment = alignment,
+    )
+}
+
+/** What asks Coil for a picture. It gets the app's context, so none of the work needs the main thread */
+fun Context.request(image: Image, size: IntSize): ImageRequest.Builder = ImageRequest.Builder(applicationContext)
+    .data(Picture(image, size.width))
+    .size(size.width, size.height)

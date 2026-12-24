@@ -47,6 +47,7 @@ app-tv/
 ├─ home/                     one folder per screen: the screen and what only it uses
 ├─ details/
 ├─ player/
+├─ later/                    what a page shows that is not built yet
 ├─ components/               what more than one screen uses: PosterCard, GlassButton, GenreChip
 └─ ui/                       the helpers in this guide, colours and text styles
 ```
@@ -299,7 +300,7 @@ Home's cards widen, and one row takes the place of another while a key is held. 
 - **It describes the selected card** and its row to screen readers, since the cards are not elements.
 - **What the design asks:** below the top of Home, two rows show. The current one is enlarged, and has details below its selected card. The next one is smaller. The sizes are in the design.
 - **A new way of moving needs a new [rehearsal](performance.md#the-first-scrolls-froze).** Otherwise it freezes the first time, on a TV that has not used the app before.
-- **Everything moves with one [loop](performance.md#each-key-press-stopped-the-movement).** It has to jump to the end when animations are turned off in Android's settings, since only Compose's own animations do that by themselves.
+- **Everything moves with one [loop](performance.md#each-key-press-stopped-the-movement).** It jumps to the end when animations are turned off in Android's settings, since only Compose's own animations do that by themselves.
 
 ## Focus
 
@@ -311,6 +312,21 @@ The remote moves the focus, and Compose finds the next element by its position. 
 | The focused movie leaves the list | Jumps to another row, or off the list | The one that took its place, or next to it |
 
 Going up to the buttons and down again returns to the same movie with Compose's own `focusRestorer`.
+
+**Buttons and other things that are always there use `Parts`,** which remembers which one the remote was in last, also after going back or after Android killed the app:
+
+```kotlin
+val buttons = rememberParts()
+
+with(buttons) {
+    Row(Modifier.parts()) {
+        PrimaryButton(resume, play, Modifier.part(0))
+        GlassButton(moreInfo, open, modifier = Modifier.part(1))
+    }
+}
+```
+
+`focusRestorer` does not work there: it has a memory of its own, and went back to an older button when the focused one had disappeared, such as "Try again".
 
 `Place` remembers where the remote is:
 
@@ -342,8 +358,10 @@ class Place(private var key: String = "", private var index: Int = 0) {
 }
 ```
 
-- **A page asks for the focus once,** when its content first arrives. A Details page puts it on Play or Resume.
+- **`Places` holds a `Place` for each list of a page,** by the list's name. Home has one for its rows and one for the cards of each row.
+- **A page asks for the focus once,** when its content first arrives, with `Modifier.startFocus()`. A Details page puts it on Play or Resume.
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
+- **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page. While a page loads, the remote waits in the bar, and moves into the page unless the user has used the bar meanwhile.
 - **Never take the focus from somewhere else.** `inside` is false while the user is on a button, so a list that changes leaves them there.
 
 ### Text fields

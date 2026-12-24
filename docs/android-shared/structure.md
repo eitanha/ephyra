@@ -48,7 +48,7 @@ class Library(
         }
     }.distinctUntilChanged().flowOn(background)
 
-    suspend fun mark(id: ItemId, mark: Mark) = core.mark(id, mark)
+    suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }
 }
 ```
 
@@ -131,21 +131,52 @@ class MoviesViewModel(library: Library) : ViewModel() {
 - **The page calls `more()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
 - **What is on screen stays** while the longer list loads.
 
+## Home
+
+`HomeSource` puts Home together from the library, and `HomeViewModel` shows it as one state. The app only draws it.
+
+```kotlin
+/** What Home shows. The first of the [rows] is on its first screen, below [featured]. None of them is empty */
+data class Home(val featured: Featured?, val rows: List<HomeRow>)
+
+/** What Home opens with. For an episode, [about] is its series and [play] is the episode. Otherwise they are the same */
+data class Featured(val about: Item, val play: Item)
+```
+
+| Row | What is in it |
+| --- | --- |
+| Continue watching | What was started and not finished, the last one first |
+| Recently added in TV Shows, and in Movies | The newest first |
+| A genre, such as "Crime TV Shows" | The newest of that genre. At most 5 of these rows, for the genres most common in Continue watching. Shows and movies count apart |
+
+- **Featured is the first of Continue watching,** or the newest addition when there is nothing to continue.
+- **Home waits until every row has an answer,** so a slow row does not push the others down when it arrives.
+- **An empty row is left out.** Then the next one takes its place, also on the first screen.
+- **An episode knows too little about its series,** such as its genres. So Home asks for the series of everything in Continue watching, in one request.
+- **At most 50 items in a row.** Provisional. A longer list has its own page.
+
 ## Session
 
 One view model holds the open account. Every signed-in page belongs to the same activity, and gets what it needs from here:
 
 ```kotlin
 /** The open account. Its session closes when the signed-in screens are gone */
-class SessionViewModel(client: ClientInterface, state: SavedStateHandle) : ViewModel() {
+class SessionViewModel(client: ClientInterface, accounts: Accounts, state: SavedStateHandle) : ViewModel() {
     private val core = client.open(checkNotNull(state[ACCOUNT]) { "no account to open" })
 
     val session = Session(core)
+
+    /** For the bar at the top of every page */
+    val viewer = flow {
+        val everyone = accounts.remembered().map { it.id }
+        emitAll(session.account().map { Viewer(it, maxOf(0, everyone.indexOf(it.id))) })
+    }.asUiState(viewModelScope)
 
     override fun onCleared() = core.close()
 }
 ```
 
+- **The bar shows the account that this device remembers at once,** and then what the server says, such as a new name or picture.
 - **The `Client` belongs to the `Application`,** so there is one for the whole process.
 - **It survives rotation and the home button.** It closes when the user switches or signs out, because that closes the activity. Without `close()`, its connection stays open until the garbage collector frees the session.
 - **It comes back after Android kills the app.** `SavedStateHandle` is a small note Android keeps for us. It holds only the account's id.
@@ -214,7 +245,7 @@ The second part matters because sound the device cannot decode still plays direc
 - ExoPlayer and Coil share one OkHttp client.
 - **Self-signed certificates:** for each new connection, OkHttp accepts what Android trusts, or a certificate for which the core's [`trusts(address, fingerprint)`](../core/servers.md#certificates-and-plain-http) is true. A certificate the user accepts therefore works at once. Two classes ask the core: the trust manager, and the hostname verifier, since a home server's certificate often has another name in it.
 - **The core asks Android which certificates it trusts.** This needs two things in this layer: `Certificates.useAndroid(context)`, called at launch before the first connection, and rustls's small Kotlin library, whose version must be the one in `Cargo.lock`. The call goes through JNI, since UniFFI cannot pass a `Context`.
-- Cleartext traffic is enabled, so ExoPlayer and Coil can reach plain-HTTP home servers. The core's own networking does not use this setting.
+- **Cleartext traffic is enabled,** so ExoPlayer and Coil can reach plain-HTTP home servers. This takes a network security config of our own, `network.xml`. rustls's Kotlin library brings one that forbids plain HTTP, and with any such config Android ignores `usesCleartextTraffic`. The core's own networking does not use this setting.
 - The layer calls the core's [`reconnect()`](../core/structure.md#client-and-session) when the network changes and when the app becomes visible again.
 - An app that targets Android 17 or newer must ask the user for permission to reach the local network (`ACCESS_LOCAL_NETWORK`). Server discovery and home addresses need it.
 
@@ -222,7 +253,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Two small parts connect it to the core:
 
-- **A key,** made of everything in the `Image` (server, picture and tag) and the width. Coil's memory and disk caches both use it, never the [URL](../core/images.md).
+- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
 ```kotlin
@@ -240,7 +271,8 @@ class ImageClient(
 ```
 
 - **Saved pictures show at once,** also offline or before the server's address is known.
-- Coil decodes a picture at the size it is drawn, in both apps. The size limits of its caches are set after measuring on the TV.
+- Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
+- **It does not ask Android whether there is internet,** since a home server also answers without it.
 - **It decodes on two threads with a low priority,** so loading pictures does not make the TV stutter. [What was measured](../android-tv/performance.md#loading-pictures-took-the-processor).
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 

@@ -9,7 +9,8 @@ pub use database::Database;
 pub use servers::KnownServers;
 
 /// Turns `ephyra.db` into its newest shape, one step for each version. A step that was released never changes
-const EPHYRA: &[&str] = &["
+const EPHYRA: &[&str] = &[
+    "
     CREATE TABLE server (
         id TEXT PRIMARY KEY,
         name TEXT NOT NULL
@@ -26,7 +27,11 @@ const EPHYRA: &[&str] = &["
         server TEXT NOT NULL REFERENCES server (id),
         name TEXT NOT NULL
     ) STRICT;
-"];
+",
+    "
+    ALTER TABLE account ADD COLUMN picture TEXT; -- As JSON
+",
+];
 
 /// The servers and accounts of this device
 pub fn ephyra(folder: &std::path::Path, runtime: crate::runtime::Runtime) -> Database {
