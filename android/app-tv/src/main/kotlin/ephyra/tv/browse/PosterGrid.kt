@@ -179,7 +179,7 @@ fun PosterGrid(
         // Under the header, so that the remote finds the way up
         Spacer(
             modifier
-                .padding(top = 114.dp)
+                .padding(top = GridTop)
                 .fillMaxSize()
                 .onFocusChanged { if (it.isFocused) state.motion.enter() else state.motion.leave() }
                 .onPreviewKeyEvent(state.remote::watch)
@@ -206,7 +206,7 @@ private fun Layer(layer: GridLayer) = PosterLine(
     layer.shown,
     Modifier.fillMaxSize().graphicsLayer {
         translationY = layer.top.toFloat()
-        alpha = if (layer.shown.line == null) 0f else (1f + (layer.top - 69.dp.toPx()) / 198.dp.toPx()).coerceIn(0f, 1f)
+        alpha = if (layer.shown.line == null) 0f else (1f + (layer.top - GridLanding.toPx()) / LineHeight.toPx()).coerceIn(0f, 1f)
         compositingStrategy = CompositingStrategy.ModulateAlpha
     },
 )

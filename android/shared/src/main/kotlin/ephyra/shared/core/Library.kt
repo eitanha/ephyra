@@ -42,7 +42,10 @@ class Library(
     @Throws(CoreException::class)
     suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }
 
-    /** Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer that is at most 30 seconds old */
+    /**
+     * Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer
+     * that is at most 30 seconds old
+     */
     fun fresh() = Library(NothingStored(core), background)
 
     private fun <T : Any> answers(stored: suspend () -> T?, ask: suspend () -> T): Flow<T> = flow {

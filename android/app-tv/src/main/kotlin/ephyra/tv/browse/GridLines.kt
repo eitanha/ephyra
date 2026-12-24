@@ -6,6 +6,20 @@ import ephyra.core.Item
 
 const val COLUMNS = 7
 
+/** Where the first line is, under the header */
+val GridTop = 114.dp
+
+/** Where the line with the remote is, when it is not the first */
+val GridLanding = 69.dp
+
+val HeadingHeight = 33.dp
+
+/** A poster and its texts */
+val LineHeight = 198.dp
+
+/** From one line to the next */
+val LineStep = 224.dp
+
 /** Some posters next to each other. [first] is the number of the first one, and [heading] is over them when they start a new part */
 data class GridLine(val heading: String?, val first: Int, val items: List<Item>)
 
@@ -27,11 +41,11 @@ fun gridLines(items: List<Item>, heading: (Item) -> String?): List<GridLine> = b
 
 /** In pixels. The line with the remote is at [landing], except for the first one, which is at [top], under the header */
 class GridSizes(density: Density, val height: Int) {
-    val top = with(density) { 114.dp.roundToPx() }
-    val landing = with(density) { 69.dp.roundToPx() }
-    val line = with(density) { 198.dp.roundToPx() }
-    val step = with(density) { 224.dp.roundToPx() }
-    val heading = with(density) { 33.dp.roundToPx() }
+    val top = with(density) { GridTop.roundToPx() }
+    val landing = with(density) { GridLanding.roundToPx() }
+    val line = with(density) { LineHeight.roundToPx() }
+    val step = with(density) { LineStep.roundToPx() }
+    val heading = with(density) { HeadingHeight.roundToPx() }
     val bottom = with(density) { 24.dp.roundToPx() }
 }
 

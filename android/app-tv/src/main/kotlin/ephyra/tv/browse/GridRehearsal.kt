@@ -14,7 +14,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.unit.dp
 import ephyra.tv.ui.Curtain
 import ephyra.tv.ui.rehearsed
 import kotlinx.coroutines.delay
@@ -54,6 +53,6 @@ private fun Stage(parts: LineParts, step: Int) {
         loading.show(parts.line, null, ::look)
     }
     PosterLine(ready, Modifier.rehearsed(faded = turn(1), between = turn(2)))
-    PosterLine(loading, Modifier.padding(top = 224.dp).rehearsed(faded = turn(2), between = turn(1)))
+    PosterLine(loading, Modifier.padding(top = LineStep).rehearsed(faded = turn(2), between = turn(1)))
     Spacer(Modifier.fillMaxSize().background(Curtain))
 }

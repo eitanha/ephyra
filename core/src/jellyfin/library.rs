@@ -179,5 +179,16 @@ fn only_files(kinds: &[Kind]) -> bool {
 fn kinds(kinds: &[Kind]) -> String {
     let all = [Kind::Movie, Kind::Series, Kind::Season, Kind::Episode];
     let kinds = if kinds.is_empty() { &all } else { kinds };
-    kinds.iter().map(|kind| format!("{kind:?}")).collect::<Vec<_>>().join(",")
+    kinds.iter().copied().map(kind_name).collect::<Vec<_>>().join(",")
+}
+
+/// As Jellyfin calls it. These are the names that the app reads as this kind
+fn kind_name(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Movie => "Movie",
+        Kind::Series => "Series",
+        Kind::Season => "Season",
+        Kind::Episode => "Episode",
+        Kind::Extra => "Video,Trailer,MusicVideo",
+    }
 }

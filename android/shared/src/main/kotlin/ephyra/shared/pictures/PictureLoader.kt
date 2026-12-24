@@ -3,6 +3,7 @@ package ephyra.shared.pictures
 import android.content.Context
 import coil3.EventListener
 import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.disk.DiskCache
 import coil3.disk.directory
 import coil3.fetch.Fetcher
@@ -46,6 +47,7 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
         .build()
 
 /** Coil's own downloader for each picture, which finds out where the picture is when it has to download it */
+@OptIn(ExperimentalCoilApi::class)
 private class Downloads(private val http: Lazy<NetworkClient>) {
     fun fetcher(key: String, options: Options, loader: ImageLoader, where: suspend () -> Download): Fetcher = NetworkFetcher(
         url = key,
@@ -59,6 +61,7 @@ private class Downloads(private val http: Lazy<NetworkClient>) {
 }
 
 /** Coil also stores that a picture was not there, and then never asks for it again */
+@OptIn(ExperimentalCoilApi::class)
 private object OnlyPictures : CacheStrategy by CacheStrategy.DEFAULT {
     override suspend fun write(
         cacheResponse: NetworkResponse?,

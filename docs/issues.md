@@ -12,7 +12,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
 | [5. `PlayerViewModel` does several jobs](#5-playerviewmodel-does-several-jobs) | Clean code | Medium |
-| [9. Small things](#9-small-things) | Clean code | Small |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
 
 ## 2. No CI
@@ -76,12 +75,6 @@ It chooses what to play, plays it, remembers the place where the page went away,
 - A series plays the episode to go on with.
 - A series without episodes, and an item without a file, are `Unplayable`.
 - A newer answer without files does not replace the stored one.
-
-## 9. Small things
-
-- **The grid's sizes are repeated.** 114, 198, 224 and 69 dp are written again in `GridLines.kt`, `PosterGrid.kt`, `PosterShapes.kt`, `PosterLine.kt` and `GridRehearsal.kt`, all in `browse/`. Name them once.
-- **A request depends on the name of an enum.** `core/src/jellyfin/library.rs:182` sends `format!("{kind:?}")` to the server, so renaming a `Kind` in Rust breaks the request without an error from the compiler. Use a `match` that gives Jellyfin's names.
-- **15 compiler warnings** in `shared/…/pictures/PictureLoader.kt` and `Sheets.kt`: they use parts of Coil that are marked experimental. Add `@OptIn(ExperimentalCoilApi::class)` where that is meant, so a new warning stands out.
 
 ## 10. The Baseline Profile is old
 

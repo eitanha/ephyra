@@ -5,6 +5,7 @@ import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import coil3.Image
 import coil3.ImageLoader
+import coil3.annotation.ExperimentalCoilApi
 import coil3.asImage
 import coil3.decode.BlackholeDecoder
 import coil3.request.CachePolicy
@@ -21,6 +22,7 @@ fun interface Sheet {
 }
 
 /** Stores a sheet of previews on the device, unless it is there. False when that fails */
+@OptIn(ExperimentalCoilApi::class)
 suspend fun ImageLoader.download(context: Context, sheet: SheetPicture): Boolean {
     val request = ImageRequest.Builder(context)
         .data(sheet)
