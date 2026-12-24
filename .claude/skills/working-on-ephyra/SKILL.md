@@ -17,7 +17,7 @@ Read `docs/structure.md`, then each doc whose case matches the task. Structure d
 
 Trace the change from the screen to the server to find the components it reaches: a new button often needs something new in the core. For anything the user sees, also open the design that the UI guide links to. If you cannot open it, ask the user for a picture of that screen.
 
-Done when, for every component on that path, you have read in full its `structure.md` and each guide that covers its code. If the work later reaches another component, read that one's docs before continuing there.
+Done when, for every component on that path, you have read in full its `structure.md`, each doc next to it whose case matches the task, and each guide that covers its code. If the work later reaches another component, read that one's docs before continuing there.
 
 ## 2. Settle what is open
 

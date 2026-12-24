@@ -19,7 +19,7 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 | Part | Does |
 | --- | --- |
 | [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `find`, `details` and `mark`. The first two return a `Feed` |
-| `Feed` | Values that arrive over time, until an error ends it. `receive` awaits them on the core's [async workers](../core/structure.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one that differs from the one before. Knows nothing about Qt, so it is tested without it |
+| `Feed` | Values that arrive over time, until an error ends it. `receive` awaits them on the core's [async workers](../core/calls.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one that differs from the one before. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
 | `Reload` | A trait with one method, `reload()`. [Automatic](#reloading) for types with a feed and a loader |
@@ -29,8 +29,8 @@ The types QML uses, each named for what it holds:
 
 | Type | Holds |
 | --- | --- |
-| `MediaList` | Movies, series, seasons, episodes. Its properties mirror the core's [`Query`](../core/structure.md#asking-for-items) |
-| `MediaDetails` | One item's [`Details`](../core/structure.md#items-and-details) |
+| `MediaList` | Movies, series, seasons, episodes. Its properties mirror the core's [`Query`](../core/server-data.md#asking-for-items) |
+| `MediaDetails` | One item's [`Details`](../core/server-data.md#items-and-details) |
 | `UserList` | The users to pick from at sign-in |
 | `ServerList` | Known and discovered servers |
 
@@ -124,7 +124,7 @@ fn show(mut self: Pin<&mut Self>, result: Result<Vec<Item>, Error>) {
 }
 ```
 
-`kind` gives the name of the [error's kind](../core/structure.md#errors), or nothing if there is no error. QML turns it into text.
+`kind` gives the name of the [error's kind](../core/errors.md), or nothing if there is no error. QML turns it into text.
 
 A type without a loader implements `Reload` by hand.
 
@@ -135,7 +135,7 @@ A type without a loader implements `Reload` by hand.
 
 ### Big lists
 
-Qt's list and grid views ask their model for more by themselves near the end, through `canFetchMore` and `fetchMore`. `MediaList` answers by [asking for a longer list](../core/structure.md#big-lists):
+Qt's list and grid views ask their model for more by themselves near the end, through `canFetchMore` and `fetchMore`. `MediaList` answers by [asking for a longer list](../core/server-data.md#big-lists):
 
 ```rust
 fn can_fetch_more(&self, _: &QModelIndex) -> bool {
@@ -160,23 +160,23 @@ The UI owns the window; the [player](../desktop-player/structure.md) owns the [v
 - **Choosing the output.** Fixed at build time on macOS and Windows. On Linux, chosen at start-up from the windowing system Qt reports (Wayland or X11), before the window opens, since a render context needs Qt set to OpenGL first.
 
 1. **Start-up:** the UI picks the output, creates the Qt window, and creates the player with that output (a native surface gets the window's native handle).
-2. **Opening the player page:** the UI shows `PlayerPage.qml`, tells the player to show its output, and calls [`session.play(item, player, ...)`](../core/structure.md#playback). The core calls `load` and mpv starts drawing.
+2. **Opening the player page:** the UI shows `PlayerPage.qml`, tells the player to show its output, and calls [`session.play(item, player, ...)`](../core/playback.md). The core calls `load` and mpv starts drawing.
 3. **While playing:** pause, play and seek go from QML through `ephyra-desktop` straight to the player; mpv's events go to the core, and `ephyra-desktop` passes position and state to QML.
 4. **Leaving the page:** the UI calls `playback.stop()`; the player hides its output; the opaque QML screens are back on top.
 5. **Resize and fullscreen:** a native surface follows its parent window, or the UI tells it the new size; a render context draws at the video item's size.
 
 ## Images
 
-- **Cached by `Image` and width,** not by address, so the cache survives [moving to another address](../core/structure.md#image-urls). Qt's disk cache uses the URL as its key, so the UI must leave the address out of that key.
+- **Cached by `Image` and width,** not by address, so the cache survives [moving to another address](../core/images.md). Qt's disk cache uses the URL as its key, so the UI must leave the address out of that key.
 - QML `Image` with `sourceSize` set to the drawn size, so it decodes small. Compressed files go in Qt's network disk cache, with a size limit set after measuring.
-- Qt's network access manager is set up with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any.
+- Qt's network access manager is set up with the [certificate the user accepted](../core/servers.md#certificates-and-plain-http), if any.
 - Provisional limit, to adjust after measuring: at most two full-screen backdrops in memory.
 
 ## Platform duties
 
-- **Logging:** Qt's message handler (`qInstallMessageHandler`) forwards Qt and QML messages (`qWarning`, `console.log`) to [the core's log](../core/structure.md#logging).
+- **Logging:** Qt's message handler (`qInstallMessageHandler`) forwards Qt and QML messages (`qWarning`, `console.log`) to [the core's log](../core/logging.md).
 - **Access token:** the OS keychain, behind the core's `SecretStore` trait.
-- **App settings:** `QSettings`. It also keeps the [device id](../core/structure.md#device-id), a random one made on first start.
+- **App settings:** `QSettings`. It also keeps the [device id](../core/servers.md#device-id), a random one made on first start.
 - **Network changes:** the UI calls the core's [`reconnect()`](../core/structure.md#client-and-session).
 - Recent macOS versions ask the user for permission to reach the local network; server discovery and home addresses need it.
 

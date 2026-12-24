@@ -1,0 +1,117 @@
+# Rust core: caching
+
+**Read when:** changing `cache` or `store`, or how a page gets stored data and later changes.
+**Covers:** what is stored, when it is out of date, where it is kept, and how open pages learn about changes.
+**The core as a whole:** [structure.md](structure.md).
+
+The core stores every answer the server gives, so a page can show the stored one at once and the new one after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
+
+```text
+pages  →  Cached  →  Cache       stores, and never asks the server
+                  →  Library     asks the server, and never stores (jellyfin)
+```
+
+`Cached` is a [decorator](../code-guide.md#decorators): it takes any `Library` and adds the cache, which makes it a `CachedLibrary`.
+
+```rust
+pub struct Cached {
+    library: Arc<dyn Library>,
+    cache: Arc<Cache>,
+}
+
+#[async_trait]
+impl Library for Cached {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        let key = List { query, limit };
+
+        if let Some(items) = self.cache.fresh(&key).await {
+            return Ok(items);
+        }
+
+        let version = self.cache.version();
+        let items = self.library.find(query, limit).await?;
+        self.cache.put(&key, &items, version).await;
+        Ok(items)
+    }
+
+    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+        self.library.mark(id, mark).await?;
+        self.cache.invalidate();
+        Ok(())
+    }
+
+    // details is written like find, with the id as its key
+}
+```
+
+What pages get from it:
+
+| Call | Returns |
+| --- | --- |
+| `cached(query, limit)`, `cached_details(id)` | The stored answer, or nothing. Never asks the server |
+| `find(query, limit)`, `details(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
+
+- **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
+- **One cache for lists and details.** A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`.
+- **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
+- **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
+- **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `Cached` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
+- **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
+- **After a restart everything stored is out of date,** so this is kept in memory only.
+
+## Storage
+
+Where stored answers are kept is an interface, so it can be swapped in the wiring. It holds text under a name, and knows nothing about media or about what is out of date; those rules are written once, on top of it, in `Cache`.
+
+```rust
+#[async_trait]
+pub trait Storage: Send + Sync {
+    async fn get(&self, key: &str) -> Option<String>;
+    async fn put(&self, key: &str, value: &str);
+    async fn clear(&self);
+}
+```
+
+| Implementation | Keeps data |
+| --- | --- |
+| SQLite | On disk. The default |
+| Memory | Until the app closes. Used in tests |
+| `Stacked` | In a list of other storages. Reads ask each in order and fill the ones before the first that answers; writes go to all of them |
+
+```rust
+Stacked(vec![memory, sqlite])   // fastest first
+```
+
+- **One storage per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one to the session and to `account`, which can then clear the answers of a user whose session is not open.
+- **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
+- **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
+- **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
+- **SQLite alone comes first.** Memory goes in front of it only if a measurement on the TV shows SQLite is too slow.
+
+## Live changes
+
+The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `version()` returns the count, and `wait_for_change(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
+
+```text
+repeat:  version() → cached(query, limit) → find(query, limit) → wait_for_change(since that version)
+```
+
+The user's own changes and changes from other devices reach a page the same way.
+
+- **Out of date means the count has moved on** since the server was asked. The cache remembers that count for each stored answer, so an answer needs no version of its own.
+- **Waiting holds no thread.**
+- **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `wait_for_change` return at once and is never missed.
+- **Storing an answer is not a change,** so two pages showing the same list cannot wake each other forever.
+- **An error ends the feed.** The page keeps what it shows; retrying is a reload.
+- **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
+
+## Decisions
+
+| Decision | Buys | Costs |
+| --- | --- | --- |
+| Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
+| Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
+| Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
+| Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
+| Stored answers in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |

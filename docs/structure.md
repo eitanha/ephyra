@@ -91,13 +91,13 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 
 ## How the parts work together
 
-- **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. It shows the stored data first, then the server's answer, then later changes. [Calls](core/structure.md#calls), [caching](core/structure.md#caching)
-- **User actions:** the core sends watched and favorite marks to the server, and every open page shows them once it accepts. [User changes](core/structure.md#user-changes)
-- **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/structure.md#playback)
-- **Images:** the core builds the URLs; the platforms download, cache and draw them. [Image URLs](core/structure.md#image-urls)
-- **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/structure.md#servers-and-sign-in)
-- **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/structure.md#errors)
-- **Logs:** every component's logs, crashes included, go through the core's, and the user can send them to their own server. [Logging](core/structure.md#logging)
+- **Screens:** a page's view model asks the core for the data the page needs, using a few general calls, and holds the result as the page's state. It shows the stored data first, then the server's answer, then later changes. [Calls](core/calls.md), [caching](core/caching.md)
+- **User actions:** the core sends watched and favorite marks to the server, and every open page shows them once it accepts. [User changes](core/server-data.md#user-changes)
+- **Playback:** the core decides what to play and hands a URL to the platform's player through the `PlayerBackend` trait. The player fetches the media from the server directly, so video never passes through the core. [Playback](core/playback.md)
+- **Images:** the core builds the URLs; the platforms download, cache and draw them. [Image URLs](core/images.md)
+- **Servers and sign-in:** the core finds servers, picks the address and signs in; the UIs draw the screens. [Servers and sign-in](core/servers.md)
+- **Errors:** the core returns the kind of failure; the UIs turn it into text. [Errors](core/errors.md)
+- **Logs:** every component's logs, crashes included, go through the core's, and the user can send them to their own server. [Logging](core/logging.md)
 
 ## Project-wide rules
 
@@ -119,7 +119,7 @@ Measured on the TV (quad Cortex-A55, 2 GB RAM) before each release, with a relea
 | App CPU during direct play | No worse than the reference |
 | Test files that play without transcoding | No fewer than the reference |
 | Server requests to load the home page | No more than the reference |
-| Frame time while scrolling a row | 95% of frames < 16.7 ms |
+| Stutters while scrolling a row ([how to measure](android-tv/performance.md#measuring-smoothness)) | None longer than one frame |
 | Dropped frames during playback | 0 in a 10 min 4K sample |
 
 ## Key decisions

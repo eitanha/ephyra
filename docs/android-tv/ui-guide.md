@@ -1,66 +1,74 @@
 # Android TV UI guide
 
 **Read when:** writing or changing a TV screen or component.
-**Covers:** how UI code is written with Android Views: folders, screens, navigation, components, lists, focus, styling and drawing cost.
-**Code in general:** [code guide](../code-guide.md). **What it looks like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p). **Component overview:** [structure.md](structure.md).
+**Covers:** how UI code is written with Jetpack Compose: control flow, folders, screens, navigation, components, lists, focus, styling and drawing cost.
+**Code in general:** [code guide](../code-guide.md). **What it looks like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p). **Why rows are built as they are:** [making the TV app smooth](performance.md). **Component overview:** [structure.md](structure.md).
 
-**Out of date:** this guide describes Views, and the app is now written in [Compose](structure.md#decisions). Rewrite it before the first real screen, starting from [what made Compose smooth](compose-test.md#what-made-compose-smooth).
+## Keep the control flow simple
+
+**This is the most important rule of this guide.** Anyone should be able to open a screen, read it once from top to bottom, and know what it shows and when.
+
+- **One direction.** The state goes down into the components, and presses come back up through functions such as `open(item)`. Nothing else connects them.
+- **One state per screen,** from its view model. The screen shows it and decides nothing itself.
+- **One place decides what is on the page,** in one `when` at its top. Components below it do not check again whether something is loading or missing.
+- **One job per composable.** If it needs a comment to explain its branches, split it.
+- **At most two levels of nesting** of conditions and loops, as in all [our code](../code-guide.md#control-flow).
+- **No effects in screens.** `LaunchedEffect` and `snapshotFlow` run at another moment than the code around them, which makes them hard to follow. They live in the few helpers of this guide, each with one job.
+- **No second copy of a state.** What can be worked out from the state is worked out where it is shown.
+- **What a component needs is a parameter,** never a `CompositionLocal` of our own.
+
+```kotlin
+// Bad: three states that can contradict each other, and an effect that ties them together
+var loading by remember { mutableStateOf(true) }
+var failed by remember { mutableStateOf(false) }
+var movie by remember { mutableStateOf<Details?>(null) }
+
+LaunchedEffect(id) {
+    try { movie = library.load(id) } catch (e: Exception) { failed = true }
+    loading = false
+}
+if (loading && !failed) Shapes() else if (movie != null) { if (failed) Notice(); Content(movie!!) }
+
+// Good: one state, and one place that decides
+Page(state, loading = { DetailsShapes() }) { details ->
+    DetailsContent(details, play)
+}
+```
+
+A [row on Home](#rows-on-home) is the one component that cannot be this simple, because it has to be fast. Its complexity stays inside it: from outside it is a list of items and `open(item)`, like any other.
 
 ## Folders
 
 ```text
 app-tv/
 ├─ MainActivity, Screens     creates the screens and moves between them
-├─ home/                     one folder per screen: its Fragment and what only it uses
+├─ home/                     one folder per screen: the screen and what only it uses
 ├─ details/
 ├─ player/
 ├─ components/               what more than one screen uses: PosterCard, GlassButton, GenreChip
-└─ ui/                       the small helpers in this guide
+└─ ui/                       the helpers in this guide, colours and text styles
 ```
 
 A component starts in the folder of its screen, and moves to `components/` when a second screen needs it.
 
 ## Screens
 
-A screen is a `Fragment` that connects a layout to a view model. It shows the state and passes on clicks, and decides nothing itself.
+A screen is a function that connects a view model to a page:
 
 ```kotlin
-class DetailsFragment(
-    create: (ItemId) -> DetailsViewModel,
-    private val play: (Item) -> Unit,
-) : Fragment(R.layout.details) {
+@Composable
+fun DetailsScreen(viewModel: DetailsViewModel, play: (Item) -> Unit) {
+    val state by viewModel.details.collectAsStateWithLifecycle()
 
-    private val viewModel by viewModel { create(requireArguments().getString("item")!!) }
-
-    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
-        val page = DetailsBinding.bind(view)
-
-        showWhileVisible(viewModel.details) { state ->
-            page.show(state, play)
-        }
+    Page(state, loading = { DetailsShapes() }) { details ->
+        DetailsContent(details, play)
     }
 }
 ```
 
-- **Needs come through the constructor.** No screen looks anything up.
-- **The view model comes as a function that creates it.** Android must keep the view model while it destroys and rebuilds the screen, so the screen cannot be given a finished one.
-- **The binding is a local value,** never a field. A field keeps the old views in memory after the page is left.
-- **No base class for screens.** What screens share is a function, such as these two:
-
-```kotlin
-/** The screen's view model, created the first time and kept when the screen is rebuilt */
-inline fun <reified T : ViewModel> Fragment.viewModel(crossinline create: () -> T): Lazy<T> =
-    viewModels { viewModelFactory { initializer { create() } } }
-
-/** Calls show for each new state, while the screen is visible */
-fun <T> Fragment.showWhileVisible(state: Flow<T>, show: (T) -> Unit) {
-    viewLifecycleOwner.lifecycleScope.launch {
-        viewLifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
-            state.collect { show(it) }
-        }
-    }
-}
-```
+- **Its needs are its parameters:** the view model, and a function for each thing the user can do that leaves the page. No screen looks anything up.
+- **`collectAsStateWithLifecycle`,** not `collectAsState`, so nothing loads for a page that is hidden.
+- **`DetailsContent` takes plain values,** so a preview or a test can show it without a view model.
 
 ### What a page shows
 
@@ -68,171 +76,316 @@ Every page handles all of these. They follow from its [`UiState`](../android-sha
 
 | Value | Error | The page shows |
 | --- | --- | --- |
-| None | None | Grey shapes where the content will be |
 | Yes | None | The content. An empty list says so, and offers a way out |
 | Yes | Yes | The content, with a message and "Try again" |
 | None | Yes | Only the message and "Try again" |
+| None | None | Grey shapes where the content will be |
+
+`Page` does this once, for all of them:
+
+```kotlin
+/** What every page shows: its content, a problem, or grey shapes while it loads */
+@Composable
+fun <T : Any> Page(state: UiState<T>, loading: @Composable () -> Unit, content: @Composable (T) -> Unit) {
+    val (value, error) = state
+
+    when {
+        value != null -> content(value)
+        error != null -> Problem(error)
+        else -> loading()
+    }
+
+    if (value != null && error != null) SavedContentNotice(error)
+}
+```
 
 ## Moving between screens
 
-Screens do not know each other. A screen calls a function it was given, such as `open(item)`, and the activity decides what opens.
-
-`Screens` is the one place that creates them:
+Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list: adding to it opens a screen, and Back removes the last.
 
 ```kotlin
-/** Creates every screen with what it needs */
-class Screens(
-    private val session: () -> SessionViewModel,
-    private val navigator: Navigator,
-) : FragmentFactory() {
-
-    override fun instantiate(classLoader: ClassLoader, className: String): Fragment = when (className) {
-        HomeFragment::class.java.name -> HomeFragment(
-            create = { HomeViewModel(session().library) },
-            open = navigator::open,
-        )
-        DetailsFragment::class.java.name -> DetailsFragment(
-            create = { id -> DetailsViewModel(session().library, id) },
-            play = navigator::play,
-        )
-        else -> super.instantiate(classLoader, className)
-    }
+@Serializable
+sealed interface Destination : NavKey {
+    @Serializable data object Home : Destination
+    @Serializable data class Details(val item: String) : Destination
+    @Serializable data class Player(val item: String) : Destination
 }
 ```
 
 ```kotlin
-class MainActivity : FragmentActivity(), Navigator {
-    override fun onCreate(savedInstanceState: Bundle?) {
-        supportFragmentManager.fragmentFactory = Screens({ session }, this)
-        super.onCreate(savedInstanceState)
-        // ...
-    }
+/** Creates every screen with what it needs, and moves between them */
+@Composable
+fun Screens(library: Library) {
+    val open = rememberNavBackStack(Destination.Home)
+    val still = EnterTransition.None togetherWith ExitTransition.None
+
+    NavDisplay(
+        backStack = open,
+        entryDecorators = listOf(
+            rememberSaveableStateHolderNavEntryDecorator(),
+            rememberViewModelStoreNavEntryDecorator(),
+        ),
+        transitionSpec = { still },
+        popTransitionSpec = { still },
+        predictivePopTransitionSpec = { still },
+        entryProvider = entryProvider {
+            entry<Destination.Home> {
+                HomeScreen(
+                    viewModel = viewModel { HomeViewModel(library) },
+                    open = { item -> open.add(Destination.Details(item.id)) },
+                )
+            }
+            entry<Destination.Details> { details ->
+                DetailsScreen(
+                    viewModel = viewModel { DetailsViewModel(library, details.item) },
+                    play = { item -> open.add(Destination.Player(item.id)) },
+                )
+            }
+            // ...
+        },
+    )
 }
 ```
 
-- **Set the factory before `super.onCreate`.** Android rebuilds the open screens there after it has killed the app.
-- **`session` is passed as a function,** because it does not exist yet at that moment.
-- **Pass an id to a screen, never the item.** The screen loads the item, so it is always current, and Android limits how much a screen's arguments may hold.
+- **Pass both decorators, in this order.** The first keeps each page's scroll position and place while another page covers it. The second gives each open page its own view model, and clears it when the page closes.
+- **Pass an id to a screen, never the item.** The list of open screens is saved, so it returns after Android has killed the app. The screen loads the item, so it is always current.
+- **No animation between screens.** It would draw two full pages in every frame.
 
 ## Components
 
-A component is a layout plus one function that shows a value in it. It has the name the design gives it.
+A component is a function with the name the design gives it.
 
 ```kotlin
-fun PosterCardBinding.show(item: Item, open: (Item) -> Unit) {
-    title.text = item.name
-    detail.text = item.year.toString()
-    root.setOnClickListener { open(item) }
+@Composable
+fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+    val remote = remember { MutableInteractionSource() }
+
+    Column(
+        modifier
+            .width(110.dp)
+            .clickable(remote, indication = null) { open(item) },
+    ) {
+        Picture(
+            item.poster,
+            Modifier
+                .size(110.dp, 165.dp)
+                .indication(remote, FocusRing(corner = 6.dp, grow = 1.08f)),
+        )
+        Label(item.name, TextStyles.CardTitle)
+        Label(item.year.toString(), TextStyles.CardDetail)
+    }
 }
 ```
 
-- **Layouts are XML, read through view binding.** No `findViewById`, and no data binding: logic belongs in Kotlin.
-- **`show` sets everything, every time.** A list reuses the same views for other items, so what is not set still shows the previous item.
-- **No subclass of a view** to combine others or to change a look. Write one only to draw or measure something Android cannot.
-- **A component knows how it looks, not where it is.** Its position and the space around it belong to the layout that uses it.
+- **Compose's basic parts only** (`foundation`), no Material. The design has its own look, and Material would add its own shapes, colours and focus effects to remove again.
+- **`modifier` is the last parameter, with a default,** and goes on the outermost element. A component knows how it looks; whoever uses it decides where it goes and how it gets the focus.
+- **Plain values in, functions out.** Data classes with `val`s let Compose skip a component whose values did not change.
 
 ## Lists
 
-Every row and grid uses `HorizontalGridView` or `VerticalGridView` from `leanback-grid`, and this one adapter:
+| List | Built as |
+| --- | --- |
+| Movies, TV Shows, See all | `CardGrid`, below |
+| Rows on Home | [Each row is one element](#rows-on-home) that draws its cards |
+| Short rows, such as cast and episodes | A `LazyRow` with `focusRestorer`, until a measurement says otherwise |
+
+### Grids
+
+Every grid is a `CardGrid`:
 
 ```kotlin
-/** Shows each value of a list with the same component */
-class ComponentAdapter<T : Any, V : ViewBinding>(
-    key: (T) -> Any,
-    private val create: (LayoutInflater, ViewGroup, Boolean) -> V,
-    private val show: V.(T) -> Unit,
-) : ListAdapter<T, ComponentHolder<V>>(SameKey(key)) {
-
-    override fun onCreateViewHolder(parent: ViewGroup, viewType: Int) =
-        ComponentHolder(create(LayoutInflater.from(parent.context), parent, false))
-
-    override fun onBindViewHolder(holder: ComponentHolder<V>, position: Int) =
-        holder.component.show(getItem(position))
-}
-
-class ComponentHolder<V : ViewBinding>(val component: V) : RecyclerView.ViewHolder(component.root)
-
-private class SameKey<T : Any>(private val key: (T) -> Any) : DiffUtil.ItemCallback<T>() {
-    override fun areItemsTheSame(old: T, new: T) = key(old) == key(new)
-    override fun areContentsTheSame(old: T, new: T) = old == new
+CardGrid(movies, Item::id, columns = 7, more = viewModel.movies::more) { movie, modifier ->
+    PosterCard(movie, open, modifier)
 }
 ```
 
-A new list is then one line, not a new class:
-
 ```kotlin
-val posters = ComponentAdapter(Item::id, PosterCardBinding::inflate) { item -> show(item, open) }
+/** A grid of cards that keeps the remote's place, also while the page is closed */
+@Composable
+fun <T : Any> CardGrid(
+    items: List<T>,
+    key: (T) -> String,
+    columns: Int,
+    more: () -> Unit,
+    card: @Composable (T, Modifier) -> Unit,
+) {
+    val list = rememberLazyListState()
+    val place = rememberSaveable(saver = Place.Saver) { Place() }
+    val start = remember(items) { place.startIn(items.map(key)) }
+    val focus = remember { FocusRequester() }
+
+    LazyColumn(Modifier.focusRestorer(focus).onFocusChanged { place.inside = it.hasFocus }, list) {
+        itemsIndexed(items.chunked(columns)) { row, cards ->
+            Row {
+                cards.forEachIndexed { column, item ->
+                    val index = row * columns + column
+                    val first = if (index == start.index) Modifier.focusRequester(focus) else Modifier
+
+                    key(key(item)) {
+                        card(item, first.onFocusChanged { if (it.isFocused) place.set(key(item), index) })
+                    }
+                }
+            }
+        }
+    }
+
+    OnNearEnd(list, more)
+    LaunchedEffect(start) {
+        withFrameNanos { } // The cards exist from the next frame
+        if (start.focus) focus.requestFocus()
+    }
+}
 ```
 
-- **`key` says which value is which,** so the focus stays on a film when it changes or moves.
-- **A long list** calls `more()` on its [`GrowingList`](../android-shared/structure.md#big-lists) when the selected item is near the end.
+- **Not `LazyVerticalGrid`.** In Compose 1.13 it loses the column when the next row is not on screen yet: Down from the fourth card went 10, 17, then 21 instead of 24. A column of rows does not.
+- **`key`** says which item is which, so the focus stays on a film when it changes or moves.
+- **`more`** is the list's [`GrowingList.more`](../android-shared/structure.md#big-lists), called when the user comes near the end:
+
+```kotlin
+/** Calls more each time the user comes near the end of what is loaded */
+@Composable
+fun OnNearEnd(list: LazyListState, more: () -> Unit) {
+    val latest by rememberUpdatedState(more)
+    val near by remember(list) {
+        derivedStateOf {
+            val shown = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
+            list.layoutInfo.totalItemsCount - shown < 5
+        }
+    }
+    val rows = list.layoutInfo.totalItemsCount
+
+    LaunchedEffect(near, rows) {
+        if (near) latest()
+    }
+}
+```
+
+### Rows on Home
+
+Home's cards widen, and one row takes the place of another while a key is held. With an element for every card this stuttered, so a row is one element that draws its cards. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
+
+- **Only on Home.** Elsewhere a card is an element, which is less code and works with screen readers by itself.
+- **It describes its selected card** to screen readers, since the cards are not elements.
+- **What the design asks:** below the top of Home, two rows show. The current one is enlarged, and has details below its selected card. The next one is smaller. The sizes are in the design.
+- **Everything moves with one [loop](performance.md#each-key-press-stopped-the-movement).** It has to jump to the end when animations are turned off in Android's settings, since only Compose's own animations do that by themselves.
 
 ## Focus
 
-The remote moves the focus, and `leanback-grid` keeps the place in each list. No code of ours remembers or restores it. Android's normal list loses the place:
+The remote moves the focus, and Compose finds the next element by its position. Two things need code of ours:
 
-| What happens | Normal list | `leanback-grid` |
+| What happens | Without our code | With `CardGrid` |
 | --- | --- | --- |
-| Open a movie, then go back | Jumps to the first movie | Same movie |
-| The focused movie leaves the list | Jumps elsewhere | The next movie |
-| Scroll far down, then back up | A different movie | Same movie |
+| Open a movie, then go back | The first movie on screen | Same movie, also after Android killed the app |
+| The focused movie leaves the list | Jumps to another row, or off the list | The one that took its place, or next to it |
 
-It needs three things from us:
+Going up to the buttons and down again returns to the same movie with Compose's own `focusRestorer`.
 
-- **`setSaveChildrenPolicy(SAVE_ALL_CHILD)`** on the outer list, so each row keeps its own place.
-- **The page asks for focus once,** when its content first arrives. A Details page puts it on Play or Resume.
-- **A reused row is emptied first.** Otherwise it is compared with another row's movies, and loses its place:
+`Place` remembers where the remote is:
 
 ```kotlin
-if (row.title != shown) {
-    cards.submitList(null)
+/** Where the remote is in a list. Not a state, so moving the remote rebuilds nothing */
+class Place(private var key: String = "", private var index: Int = 0) {
+    var inside = true
+
+    class Start(val index: Int, val focus: Boolean)
+
+    fun set(key: String, index: Int) {
+        this.key = key
+        this.index = index
+    }
+
+    /** Where to go on in a new list: at the same item, or at the one that took its place */
+    fun startIn(keys: List<String>): Start {
+        val same = keys.indexOf(key)
+        val index = if (same >= 0) same else index.coerceIn(0, maxOf(0, keys.lastIndex))
+        return Start(index, inside)
+    }
+
+    companion object {
+        val Saver = listSaver<Place, Any>(
+            save = { listOf(it.key, it.index) },
+            restore = { (key, index) -> Place(key as String, index as Int) },
+        )
+    }
 }
-cards.submitList(row.items)
 ```
+
+- **A page asks for the focus once,** when its content first arrives. A Details page puts it on Play or Resume.
+- **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
+- **Never take the focus from somewhere else.** `inside` is false while the user is on a button, so a list that changes leaves them there.
 
 ### The focused look
 
-It belongs to the component, in XML, so it is the same on every screen. There are no focus listeners for it.
+It belongs to the component, so it is the same on every screen. Cards use `FocusRing`:
 
-```xml
-<LinearLayout
-    android:clipChildren="false"
-    android:focusable="true" ... >
+```kotlin
+/** A white ring around what has the focus, which also grows a little */
+data class FocusRing(private val corner: Dp, private val grow: Float) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode =
+        FocusRingNode(interactionSource, corner, grow)
+}
 
-    <ImageView
-        android:id="@+id/picture"
-        android:duplicateParentState="true"
-        android:foreground="@drawable/focus_ring"
-        android:stateListAnimator="@animator/focus_poster" ... />
+private class FocusRingNode(
+    private val remote: InteractionSource,
+    private val corner: Dp,
+    private val grow: Float,
+) : Modifier.Node(), DrawModifierNode {
+    private val focused = Animatable(0f)
+
+    override fun onAttach() {
+        coroutineScope.launch {
+            remote.interactions.collectLatest { change ->
+                when (change) {
+                    is FocusInteraction.Focus -> focused.animateTo(1f, tween(150))
+                    is FocusInteraction.Unfocus -> focused.animateTo(0f, tween(150))
+                }
+            }
+        }
+    }
+
+    override fun ContentDrawScope.draw() {
+        val shown = focused.value
+
+        scale(1f + (grow - 1f) * shown) {
+            this@draw.drawContent()
+            if (shown > 0f) {
+                drawRoundRect(Colors.Focus, alpha = shown, cornerRadius = CornerRadius(corner.toPx()), style = Stroke(2.dp.toPx()))
+            }
+        }
+    }
+}
 ```
 
-- **The whole card takes the focus.** `duplicateParentState` passes it on to the picture, which draws the ring and grows.
-- **`clipChildren="false"`** on the card and on every list around it. Otherwise the enlarged picture is cut off.
+- **It only draws.** `focused` is read while drawing, so nothing is composed or measured again.
+- **The whole card takes the focus,** and passes it to its picture through `remote`. The picture draws the ring and grows.
+- **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 
 ## Styling
 
-- **Halve the design's sizes.** It is drawn at 1920 × 1080, and Android TV counts that screen as 960 × 540. So 40 becomes `20dp`, and text of 22 becomes `11sp`.
-- **Colours, text styles and spacing are named by their role** in the design: `text_detail`, `accent`, `Text.RowTitle`. Not by how they look: `grey_2`, `Text.Bold14`.
-- **A layout holds no colour and no text size of its own.** It uses a name from `values/`.
+- **Halve the design's sizes.** It is drawn at 1920 × 1080, and Android TV counts that screen as 960 × 540. So 40 becomes `20.dp`, and text of 22 becomes `11.sp`.
+- **Colours and text styles are named by their role** in the design: `Colors.Accent`, `TextStyles.RowTitle`. Not by how they look: `Grey2`, `Bold14`.
+- **A component holds no colour and no text size of its own.** It uses a name from `ui/`.
+- **One dark theme,** so these are plain objects.
 - **What the user reads is in `strings.xml`,** also when it is built from parts, such as "31 min left".
-- **One dark theme.** Colours are used directly, without theme attributes.
 - **The font, Inter, is in the app.** It is not downloaded.
 
 ## Drawing cost
 
-A weak TV has to draw each frame in time. These rules are judgement until they are [measured on a TV](../prototype-plan.md#7-measure).
+A weak TV has to draw each frame in time. Where these come from is in [making the TV app smooth](performance.md).
 
-- **Animate only position, size and transparency.** Anything else makes Android measure or redraw the views on every frame.
-- **No blur.** The design's glass surfaces blur what is behind them, which Android Views cannot do by themselves. Use the glass colour without the blur.
-- **A shadow only on the focused item.**
-- **Few layers.** The page's background is drawn once, by the window. Screens and rows have none of their own.
-- **Flat layouts.** A card is one layout with its views in it, not layouts inside layouts.
+- **Read what changes in every frame only while drawing:** in `drawBehind`, `graphicsLayer { }` or a draw node. Reading a scroll position while composing rebuilds the page in every frame.
+- **One full-screen layer.** A backdrop's gradients are drawn into the picture once, when it loads.
+- **Fade with `CompositingStrategy.ModulateAlpha`,** where nothing in the element overlaps.
+- **No blur.** The design's glass surfaces blur what is behind them. Use the glass colour without the blur.
+- **Ask for a picture at the size it is drawn.**
+- **Measure on the TV, in a release build** with a Baseline Profile. [How](performance.md#measuring-smoothness).
 
 ## Decisions
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| `leanback-grid` for every list | The remote's focus works without code of ours | Google now puts its work into Compose, so it may stop being updated |
-| XML and view binding, not views built in Kotlin | Layout and look apart from the code, and previews in Android Studio | Two files per component |
-| One adapter for every list | No adapter class per list | A list that mixes components needs its own adapter |
+| Navigation 3 | The open screens are a plain list, saved for us; each page keeps its state and its view model | A young library, without anything for TV |
+| Compose's basic parts, no Material | No look to undo, and less code in the app | We write our own buttons and text component |
+| One grid for every page of cards | The code for focus is written and tested once | A page that mixes kinds of cards needs its own |
+| Rows on Home draw their cards | Smooth while a key is held | [Code of our own](performance.md#downsides) for what Compose does for elements |

@@ -13,7 +13,7 @@ Connects the core to Android, once, for both the TV and mobile apps. It holds no
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | [Session](#session) | Kotlin | Holds the open account, for every signed-in page |
 | [ExoPlayer backend](#player) | Kotlin | Implements `PlayerBackend` with Media3 ExoPlayer |
-| Capability probe | Kotlin | Answers `capabilities()` [before each playback](../core/structure.md#the-player): what the device, and the screen or sound system connected to it, can play now |
+| Capability probe | Kotlin | Answers `capabilities()` [before each playback](../core/playback.md#the-player): what the device, and the screen or sound system connected to it, can play now |
 | Token store | Kotlin | Implements `SecretStore` with [an encrypted file](#storage) |
 | Image loading | Kotlin | Coil, set up once for both apps |
 
@@ -86,17 +86,17 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
 - **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
-- **Stays open** for [live changes](../core/structure.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
+- **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **After an error the page keeps what it shows,** and asks again the next time it is shown.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
-- **No cache rules.** Those are [the core's](../core/structure.md#caching).
-- Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/structure.md#calls-that-stop).
+- **No cache rules.** Those are [the core's](../core/caching.md).
+- Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/calls.md#calls-that-stop).
 
 ### Big lists
 
-A list that can be longer than 100 items uses a `GrowingList`, which [asks for a longer list](../core/structure.md#big-lists) as the user scrolls:
+A list that can be longer than 100 items uses a `GrowingList`, which [asks for a longer list](../core/server-data.md#big-lists) as the user scrolls:
 
 ```kotlin
 /** A list that gets longer as the user scrolls */
@@ -208,7 +208,7 @@ The second part matters because sound the device cannot decode still plays direc
 ## Network
 
 - ExoPlayer and Coil share one OkHttp client.
-- **Self-signed certificates:** for each new connection, OkHttp accepts what Android trusts, or a certificate for which the core's [`trusts(address, fingerprint)`](../core/structure.md#certificates-and-plain-http) is true. A certificate the user accepts therefore works at once. Two classes ask the core: the trust manager, and the hostname verifier, since a home server's certificate often has another name in it.
+- **Self-signed certificates:** for each new connection, OkHttp accepts what Android trusts, or a certificate for which the core's [`trusts(address, fingerprint)`](../core/servers.md#certificates-and-plain-http) is true. A certificate the user accepts therefore works at once. Two classes ask the core: the trust manager, and the hostname verifier, since a home server's certificate often has another name in it.
 - Cleartext traffic is enabled, so ExoPlayer and Coil can reach plain-HTTP home servers. The core's own networking does not use this setting.
 - The layer calls the core's [`reconnect()`](../core/structure.md#client-and-session) when the network changes and when the app becomes visible again.
 - An app that targets Android 17 or newer must ask the user for permission to reach the local network (`ACCESS_LOCAL_NETWORK`). Server discovery and home addresses need it.
@@ -217,7 +217,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Two small parts connect it to the core:
 
-- **A key,** made of everything in the `Image` (server, picture and tag) and the width. Coil's memory and disk caches both use it, never the [URL](../core/structure.md#image-urls).
+- **A key,** made of everything in the `Image` (server, picture and tag) and the width. Coil's memory and disk caches both use it, never the [URL](../core/images.md).
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
 ```kotlin
@@ -236,11 +236,12 @@ class ImageClient(
 
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. The size limits of its caches are set after measuring on the TV.
+- **It decodes on two threads with a low priority,** so loading pictures does not make the TV stutter. [What was measured](../android-tv/performance.md#loading-pictures-took-the-processor).
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging
 
-| Source | Bridge into [the core's log](../core/structure.md#logging) |
+| Source | Bridge into [the core's log](../core/logging.md) |
 | --- | --- |
 | Kotlin | A small `Log` object calls an exported `log(level, target, message)`; checks the level before crossing into Rust |
 | ExoPlayer | Media3's replaceable logger, sent to the Kotlin `Log` object |
@@ -250,5 +251,5 @@ class ImageClient(
 
 - **Access token:** a small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data.
 - **Not in Android's backups:** the token file and the core's databases are in `noBackupFilesDir`. The Keystore's key is never backed up, so a restored token could not be read.
-- **[Device id](../core/structure.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
+- **[Device id](../core/servers.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - App settings, such as TV refresh-rate switching: DataStore.

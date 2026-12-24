@@ -1,0 +1,69 @@
+# Rust core: calls and threads
+
+**Read when:** adding or changing a method the UIs call, or spawning work in the core.
+**Covers:** the shapes a call can have, what happens when the caller stops waiting, and which threads do what.
+**The core as a whole:** [structure.md](structure.md).
+
+The core exposes three call shapes. Each platform's view models turn them into state on the UI thread.
+
+| Shape | Example | Use for | If the caller stops waiting |
+| --- | --- | --- | --- |
+| Read | `library().find(query, limit)`, `library().cached(query, limit)` | Data for a page. See [caching](caching.md) | It stops |
+| Wait | `library().wait_for_change(since)`, `request.approved()` | Returns once something has happened: that data [has changed](caching.md#live-changes), or a [Quick Connect](servers.md#signing-in) code was approved | It stops |
+| Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
+
+- **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
+- **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
+
+## Calls that stop
+
+Leaving a page drops the calls it is waiting for. A dropped call stops at the `.await` it has reached; code between two `.await`s always runs to the end.
+
+- **Reads and waits stop.** Nothing is needed for this: it is what a plain async function does.
+- **Commands finish.** Otherwise pressing a button and leaving at once would lose the press. A command spawns its whole job, and tokio keeps a spawned task running when nobody waits for it:
+
+```rust
+async fn sign_out(&self, id: String) -> Result<(), Error> {
+    let accounts = self.accounts.clone();
+    // Spawned, so it finishes even if the caller stops waiting
+    self.runtime.spawn(async move { accounts.sign_out(&id).await }).await?
+}
+```
+
+Since a call can stop at any `.await`, the state must be valid at every one:
+
+- **Memory changes in one step,** after the waiting is done. A standard lock held across an `.await` does not compile, because the core's futures must be `Send`.
+- **Several database changes go in one transaction,** so they all happen or none do, even if the system kills the app.
+- **Clean-up is a guard's `Drop`,** never a line after the `.await`, which a stopped call does not reach.
+- **A command killed with the app** leaves the server right and the stored copy [out of date](caching.md), so the next launch corrects it.
+
+A test helper, `stop_everywhere`, stops a call at its first `.await`, then its second, and so on, and checks the state each time. Every command is tested with it.
+
+## Runtime and threads
+
+Network calls use `await` and hold no thread while waiting. Rust ships no event loop to resume them, so the core brings one: a tokio runtime, created by the `Client`. The async workers below *are* that event loop. Each app creates one `Client` at launch and keeps it for the life of the process; tests create their own.
+
+| Threads | Count | For |
+| --- | --- | --- |
+| Async workers | 2 | Network requests and reading their responses, the server WebSocket, commands |
+| Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds up SQLite or an async worker |
+
+- Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
+- **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given its `Handle`. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
+
+| Work | Uses |
+| --- | --- |
+| A network request, a session's WebSocket | `spawn` inside `tokio-util`'s `AbortOnDropHandle`, which stops it when dropped |
+| A command | `spawn` alone, which lets it finish |
+| SQLite, `SecretStore` | `spawn_blocking` |
+
+- **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.
+- **The desktop shares the runtime** through `client.runtime()`, which is not exported to Kotlin.
+- Shared state sits behind short locks, never held across an `.await`.
+- mpv's and ExoPlayer's own decoding threads are outside this budget.
+
+## Decisions
+
+| Decision | Buys | Costs |
+| --- | --- | --- |
+| A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |

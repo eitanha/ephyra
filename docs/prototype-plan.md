@@ -4,17 +4,16 @@
 **Covers:** the order to build things in, what to leave out, and what was already tested.
 **How the code should look:** [code guide](code-guide.md), and [UI guide](android-tv/ui-guide.md) for the screens. **How the parts fit together:** [structure.md](structure.md). **What the screens look like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) (its TV screens; the first Home screen is `Main`).
 
-The prototype is the real code with fewer features, so nothing is thrown away except the test in step 2. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
+The prototype is the real code with fewer features, so nothing is thrown away. Each step ends with an app that runs on the TV. A step starts only when the one before it works there.
 
 | Step | On the TV you can | It proves |
 | --- | --- | --- |
 | [1. Empty app](#1-empty-app) | Type the server's address and see its name | Rust runs on the TV, and Kotlin can call it |
-| [2. Views or Compose](#2-views-or-compose) | Scroll the same made-up Home in both | Which one the TV app is written in |
-| [3. Sign in](#3-sign-in) | Sign in, and pick your user the next time | Accounts and tokens are saved |
-| [4. Home](#4-home) | See your rows with pictures, and move around with the remote | Loading, pictures and focus are fast enough |
-| [5. Watch](#5-watch) | Play a movie or episode, and resume it on another device | The first usable app |
-| [6. Browse](#6-browse) | Browse all movies and TV shows, and see stored pages at once | Big lists and the cache |
-| [7. Measure](#7-measure) | Compare it with the official app | The [performance budgets](structure.md#performance-budgets) |
+| [2. Sign in](#2-sign-in) | Sign in, and pick your user the next time | Accounts and tokens are saved |
+| [3. Home](#3-home) | See your rows with pictures, and move around with the remote | Loading, pictures and focus are fast enough |
+| [4. Watch](#4-watch) | Play a movie or episode, and resume it on another device | The first usable app |
+| [5. Browse](#5-browse) | Browse all movies and TV shows, and see stored pages at once | Big lists and the cache |
+| [6. Measure](#6-measure) | Compare it with the official app | The [performance budgets](structure.md#performance-budgets) |
 
 ## Working with the TV
 
@@ -48,24 +47,18 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | Core: `server` (read a server's public info), `jellyfin`, `log`, `client`, the runtime | [Core](core/structure.md#modules) |
 | `ephyra-ffi-kotlin`, and one screen with an address field | [Android shared layer](android-shared/structure.md) |
 
-**Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](core/structure.md#errors). Try both `http` and `https`.
+**Done when:** a release build shows the server's name on the TV, and a wrong address shows the right [error](core/errors.md). Try both `http` and `https`.
 
 **Watch out for:**
 
 - Many TVs with a 64-bit chip run a 32-bit Android, so build both.
 - Reading Android's trusted certificates from Rust may need a call from Kotlin at launch. Find this out here, not later.
 
-### 2. Views or Compose
-
-**Done: the TV app is written in Compose.** The same made-up Home was built in both and measured on the TV. [Results, and what Compose needs to be smooth](android-tv/compose-test.md).
-
-**Left to do before step 3:** rewrite the [UI guide](android-tv/ui-guide.md) for Compose.
-
-### 3. Sign in
+### 2. Sign in
 
 | Build | From |
 | --- | --- |
-| Core: `account`, `store` with `ephyra.db` | [Signing in](core/structure.md#signing-in) |
+| Core: `account`, `store` with `ephyra.db` | [Signing in](core/servers.md#signing-in) |
 | The token store and the device id | [Storage](android-shared/structure.md#storage) |
 | `SessionViewModel` | [Session](android-shared/structure.md#session) |
 | Screens: Who's watching, Add a server, Sign in | The design |
@@ -77,15 +70,23 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 - When a Quick Connect code expires. The design shows a countdown.
 - What a server's row shows when it cannot be reached.
 
-### 4. Home
+### 3. Home
 
 | Build | From |
 | --- | --- |
-| Core: `media`, `cache` with a `Storage` that keeps answers in memory, `image` | [Server data](core/structure.md#server-data), [image URLs](core/structure.md#image-urls) |
+| Core: `media`, `cache` with a `Storage` that keeps answers in memory, `image` | [Server data](core/server-data.md), [image URLs](core/images.md) |
 | `Library`, `UiState`, Coil | [Core library](android-shared/structure.md#core-library), [images](android-shared/structure.md#images) |
-| Screens: Home, with the bar at the top | The design |
+| Screens: Home, with the bar at the top | The design, and [how Home stays smooth](android-tv/performance.md) |
 
-**Done when:** Home shows its rows, the remote moves through them without losing its place, and scrolling a row stays within its [budget](structure.md#performance-budgets).
+**Start with the rows, using made-up data, and measure them.** The [test on the TV](android-tv/performance.md) had rows that all kept the same size. In the design, Home now shows two rows below its top: the current one, enlarged, and the next one. That is more work for the TV:
+
+| | Tested | The design now |
+| --- | --- | --- |
+| Moving down | Rows move | Rows move, grow and shrink, and the top of the page fades out |
+| A backdrop, in pixels | 512 × 288 | Up to 672 × 378, which takes 1.7 times the memory |
+| Text | On the cards | Also below the selected card: details and a description, which change on every step |
+
+**Done when:** Home shows its rows, the remote moves through them without losing its place, scrolling a row stays within its [budget](structure.md#performance-budgets), and so does holding Down. In the test, holding Down still had a few stutters longer than one frame.
 
 **To settle:**
 
@@ -93,15 +94,18 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | --- | --- |
 | What is Featured? | The last thing you were watching, or the newest addition |
 | Which genres get a row? | The genres of what you are watching now |
-| New fields in `Item` and `Details` | Logo, backdrop, landscape picture, ratings, number of seasons, last year |
+| New fields in `Item` | Backdrop, logo, genres, rating, last year and number of seasons, since the cards show all of them. Jellyfin sends the pictures and the rating with every list. It sends genres and the number of seasons when asked |
+| Which picture does an episode's card show? | The episode's own, with the logo of its series, as in the design. Without one, the backdrop of the series |
+| Which part of a backdrop does a narrow card show? | The middle. The design chose it by hand, and Jellyfin does not say where the subject is |
+| What does a card show without a backdrop? | Its poster while narrow, and a dark card with the poster on it when selected |
 | When do the rows appear? | Together, once each has an answer, so a slow row does not push the others down |
 | How does "Try again" ask again? | Today a page only asks again when it is reopened |
 
-### 5. Watch
+### 4. Watch
 
 | Build | From |
 | --- | --- |
-| Core: `playback`, with direct play, transcoding when the server asks for it, and reports | [Playback](core/structure.md#playback) |
+| Core: `playback`, with direct play, transcoding when the server asks for it, and reports | [Playback](core/playback.md) |
 | `ExoPlayerBackend`, `PlayerReporter`, `CapabilityProbe` | [Player](android-shared/structure.md#player) |
 | Screens: Details for a movie, a series and an episode; Player | The design |
 
@@ -115,15 +119,15 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 - How `Details` holds the file's video, audio and subtitle tracks.
 - "More like this": a new `Query`.
 
-### 6. Browse
+### 5. Browse
 
 | Build | From |
 | --- | --- |
-| Core: `Storage` over SQLite, in `cache.db` | [Caching](core/structure.md#caching) |
+| Core: `Storage` over SQLite, in `cache.db` | [Caching](core/caching.md) |
 | `GrowingList` | [Big lists](android-shared/structure.md#big-lists) |
 | Screens: Movies, TV Shows, See all | The design |
 
-**Done when:** a list of 1,000 or more movies scrolls smoothly, and Home shows its stored rows right after a cold start, also with the server turned off.
+**Done when:** a list of 1,000 or more movies scrolls smoothly while Down is held, and Home shows its stored rows right after a cold start, also with the server turned off.
 
 **To settle:**
 
@@ -131,14 +135,14 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 - The total number of items ("28 shows"), next to the list.
 - The layout with a heading for each year. The number of shows per year is only known once that whole year has loaded, so leave it out.
 
-### 7. Measure
+### 6. Measure
 
 Compare with the official app on the same TV, server and library, with a release build.
 
 | Budget | Measure with |
 | --- | --- |
 | Cold start | `adb shell am force-stop <app>`, then `adb shell am start -W <app>/<activity>`, and a screen recording to see when the rows appear |
-| Frame time | [Android's record of every frame](android-tv/compose-test.md#measuring-smoothness). Not `dumpsys gfxinfo`: its times include waiting in a queue |
+| Stutters | [Android's record of every frame](android-tv/performance.md#measuring-smoothness). Not `dumpsys gfxinfo`: its times include waiting in a queue |
 | Memory | `adb shell dumpsys meminfo <app>` |
 
 Then replace the numbers the docs call provisional.
@@ -147,20 +151,22 @@ Then replace the numbers the docs call provisional.
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
 - **Player:** Up next, pictures while seeking, quality, speed, subtitle style and offset, and the info overlay.
-- **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/structure.md#when-playback-fails).
+- **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 
 Leaving something out means not writing it yet. The interfaces stay as the docs describe them.
 
 ## Already tested
 
-Small tests made while writing the docs. They used simulated Android and stand-ins for the core, or real Jellyfin 12.4 and 10.10.7 servers. **Only the comparison of Views and Compose ran on a TV.**
+Small tests made while writing the docs. They used simulated Android and stand-ins for the core, or real Jellyfin 12.4 and 10.10.7 servers. **Only Home ran on a TV.**
 
 | What | Result |
 | --- | --- |
 | The Kotlin in the Android shared doc | Runs: loading, growing lists, session, player, pictures |
 | The requests in the core doc | Both servers answer them as described |
-| The [UI guide](android-tv/ui-guide.md)'s Kotlin | Runs: focus in rows and grids, a screen that Android kills and rebuilds, a card and its focused look |
-| Home in Views and in Compose, on the TV | [Compose is smooth](android-tv/compose-test.md) |
+| The [UI guide](android-tv/ui-guide.md)'s Kotlin | Runs in simulated Android: the four states of a page, opening and going back, a grid that keeps its place and its column, the focused look, and an app that Android kills and restores. `LazyRow`s and buttons were not tried |
+| Home in Views and in Compose, then an earlier version of the design's Home in Compose. On the TV | [Compose is smooth enough](android-tv/performance.md), so the app is written in it |
 | Genres, totals, "more like this", a series' next episode | Both servers have them: `/Genres`, `TotalRecordCount`, `/Items/{id}/Similar`, `/Shows/NextUp?seriesId=` |
+| Backdrop, logo and rating in a list, also in Continue watching | Both servers send them without being asked, for an episode with the logo and backdrop of its series |
+| Genres in a list | Asking for them took 1 to 4 ms more for 100 movies. Not measured: the number of seasons, for many series |
 
-**Libraries used:** UniFFI 0.33, Media3 1.11.2, Coil 3.7.0, `leanback-grid` 1.0.0, Fragment 1.9.2, RecyclerView 1.4.0.
+**Libraries used:** UniFFI 0.33, Media3 1.11.2, Coil 3.7.0, Compose 1.13.0, Navigation 3 1.2.2, Lifecycle 2.11.1.

@@ -2,9 +2,9 @@
 
 **Read when:** changing anything in `desktop/player/`, or how desktop video reaches the screen.
 **Covers:** the player's interface, its video outputs, and how it uses mpv.
-**Project overview:** [structure.md](../structure.md). **Contract it implements:** [`PlayerBackend`](../core/structure.md#playback). **Window, player page and start-up order:** [Desktop UI](../desktop-ui/structure.md#window-and-player).
+**Project overview:** [structure.md](../structure.md). **Contract it implements:** [`PlayerBackend`](../core/playback.md). **Window, player page and start-up order:** [Desktop UI](../desktop-ui/structure.md#window-and-player).
 
-The `ephyra-player` crate: libmpv plus the code that puts its video on screen. Created with a video output, it takes a [`playback::Stream`](../core/structure.md#the-player) and sends events.
+The `ephyra-player` crate: libmpv plus the code that puts its video on screen. Created with a video output, it takes a [`playback::Stream`](../core/playback.md#the-player) and sends events.
 
 - It depends on `ephyra-core` only for `PlayerBackend` and its types, and on no Qt or QML.
 - It owns the video output and draws video and subtitles. It never creates or styles windows.
@@ -25,8 +25,8 @@ With a native surface the player receives a native window handle; with a render 
 
 - **Decoding:** VideoToolbox on macOS; VA-API or NVDEC on Linux; D3D11VA once Windows is added.
 - **Calls:** mpv accepts calls from any thread. The player uses mpv's non-blocking commands, so `PlayerBackend` methods return at once.
-- **Events:** one player thread waits on mpv's events and queues them to the core. The same loop reads mpv's log messages and forwards them to [the core's log](../core/structure.md#logging), up to `info`: the detailed ones contain the request headers.
-- **Certificates:** certificate checking is turned on, with the [certificate the user accepted](../core/structure.md#certificates-and-plain-http), if any, as a trusted file. The access token is in the stream's headers.
+- **Events:** one player thread waits on mpv's events and queues them to the core. The same loop reads mpv's log messages and forwards them to [the core's log](../core/logging.md), up to `info`: the detailed ones contain the request headers.
+- **Certificates:** certificate checking is turned on, with the [certificate the user accepted](../core/servers.md#certificates-and-plain-http), if any, as a trusted file. The access token is in the stream's headers.
 
 ## Decisions
 
