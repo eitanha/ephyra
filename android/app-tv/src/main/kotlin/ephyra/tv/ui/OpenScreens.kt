@@ -37,11 +37,13 @@ class OpenScreens(internal val list: MutableList<Visit>) {
         add(visit(to))
     }
 
-    /** Back leads to where it would have from [from]. This closes others too that go [with] it */
-    fun replace(from: NavKey, by: NavKey, with: (NavKey) -> Boolean = { false }) = change(from, by) {
-        removeAt(lastIndex)
-        removeAll { with(it.screen) }
-        add(visit(by))
+    /** Back leads to where it would have from [from] */
+    fun replace(from: NavKey, by: NavKey) = change(from, by) { this[lastIndex] = visit(by) }
+
+    /** Goes back to [to], where the user was in it, and closes what was opened after it. When it is not open, it replaces [from] */
+    fun returnTo(from: NavKey, to: NavKey) {
+        if (list.none { it.screen == to }) return replace(from, by = to)
+        change(from, to) { while (last().screen != to) removeAt(lastIndex) }
     }
 
     /** Back leads to the first one. [to] can also be that one itself */

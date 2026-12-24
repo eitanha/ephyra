@@ -17,6 +17,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -36,6 +37,7 @@ import ephyra.shared.signin.ServersViewModel
 import ephyra.tv.R
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
+import ephyra.tv.components.ServerIcon
 import ephyra.tv.components.focusedLine
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
@@ -55,7 +57,8 @@ fun ServersScreen(viewModel: ServersViewModel, choose: (Server) -> Unit, addServ
 @Composable
 fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServer: () -> Unit) {
     val place = rememberSaveable(saver = Place.Saver) { Place() }
-    val start = remember { place.startIn(servers.map { it.server.id } + ADD_SERVER) }
+    val ids = servers.map { it.server.id }
+    val start = remember(ids) { place.startIn(ids + ADD_SERVER) }
 
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(390.dp).padding(vertical = 64.dp)) { // Clear of the logo, however many servers there are
@@ -65,7 +68,9 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
                 Arrangement.spacedBy(5.dp),
             ) {
                 servers.forEachIndexed { index, known ->
-                    KnownServer(known, { choose(known.server) }, Modifier.placed(place, known.server.id, index, start))
+                    key(known.server.id) {
+                        KnownServer(known, { choose(known.server) }, Modifier.placed(place, known.server.id, index, start))
+                    }
                 }
             }
             Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(.5.dp).background(Colors.Line))
@@ -85,11 +90,6 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val off = known.answers == false
-    val dot = when (known.answers) {
-        true -> Colors.Accent
-        false -> Colors.Off
-        null -> null
-    }
 
     Row(
         modifier
@@ -106,9 +106,8 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
         Alignment.CenterVertically,
     ) {
         ServerIcon(
+            known.answers,
             if (focused) Colors.Text else Colors.Label,
-            dot,
-            radius = 3.dp,
             ground = if (focused) Colors.PanelFocus.compositeOver(Colors.Ground) else Colors.Ground,
             Modifier.size(15.dp),
         )

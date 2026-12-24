@@ -90,11 +90,21 @@ class OpenScreensTest {
     }
 
     @Test
-    fun `replacing a screen closes others that go with it`() {
+    fun `returning to a screen closes what was opened after it, and it is the same visit`() {
         open.open(home, movies)
+        val before = visit()
         open.open(movies, movie)
-        open.replace(movie, by = Screen("other"), with = { it == movies })
-        assertOpen(home, Screen("other"))
+        open.open(movie, Screen("other"))
+        open.returnTo(Screen("other"), movies)
+        assertOpen(home, movies)
+        assertEquals(before, visit())
+    }
+
+    @Test
+    fun `returning to a screen that is not open puts it in the place of this one`() {
+        open.open(home, movie)
+        open.returnTo(movie, movies)
+        assertOpen(home, movies)
     }
 
     private fun visit() = open.list.last().number

@@ -31,8 +31,9 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 - **Up to the bar leads to the tab of the page,** whatever was used there before.
 - **Who's watching is always first.** Without any server it is replaced by Add a server.
 - **"Add user" leads to Sign in,** and through Choose a server when this device knows more than one. "Change server" there leads to that list too.
+- **Before sign-in, Back goes one step up:** from Sign in to Choose a server, if that was on the way, and from there to Who's watching. "Change server" returns to the list in the same way, so nobody comes to a Sign in that they left. After the very first server was added, Back leads to Who's watching.
 - **Choose a server has every server that was added on this device,** the newest first, and "Add server" under them. It [asks each one](../core/servers.md#servers-and-addresses) whether it answers. One that does not says so, but can still be chosen. The design marks the one that was used last, which is left out, since the core does not remember it.
-- **Choosing or adding a server leads to Sign in,** and Back from there leads to Who's watching.
+- **Choosing or adding a server leads to Sign in.**
 - **Manage is where a user signs out.** The design has no TV page for it, so this one is ours: the user, "Done" and "Sign out". The session is closed by then, as [signing out needs](../core/servers.md#signing-in).
 
 ### Before sign-in

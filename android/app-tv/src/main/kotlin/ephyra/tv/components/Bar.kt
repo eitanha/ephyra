@@ -18,15 +18,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
@@ -44,7 +41,6 @@ import ephyra.shared.home.Home
 import ephyra.shared.session.Viewer
 import ephyra.tv.R
 import ephyra.tv.ui.Colors
-import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersAt
@@ -139,14 +135,13 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit, modifier: Modif
 @Composable
 private fun ServerName(server: Server, offline: Boolean) {
     val text = stringResource(if (offline) R.string.bar_server_offline else R.string.bar_server, server.name)
-    val dot = if (offline) Colors.Detail else Colors.Accent
 
     Row(
         Modifier.clearAndSetSemantics { contentDescription = text },
         Arrangement.spacedBy(7.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(R.drawable.ic_server, Colors.Label, Modifier.drawWithContent { withDot(dot) })
+        ServerIcon(answers = !offline)
         Label(server.name, TextStyles.ServerName, Colors.Label, lines = 1)
     }
 }
@@ -160,12 +155,4 @@ private fun DrawScope.line() {
 private fun DrawScope.ring() {
     val line = 1.5.dp.toPx()
     inset(line / 2) { drawRoundRect(Colors.Focus, cornerRadius = CornerRadius(size.height / 2), style = Stroke(line)) }
-}
-
-private fun ContentDrawScope.withDot(color: Color) {
-    val middle = Offset(size.width, size.height)
-
-    drawContent()
-    drawCircle(Colors.Ground, 3.5.dp.toPx(), middle)
-    drawCircle(color, 2.5.dp.toPx(), middle)
 }
