@@ -238,6 +238,7 @@ The scripts are in [`android/app-tv/measure`](../../android/app-tv/measure). The
 | --- | --- |
 | `install.sh` | Installs the release with its Baseline Profile compiled, as an app store would |
 | `smooth.py` | Moves around Home and Movies, and counts the late frames and the frames in which nothing moved. About a minute |
+| `start.py` | Starts any app cold, also the official one, and says when its first frame shows, when the screen stops changing, and its memory. From a recording of the screen |
 | `profile.sh` | Records the Baseline Profile, from the `record` build |
 | `remote.py` | Presses or really holds a key: `remote.py hold:RIGHT:2000 wait:500 press:OK` |
 
