@@ -4,25 +4,27 @@
 **Covers:** how Compose and Views compared on the TV, how Home has to be built to be smooth, what that costs, and how to measure it.
 **The choice that came out of it:** [structure.md](structure.md#decisions).
 
-Tested on 24 December 2026 with made-up Home screens, in two parts:
+Tested on 24 December 2026 with made-up Home screens, in three parts:
 
 1. **Compose or Views:** the same Home in both, with rows of posters. Compose was good enough, so it was chosen.
-2. **The Home of the design, in Compose only:** the selected card widens to show its whole backdrop. This part decided how Home is built.
+2. **The widening card, in Compose only:** the selected card widens to show its whole backdrop.
+3. **Two rows, in Compose only:** under the first screen, Home shows the current row, enlarged, and the next one. This is the design's Home, and the rest of this report describes how it is built.
 
 | | |
 | --- | --- |
-| TV for all measurements | Xiaomi MiTV-AFMU0: quad Cortex-A55, 2 GB RAM, Android 14 (32-bit), 1920 × 1080 at 60 Hz |
-| Second TV, judged by eye only | Skyworth GO710FR: 2 GB RAM, Android 14 (32-bit). It looked good |
+| TV for parts 1 and 2 | Xiaomi MiTV-AFMU0: quad Cortex-A55, 2 GB RAM, Android 14 (32-bit), 1920 × 1080 at 60 Hz |
+| TV for part 3 | Skyworth GO710FR: the same in all of these |
 | Build | Release, with R8 and an installed Baseline Profile |
 | Libraries | Compose 1.13.0 (BOM 2026.12.00), Coil 3.7.0. For Views: `leanback-grid` 1.0.0, RecyclerView 1.4.0 |
 | Pictures | From files in the app, not from a server |
 
 ## In short
 
-- **Only what is on screen exists:** the visible rows and one more above and below, and in each row the visible cards and a few more. A large library takes no more memory than a small one.
-- **[A row is one element](#a-row-is-one-element)** that draws its cards itself.
+- **Only what is near the screen is in memory:** the rows on the screen and one more above and below, and in each row the visible cards and a few more. A large library takes no more memory than a small one.
+- **[The rows are one element](#the-rows-are-one-element)** that draws its cards itself. Going down builds nothing.
 - **[One loop moves a list](#one-loop-moves-a-list)** and never restarts while a key is held.
 - **[Pictures and texts are prepared in the background](#prepare-pictures-and-texts-in-the-background),** on two threads with a low priority.
+- **[Home rehearses its movement](#rehearse-after-opening)** once after opening, behind the backdrop. Without that, the first scrolls after installing the app freeze for up to 0.3 s.
 - **A held key is not slowed down.** Android repeats it every 50 ms, so Home moves 20 cards or rows a second. A lower speed hides slow code and feels slow.
 - **The price** is [code of our own](#downsides) for things Compose does for separate cards, such as support for screen readers.
 
@@ -47,9 +49,9 @@ Featured with its backdrop, "Continue watching", 7 rows of 100 posters, and a De
 - **Only Compose was tuned.** This shows that Compose is good enough, not that Views cannot be better.
 - **This Compose version kept all of Home's rows in memory** and used a deprecated part of Compose. The second part replaced both.
 
-### The Home of the design
+### The widening card
 
-The same measurement, with the selected card widening and a key held at Android's own speed.
+The same measurement, with a key held at Android's own speed. Home was still a list of rows of the same size.
 
 | | One element per card | One element per row |
 | --- | --- | --- |
@@ -58,7 +60,6 @@ The same measurement, with the selected card widening and a key held at Android'
 | Main thread's time for layout in the Down recording | 394 ms | 95 ms |
 
 - **Holding Down is still the weakest.** In the three final runs, 4 of the 18 stutters were longer than one frame.
-- **One stutter comes back at every launch,** in the first moment Home scrolls: the graphics chip loads 8 drawing programs, about 8 ms.
 - **Single presses** had about one stutter of one frame each, as the movement starts from rest: 8 in 9 presses of Right. This was measured with one element per card, and not again after that.
 - **Memory** was 72 MB after moving around Home, measured once. Not comparable with the first part, which had other content.
 - **Checked on the TV:** the end of a row, a card without a logo, going to Details and back, going up to Featured and back down, and pictures keeping up while Right is held. No crashes.
@@ -66,60 +67,98 @@ The same measurement, with the selected card widening and a key held at Android'
 
 These numbers cannot be compared with those of the first part, because the content and the length of the key presses differ.
 
+### Two rows
+
+Both versions on the Skyworth TV, with the same key presses. Each cell has the stutters of one frame, the longer ones, and the frames shown.
+
+| | The widening card (part 2) | Two rows (part 3) |
+| --- | --- | --- |
+| Hold Down, Up, Down, first run | 11 + 3 of 83, longest 84 ms | 7 + 1 of 105, longest 30 ms |
+| The same, second run | 8 + 2 of 98, longest 34 ms | 6 + 1 of 96, longest 103 ms |
+| Hold Right, 1 run | 8 + 2 of 153, longest 39 ms | 2 + 1 of 147, longest 29 ms |
+| 6 single presses, 1 run | 4 + 2 of 67, longest 39 ms | 8 + 0 of 70, longest 24 ms |
+| Memory after holding Right | 65 MB | 61 MB |
+
+- **The new Home is about as smooth as the one before,** although its cards are bigger. With so few runs, small differences mean nothing.
+- **The 103 ms** were a drawing program that the [rehearsal](#rehearse-after-opening) had missed. It is built once and does not come back.
+- **Launch until the first frame** took 529 to 599 ms.
+- **Checked on the TV:** the end of a row, cards without a logo, going to Details and back, going up to the first screen and the bar and down again, and pictures keeping up while Right is held. No crashes.
+
+The first scrolls the very first time the app is used, with its storage cleared before every run:
+
+| | Without the rehearsal, 2 runs | With it, 3 runs |
+| --- | --- | --- |
+| Drawing programs built during the scrolls | 16, together 0.8 s | 0, 0 and 1 |
+| Longest freeze | 265 and 290 ms | 36 to 50 ms |
+
+When the programs are already there, the rehearsal makes no measurable difference. Pressing a key as soon as the app opens gives 6 or 7 stutters in about 82 frames with it, and 5 or 6 without it.
+
 ### Not tested
 
 - Pictures and rows arriving from a server.
 - A Home with many more rows. The test had 8, of 10, 12 or 100 cards.
-- Smoothness in numbers on a second TV.
+- Part 3 on the Xiaomi TV.
 - The official app. Compare with it in [step 7 of the prototype plan](../prototype-plan.md#7-measure).
 
 ## What made Compose smooth
 
-Each cause below was found in a recording from the TV, and fixed in a way the real app can use. Nothing here is deprecated. `LazyLayoutCacheWindow` is still marked experimental.
+Each cause below was found in a recording from the TV, and fixed in a way the real app can use. Nothing here is deprecated.
 
-### Keep only one row more than the screen shows
+### The rows are one element
 
-The page is a `LazyColumn` with a cache window of one row (195 dp) above and below. A row is ready before it is needed and is dropped when it is further away.
+With an element per card, a row was a `LazyRow` in a `LazyColumn`. While Down was held, the main thread needed up to 62 ms for a frame that built rows, and a new row is needed every 50 ms. Most of that was composing and measuring about 9 cards.
 
-```kotlin
-val nearby = remember { LazyLayoutCacheWindow(ahead = RowHeight, behind = RowHeight) }
-LazyColumn(..., cacheWindow = nearby)
-```
+Now the cards are not elements. All the rows under the first screen are one `Box` that has the focus, handles the arrow keys and OK, and has three layers. "Continue watching" is an element of its own, built the same way with one layer.
 
-### A row is one element
-
-With an element per card, a row was a `LazyRow` in the `LazyColumn`. While Down was held, the main thread needed up to 62 ms for a frame that built rows, and a new row is needed every 50 ms. Most of that was composing and measuring about 9 cards.
-
-Now a row is a title and one `Spacer`. It has the focus, handles Left, Right and OK, and draws the visible cards in `drawBehind`. Moving a row or widening a card only draws again: nothing is composed or measured.
+- **The three layers take turns.** Each shows one row. A layer that has left at the top shows the row that comes in at the bottom, so going down composes and measures nothing.
+- **A layer only draws again when its own row changes.** Moving along the current row does not draw the next row again.
+- **Where a row is follows from one number,** the place of Home: 0 is the first screen, 1 the first row, and 1.5 halfway to the second. It decides the height, the size and the fading of each row.
 
 ```kotlin
-Spacer(
-    Modifier.fillMaxWidth().height(CardHeight)
-        .onFocusChanged { /* motion.enter() or motion.leave(), when it changed */ }
-        .onKeyEvent {
-            val by = when (it.key) { Key.DirectionLeft -> -1; Key.DirectionRight -> 1; else -> 0 }
-            if (by != 0 && it.type == KeyEventType.KeyDown) motion.step(by)
-            by != 0 // Also at the ends, so the focus does not leave the row
-        }
-        .semantics { contentDescription = row.cards[selected].label }
-        .drawBehind { drawCards(row.cards, motion, parts) }
-        .clickable(null, null) { open(row.cards[motion.selected]) },
-)
+repeat(3) { layer ->
+    fun row() = page.at.toInt().let { top -> (top..top + 2).firstOrNull { it % 3 == layer && it in 1..rows.size } }
+    Spacer(
+        Modifier.fillMaxSize()
+            .graphicsLayer {
+                val row = row()
+                alpha = if (row == null) 0f else between(Alphas, row, page.at)
+                if (row != null) translationY = between(Places, row, page.at).dp.toPx()
+                compositingStrategy = CompositingStrategy.ModulateAlpha
+            }
+            .drawBehind {
+                val row = row() ?: return@drawBehind
+                val grown = (1f - abs(row - page.at)).coerceIn(0f, 1f) // 1 is the current row, 0 the next one
+                ready[row]?.let { drawRow(rows[row - 1], motions[row - 1], it, grown) }
+            },
+    )
+}
 ```
 
-- **The selected card is saved** with `rememberSaveable`, so a row is in the same place after Details or after scrolling away.
+| In dp | Row before | Current row | Next row | Row after it |
+| --- | --- | --- | --- | --- |
+| Top of the row | −320 | 69 | 360 | 560 |
+| Visible | No | Yes | Yes | No |
+| Cards, compared with the first screen | 0.896 | 1.3125 | 0.896 | 0.896 |
+
+On the first screen, all rows wait at 560 and are not visible. While Home moves, everything is in between.
+
+- **The place of Home and the selected card of every row are saved** with `rememberSaveable`, so Home is the same after Details.
 - **Setting the same look again must not draw again.** How open each card is and how visible its ring is are kept in a `data class`, so Compose sees that nothing changed. While Down is held, a row that loses the focus has nothing to close and does not animate.
-- **Going up to Featured needs `focusRestorer`** on its buttons. A row is as wide as the screen, so Compose would otherwise pick the button closest to its middle, "More info".
+- **Say where the focus goes** with `focusProperties`: from the bar down to the page, from "Continue watching" down to the rows, and from the rows up. The rows' element is as big as the screen, so Compose does not find it, or the page, by itself.
+- **Going up to Featured needs `focusRestorer`** on its buttons. Otherwise Compose picks the button closest to the middle of the row, "More info".
 
-### The widening card
+### Drawing a card
 
-Sizes in dp. The [design](ui-guide.md) has the rest.
+Sizes in dp, as on the first screen. In the rows, the canvas makes the whole card bigger or smaller, but not its corners and its ring. The [design](ui-guide.md) has the rest.
 
-- **The backdrop always has its full size,** 256 × 144. A narrow card (96 × 144) shows a part of it, and opening the card slides the picture into place and widens the clip. The backdrop is not scaled, so it stays sharp and one picture is enough.
-- **Scroll and widths change in the same frame,** in whole pixels, by the same loop. With two animations the selected card shakes.
+- **The backdrop always has the size of the open card,** 256 × 144. A narrow card (96 × 144) shows a part of it, and opening the card slides the picture into place and widens the clip. So one picture is enough.
+- **Scroll and widths change in the same frame,** by the same loop. With two animations the selected card shakes.
 - **The row stops at its end.** It scrolls to `min(index × 108, width of all cards − 864)`, where the width includes the 160 that the open card adds. After that the selection moves right instead.
-- **While a key is held, cards stay narrow.** The next one is selected before a card could open. The one it stops at opens.
-- **Gradients are made once** for the width of an open card and are clipped, not made again for every width.
+- **While a key is held, cards stay narrow** and there are no details under them. The next one is selected before a card could open. The one it stops at opens.
+- **The dark shade under the logo is drawn into the picture once,** when it loads. Drawn over every card, it was one more layer for the graphics chip in every frame.
+- **Titles that change size are pictures too:** the titles of rows, and of cards without a logo. Text has to be made again, letter by letter, for every size it goes through.
+
+With the last two, holding Down went from 19 stutters in 81 frames to 8 in 100, and single presses from 11 in 61 to 3 in 69.
 
 ### One loop moves a list
 
@@ -139,7 +178,7 @@ abstract class Motion(private val scope: CoroutineScope, protected val remote: R
     private var speed = 0f
 
     protected abstract fun scrolled(): Int
-    /** Runs the loop, and gives it what moves by a number of pixels. For a LazyColumn: list.scroll { loop { scrollBy(it.toFloat()) } } */
+    /** Runs the loop, and gives it what moves by a number of pixels: loop { scroll += it }. For a LazyColumn: list.scroll { loop { scrollBy(it.toFloat()) } } */
     protected abstract suspend fun moving(loop: suspend (by: (Int) -> Unit) -> Unit)
 
     /** [each] gets how far along the change of the cards is, on every frame. [then] runs on arrival */
@@ -190,10 +229,10 @@ abstract class Motion(private val scope: CoroutineScope, protected val remote: R
 
 `DURATION` is 220 and `REPEAT` 50, both in ms. `MS` is 1,000,000 ns and `FRAME` 16,666,667 ns. `Ease` is the design's `CubicBezierEasing(.2f, 0f, 0f, 1f)`.
 
-- **A single press left or right** takes 220 ms with `Ease`. Up and down use `slowDown`.
+- **A single press** takes 220 ms with `Ease`, in every direction.
 - **A held key uses `steady`,** and `slowDown` when it reaches the first or last place, so the list does not stop suddenly.
 - **Whether a key is held** comes from `repeatCount` in `onPreviewKeyEvent` on the whole page.
-- **Compose must not scroll by itself:** `LocalBringIntoViewSpec` gets a `BringIntoViewSpec` that always returns 0.
+- **In a `LazyColumn`, Compose must not scroll by itself:** `LocalBringIntoViewSpec` gets a `BringIntoViewSpec` that always returns 0.
 
 ### Prepare pictures and texts in the background
 
@@ -206,15 +245,30 @@ val Background = Executors.newFixedThreadPool(2) { work ->
 ```
 
 - **Coil uses it too,** through `ImageLoader.Builder.coroutineContext(Background)`. Requests get the application's context, not the activity's, so none of their work needs the main thread.
-- **A row loads its visible cards, one before and three after.** Cards further away are dropped, and their loading is cancelled.
-- **Ask for each picture at the size it is drawn:** 512 × 288 pixels for a backdrop and 184 × 110 for a logo. A backdrop then takes 0.6 MB, and a row about 8 MB.
+- **The current row loads its visible cards, one before and three after.** The next row loads its visible cards. The row above and the one after the next load as many as they show first. Everything else is dropped, and its loading is cancelled.
+- **Ask for each picture at the biggest size it is drawn:** 672 × 378 pixels for a backdrop in the rows, and 512 × 288 in "Continue watching". A backdrop in the rows takes 1 MB.
 - **Coil's memory cache has a fixed limit of 48 MB.** It does not grow with the library.
-- **Texts on cards are measured there too,** with a `TextMeasurer` that has no cache.
+- **Texts are measured there too,** with a `TextMeasurer` that has no cache, and [titles](#drawing-a-card) are drawn into their pictures.
 - **Until a picture is there,** the card is a plain dark one.
+
+### Rehearse after opening
+
+The first time the graphics chip draws something in a new way, it needs a program for it. The very first time, the TV has to build each of them, about 50 ms, and stores them. Home needs 16 of them to move, so the first scrolls froze again and again, and then it was smooth.
+
+Home now draws its movement once after opening, while it stands still. Nobody sees it, because it is behind the backdrop:
+
+- **What it draws:** Featured, "Continue watching" and a row, in 14 steps of 60 ms. It draws them half faded and not faded, in the sizes between next and current, and with a card opening and closing.
+- **Between two pixels too.** Moving things have soft edges, which need programs of their own. Drawn only on whole pixels, 3 or 4 were still missing.
+- **It starts when the backdrop has loaded,** which hides it, and its own pictures too.
+- **Any key stops it,** so it does not get in the way.
+
+The real app can do the same behind its loading screen. A screen that moves in new ways needs a rehearsal of its own.
 
 ### Do not scroll while the page opens
 
-If a `LazyColumn` scrolls while its first rows are being prepared, Compose 1.13 loses one of them and stops preparing the rest. Focusing Featured did this, because the list tried to bring it to the line where rows stop. Featured now starts on that line, so nothing scrolls.
+This is for screens with a `LazyColumn`. Home no longer has one.
+
+If a `LazyColumn` scrolls while its first rows are being prepared, Compose 1.13 loses one of them and stops preparing the rest. In the first two parts, focusing Featured did this, because the list tried to bring it to the line where rows stop. Featured then started on that line, so nothing scrolled.
 
 The cause is in Compose, and is unchanged in 1.13.1 and 1.14.0-alpha03.
 
@@ -234,7 +288,7 @@ A library that comes with Compose loads an emoji font shortly after launch, and 
 The picture, two gradients and the fade were four full-screen layers, and a frame took the graphics chip about 32 ms. It takes about 13 ms with one layer:
 
 - **The gradients are drawn into the picture once,** when it loads, by a Coil `Transformation`. This makes the backdrop appear about 0.1 s later.
-- **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. Rows that fade out at the top use the same.
+- **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. The first screen and the rows use the same.
 
 ### Also needed
 
@@ -244,16 +298,18 @@ The picture, two gradients and the fade were four full-screen layers, and a fram
 
 ## Downsides
 
-- **Screen readers:** a row is one element, so only the selected card is described. "Card 3 of 12" and reading the other cards need code of ours. Not tried with TalkBack.
+- **Screen readers:** the rows are one element, so only the selected card and its row are described. "Card 3 of 12" and reading the other cards need code of ours. Not tried with TalkBack.
 - **Mouse and touch:** a click opens the selected card, not the one under the pointer.
 - **More code of our own:** drawing, key handling and movement, which Compose would otherwise do and keep up to date. Tests that look for a card as an element do not find it either.
-- **Fixed sizes:** the page's movement adds up known heights. A row with another height has to be added to that sum.
+- **Fixed sizes:** all rows have the same height and the same kind of card. Another kind of row needs its own drawing and places.
+- **The rehearsal has to be kept up to date.** If Home gets a new way of moving and the rehearsal does not, the freezes come back, and only on a TV that has not used the app before.
 - **A fixed repeat of 50 ms.** With a remote or TV that repeats at another speed, the movement becomes less even. The real app should measure the time between repeats.
 - **Written for 60 Hz and left to right.** Another refresh rate only affects the first frame of a movement. Languages written from right to left need mirrored rows.
 - **Pictures can come late.** With two threads and one row prepared, a fast move can show dark cards for a moment, more so with a slow server.
 
 ## Not decided yet
 
+- **The details under the selected card while a key is held.** The design does not say. In the test they are hidden, and come back when the key is let go.
 - **Which part of a backdrop a narrow card shows.** The design chose it by hand for each picture. As far as we know, Jellyfin does not say where the subject is. Suggestion: the middle.
 - **A title without a backdrop.** Suggestion: its poster when narrow.
 
@@ -289,7 +345,8 @@ select count(*) as frames, sum(ms between 8 and 25) as one_frame, sum(ms > 25) a
 
 Before measuring:
 
-- **Launch the app once after installing it,** and move around. The first time, the graphics driver compiles its drawing programs, which took up to 0.2 s and does not happen again.
+- **Launch the app once after installing it,** and move around, so the TV has [its drawing programs](#rehearse-after-opening). To measure the very first use instead, clear the app's storage with `adb shell pm clear`. Installing the same version again is not enough. A program that is built shows up as `cache_miss` in a recording of `gfx`.
+- **Count from the first key press.** The rehearsal also has late frames, which nobody sees.
 - **Measure at the full speed of a held key,** and several times. Single runs of the same version differed by up to twice as many stutters.
 
 ### Check that the movement is even
@@ -300,4 +357,4 @@ A list that stands still for a frame is not late, so the query above misses it. 
 Trace.setCounter("scrolled", scrolled().toLong())
 ```
 
-The recording then also needs `linux.ftrace` with `atrace_apps` set to the app, and the app `<profileable android:shell="true" />` in its manifest. While Right is held, each frame should move about 72 pixels: a card and its gap are 216, and a new one comes every 3 frames.
+The recording then also needs `linux.ftrace` with `atrace_apps` set to the app, and the app `<profileable android:shell="true" />` in its manifest. While Right is held, each frame should move a third of a card and its gap, because a new one comes every 3 frames: 72 pixels in "Continue watching" and 92 in the current row. Give the page and the rows a counter each.
