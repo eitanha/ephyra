@@ -35,7 +35,7 @@ Page(state, loading = { DetailsShapes() }) { details ->
 }
 ```
 
-A [row on Home](#rows-on-home) is the one component that cannot be this simple, because it has to be fast. Its complexity stays inside it: from outside it is a list of items and `open(item)`, like any other.
+The [rows on Home](#rows-on-home) are the one component that cannot be this simple, because they have to be fast. The complexity stays inside: from outside it takes rows of items and `open(item)`, like any other list.
 
 ## Folders
 
@@ -186,7 +186,7 @@ fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) 
 | List | Built as |
 | --- | --- |
 | Movies, TV Shows, See all | `CardGrid`, below |
-| Rows on Home | [Each row is one element](#rows-on-home) that draws its cards |
+| Rows on Home | [One element](#rows-on-home) that draws all the rows and their cards |
 | Short rows, such as cast and episodes | A `LazyRow` with `focusRestorer`, until a measurement says otherwise |
 
 ### Grids
@@ -262,11 +262,12 @@ fun OnNearEnd(list: LazyListState, more: () -> Unit) {
 
 ### Rows on Home
 
-Home's cards widen, and one row takes the place of another while a key is held. With an element for every card this stuttered, so a row is one element that draws its cards. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
+Home's cards widen, and one row takes the place of another while a key is held. With an element for every card this stuttered, so the rows are one element that draws their cards. "Continue watching" is a second one, built the same way. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
 
 - **Only on Home.** Elsewhere a card is an element, which is less code and works with screen readers by itself.
-- **It describes its selected card** to screen readers, since the cards are not elements.
+- **It describes the selected card** and its row to screen readers, since the cards are not elements.
 - **What the design asks:** below the top of Home, two rows show. The current one is enlarged, and has details below its selected card. The next one is smaller. The sizes are in the design.
+- **A new way of moving needs a new [rehearsal](performance.md#the-first-scrolls-froze).** Otherwise it freezes the first time, on a TV that has not used the app before.
 - **Everything moves with one [loop](performance.md#each-key-press-stopped-the-movement).** It has to jump to the end when animations are turned off in Android's settings, since only Compose's own animations do that by themselves.
 
 ## Focus

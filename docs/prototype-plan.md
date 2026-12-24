@@ -78,15 +78,9 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | `Library`, `UiState`, Coil | [Core library](android-shared/structure.md#core-library), [images](android-shared/structure.md#images) |
 | Screens: Home, with the bar at the top | The design, and [how Home stays smooth](android-tv/performance.md) |
 
-**Start with the rows, using made-up data, and measure them.** The [test on the TV](android-tv/performance.md) had rows that all kept the same size. In the design, Home now shows two rows below its top: the current one, enlarged, and the next one. That is more work for the TV:
+**Build Home the way the test did.** The design's Home already ran on a TV with made-up data, and [every step that made it smooth](android-tv/performance.md) is written down. New here are rows and pictures that arrive from a server while the user is already moving, so measure again with those.
 
-| | Tested | The design now |
-| --- | --- | --- |
-| Moving down | Rows move | Rows move, grow and shrink, and the top of the page fades out |
-| A backdrop, in pixels | 512 × 288 | Up to 672 × 378, which takes 1.7 times the memory |
-| Text | On the cards | Also below the selected card: details and a description, which change on every step |
-
-**Done when:** Home shows its rows, the remote moves through them without losing its place, scrolling a row stays within its [budget](structure.md#performance-budgets), and so does holding Down. In the test, holding Down still had a few stutters longer than one frame.
+**Done when:** Home shows its rows, the remote moves through them without losing its place, and holding Right or Down stays within its [budget](structure.md#performance-budgets). The test does not meet it yet: [each run had one stutter longer than one frame](android-tv/performance.md#how-smooth-it-is-now).
 
 **To settle:**
 
@@ -98,6 +92,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | Which picture does an episode's card show? | The episode's own, with the logo of its series, as in the design. Without one, the backdrop of the series |
 | Which part of a backdrop does a narrow card show? | The middle. The design chose it by hand, and Jellyfin does not say where the subject is |
 | What does a card show without a backdrop? | Its poster while narrow, and a dark card with the poster on it when selected |
+| Do the details under the selected card show while a key is held? | No, they come back when the key is let go, as in the test |
 | When do the rows appear? | Together, once each has an answer, so a slow row does not push the others down |
 | How does "Try again" ask again? | Today a page only asks again when it is reopened |
 
@@ -164,7 +159,7 @@ Small tests made while writing the docs. They used simulated Android and stand-i
 | The Kotlin in the Android shared doc | Runs: loading, growing lists, session, player, pictures |
 | The requests in the core doc | Both servers answer them as described |
 | The [UI guide](android-tv/ui-guide.md)'s Kotlin | Runs in simulated Android: the four states of a page, opening and going back, a grid that keeps its place and its column, the focused look, and an app that Android kills and restores. `LazyRow`s and buttons were not tried |
-| Home in Views and in Compose, then an earlier version of the design's Home in Compose. On the TV | [Compose is smooth enough](android-tv/performance.md), so the app is written in it |
+| Home in Views and in Compose, then the design's Home in Compose. On two TVs | Compose is smooth enough, so the app is written in it. [How Home was made smooth](android-tv/performance.md) |
 | Genres, totals, "more like this", a series' next episode | Both servers have them: `/Genres`, `TotalRecordCount`, `/Items/{id}/Similar`, `/Shows/NextUp?seriesId=` |
 | Backdrop, logo and rating in a list, also in Continue watching | Both servers send them without being asked, for an episode with the logo and backdrop of its series |
 | Genres in a list | Asking for them took 1 to 4 ms more for 100 movies. Not measured: the number of seasons, for many series |
