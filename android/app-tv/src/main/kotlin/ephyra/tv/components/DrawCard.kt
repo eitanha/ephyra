@@ -23,6 +23,7 @@ import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
+import ephyra.shared.look.drawProgressLine
 import ephyra.shared.texts.line
 
 /** How much bigger the picture of the card with the remote is */

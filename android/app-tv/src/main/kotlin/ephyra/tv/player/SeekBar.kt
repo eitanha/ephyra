@@ -37,9 +37,9 @@ import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
+import ephyra.shared.look.drawProgressLine
 import ephyra.shared.player.Preview
 import ephyra.shared.texts.clock
-import ephyra.tv.components.drawProgressLine
 import ephyra.tv.ui.TextStyles
 
 /** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */

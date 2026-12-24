@@ -24,7 +24,8 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         drawBehindBars()
 
-        setContent { Screens(user, switchUser = { leaveTo(null) }) }
+        val server = intent.getStringExtra(SERVER)
+        setContent { Screens(user, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
     }
 
     private fun leaveTo(server: String?) {

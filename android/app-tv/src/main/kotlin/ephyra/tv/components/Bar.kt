@@ -1,6 +1,5 @@
 package ephyra.tv.components
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
@@ -34,30 +33,19 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import ephyra.core.Kind
 import ephyra.core.Server
 import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
-import ephyra.shared.home.Home
 import ephyra.shared.look.Avatar
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.ServerIcon
+import ephyra.shared.session.Tab
 import ephyra.shared.session.Viewer
 import ephyra.shared.texts.line
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersAt
-
-/** The pages that the bar leads to */
-enum class Tab(@StringRes val title: Int) {
-    Home(Shared.string.bar_home),
-    Movies(Shared.string.bar_movies),
-    Shows(Shared.string.bar_shows),
-}
-
-/** The page of the bar that items of this kind belong to */
-fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
 /**
  * The top of every main page: who is watching, the pages, and the server. The remote always comes in at the [current] page.

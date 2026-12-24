@@ -19,8 +19,8 @@ app-mobile/
 ├─ SignInActivity, SignInScreens    create the screens before sign-in, and move between them
 ├─ MainActivity, Screens            the same for a signed-in user
 ├─ signin/                   one folder per screen: the screen and what only it uses
-├─ components/               what more than one screen uses: Page, PrimaryButton
-└─ ui/                       the helpers in this guide, and text styles
+├─ components/               what more than one screen uses: Page, BarPage, CardRow, PrimaryButton
+└─ ui/                       the helpers in this guide, sizes and text styles
 ```
 
 A component starts in the folder of its screen, and moves to `components/` when a second screen needs it. What the TV app needs in the same way goes to the [shared layer](../android-shared/structure.md#what-both-apps-share).
@@ -32,20 +32,21 @@ Modifier.press(open, PressLook.Card)
 ```
 
 - **Everything the user can press uses `press`,** with one of the looks in `PressLook`. It shrinks a little and gets darker or lighter while the finger is down, and nothing stays highlighted after it.
-- **At least 44 dp high and wide,** also when the icon in it is small.
+- **Something small can still be hit:** Compose lets a finger press 48 dp around it. So "See all" is only as big as its text.
 - **An icon alone says what it does,** for those who cannot see it. A picture says nothing, because the text beside it does.
 
 ## Screen sizes
 
 - **`isWide()` is the only question about the size.** It is true from 600 dp, where the tablet's layout of the design fits. Never ask what kind of device it is.
-- **Ask it once, at the top of a page or a component,** and pass on what follows from it, such as the width of a card.
+- **What only differs in size is in `sizes()`,** such as the width of a poster or the space beside a page. `isWide()` itself is for what is laid out in another way.
 - **A height is never taken for granted.** A phone on its side is wide and low, and a keyboard takes half of the page. So every page scrolls.
-- **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with the insets, such as `safeDrawingPadding`.
+- **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with `pageEdges()` and `sideEdges()`, or `safeDrawingPadding`.
 - **Turning the screen does not start the activity again.** Compose lays the page out anew.
 
 ## Lists
 
-- **`LazyColumn`, `LazyRow` and `LazyVerticalGrid`,** with a `key` for every item, so that a card keeps its picture when the list changes.
+- **`LazyColumn`, `LazyRow` and `LazyVerticalGrid`,** and nothing of our own around them.
+- **A long list has a `key` for every item,** so that the user stays at theirs when the list changes. A row of cards has none, so one that nobody moved stays at its start when something new comes first.
 - **Ask for a picture at the size it is drawn,** which `Picture` does.
 - **Read what moves only while drawing,** in `graphicsLayer { }` or `drawBehind`, as on the TV.
 

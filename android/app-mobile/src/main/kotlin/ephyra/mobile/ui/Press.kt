@@ -50,6 +50,11 @@ private class PressNode(private val touch: InteractionSource, private val look: 
         }
     }
 
+    /** A list uses its cards again, and the next one was not pressed */
+    override fun onDetach() {
+        pressed = false
+    }
+
     override fun ContentDrawScope.draw() {
         if (!pressed) return drawContent()
 

@@ -12,6 +12,28 @@ object TextStyles {
     val Message = Body.copy(textAlign = TextAlign.Center)
     val Notice = inter(14.sp, 19.sp)
 
+    val BarServer = inter(17.sp, 22.sp, FontWeight.SemiBold)
+    val BarTab = inter(14.sp, 18.sp, FontWeight.Medium)
+    val LargeBarTab = inter(15.sp, 20.sp, FontWeight.Medium)
+    val BarLetter = inter(14.sp, 14.sp, FontWeight.SemiBold)
+    val LargeBarLetter = inter(15.sp, 15.sp, FontWeight.SemiBold)
+
+    val SectionTitle = inter(18.sp, 24.sp, FontWeight.SemiBold).copy(letterSpacing = (-.3).sp)
+    val LargeSectionTitle = inter(20.sp, 26.sp, FontWeight.SemiBold).copy(letterSpacing = (-.3).sp)
+    val SeeAll = inter(14.sp, 18.sp)
+    val PosterTitle = inter(13.sp, 17.sp, FontWeight.Medium)
+    val CardTitle = inter(14.sp, 18.sp, FontWeight.Medium)
+    val CardDetail = inter(12.sp, 15.sp)
+    val LargeCardTitle = inter(15.sp, 20.sp, FontWeight.Medium)
+    val LargeCardDetail = inter(13.sp, 17.sp)
+
+    val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
+    val ItemTitle = inter(38.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
+    val LargeItemTitle = inter(52.sp, 56.sp, FontWeight.Bold).copy(letterSpacing = (-1.4).sp)
+    val Facts = inter(13.sp, 16.sp)
+    val LargeFacts = inter(14.sp, 18.sp)
+    val Overview = inter(16.sp, 24.sp)
+
     val UserName = inter(16.sp, 21.sp, FontWeight.Medium)
     val UserServer = inter(14.sp, 18.sp)
     val AvatarLetter = inter(38.sp, 38.sp, FontWeight.SemiBold)

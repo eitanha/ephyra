@@ -1,7 +1,6 @@
-package ephyra.tv.components
+package ephyra.shared.look
 
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -9,14 +8,10 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.unit.dp
-import ephyra.shared.look.Colors
 
-/** How much of something is watched, from 0 to 1 */
+/** How much of something is watched, from 0 to 1. As thick as the [modifier] makes it */
 @Composable
-fun ProgressLine(part: Float, modifier: Modifier = Modifier) = Spacer(
-    modifier.height(2.5.dp).drawBehind { drawProgressLine(part, Offset.Zero, size) },
-)
+fun ProgressLine(part: Float, modifier: Modifier = Modifier) = Spacer(modifier.drawBehind { drawProgressLine(part, Offset.Zero, size) })
 
 fun DrawScope.drawProgressLine(part: Float, at: Offset, size: Size) {
     val corner = CornerRadius(size.height / 2)

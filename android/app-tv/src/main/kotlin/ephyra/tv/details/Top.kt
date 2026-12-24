@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
@@ -25,12 +26,12 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
+import ephyra.shared.look.ProgressLine
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
 import ephyra.tv.components.PrimaryButton
-import ephyra.tv.components.ProgressLine
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 
@@ -127,7 +128,7 @@ private fun TopButtons(
 @Composable
 private fun Progress(item: Item, text: String) {
     Column(Modifier.padding(start = 6.dp), Arrangement.spacedBy(6.dp)) {
-        ProgressLine(item.progress(), Modifier.width(120.dp))
+        ProgressLine(item.progress(), Modifier.size(120.dp, 2.5.dp))
         Label(text, TextStyles.Status, Colors.Label, lines = 1)
     }
 }

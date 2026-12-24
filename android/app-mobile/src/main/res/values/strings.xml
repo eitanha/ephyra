@@ -4,6 +4,9 @@
     <string name="users_manage_hint">Tap a profile to edit it</string>
     <string name="users_edit">Edit %1$s on %2$s</string>
 
+    <string name="bar_search">Search</string>
+    <string name="bar_user">Profile: %1$s</string>
+
     <string name="sign_in_change_server">Change</string>
     <string name="sign_in_show_password">Show password</string>
     <string name="sign_in_hide_password">Hide password</string>

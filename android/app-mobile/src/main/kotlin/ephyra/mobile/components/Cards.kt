@@ -1,0 +1,86 @@
+package ephyra.mobile.components
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
+import androidx.compose.ui.unit.dp
+import ephyra.core.Image
+import ephyra.mobile.ui.PressLook
+import ephyra.mobile.ui.press
+import ephyra.mobile.ui.sizes
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.look.Picture
+import ephyra.shared.look.ProgressLine
+
+private val Corner = RoundedCornerShape(8.dp)
+
+/** A movie or a series, with its poster. [onPicture] is what lies on that */
+@Composable
+fun PosterCard(
+    poster: Image?,
+    title: String,
+    detail: String?,
+    open: () -> Unit,
+    width: Dp = sizes().poster,
+    onPicture: @Composable BoxScope.() -> Unit = {},
+) = Card(poster, DpSize(width, width * 1.5f), title, sizes().posterTitle, detail, open, onPicture = onPicture)
+
+/** Something to play, with a picture of it. [watched] is how much of it was, from 0 to 1 */
+@Composable
+fun WideCard(picture: Image?, title: String, detail: String?, watched: Float, open: () -> Unit, modifier: Modifier = Modifier) {
+    val width = sizes().wideCard
+
+    Card(picture, DpSize(width, width * 9 / 16), title, sizes().cardTitle, detail, open, modifier) {
+        if (watched > 0f) Watched(watched)
+    }
+}
+
+/** The end of the picture is darker, so that the line is seen on any */
+@Composable
+private fun BoxScope.Watched(part: Float) {
+    Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(UnderLine))
+    ProgressLine(part, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(4.dp))
+}
+
+private val UnderLine = Brush.verticalGradient(listOf(Colors.Ground.copy(alpha = 0f), Colors.Ground.copy(alpha = .6f)))
+
+@Composable
+private fun Card(
+    picture: Image?,
+    size: DpSize,
+    title: String,
+    titleStyle: TextStyle,
+    detail: String?,
+    open: () -> Unit,
+    modifier: Modifier = Modifier,
+    onPicture: @Composable BoxScope.() -> Unit,
+) {
+    Column(modifier.width(size.width).press(open, PressLook.Card), Arrangement.spacedBy(sizes().underPicture)) {
+        Box(Modifier.size(size).clip(Corner).background(Colors.Shape)) {
+            if (picture != null) Picture(picture, size, Modifier.fillMaxSize())
+            onPicture()
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Label(title, titleStyle, Colors.Text, lines = 1)
+            if (!detail.isNullOrEmpty()) Label(detail, sizes().cardDetail, Colors.Detail, lines = 1)
+        }
+    }
+}

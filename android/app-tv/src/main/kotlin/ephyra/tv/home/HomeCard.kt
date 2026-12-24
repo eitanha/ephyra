@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import ephyra.shared.look.Colors
-import ephyra.tv.components.drawProgressLine
+import ephyra.shared.look.drawProgressLine
 import ephyra.tv.components.drawRing
 import kotlin.math.roundToInt
 

@@ -1,19 +1,21 @@
-package ephyra.tv
+package ephyra.shared.session
 
+import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
+import ephyra.shared.R
 import ephyra.shared.home.RowTitle
 import ephyra.shared.navigation.OpenScreens
 import ephyra.shared.player.Choice
-import ephyra.tv.components.Tab
-import ephyra.tv.components.tab
 import kotlinx.serialization.Serializable
 
-/** Where a signed-in user can be. Ids, and not items, because the list of open screens is saved */
-@Serializable
-sealed interface Destination : NavKey {
+/**
+ * Where a signed-in user can be. Ids, and not items, because the list of open screens is saved. An app can have more of them, which
+ * the other does not have.
+ */
+interface Destination : NavKey {
     @Serializable data object Home : Destination
 
     @Serializable data class Details(val item: String) : Destination
@@ -31,6 +33,16 @@ sealed interface Destination : NavKey {
     /** All of a row of Home: the newest of one kind, or of one [genre] of it */
     @Serializable data class SeeAll(val kind: Kind, val genre: String? = null) : Destination
 }
+
+/** The pages that the bar leads to */
+enum class Tab(@StringRes val title: Int) {
+    Home(R.string.bar_home),
+    Movies(R.string.bar_movies),
+    Shows(R.string.bar_shows),
+}
+
+/** The page of the bar that items of this kind belong to */
+fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
 /** What the user chose to hear and to read, by the server's numbers */
 @Serializable

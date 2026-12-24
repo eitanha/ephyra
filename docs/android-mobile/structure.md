@@ -32,10 +32,26 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 
 ### Before sign-in
 
-The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks. Where Back leads is [the same as on the TV](../android-tv/structure.md#screens), and written once, in the shared `SignInDestinations.kt`.
+The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks. Where Back leads is [the same as on the TV](../android-tv/structure.md#screens), and written once, in the shared `SignInDestinations.kt` and `Destinations.kt`.
 
 - **"Manage" makes Who's watching a page to manage the users.** A tap on one then leads to their page, where they can be signed out. "Done" and Back return.
 - **Quick Connect is another side of Sign in,** not a page of its own, so both ways are open at once and Back leads to the password. It is not offered when the server has it turned off.
 - **The wall of posters is left out.** The design has one behind the forms, but before the first sign-in the app has no pictures. The glow of Who's watching is in its place.
 - **Android itself shows the app's icon while the app opens,** so there is no page for that.
 - **The buttons are at the bottom of a phone,** near the thumb, and under the form on a tablet.
+
+### The bar
+
+At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv/structure.md#home), the three pages, Search, and the user's picture. A phone has the pages in a second line.
+
+- **It leaves while the user scrolls down, and comes back as soon as they scroll up.** So the other pages are always near, and a phone still shows as much as it can. The design has it only at the top. `BarPage` does this for each of these pages.
+- **Back from Movies and TV Shows leads to Home,** as on the TV.
+
+### Home
+
+[What it shows](../android-shared/structure.md#home) comes from the shared layer.
+
+- **Featured is high on a phone and wide on a tablet,** with the logo, facts and buttons at its bottom. It takes 71% of the screen's height, so that the first row looks in below it. Only a tablet has room for the overview.
+- **One title is featured.** The tablet's design has dots for several, which the shared layer does not have.
+- **Continue watching has wide pictures,** with what is left of each. All other rows have posters. A tap opens the page of the item, and only the button on Featured plays at once.
+- **"See all" is beside the name of a row** that has more than it shows. Continue watching has none, since it is never cut short in a way that has a page.
