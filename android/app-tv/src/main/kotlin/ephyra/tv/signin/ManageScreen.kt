@@ -2,9 +2,7 @@ package ephyra.tv.signin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -40,7 +38,7 @@ fun ManageScreen(viewModel: ManageViewModel, done: () -> Unit) {
 
 @Composable
 fun ManageContent(state: ManageState, signOut: () -> Unit, done: () -> Unit) {
-    Box(Modifier.fillMaxSize().background(Colors.Ground), Alignment.Center) {
+    SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(240.dp), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
             state.account?.let { Who(it, state.place) }
             state.problem?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Problem) }

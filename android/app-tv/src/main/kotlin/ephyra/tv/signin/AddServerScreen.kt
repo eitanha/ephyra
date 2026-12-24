@@ -2,9 +2,7 @@ package ephyra.tv.signin
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -54,7 +52,7 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, cancel: (
     val address = rememberTextFieldState()
     val enter = { connect(address.text.toString()) }
 
-    Box(Modifier.fillMaxSize().background(Colors.Ground), Alignment.Center) {
+    SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(320.dp), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
             Label(stringResource(R.string.add_server_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
             Field(

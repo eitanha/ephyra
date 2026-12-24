@@ -1,5 +1,6 @@
 <resources>
     <color name="ground">#0A0A0B</color>
+    <color name="icon">#141416</color>
 
     <style name="Theme" parent="android:Theme.Material.NoActionBar">
         <!-- Moving and pressing OK make no sound -->

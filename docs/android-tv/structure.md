@@ -32,6 +32,11 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 - **Adding a server leads to Sign in,** and Back from there does not return to the address.
 - **Manage is where a user signs out.** The design has no TV page for it, so this one is ours: the user, "Done" and "Sign out". The session is closed by then, as [signing out needs](../core/servers.md#signing-in).
 
+### Before sign-in
+
+- **The logo is at the top of each page.** It is a vector, like the app's icon and its banner in the TV's launcher.
+- **While the app opens, the logo is in the middle, with the jellyfish swimming.** It waits 200 ms (provisional) before it shows, because the app usually opens faster, and then it would only flash. Android itself shows a TV a plain colour until the app draws, never a logo.
+
 ### Home
 
 [What its rows are](../android-shared/structure.md#home) comes from the shared layer. The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks, and [performance](performance.md) how it is drawn. What the design leaves open:

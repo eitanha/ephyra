@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -30,7 +29,6 @@ import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.WhenDone
-import ephyra.tv.ui.aboveKeyboard
 
 @Composable
 fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServer: () -> Unit) {
@@ -42,19 +40,17 @@ fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServ
 
 @Composable
 fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeServer: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().background(Colors.Ground).aboveKeyboard(),
-        Arrangement.spacedBy(32.dp, Alignment.CenterVertically),
-        Alignment.CenterHorizontally,
-    ) {
-        Box(Modifier.height(51.dp)) { state.server?.let { Title(it) } }
+    SignInPage(Modifier.background(Colors.Ground)) {
+        Column(verticalArrangement = Arrangement.spacedBy(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Box(Modifier.height(51.dp)) { state.server?.let { Title(it) } }
 
-        Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(36.dp)) {
-            if (state.quickConnect != QuickConnectState.Off) {
-                QuickConnect(state.quickConnect, Modifier.width(260.dp))
-                Or()
+            Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(36.dp)) {
+                if (state.quickConnect != QuickConnectState.Off) {
+                    QuickConnect(state.quickConnect, Modifier.width(260.dp))
+                    Or()
+                }
+                Password(state.password, signIn, changeServer, Modifier.width(260.dp))
             }
-            Password(state.password, signIn, changeServer, Modifier.width(260.dp))
         }
     }
 }

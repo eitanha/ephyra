@@ -3,7 +3,6 @@ package ephyra.tv.signin
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
@@ -15,9 +14,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -46,7 +42,7 @@ fun UsersScreen(
 ) {
     val state by viewModel.users.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { users ->
+    Page(state, viewModel::tryAgain, loading = { Opening() }) { users ->
         when (val server = users.newest) {
             null -> WhenDone(users) { addServer() }
             else -> UsersContent(users, open, manage, addUser = { addUser(server.id) })
@@ -56,13 +52,11 @@ fun UsersScreen(
 
 @Composable
 fun UsersContent(users: Users, open: (Account) -> Unit, manage: (Account) -> Unit, addUser: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().drawBehind { glow() },
-        Arrangement.spacedBy(40.dp, Alignment.CenterVertically),
-        Alignment.CenterHorizontally,
-    ) {
-        Label(stringResource(R.string.users_title), TextStyles.PageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
-        Everyone(users.accounts, open, manage, addUser)
+    SignInPage(Modifier.drawBehind { glow() }) {
+        Column(verticalArrangement = Arrangement.spacedBy(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+            Label(stringResource(R.string.users_title), TextStyles.PageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+            Everyone(users.accounts, open, manage, addUser)
+        }
     }
 }
 
@@ -95,16 +89,6 @@ private fun Everyone(
 private fun Modifier.placed(place: Place, key: String, index: Int, start: Place.Start): Modifier {
     val here = if (index == start.index) startFocus() else this
     return here.onFocusChanged { if (it.hasFocus) place.set(key, index) }
-}
-
-/** A light oval in the middle of the page */
-private fun DrawScope.glow() {
-    val (wide, high) = size.width * .34f to size.height * .42f
-    val colors = arrayOf(0f to Colors.Glow, .5f to Colors.GlowEdge, 1f to Colors.Ground)
-
-    scale(scaleX = wide / high, scaleY = 1f) {
-        drawRect(Brush.radialGradient(*colors, radius = high))
-    }
 }
 
 /** Where a server's id would be, which never has a space */
