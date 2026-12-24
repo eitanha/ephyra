@@ -49,4 +49,6 @@ dependencies {
     implementation(libs.navigation3.ui)
     implementation(libs.profileinstaller)
     implementation(libs.serialization.core)
+
+    testImplementation(libs.junit)
 }

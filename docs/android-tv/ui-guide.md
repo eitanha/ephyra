@@ -148,7 +148,7 @@ The page has to be closed when it leaves. Otherwise it still has its result when
 
 ## Moving between screens
 
-Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list: adding to it opens a screen, and Back removes the last. A page remembers its place under its `Destination`, so one that should start again gets a new one: that is what `visit` is for.
+Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list, and Back closes the last. A page remembers its place under its `Destination`, so one that should start again gets a new one: that is what `visit` is for.
 
 ```kotlin
 @Serializable
@@ -163,19 +163,19 @@ sealed interface Destination : NavKey {
 /** Creates every screen with what it needs, and moves between them */
 @Composable
 fun Screens(library: Library) {
-    val open = rememberNavBackStack(Destination.Home)
+    val open = rememberOpenScreens(Destination.Home)
 
     Pages(open) {
-        entry<Destination.Home> {
+        entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel = viewModel { HomeViewModel(library) },
-                open = { item -> open.add(open.visit(item.id)) },
+                open = { item -> open.details(page, item.id) },
             )
         }
-        entry<Destination.Details> { details ->
+        entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel = viewModel { DetailsViewModel(library, details.item) },
-                play = { item -> open.add(Destination.Player(item.id)) },
+                viewModel = viewModel { DetailsViewModel(library, page.item) },
+                play = { choice -> open.play(page, choice) },
             )
         }
         // ...
@@ -183,16 +183,31 @@ fun Screens(library: Library) {
 }
 ```
 
+`OpenScreens` has the list, and is the only one that changes it. Every change says which page it comes from:
+
+```kotlin
+open.open(page, to)          // Back leads to this page again
+open.replace(page, by = to)  // Back leads to where it would have from this page
+open.close(page)
+```
+
+- **Never change the list itself.** It is not reachable from a screen, so that these two rules hold for every page, also a new one:
+  - **Only the page that the user sees changes something.** A quick second press still reaches the page that was just left, and would open a second one.
+  - **No page is open twice.** Two equal ones share one state, so Back between them would seem to do nothing.
+- **What a move means is in `Destinations.kt`,** such as a series and its episodes being one page for Back. A screen only says what the user chose.
+- **Every new rule about Back gets a test,** in `DestinationsTest`. It needs no device.
+
 Both activities show their list with `Pages`, so it is set up once:
 
 ```kotlin
 /** Shows the last of the open screens. Each keeps its state and its view model until it is closed */
 @Composable
-fun Pages(open: NavBackStack<NavKey>, screens: EntryProviderScope<NavKey>.() -> Unit) {
+fun Pages(open: OpenScreens, screens: EntryProviderScope<NavKey>.() -> Unit) {
     val still = EnterTransition.None togetherWith ExitTransition.None
 
     NavDisplay(
-        backStack = open,
+        backStack = open.list,
+        onBack = { open.close(open.last) },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),

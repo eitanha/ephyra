@@ -34,7 +34,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 
 ### Before sign-in
 
-- **The logo is at the top of each page.** It is a vector, like the app's icon and its banner in the TV's launcher.
+- **The logo is at the top of each page.** It is a vector, like the app's icon and its banner in the TV's launcher. Both of those are dark, with the jellyfish in purple and the name in white.
 - **While the app opens, the logo is in the middle, with the jellyfish swimming.** It waits 200 ms (provisional) before it shows, because the app usually opens faster, and then it would only flash. Android itself shows a TV a plain colour until the app draws, never a logo.
 
 ### Home
@@ -88,6 +88,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 
 - **The focus starts on Play or Resume,** so OK twice on an episode's card plays it.
 - **A series and its episodes are one page for Back.** They take each other's place, so Back returns to where the user came from, such as the card on Home, however many episodes they looked at.
+- **Choosing the title that the page already shows does nothing,** such as the current episode in its row.
 - **A page always opens at its top.** After going from one movie to another in More like this, Back shows the first one from its top again. Only the player returns to the place it was started from.
 - **Below the buttons are sections,** and a page leaves out those it has nothing for:
 
