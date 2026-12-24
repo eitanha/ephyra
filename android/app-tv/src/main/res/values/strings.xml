@@ -7,6 +7,10 @@
     <string name="add_server_connect">Connect</string>
     <string name="add_server_connecting">Connecting…</string>
 
+    <string name="servers_title">Choose a server</string>
+    <string name="servers_add">Add server</string>
+    <string name="servers_off">Can’t reach this server</string>
+
     <string name="users_title">Who’s watching?</string>
     <string name="users_add">Add user</string>
     <string name="users_manage">Manage</string>

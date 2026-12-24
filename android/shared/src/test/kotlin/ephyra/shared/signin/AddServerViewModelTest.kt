@@ -69,5 +69,7 @@ class AddServerViewModelTest {
             asked += address
             return answer.await()
         }
+
+        override suspend fun check(server: String) = error("not needed")
     }
 }

@@ -109,6 +109,7 @@ class SignInViewModelTest {
     private object FakeServers : CoreServersInterface {
         override suspend fun remembered() = listOf(Home)
         override suspend fun add(address: String) = Home
+        override suspend fun check(server: String) = error("not needed")
     }
 
     /** Alice's password is "correct" */

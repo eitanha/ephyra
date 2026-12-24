@@ -24,6 +24,7 @@ object Colors {
     val Secondary = Color(0xFFA0A0A6)
     val Faint = Color(0xFF7D7D84)
     val Accent = Color(0xFFAA5CC3)
+    val Off = Color(0xFF606066)
     val Problem = Color(0xFFF2A0A6)
     val Eyebrow = Color(0xFFC990DD)
     val Description = Color(0xFFC9C9CD)

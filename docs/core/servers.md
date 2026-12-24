@@ -22,6 +22,7 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 
 - **When none works, the user sees the problem that tells the most:** `OutdatedServer`, then `UntrustedCertificate`, `Server`, `NotFound`, and last `Unreachable`. A redirect is followed, and the address it ends at is the one that is kept.
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, when it can no longer connect, and on `reconnect()`. Requests made meanwhile share one search.
+- **`servers().check(server)`** asks the same question for a list of servers, without a session: it succeeds when an address answers with the right id, and otherwise says what is wrong. Each call asks anew, and nothing is kept.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
 - **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
 - **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](playback.md#when-playback-fails) from the new address, at the same position.

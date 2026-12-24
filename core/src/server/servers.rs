@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, stream::FuturesOrdered};
 
-use super::{Address, Finder, Info, Known, Server, Version};
+use super::{Address, Finder, Info, Known, Server, Version, reachable};
 use crate::Error;
 
 /// The servers this device knows
@@ -30,6 +30,11 @@ impl Servers {
         let server = self.find(&address).await?;
         self.known.save(&server).await?;
         Ok(server)
+    }
+
+    /// Asks a server that was added before whether it answers now. The problem says why it does not
+    pub async fn check(&self, server: String) -> Result<(), Error> {
+        reachable::search(&*self.finder, &*self.known, &server).await.map(drop)
     }
 }
 
@@ -134,6 +139,19 @@ mod tests {
 
         assert_eq!(server.name, "Home");
         assert_eq!(server.addresses, ["http://home.lan:8096".parse().unwrap()]);
+    }
+
+    #[tokio::test]
+    async fn says_whether_a_server_answers_now() {
+        let known = Arc::new(Memory::default());
+        let on = Fake(HashMap::from([("http://home.lan:8096", info("http://home.lan:8096", "12.4.0"))]));
+        let on = Servers::new(Arc::new(on), known.clone());
+        on.add("home.lan".into()).await.unwrap();
+        let off = Servers::new(Arc::new(Fake(HashMap::new())), known);
+
+        assert_eq!(on.check("1".into()).await, Ok(()));
+        assert!(matches!(off.check("1".into()).await, Err(Error::Unreachable { .. })));
+        assert!(matches!(on.check("2".into()).await, Err(Error::NotFound { .. })), "it was never added");
     }
 
     #[tokio::test]

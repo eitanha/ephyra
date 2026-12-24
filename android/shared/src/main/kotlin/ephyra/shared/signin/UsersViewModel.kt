@@ -10,14 +10,14 @@ import ephyra.shared.core.asUiState
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 
-/** Who can be watching. [newest] is the server that a new user most likely signs in to, or null before the first one */
-data class Users(val accounts: List<Account>, val newest: Server?)
+/** Who can be watching. A new user signs in to one of the [servers], the newest first. There is none before the first one is added */
+data class Users(val accounts: List<Account>, val servers: List<Server>)
 
 /** Everyone who signed in on this device. Loads again each time the page shows */
 class UsersViewModel(accounts: Accounts, servers: Servers) : ViewModel() {
     private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
-    val users = flow { emit(Users(accounts.remembered(), servers.remembered().lastOrNull())) }
+    val users = flow { emit(Users(accounts.remembered(), servers.remembered().asReversed())) }
         .asUiState(viewModelScope, again)
 
     fun tryAgain() {

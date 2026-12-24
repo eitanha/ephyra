@@ -19,4 +19,8 @@ class Servers(
     /** Finds the server at an address as a person types it: the scheme and the port can be missing */
     @Throws(CoreException::class)
     suspend fun add(address: String): Server = withContext(background) { core.add(address) }
+
+    /** Fails when a server that was added before does not answer now */
+    @Throws(CoreException::class)
+    suspend fun check(server: String) = withContext(background) { core.check(server) }
 }

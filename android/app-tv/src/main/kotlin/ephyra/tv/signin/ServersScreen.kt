@@ -1,0 +1,117 @@
+package ephyra.tv.signin
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import ephyra.core.Server
+import ephyra.shared.signin.KnownServer
+import ephyra.shared.signin.ServersViewModel
+import ephyra.tv.R
+import ephyra.tv.components.GlassButton
+import ephyra.tv.components.Page
+import ephyra.tv.components.focusedLine
+import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Icon
+import ephyra.tv.ui.Label
+import ephyra.tv.ui.Place
+import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.placed
+
+/** The servers that were added before, to sign in to one of them */
+@Composable
+fun ServersScreen(viewModel: ServersViewModel, choose: (Server) -> Unit, addServer: () -> Unit) {
+    val state by viewModel.known.collectAsStateWithLifecycle()
+
+    Page(state, viewModel::tryAgain) { ServersContent(it, choose, addServer) }
+}
+
+@Composable
+fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServer: () -> Unit) {
+    val place = rememberSaveable(saver = Place.Saver) { Place() }
+    val start = remember { place.startIn(servers.map { it.server.id } + ADD_SERVER) }
+
+    SignInPage(Modifier.background(Colors.Ground)) {
+        Column(Modifier.width(390.dp).padding(vertical = 64.dp)) { // Clear of the logo, however many servers there are
+            Label(stringResource(R.string.servers_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+            Column(
+                Modifier.padding(top = 18.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                Arrangement.spacedBy(5.dp),
+            ) {
+                servers.forEachIndexed { index, known ->
+                    KnownServer(known, { choose(known.server) }, Modifier.placed(place, known.server.id, index, start))
+                }
+            }
+            Box(Modifier.padding(vertical = 14.dp).fillMaxWidth().height(.5.dp).background(Colors.Line))
+            GlassButton(
+                stringResource(R.string.servers_add),
+                addServer,
+                R.drawable.ic_add,
+                modifier = Modifier.placed(place, ADD_SERVER, servers.size, start),
+            )
+        }
+    }
+}
+
+/** One that does not answer can be chosen as well, since it can be back by then */
+@Composable
+private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifier) {
+    val remote = remember { MutableInteractionSource() }
+    val focused by remote.collectIsFocusedAsState()
+    val off = known.answers == false
+    val dot = when (known.answers) {
+        true -> Colors.Accent
+        false -> Colors.Off
+        null -> null
+    }
+
+    Row(
+        modifier
+            .graphicsLayer {
+                scaleX = if (focused) 1.03f else 1f
+                scaleY = scaleX
+            }
+            .fillMaxWidth()
+            .height(52.dp)
+            .drawBehind { if (focused) focusedLine(round = 9.dp) }
+            .clickable(remote, indication = null, role = Role.Button, onClick = choose)
+            .padding(horizontal = 14.dp),
+        Arrangement.spacedBy(14.dp),
+        Alignment.CenterVertically,
+    ) {
+        ServerIcon(if (focused) Colors.Text else Colors.Label, dot, Modifier.size(15.dp))
+        Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+            Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
+            Label(if (off) stringResource(R.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
+        }
+        Icon(R.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
+    }
+}
+
+/** Where a server's id would be, which never has a space */
+private const val ADD_SERVER = "add server"

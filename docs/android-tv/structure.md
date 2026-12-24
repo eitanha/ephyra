@@ -24,14 +24,15 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 
 | Activity | Screens | Opens the other |
 | --- | --- | --- |
-| `SignInActivity`, where the app starts | Who's watching, Manage, Add a server, Sign in | When a user is picked or signs in, with the account's id |
+| `SignInActivity`, where the app starts | Who's watching, Manage, Choose a server, Add a server, Sign in | When a user is picked or signs in, with the account's id |
 | `MainActivity` | Home, and every page after it | To switch user, or at Sign in for the user's server when their sign-in has ended |
 
 - **A page that is opened starts from its beginning,** also when it was open before, and also when it is opened from the bar. Only Back returns to where the user was in a page.
 - **Up to the bar leads to the tab of the page,** whatever was used there before.
 - **Who's watching is always first.** Without any server it is replaced by Add a server.
-- **"Add user" signs in to the server that was added last.** "Change server" there adds another one.
-- **Adding a server leads to Sign in,** and Back from there does not return to the address.
+- **"Add user" leads to Sign in,** and through Choose a server when this device knows more than one. "Change server" there leads to that list too.
+- **Choose a server has every server that was added on this device,** the newest first, and "Add server" under them. It [asks each one](../core/servers.md#servers-and-addresses) whether it answers. One that does not says so, but can still be chosen. The design marks the one that was used last, which is left out, since the core does not remember it.
+- **Choosing or adding a server leads to Sign in,** and Back from there leads to Who's watching.
 - **Manage is where a user signs out.** The design has no TV page for it, so this one is ours: the user, "Done" and "Sign out". The session is closed by then, as [signing out needs](../core/servers.md#signing-in).
 
 ### Before sign-in

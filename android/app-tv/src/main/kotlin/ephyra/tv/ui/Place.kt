@@ -1,6 +1,9 @@
 package ephyra.tv.ui
 
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 
 /** Where the remote is in a list. Not a state, so moving the remote rebuilds nothing */
 class Place(key: String = "", index: Int = 0) {
@@ -26,6 +29,13 @@ class Place(key: String = "", index: Int = 0) {
             restore = { (key, index) -> Place(key as String, index as Int) },
         )
     }
+}
+
+/** Remembers that the remote is here, and puts it here when the page opens if it was before */
+@Composable
+fun Modifier.placed(place: Place, key: String, index: Int, start: Int): Modifier {
+    val here = if (index == start) startFocus() else this
+    return here.onFocusChanged { if (it.hasFocus) place.set(key, index) }
 }
 
 /** The [Place] of each of a page's lists, by the list's name */

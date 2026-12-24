@@ -78,7 +78,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | Core: `account`, `store` with `ephyra.db` | [Signing in](core/servers.md#signing-in) |
 | The token store and the device id | [Storage](android-shared/structure.md#storage) |
 | `SessionViewModel` | [Session](android-shared/structure.md#session) |
-| Screens: Who's watching, Add a server, Sign in | The design |
+| Screens: Who's watching, Choose a server, Add a server, Sign in | The design |
 
 **Done when:** you can sign in with Quick Connect and with a password, close the app, open it, and pick your user without signing in again. Killing the app in the background and returning to it works too.
 
@@ -158,7 +158,7 @@ Then replace the numbers the docs call provisional.
 
 ## Left out for now
 
-- **Screens:** Search, Choose a server, and Settings except switching user and signing out.
+- **Screens:** Search, and Settings except switching user and signing out.
 - **Player:** Up next, skipping recaps and credits, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
 - **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).

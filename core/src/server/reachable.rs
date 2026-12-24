@@ -27,30 +27,12 @@ impl Reachable {
     fn found(&self, server: &str) -> Arc<OnceCell<Address>> {
         self.found.lock().unwrap().entry(server.to_owned()).or_default().clone()
     }
-
-    async fn search(&self, id: &str) -> Result<Address, Error> {
-        let server = self.known.all().await?.into_iter().find(|server| server.id == id);
-        let server = server.ok_or_else(|| Error::NotFound { detail: format!("no server {id} on this device") })?;
-        let mut problem = Error::Unreachable { detail: "the server has no address".into() };
-
-        let mut answers: FuturesUnordered<_> =
-            server.addresses.iter().map(|address| self.finder.info(address)).collect();
-        while let Some(answer) = answers.next().await {
-            match answer.and_then(|info| same(&server, info)) {
-                Ok(address) => return Ok(address),
-                Err(refused @ Error::UntrustedCertificate { .. }) => problem = refused,
-                Err(_) if matches!(problem, Error::UntrustedCertificate { .. }) => {}
-                Err(other) => problem = Error::Unreachable { detail: other.detail().into() },
-            }
-        }
-        Err(problem)
-    }
 }
 
 #[async_trait]
 impl Addresses for Reachable {
     async fn current(&self, server: &str) -> Result<Address, Error> {
-        self.found(server).get_or_try_init(|| self.search(server)).await.cloned()
+        self.found(server).get_or_try_init(|| search(&*self.finder, &*self.known, server)).await.cloned()
     }
 
     fn lost(&self, server: &str, address: &Address) {
@@ -60,6 +42,24 @@ impl Addresses for Reachable {
             found.remove(server);
         }
     }
+}
+
+/// The first of a known server's addresses to answer. All are asked at once
+pub(super) async fn search(finder: &dyn Finder, known: &dyn Known, id: &str) -> Result<Address, Error> {
+    let server = known.all().await?.into_iter().find(|server| server.id == id);
+    let server = server.ok_or_else(|| Error::NotFound { detail: format!("no server {id} on this device") })?;
+    let mut problem = Error::Unreachable { detail: "the server has no address".into() };
+
+    let mut answers: FuturesUnordered<_> = server.addresses.iter().map(|address| finder.info(address)).collect();
+    while let Some(answer) = answers.next().await {
+        match answer.and_then(|info| same(&server, info)) {
+            Ok(address) => return Ok(address),
+            Err(refused @ Error::UntrustedCertificate { .. }) => problem = refused,
+            Err(_) if matches!(problem, Error::UntrustedCertificate { .. }) => {}
+            Err(other) => problem = Error::Unreachable { detail: other.detail().into() },
+        }
+    }
+    Err(problem)
 }
 
 /// A home address can be a different machine on another network. It must never be sent the token

@@ -33,6 +33,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -137,8 +138,9 @@ private fun Selected() {
     }
 }
 
-private fun DrawScope.focusedLine() {
-    val corner = CornerRadius(7.dp.toPx())
+/** A line of a list with the remote on it */
+internal fun DrawScope.focusedLine(round: Dp = 7.dp) {
+    val corner = CornerRadius(round.toPx())
     val line = 1.5.dp.toPx()
     drawRoundRect(Colors.PanelFocus, cornerRadius = corner)
     inset(line / 2) { drawRoundRect(Colors.Focus, cornerRadius = corner, style = Stroke(line)) }

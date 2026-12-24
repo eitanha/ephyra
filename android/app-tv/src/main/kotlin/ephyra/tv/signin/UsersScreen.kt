@@ -13,13 +13,13 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
+import ephyra.core.Server
 import ephyra.shared.signin.Users
 import ephyra.shared.signin.UsersViewModel
 import ephyra.tv.R
@@ -29,23 +29,23 @@ import ephyra.tv.ui.Label
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.WhenDone
-import ephyra.tv.ui.startFocus
+import ephyra.tv.ui.placed
 
-/** [addUser] gets the id of the server to sign in to. [addServer] replaces this page while there is no server at all */
+/** [addUser] gets the servers to sign in to. [addServer] replaces this page while there is none */
 @Composable
 fun UsersScreen(
     viewModel: UsersViewModel,
     open: (Account) -> Unit,
     manage: (Account) -> Unit,
-    addUser: (String) -> Unit,
+    addUser: (List<Server>) -> Unit,
     addServer: () -> Unit,
 ) {
     val state by viewModel.users.collectAsStateWithLifecycle()
 
     Page(state, viewModel::tryAgain, loading = { Opening() }) { users ->
-        when (val server = users.newest) {
-            null -> WhenDone(users) { addServer() }
-            else -> UsersContent(users, open, manage, addUser = { addUser(server.id) })
+        when {
+            users.servers.isEmpty() -> WhenDone(users) { addServer() }
+            else -> UsersContent(users, open, manage, addUser = { addUser(users.servers) })
         }
     }
 }
@@ -82,13 +82,6 @@ private fun Everyone(
             AddUser(addUser, Modifier.placed(place, ADD_USER, accounts.size, start))
         }
     }
-}
-
-/** Remembers that the remote is here, and puts it here when the page opens if it was before */
-@Composable
-private fun Modifier.placed(place: Place, key: String, index: Int, start: Int): Modifier {
-    val here = if (index == start) startFocus() else this
-    return here.onFocusChanged { if (it.hasFocus) place.set(key, index) }
 }
 
 /** Where a server's id would be, which never has a space */
