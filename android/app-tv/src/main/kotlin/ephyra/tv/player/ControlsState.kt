@@ -82,11 +82,11 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         }
     }
 
-    /** Seeks one step, which gets longer while the key is held. [by] is -1 or 1 */
+    /** Seeks one step, which gets longer while the key is held. [by] is -1 or 1, or 0 to start where the film is */
     fun seek(by: Int, repeat: Int) {
         val length = lengthMs() ?: return
         val step = STEP * (1 + repeat / 8).coerceAtMost(6)
-        if (!seeking) player.pause()
+        if (!seeking) stopHere()
         seekTo = (markMs + by * step).coerceIn(0, length)
     }
 
@@ -110,7 +110,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
             event.isOk -> playOrPause()
             event.key == Key.DirectionLeft -> startSeeking(-1)
             event.key == Key.DirectionRight -> startSeeking(1)
-            event.key == Key.DirectionUp -> show(bar)
+            event.key == Key.DirectionUp -> if (player.playWhenReady) startSeeking(0) else show(bar)
             event.key == Key.DirectionDown -> show(playButton)
             else -> return false
         }
@@ -143,6 +143,12 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         if (shown) return
         shown = true
         start.requestFocus()
+    }
+
+    /** The position on the screen is only renewed while the controls show, so it can be an old one */
+    private fun stopHere() {
+        player.pause()
+        positionMs = player.currentPosition
     }
 
     private fun goOnFrom(ms: Long?) {
