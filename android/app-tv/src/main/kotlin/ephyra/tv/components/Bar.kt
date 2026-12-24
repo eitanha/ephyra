@@ -56,13 +56,13 @@ enum class Tab(@StringRes val title: Int) {
 fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
 /**
- * The top of every main page: who is watching, the pages, and the server. The remote always comes in at the [current] page, which is
- * null until it is known. [down] is what is under it.
+ * The top of every main page: who is watching, the pages, and the server. The remote always comes in at the [current] page.
+ * [down] is what is under it.
  */
 @Composable
 fun Bar(
     viewer: UiState<Viewer>,
-    current: Tab?,
+    current: Tab,
     goTo: (Tab) -> Unit,
     switchUser: () -> Unit,
     down: FocusRequester,
@@ -79,7 +79,7 @@ fun Bar(
                 viewer.value?.let { User(it, switchUser, Modifier.focusProperties { this.down = down }) }
             }
             Tab.entries.forEach { tab ->
-                val start = if (tab == (current ?: Tab.Home)) Modifier.focusRequester(here) else Modifier
+                val start = if (tab == current) Modifier.focusRequester(here) else Modifier
                 BarTab(tab, tab == current, { goTo(tab) }, start.focusProperties { this.down = down })
             }
         }

@@ -39,9 +39,6 @@ import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
-/** How the cards of a row look. They are made [scale] times as big as on the first screen, the biggest the row can get */
-data class CardStyle(val scale: Float, val withProgress: Boolean, val withAbout: Boolean)
-
 /** The box a logo is fitted into, when the card is narrow and when it is open */
 val LogoBox = DpSize(72.dp, 43.dp)
 val OpenLogoBox = DpSize(92.dp, 55.dp)
@@ -52,7 +49,10 @@ private val OpenCard = DpSize(CardWidth + CardGrowth, CardHeight)
 private val UnderLogo = Cropped("card", Shade(across = false, .34f to 0f, .67f to .55f, 1f to .88f))
 private val Poster = Cropped("poster")
 
-/** Makes what the cards show, away from the main thread, so it cannot hold up a frame */
+/**
+ * Makes what the cards show, away from the main thread, so it cannot hold up a frame. All of it is made for the current row, where the
+ * cards are biggest.
+ */
 class Studio(
     private val context: Context,
     private val density: Density,
@@ -60,48 +60,48 @@ class Studio(
     private val texts: ItemTexts,
 ) {
     /** A row's title. The biggest it gets is as big as it is measured */
-    suspend fun title(text: String) = withContext(Background) {
+    suspend fun rowTitle(text: String) = withContext(Background) {
         TextPicture(measure(text, TextStyles.SectionTitle.copy(color = Colors.Text), lines = 1))
     }
 
     /** Fills [parts] in, one after the other */
-    suspend fun make(parts: CardParts, style: CardStyle) = withContext(Background) {
+    suspend fun make(parts: CardParts, withProgress: Boolean) = withContext(Background) {
         when (val card = parts.card) {
-            is RowCard.Of -> make(parts, card.item, style)
-            RowCard.SeeAll -> parts.title = title(texts.seeAll, style.scale)
+            is RowCard.Of -> make(parts, card, withProgress)
+            RowCard.SeeAll -> parts.title = title(texts.seeAll)
         }
         parts.done = true
     }
 
-    private suspend fun make(parts: CardParts, item: Item, style: CardStyle) {
-        if (style.withProgress) parts.progress = progress(item)
-        if (style.withAbout) parts.about = about(item, style.scale)
+    private suspend fun make(parts: CardParts, card: RowCard.Of, withProgress: Boolean) {
+        if (withProgress) parts.progress = progress(card.item)
+        parts.about = about(card.about)
         coroutineScope {
-            launch { brand(parts, item, style.scale) }
-            launch { parts.picture = picture(parts.ground, item, style.scale) }
+            launch { brand(parts, card.item) }
+            launch { parts.picture = picture(parts.ground, card.item) }
         }
     }
 
     /** Its logo. Without one, its title */
-    private suspend fun brand(parts: CardParts, item: Item, scale: Float) {
-        parts.logo = item.logo?.let { load(it, OpenLogoBox, scale) }
-        if (parts.logo == null) parts.title = title(texts.title(item), scale)
+    private suspend fun brand(parts: CardParts, item: Item) {
+        parts.logo = item.logo?.let { load(it, OpenLogoBox) }
+        if (parts.logo == null) parts.title = title(texts.title(item))
     }
 
-    private fun title(text: String, scale: Float) = CardTitle(
-        narrow = title(text, TextStyles.CardTitle, 84.dp, scale),
-        open = title(text, TextStyles.OpenCardTitle, 140.dp, scale),
+    private fun title(text: String) = CardTitle(
+        narrow = title(text, TextStyles.CardTitle, 84.dp),
+        open = title(text, TextStyles.OpenCardTitle, 140.dp),
     )
 
-    private suspend fun picture(ground: Ground, item: Item, scale: Float) = when (ground) {
-        Ground.Backdrop -> item.backdrop?.let { load(it, OpenCard, scale, UnderLogo) }
-        Ground.Poster -> item.poster?.let { load(it, DpSize(CardWidth, CardHeight), scale, Poster) }
+    private suspend fun picture(ground: Ground, item: Item) = when (ground) {
+        Ground.Backdrop -> item.backdrop?.let { load(it, OpenCard, UnderLogo) }
+        Ground.Poster -> item.poster?.let { load(it, DpSize(CardWidth, CardHeight), Poster) }
         Ground.Plain -> null
     }
 
-    private suspend fun load(image: Image, size: DpSize, scale: Float, vararg changes: Transformation): ImageBitmap? {
+    private suspend fun load(image: Image, size: DpSize, vararg changes: Transformation): ImageBitmap? {
         val pixels = with(density) {
-            IntSize((size.width.toPx() * scale).roundToInt(), (size.height.toPx() * scale).roundToInt())
+            IntSize((size.width.toPx() * CurrentScale).roundToInt(), (size.height.toPx() * CurrentScale).roundToInt())
         }
         val request = context.request(image, pixels).transformations(*changes).build()
         return (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
@@ -111,15 +111,15 @@ class Studio(
         Progress(item.progress().takeIf { it > 0f }, measure(texts.progress(item), TextStyles.CardDetail, lines = 1))
 
     /** As wide as the open card */
-    private fun about(item: Item, scale: Float) = About(
-        facts = measure(texts.facts(item), TextStyles.Facts, lines = 1, OpenCard.width * scale),
-        overview = measure(item.overview.orEmpty(), TextStyles.Body, lines = 2, OpenCard.width * scale),
+    private fun about(item: Item) = About(
+        facts = measure(texts.facts(item), TextStyles.Facts, lines = 1, OpenCard.width * CurrentScale),
+        overview = measure(item.overview.orEmpty(), TextStyles.Body, lines = 2, OpenCard.width * CurrentScale),
     )
 
-    private fun title(text: String, style: TextStyle, width: Dp, scale: Float): TextPicture {
+    private fun title(text: String, style: TextStyle, width: Dp): TextPicture {
         val exactly = Constraints.fixedWidth(with(density) { width.roundToPx() })
         val white = style.copy(color = Colors.Text)
-        return TextPicture(measurer.measure(text, white, TextOverflow.Ellipsis, maxLines = 3, constraints = exactly), scale)
+        return TextPicture(measurer.measure(text, white, TextOverflow.Ellipsis, maxLines = 3, constraints = exactly), CurrentScale)
     }
 
     private fun measure(text: String, style: TextStyle, lines: Int, width: Dp = Dp.Infinity): TextLayoutResult {

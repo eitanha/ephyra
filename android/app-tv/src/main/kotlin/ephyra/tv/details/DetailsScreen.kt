@@ -4,7 +4,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -17,10 +16,7 @@ import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.player.Choice
 import ephyra.tv.components.Backdrop
-import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
-import ephyra.tv.components.Tab
-import ephyra.tv.components.tab
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.startFocus
@@ -36,7 +32,6 @@ class DetailsChoices(
 @Composable
 fun DetailsScreen(
     viewModel: DetailsViewModel,
-    bar: @Composable (Tab?, FocusRequester, Modifier) -> Unit,
     play: (Choice) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
@@ -47,10 +42,8 @@ fun DetailsScreen(
         DetailsChoices(viewModel::chooseSeason, viewModel::chooseVersion, viewModel::chooseTracks, viewModel::mark)
     }
 
-    BarPage({ down, modifier -> bar(state.value?.run { details.item.kind.tab() }, down, modifier) }) { inBar ->
-        Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->
-            DetailsContent(page, choose, play, open, openInSeries, Modifier.startFocus(inBar))
-        }
+    Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->
+        DetailsContent(page, choose, play, open, openInSeries, Modifier.startFocus())
     }
 }
 
@@ -110,26 +103,19 @@ private fun sections(
     add(Section { _, _, _ -> AboutSection(details, page.file?.version) })
 }
 
-/** Where the first section starts. The same for every item of a kind, however long its texts are */
-private fun Item.topHeight() = when (kind) {
-    Kind.SERIES -> 310.dp
-    Kind.EPISODE -> 374.dp
-    else -> 386.dp
-}
+/** Where the first section starts. Episodes show more of themselves than another section does */
+private fun Item.topHeight() = if (kind == Kind.MOVIE) 491.dp else 388.dp
 
-private fun Item.shades() = when (kind) {
-    Kind.SERIES -> SeriesShades
-    Kind.EPISODE -> EpisodeShades
-    else -> MovieShades
-}
+private fun Item.shades() = if (kind == Kind.MOVIE) MovieShades else SeriesShades
 
-private val MovieShades = shades("movie", from = .42f, to = .68f)
-private val SeriesShades = shades("series", from = .36f, to = .58f)
-private val EpisodeShades = shades("episode", from = .4f, to = .64f)
-
-/** Dark at the left, for the text, and at the top and the bottom, for the bar and the first section */
-private fun shades(page: String, from: Float, to: Float) = Cropped(
-    "backdrop of a $page",
+/** Dark at the left, for the text, and at the bottom, for the first section */
+private val MovieShades = Cropped(
+    "backdrop of a movie",
     Shade(across = true, 0f to .95f, .3f to .7f, .6f to 0f),
-    Shade(across = false, 0f to .6f, .18f to 0f, from to 0f, to to .9f, 1f to 1f),
+    Shade(across = false, 0f to .6f, .18f to 0f, .62f to 0f, .9f to .85f, 1f to 1f),
+)
+private val SeriesShades = Cropped(
+    "backdrop of a series",
+    Shade(across = true, 0f to .95f, .34f to .78f, .66f to 0f),
+    Shade(across = false, 0f to .6f, .18f to 0f, .48f to 0f, .76f to .88f, 1f to 1f),
 )

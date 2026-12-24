@@ -62,9 +62,9 @@ fun Menu(
     selected: Int,
     choose: (Int) -> Unit,
     close: () -> Unit,
-    above: Boolean = false,
+    atRight: Boolean = false,
 ) {
-    Panel(open, title, detail, close, above) {
+    Panel(open, title, detail, close, atRight) {
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
             lines.forEachIndexed { index, line ->
                 val start = if (index == maxOf(0, selected)) Modifier.startFocus() else Modifier
@@ -76,12 +76,12 @@ fun Menu(
 }
 
 /**
- * What opens at a button: under it, or [above] it. One that does not fit moves over the button, and one that is taller than the
- * screen scrolls. Back closes it.
+ * What opens above a button, from its left side, or to its right side when the button is [atRight]. One that does not fit moves
+ * over the button, and one that is taller than the screen scrolls. Back closes it.
  */
 @Composable
-fun Panel(open: Boolean, title: String, detail: String, close: () -> Unit, above: Boolean = false, content: @Composable () -> Unit) {
-    val place = with(LocalDensity.current) { remember(above) { AtButton(above, 8.dp.roundToPx(), Margin.roundToPx()) } }
+fun Panel(open: Boolean, title: String, detail: String, close: () -> Unit, atRight: Boolean = false, content: @Composable () -> Unit) {
+    val place = with(LocalDensity.current) { remember(atRight) { AboveButton(atRight, 8.dp.roundToPx(), Margin.roundToPx()) } }
 
     FadingPopup(open, place, close) {
         Column(
@@ -146,15 +146,15 @@ internal fun DrawScope.focusedLine(round: Dp = 7.dp) {
     inset(line / 2) { drawRoundRect(Colors.Focus, cornerRadius = corner, style = Stroke(line)) }
 }
 
-private class AtButton(private val above: Boolean, private val gap: Int, private val margin: Int) : PopupPositionProvider {
+private class AboveButton(private val atRight: Boolean, private val gap: Int, private val margin: Int) : PopupPositionProvider {
     override fun calculatePosition(
         anchorBounds: IntRect,
         windowSize: IntSize,
         layoutDirection: LayoutDirection,
         popupContentSize: IntSize,
     ): IntOffset {
-        val top = if (above) anchorBounds.top - gap - popupContentSize.height else anchorBounds.bottom + gap
-        val left = if (above) anchorBounds.right - popupContentSize.width else anchorBounds.left
+        val top = anchorBounds.top - gap - popupContentSize.height
+        val left = if (atRight) anchorBounds.right - popupContentSize.width else anchorBounds.left
         return IntOffset(
             left.coerceIn(margin, maxOf(margin, windowSize.width - margin - popupContentSize.width)),
             top.coerceIn(margin, maxOf(margin, windowSize.height - margin - popupContentSize.height)),

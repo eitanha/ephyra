@@ -89,7 +89,7 @@ class HomeSourceTest {
 
         val home = home()
 
-        assertEquals(HomeRow(RowTitle.ContinueWatching, listOf(episode, coast)), home.rows.first())
+        assertEquals(HomeRow(RowTitle.ContinueWatching, listOf(episode, coast), about = listOf(harbor, coast)), home.rows.first())
         assertEquals(Featured(about = harbor, play = episode), home.featured)
     }
 

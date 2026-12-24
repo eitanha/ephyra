@@ -27,6 +27,7 @@ fun Picture(
     scale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     change: Transformation? = null,
+    loaded: () -> Unit = {},
     failed: () -> Unit = {},
 ) {
     val context = LocalContext.current
@@ -39,6 +40,7 @@ fun Picture(
         request,
         contentDescription = null,
         modifier,
+        onSuccess = { loaded() },
         onError = { failed() },
         contentScale = scale,
         alignment = alignment,

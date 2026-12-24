@@ -392,6 +392,7 @@ When what has the remote goes away, such as a page the user leaves, Android give
 
 - **Every page says where the remote enters,** with `onEnter`. `BarPage` leads it to the content, and never to the bar when a page opens or Back returns to it. `Parts` leads to the button used last.
 - **The bar is entered at the tab of the page,** with `Modifier.entersAt`. It remembers nothing.
+- **A page without the bar needs nothing for this.** While it loads, there is nothing on it that could have the remote.
 - **`BarPage` has a place where the remote waits,** which nobody sees. It gets the remote when the content cannot have it yet. The content takes it from there with `startFocus`.
 - **Never correct it afterwards.** Moving the focus from a wrong place to the right one is what the user sees as a flash.
 
@@ -459,7 +460,7 @@ The sounds were also uneven. Android plays one only when the focus goes to anoth
 More rules for anything that is drawn, besides those for [every page](#always-make-it-fast). Where they come from is in [making the TV app smooth](performance.md).
 
 - **One full-screen layer.** A backdrop's gradients are drawn into the picture once, when it loads.
-- **Fade with `CompositingStrategy.ModulateAlpha`,** where nothing in the element overlaps.
+- **Fade with `CompositingStrategy.ModulateAlpha`,** where nothing in the element overlaps. `Modifier.leaves` does this for what fades when the user moves down a page.
 - **No blur.** The design's glass surfaces blur what is behind them. Use the glass colour without the blur.
 - **Ask for a picture at the size it is drawn.**
 - **`Cropped` cuts and shades a picture** when it loads. Another change is a Coil `Transformation` of its own.

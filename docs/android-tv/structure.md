@@ -54,8 +54,11 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 | A card without a backdrop | Its poster while narrow. Open, it is dark, with the poster at the right and the logo or title at the left |
 | A card without any picture | Dark, with its title |
 | The details under the selected card, while a key is held | Hidden. They come back when the key is let go |
+| The details under an episode's card | Those of its series |
 | Genres in the details | The first two |
 
+- **Home opens with Featured,** a picture with round corners under the bar. The first row looks in below it. A Details page has its picture over the whole screen and no bar, so the user can tell the two apart.
+- **From the first Down on, Home shows two rows:** the current one, enlarged, and the next one. Up from the first row returns to Featured.
 - **The bar leads to Movies and TV Shows,** and the user's picture to Who's watching. It has no Search yet.
 - **The dot at the server's name turns grey** when the server cannot be reached.
 - **A row that has more than it shows ends in a "See all" card,** which opens its page.
@@ -91,6 +94,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 | A chapter | The player, from the start of that chapter |
 | An extra | The player, from its start |
 
+- **A Details page has no bar.** The picture fills the screen, and what the item is stands at the bottom left, so it always ends at the same height. Back leads to the pages of the bar.
 - **The focus starts on Play or Resume,** so OK twice on an episode's card plays it.
 - **A series and its episodes are one page for Back.** They take each other's place, so Back returns to where the user came from, such as the card on Home, however many episodes they looked at.
 - **Choosing the title that the page already shows does nothing,** such as the current episode in its row.
@@ -103,9 +107,10 @@ A movie, a series and an episode each have a page, which look alike. The [design
 | A series | Episodes, More like this, Cast & crew, Extras, About |
 | An episode | Episodes, Chapters, Cast & crew, About |
 
-- **Down goes through the sections one at a time.** The one with the focus moves to the top of the screen, the ones above it and the picture fade out, and the bar stays. `Sections` does this, so a page only lists its sections.
+- **Down goes through the sections one at a time.** The one with the focus moves to the top of the screen, and the ones above it and the picture fade out. `Sections` does this, so a page only lists its sections.
 - **About has nothing to select,** so it shows under the section before it. Lines without a value are left out.
 - **In a row, the selected card stays at the left and the row slides under it,** as on Home. At the end the row stops, and the selection moves on.
+- **The menus of video, audio and subtitles open above their buttons,** which are low on the page.
 - **Episodes opens at the episode that will play.** Down leads to the episodes at once, and Up from them to the seasons. OK on a season shows its episodes. Moving over the seasons does not, so passing them loads nothing.
 - **A person's picture shows the head and shoulders.** Servers have high portraits close to the face, so the circle holds more of the height than fits. The narrow gap at its sides is filled with the picture's own edges in mirror image.
 - **OK on a person does nothing yet.** The design has no page for a person.

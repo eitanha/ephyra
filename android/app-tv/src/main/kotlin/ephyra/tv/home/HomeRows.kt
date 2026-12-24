@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import ephyra.core.Item
 import ephyra.shared.home.HomeRow
@@ -38,12 +39,11 @@ import ephyra.tv.ui.Places
 import ephyra.tv.ui.Remote
 import kotlin.math.abs
 
-/** How big the cards are in the current row and in the next one, compared with the first screen */
-const val CurrentScale = 1.3125f
-const val NextScale = .8958333f
-
 /** Where a row starts, in dp from the top: the one before the current row, the current one, the next one and the one after it */
 private val Tops = floatArrayOf(-320f, 69f, 360f, 560f)
+
+/** Where the first row looks in on the first screen */
+private const val PEEKING = 462f
 
 /** Only the current row and the next one are there to see */
 private val Alphas = floatArrayOf(0f, 1f, 1f, 0f)
@@ -52,7 +52,7 @@ private val Alphas = floatArrayOf(0f, 1f, 1f, 0f)
 private val RowStep = (Tops[2] - Tops[1]).dp
 
 /**
- * The rows under the first screen of Home. It shows two: the current one, enlarged, and the next one.
+ * The rows of Home. It shows two: the current one, enlarged, and the next one. On the first screen only the first one looks in.
  *
  * All the rows together are one element that has the focus. Three layers take turns showing them, so going down
  * builds nothing: a layer that has left at the top shows the row that comes in at the bottom.
@@ -70,7 +70,7 @@ fun HomeRows(
             .fillMaxSize()
             .onFocusChanged { if (it.isFocused) state.enter() else state.leave() }
             .onKeyEvent(state::move)
-            .semantics { contentDescription = state.current?.let { texts.selected(it.name, it.selected) }.orEmpty() }
+            .semantics { contentDescription = state.current?.let { texts.selected(it.name, it.selected, it.withProgress) }.orEmpty() }
             .clickable(null, indication = null) { state.current?.press(open, seeAll) },
     ) {
         repeat(LAYERS) { layer -> Layer(state, layer) }
@@ -92,8 +92,8 @@ private fun Layer(state: RowsState, layer: Int) {
             .fillMaxSize()
             .graphicsLayer {
                 val number = number()
-                alpha = if (number == null) 0f else between(Alphas, number, state.page.at)
-                if (number != null) translationY = between(Tops, number, state.page.at).dp.toPx()
+                alpha = if (number == null) 0f else between(Alphas, 1f, number, state.page.at)
+                if (number != null) translationY = between(Tops, PEEKING, number, state.page.at).dp.toPx()
                 compositingStrategy = CompositingStrategy.ModulateAlpha
             }
             .drawBehind {
@@ -104,23 +104,23 @@ private fun Layer(state: RowsState, layer: Int) {
     )
 }
 
-/** The value for a row, from the four in [values], while Home is [at] some row or on its way there */
-private fun between(values: FloatArray, row: Int, at: Float): Float {
-    // On the first screen all of them wait at the bottom
-    if (at < 1f) return lerp(values[3], values[row.coerceAtMost(3)], at)
+/** The value for a row, from the four in [values], while Home is [at] some row or on its way there. [peeking] is the first row's on the first screen */
+private fun between(values: FloatArray, peeking: Float, row: Int, at: Float): Float {
+    if (at < 1f) return lerp(if (row == 1) peeking else values[3], values[row.coerceAtMost(3)], at)
 
     val from = row - at + 1 // 0 is the row before the current one
     val index = from.toInt().coerceIn(0, 2)
     return lerp(values[index], values[index + 1], (from - index).coerceIn(0f, 1f))
 }
 
-/** [grown] is 1 for the current row and 0 for the next one */
+/** [grown] is 1 for the current row, and 0 for one that is [Aside] */
 fun DrawScope.drawRow(row: RowState, grown: Float) {
-    val top = lerp(23f, 25f, grown).dp.toPx()
+    val aside = row.aside
+    val top = lerp(aside.cardsTop, 25.dp, grown).toPx()
 
-    row.title?.apply { draw(48.dp.toPx(), 0f, lerp(24f / 28f, 1f, grown), color = lerp(Colors.Secondary, Colors.Text, grown)) }
+    row.title?.apply { draw(48.dp.toPx(), 0f, lerp(aside.titleScale, 1f, grown), color = lerp(aside.color, Colors.Text, grown)) }
     drawCards(row.motion, row.parts, top, grown)
-    drawAbout(row, top + CardHeight.toPx() * lerp(NextScale, CurrentScale, grown) + 10.dp.toPx(), grown)
+    drawAbout(row, top + CardHeight.toPx() * lerp(aside.scale, CurrentScale, grown) + 10.dp.toPx(), grown)
 }
 
 /** What the selected card is about, under it */
@@ -134,7 +134,7 @@ private fun DrawScope.drawAbout(row: RowState, top: Float, grown: Float) {
     drawText(about.overview, Colors.Secondary, under + Offset(0f, 18.dp.toPx()), shown)
 }
 
-/** From the first row, Up leaves to what is above */
+/** From the first row, Up leaves to the first screen */
 private fun RowsState.move(event: KeyEvent): Boolean {
     val move: () -> Unit = when (event.key) {
         Key.DirectionLeft -> ({ current?.step(-1) })
@@ -155,9 +155,7 @@ fun rememberRows(rows: List<HomeRow>, places: Places, remote: Remote, texts: Hom
     val studio = rememberStudio()
 
     val state = remember(studio, texts, width) {
-        val sizes = RowSizes(density, CurrentScale, width) to RowSizes(density, NextScale, width)
-        val tools = RowTools(scope, remote, studio, sizes.first, sizes.second)
-        RowsState(places, texts, tools, with(density) { RowStep.roundToPx() })
+        RowsState(places, texts, RowTools(scope, remote, studio, density, width), with(density) { RowStep.roundToPx() })
     }
     SideEffect { state.show(rows) }
     LaunchedEffect(state) { state.keepReady() }

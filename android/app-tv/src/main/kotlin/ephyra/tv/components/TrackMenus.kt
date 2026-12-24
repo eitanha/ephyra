@@ -10,7 +10,7 @@ import ephyra.core.PlaybackTracks
 import ephyra.tv.R
 import kotlinx.coroutines.flow.map
 
-/** Chooses the audio at a button. [short] leaves out what only matters before the film. It opens under the button, or above when short */
+/** Chooses the audio at a button. [short] leaves out what only matters before the film. It is for the player, where the button is at the right */
 @Composable
 fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
     val texts = trackTexts()
@@ -24,7 +24,7 @@ fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choo
         selected = audio.indexOfFirst { it.index == tracks.audio },
         choose = { choose(tracks.copy(audio = audio[it].index)) },
         close,
-        above = short,
+        atRight = short,
     )
 }
 
@@ -43,7 +43,7 @@ fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, 
         selected = 1 + subtitles.indexOfFirst { it.index == tracks.subtitles },
         choose = { choose(tracks.copy(subtitles = subtitles.getOrNull(it - 1)?.index)) },
         close,
-        above = short,
+        atRight = short,
     )
 }
 

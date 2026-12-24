@@ -23,7 +23,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.ContentDrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.translate
@@ -42,6 +42,7 @@ import ephyra.tv.ui.LetGo
 import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Parts
 import ephyra.tv.ui.Remote
+import ephyra.tv.ui.leaves
 import ephyra.tv.ui.rememberParts
 import kotlinx.coroutines.CoroutineScope
 
@@ -49,14 +50,14 @@ import kotlinx.coroutines.CoroutineScope
 private const val ROWS = 2
 
 /** The section with the remote starts here */
-private val Landing = 69.dp
+private val Landing = 36.dp
 
 /** [content] gets the page's remote, the modifier of each of its rows, by the row's number, and how far the page has left its top, from 0 to 1 */
 class Section(val content: @Composable (remote: Remote, row: (Int) -> Modifier, below: () -> Float) -> Unit)
 
 /**
- * A page with a [top] and sections under it, which Down goes through one at a time. The one with the remote moves up to under the
- * bar, and what is above it fades. [topHeight] is where the first section starts. The picture [behind] gets how much of the top
+ * A page with a [top] and sections under it, which Down goes through one at a time. The one with the remote moves up to the
+ * top, and what is above it fades. [topHeight] is where the first section starts. The picture [behind] gets how much of the top
  * is gone, from 0 to 1.
  */
 @Composable
@@ -173,25 +174,30 @@ private fun onePerFrame(count: Int, first: Int): Int {
 }
 
 /** Gone once the page is at the section after it */
-private fun Modifier.fades(state: SectionsState, section: Int) = graphicsLayer {
-    alpha = 1f - (state.at - section).coerceIn(0f, 1f)
-    compositingStrategy = CompositingStrategy.ModulateAlpha
-}
+private fun Modifier.fades(state: SectionsState, section: Int) = leaves({ (state.at - section).coerceIn(0f, 1f) })
 
 /** The top only moves a little while it fades. Drawn there, not placed there: the remote still finds it above the first section */
 private fun ContentDrawScope.hold(state: SectionsState) =
-    translate(top = state.scrolled - 40.dp.toPx() * state.at) { this@hold.drawContent() }
+    translate(top = state.scrolled - 80.dp.toPx() * state.at) { this@hold.drawContent() }
+
+/** The lower edge of the screen gets darker, under the arrow */
+private val Edge = Brush.verticalGradient(listOf(Colors.Ground.copy(alpha = 0f), Colors.Ground.copy(alpha = .85f)))
 
 /** Says that there is more under the edge of the screen */
 @Composable
 private fun MoreBelow(modifier: Modifier, gone: () -> Float) {
     Box(
-        modifier.padding(bottom = 10.dp).graphicsLayer { alpha = 1f - gone() }.size(24.dp).drawBehind {
-            drawCircle(Colors.Scrim)
-            drawCircle(Colors.ScrimLine, radius = size.minDimension / 2 - .25.dp.toPx(), style = Stroke(.5.dp.toPx()))
-        },
-        Alignment.Center,
+        modifier.fillMaxWidth().height(55.dp).leaves(gone).drawBehind { drawRect(Edge) }.padding(bottom = 10.dp),
+        Alignment.BottomCenter,
     ) {
-        Icon(R.drawable.ic_down, Colors.Text)
+        Box(
+            Modifier.size(24.dp).drawBehind {
+                drawCircle(Colors.EdgeScrim)
+                drawCircle(Colors.ScrimLine, radius = size.minDimension / 2 - .25.dp.toPx(), style = Stroke(.5.dp.toPx()))
+            },
+            Alignment.Center,
+        ) {
+            Icon(R.drawable.ic_down, Colors.Text)
+        }
     }
 }

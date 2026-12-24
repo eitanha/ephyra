@@ -1,23 +1,34 @@
 package ephyra.tv.home
 
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import ephyra.tv.components.Shapes
+import ephyra.tv.ui.Colors
 
-/** Where Featured and the first row will be. The small ones are texts and buttons, with round ends */
-private val Lines = listOf(
-    DpRect(48.dp, 81.dp, 108.dp, 90.dp),
-    DpRect(48.dp, 200.dp, 258.dp, 212.dp),
-    DpRect(48.dp, 222.dp, 408.dp, 233.dp),
-    DpRect(48.dp, 241.dp, 368.dp, 252.dp),
-    DpRect(48.dp, 278.dp, 183.dp, 314.dp),
-    DpRect(193.dp, 278.dp, 298.dp, 314.dp),
-    DpRect(48.dp, 344.dp, 178.dp, 358.dp),
+/** Where the parts of Featured will be. The lines are texts and buttons, with round ends */
+private val FeaturedLines = listOf(
+    DpRect(76.dp, 190.dp, 136.dp, 199.dp),
+    DpRect(76.dp, 311.dp, 286.dp, 323.dp),
+    DpRect(76.dp, 334.dp, 386.dp, 345.dp),
+    DpRect(76.dp, 352.dp, 386.dp, 363.dp),
+    DpRect(76.dp, 380.dp, 211.dp, 416.dp),
+    DpRect(221.dp, 380.dp, 326.dp, 416.dp),
 )
-private val Pictures = listOf(DpRect(48.dp, 100.dp, 280.dp, 190.dp)) +
-    List(9) { DpRect((48 + 108 * it).dp, 368.dp, (144 + 108 * it).dp, 512.dp) }
+private val FeaturedLogo = listOf(DpRect(76.dp, 210.dp, 308.dp, 300.dp))
+
+/** And those of the first row, as far as it looks in */
+private val RowName = listOf(DpRect(48.dp, 463.5.dp, 178.dp, 477.5.dp))
+private val RowCards = List(9) { DpRect((48 + 108 * it).dp, 487.dp, (144 + 108 * it).dp, 631.dp) }
 
 /** Home while it loads */
 @Composable
-fun HomeShapes() = Shapes(Lines, Pictures)
+fun HomeShapes() {
+    Spacer(Modifier.fillMaxSize().drawBehind { featuredShape() })
+    Shapes(FeaturedLines, FeaturedLogo, Colors.OnFeaturedShape)
+    Shapes(RowName, RowCards)
+}

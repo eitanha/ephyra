@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -24,12 +25,18 @@ import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
-/** What every page shows: its content, a problem, or grey shapes while it loads. [signIn] is for pages of a user */
+private val UnderBar = PaddingValues(top = 62.dp, end = 48.dp)
+
+/**
+ * What every page shows: its content, a problem, or grey shapes while it loads. [signIn] is for pages of a user. [notice] is where
+ * a problem shows that comes while the content is there.
+ */
 @Composable
 fun <T : Any> Page(
     state: UiState<T>,
     tryAgain: () -> Unit,
     signIn: () -> Unit = tryAgain,
+    notice: PaddingValues = UnderBar,
     loading: @Composable () -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
@@ -42,7 +49,7 @@ fun <T : Any> Page(
             else -> loading()
         }
 
-        if (value != null && error != null) Notice(error, tryAgain, signIn, Modifier.align(Alignment.TopEnd))
+        if (value != null && error != null) Notice(error, tryAgain, signIn, Modifier.align(Alignment.TopEnd).padding(notice))
     }
 }
 
@@ -54,12 +61,11 @@ private fun Problem(error: CoreException, tryAgain: () -> Unit, signIn: () -> Un
     }
 }
 
-/** Leaves the page as it is, under the bar */
+/** Leaves the page as it is */
 @Composable
 private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Unit, modifier: Modifier) {
     Row(
         modifier
-            .padding(top = 62.dp, end = 48.dp)
             .background(Colors.Surface, CircleShape)
             .padding(start = 16.dp, top = 4.dp, end = 4.dp, bottom = 4.dp),
         Arrangement.spacedBy(12.dp),

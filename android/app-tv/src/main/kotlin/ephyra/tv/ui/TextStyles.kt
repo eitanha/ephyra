@@ -46,8 +46,9 @@ object TextStyles {
     val PersonRole = CardLine.copy(textAlign = TextAlign.Center)
     val PersonInitials = inter(20.sp, 24.sp, FontWeight.SemiBold)
 
-    val SeriesName = inter(14.sp, 17.sp, FontWeight.SemiBold)
-    val EpisodeTitle = inter(36.sp, 38.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
+    val SeriesName = inter(18.sp, 22.sp, FontWeight.SemiBold)
+    val EpisodeTitle = inter(48.sp, 50.sp, FontWeight.Bold).copy(letterSpacing = (-1.4).sp)
+    val DetailsTitle = inter(52.sp, 54.sp, FontWeight.Bold).copy(letterSpacing = (-1.5).sp)
     val FactName = inter(9.sp, 12.sp)
     val Fact = inter(11.sp, 15.sp)
 

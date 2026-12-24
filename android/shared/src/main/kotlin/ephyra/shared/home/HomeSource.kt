@@ -34,7 +34,7 @@ class HomeSource(private val library: Library, private val background: Coroutine
 
     /** When the server fails, Home is there with what is stored, and then the flow fails too */
     fun home(): Flow<Home> = combine(watching(), added(Kind.MOVIE), added(Kind.SERIES), ::Top).flatMapLatest { top ->
-        genres(top).map { genres -> top.watching.featured to top.rows + genres }
+        genres(top).map { genres -> top.watching.value.featured() to top.rows + genres }
     }.transform { (featured, rows) ->
         val shown = rows.map { it.value }.filter { it.items.isNotEmpty() }
         val error = rows.firstNotNullOfOrNull { it.error }
@@ -46,20 +46,16 @@ class HomeSource(private val library: Library, private val background: Coroutine
     /** What is known, and what went wrong with the rest */
     private class Known<T>(val value: T, val error: CoreException?)
 
-    /** What the user is watching, and the movies and series that it belongs to */
-    private class Watching(val row: Known<HomeRow>, val titles: List<Item>) {
-        val featured = row.value.items.firstOrNull()?.let { Featured(titles.first(), it) }
-    }
 
     /** The rows that every Home has. The others follow from them */
-    private class Top(val watching: Watching, movies: Known<HomeRow>, series: Known<HomeRow>) {
-        val rows = listOf(watching.row, movies, series)
+    private class Top(val watching: Known<HomeRow>, movies: Known<HomeRow>, series: Known<HomeRow>) {
+        val rows = listOf(watching, movies, series)
         val new = movies.value.items + series.value.items
     }
 
-    private fun watching(): Flow<Watching> = goingOn().flatMapLatest { items ->
+    private fun watching(): Flow<Known<HomeRow>> = goingOn().flatMapLatest { items ->
         titles(items.value).map { titles ->
-            Watching(Known(HomeRow(RowTitle.ContinueWatching, items.value), items.error ?: titles.error), titles.value)
+            Known(HomeRow(RowTitle.ContinueWatching, items.value, titles.value), items.error ?: titles.error)
         }
     }
 
@@ -79,12 +75,12 @@ class HomeSource(private val library: Library, private val background: Coroutine
         val series = Query.Items(Filter(ids = ids, kinds = listOf(Kind.SERIES), sort = Sort.NAME))
         return known(series, ids.size).map { found ->
             val byId = found.value.associateBy { it.id }
-            Known(items.map { byId[it.seriesId] ?: it }.distinct(), found.error)
+            Known(items.map { byId[it.seriesId] ?: it }, found.error)
         }
     }
 
     private fun genres(top: Top): Flow<List<Known<HomeRow>>> {
-        val rows = genreRows(top.watching.titles, top.new).map(::row)
+        val rows = genreRows(top.watching.value.about.distinct(), top.new).map(::row)
         return if (rows.isEmpty()) flowOf(emptyList()) else combine(rows) { it.toList() }
     }
 
@@ -102,5 +98,5 @@ class HomeSource(private val library: Library, private val background: Coroutine
         emitAll(answers.catch { error -> if (error is CoreException) emit(Known(last, error)) else throw error })
     }
 
-    private fun HomeRow.featured() = Featured(items.first(), items.first())
+    private fun HomeRow.featured() = if (items.isEmpty()) null else Featured(about.first(), items.first())
 }

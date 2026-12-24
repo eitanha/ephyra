@@ -22,7 +22,7 @@ import ephyra.tv.ui.Colors
 import kotlin.math.roundToInt
 
 /** Draws the cards of a row that are on the screen, with their top at [top]. For [grown], see [RowMotion] */
-fun DrawScope.drawCards(motion: RowMotion, parts: RowParts, top: Float = 0f, grown: Float = 1f) {
+fun DrawScope.drawCards(motion: RowMotion, parts: RowParts, top: Float, grown: Float) {
     val scale = lerp(motion.small.scale, motion.sizes.scale, grown)
 
     for (index in motion.visible(grown)) {

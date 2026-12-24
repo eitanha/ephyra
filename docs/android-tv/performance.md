@@ -24,7 +24,7 @@ Everything here was first tried on 24 December 2026 in a test app with a made-up
 - **[The rows are one element](#an-element-per-card-was-too-slow)** that draws its cards itself. Going down builds nothing.
 - **[One loop moves a list](#each-key-press-stopped-the-movement)** and never restarts while a key is held.
 - **[Pictures and texts are prepared in the background](#loading-pictures-took-the-processor),** on two threads with a low priority.
-- **[Home rehearses its movement](#the-first-scrolls-froze)** once after opening, behind the backdrop.
+- **[Home rehearses its movement](#the-first-scrolls-froze)** once after opening, behind a curtain.
 - **[All of this is a rule for every page](ui-guide.md#always-make-it-fast),** not only for Home.
 - **A held key is not slowed down.** Android repeats it about every 50 ms, so Home moves about 20 cards or rows a second. A lower speed hides slow code and feels slow.
 
@@ -35,7 +35,7 @@ Everything here was first tried on 24 December 2026 in a test app with a made-up
 | Several frames skipped when moving down | Compose built and measured every card of a new row | [The rows are one element](#an-element-per-card-was-too-slow) |
 | The list stood still for a frame at each repeat of the key | Each key press started a new animation | [One loop](#each-key-press-stopped-the-movement) |
 | Stutters while pictures load | Decoding used all four cores | [Two threads with a low priority](#loading-pictures-took-the-processor) |
-| Freezes of up to 0.3 s in the first scrolls after installing | The TV was building its drawing programs | [Rehearse behind the backdrop](#the-first-scrolls-froze) |
+| Freezes of up to 0.3 s in the first scrolls after installing | The TV was building its drawing programs | [Rehearse behind a curtain](#the-first-scrolls-froze) |
 | Stutters once rows changed their size | A shade drawn over every card, and text made again for every size | [Draw both into pictures once](#every-card-had-a-layer-too-many) |
 | The backdrop took twice the time of a frame | Four full-screen layers | [One layer](#the-backdrop-was-four-layers) |
 | Rows below the first were not prepared | The page scrolled while it opened | [Do not scroll while it opens](#the-page-scrolled-while-it-opened) |
@@ -59,7 +59,7 @@ Everything here was first tried on 24 December 2026 in a test app with a made-up
 
 The run for holding Right was made just before pictures moved to [their own threads](#loading-pictures-took-the-processor). The runs for holding Down are of the final version of the widening card.
 
-**What we have now: all rows together are one element.** Two rows that change their size while they move are not a scrolling list, so the `LazyColumn` is gone. All the rows below the first screen are one `Box` that has the focus, handles the arrow keys and OK, and has three layers. "Continue watching" is an element of its own, built the same way with one layer.
+**What we have now: all rows together are one element.** Two rows that change their size while they move are not a scrolling list, so the `LazyColumn` is gone. All of Home's rows are one `Box` that has the focus, handles the arrow keys and OK, and has three layers. Until 25 December 2026 "Continue watching" was an element of its own on the first screen. Now it is the first of these rows.
 
 - **The three layers take turns.** Each shows one row. A layer that has left at the top shows the row that comes in at the bottom, so going down composes and measures nothing.
 - **A layer only draws again when its own row changes.** Moving along the current row does not draw the next row again.
@@ -73,11 +73,11 @@ The code is in [`HomeRows.kt`](../../android/app-tv/src/main/kotlin/ephyra/tv/ho
 | Visible | No | Yes | Yes | No |
 | Cards, compared with the first screen | 0.896 | 1.3125 | 0.896 | 0.896 |
 
-On the first screen, all rows wait at 560 and are not visible. While Home moves, everything is in between.
+On the first screen the first row looks in at 462, with cards of the size 1. The others wait at 560 and are not visible. While Home moves, everything is in between.
 
 - **The place of Home and the selected card of every row are saved** with `rememberSaveable`, so Home is the same after Details.
 - **Setting the same look again must not draw again.** How open each card is and how visible its ring is are kept in a `data class`, so Compose sees that nothing changed. While Down is held, a row that loses the focus has nothing to close and does not animate.
-- **Say where the focus goes** with `focusProperties`: from the bar down to the page, from "Continue watching" down to the rows, and from the rows up. The rows' element is as big as the screen, so Compose does not find it, or the page, by itself.
+- **Say where the focus goes** with `focusProperties`: from the bar down to the page, from the buttons of Featured down to the rows, and from the rows up. The rows' element is as big as the screen, so Compose does not find it, or the page, by itself.
 - **Going up to Featured needs [`Parts`](ui-guide.md#focus)** on its buttons. Otherwise Compose picks the button closest to the middle of the row, "More info".
 
 ### Each key press stopped the movement
@@ -108,7 +108,7 @@ val Background = Executors.newFixedThreadPool(2) { work ->
 
 - **Coil uses it too,** through `ImageLoader.Builder.coroutineContext(Background)`. Requests get the application's context, not the activity's, so none of their work needs the main thread.
 - **The current row loads its visible cards, one before and three after.** The next row loads its visible cards. The row above and the one after the next load as many as they show first. Everything else is dropped, and its loading is cancelled.
-- **Ask for each picture at the biggest size it is drawn:** 672 × 378 pixels for a backdrop in the rows, and 512 × 288 in "Continue watching". A backdrop in the rows takes 1 MB.
+- **Ask for each picture at the biggest size it is drawn:** 672 × 378 pixels for a backdrop in the rows, which takes 1 MB.
 - **Coil's memory cache has a fixed limit of 48 MB.** It does not grow with the library.
 - **Texts are measured there too,** with a `TextMeasurer` that has no cache, and [titles](#every-card-had-a-layer-too-many) are drawn into their pictures.
 - **Until a picture is there,** the card is a plain dark one.
@@ -117,12 +117,12 @@ val Background = Executors.newFixedThreadPool(2) { work ->
 
 The first time the graphics chip draws something in a new way, it needs a program for it. The very first time, the TV has to build each of them, about 50 ms, and stores them. Home needs 16 of them to move, so the first scrolls froze again and again, and then it was smooth.
 
-**What worked: Home draws its movement once after opening,** while it stands still. Nobody sees it, because it is behind the backdrop:
+**What worked: Home draws its movement once after opening,** while it stands still. Nobody sees it, because it is behind a curtain in the color of the page:
 
-- **What it draws:** Featured, "Continue watching" and a row, in 24 steps of 60 ms. It draws them half faded and not faded, in the sizes between next and current, with a card opening and closing, and with cards that have no picture yet.
+- **What it draws:** Featured, the first row and the last, in 24 steps of 60 ms. It draws them half faded and not faded, in all the sizes on the way to the current one, with a card opening and closing, and with cards that have no picture yet.
 - **Each layer in its own rhythm.** The graphics chip draws things of several layers together, and a mixture of faded and not faded is a program of its own.
 - **Between two pixels too.** Moving things have soft edges, which need programs of their own. Drawn only on whole pixels, 3 or 4 were still missing.
-- **It starts when the backdrop has loaded,** which hides it, and its own pictures too. Without a backdrop, a curtain in the color of the page hides it. The curtain is a gradient, because the graphics chip leaves out everything under a plain color.
+- **It starts when the picture of Featured has loaded,** and its own pictures too. The curtain is a gradient, because the graphics chip leaves out everything under a plain color.
 - **Any key stops it,** so it does not get in the way.
 
 A screen that moves in new ways needs a rehearsal of its own. The [grid of posters](#the-grid-of-posters) has one.
@@ -147,10 +147,10 @@ With both, holding Down went from 19 stutters in 81 frames to 8 in 100, and sing
 
 ### The backdrop was four layers
 
-The picture, two gradients and the fade were four full-screen layers, and a frame took the graphics chip about 32 ms. It takes about 13 ms with one layer:
+The picture, two gradients and the fade were four full-screen layers, and a frame took the graphics chip about 32 ms. It took about 13 ms with one layer. Details still has such a backdrop. On Home, the picture of Featured is smaller now, but is made the same way:
 
 - **The gradients are drawn into the picture once,** when it loads. The Coil `Transformation` that crops the picture to its size draws them too, in `Cropped.kt`. This makes the backdrop appear about 0.1 s later.
-- **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. The first screen and the rows use the same.
+- **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. What fades on the first screen and in the rows uses the same.
 
 ### The page scrolled while it opened
 
@@ -189,7 +189,7 @@ Movies, TV Shows and See all show all of a library, 7 posters in a line. The fir
 - **The corners are cut into the picture** when it loads, so nothing is clipped while drawing.
 - **While a key is held, the ring goes over at once,** since the next poster comes before it could fade.
 - **A longer list changes nothing on the screen.** Where each line is, is worked out again for the whole list, but no line that is shown is made again.
-- **It rehearses once after opening,** like [Home](#the-first-scrolls-froze). There is no backdrop to hide that, so it happens under the grid, behind a curtain in the color of the page.
+- **It rehearses once after opening,** like [Home](#the-first-scrolls-froze). It happens under the grid, behind the same curtain.
 
 ### One change drew everything again
 
@@ -302,4 +302,4 @@ A list that stands still for a frame is not late, so the number of late frames m
 
 The same line in the manifest lets `simpleperf` sample a release build: `adb shell simpleperf record --app <app> -e task-clock -f 2000 -g --duration 6 -o /data/local/tmp/p.data`. The names it reports are in `build/outputs/mapping/release/mapping.txt`. This is how the time spent on `derivedStateOf` was found, which no recording of frames showed.
 
-While Right is held, each frame should move a third of a card and its gap, because a new one comes every 3 frames: 72 pixels in "Continue watching" and 92 in the current row.
+While Right is held, each frame should move a third of a card and its gap, because a new one comes every 3 frames: 92 pixels in the current row.

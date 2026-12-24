@@ -25,7 +25,8 @@ class About(val facts: TextLayoutResult, val overview: TextLayoutResult)
 
 /** What a card of a row stands for */
 sealed interface RowCard {
-    data class Of(val item: Item) : RowCard
+    /** [about] is what the item belongs to, such as the series of an episode */
+    data class Of(val item: Item, val about: Item) : RowCard
 
     /** The last one of a row that has more than it shows */
     data object SeeAll : RowCard
@@ -57,7 +58,7 @@ class CardParts(val card: RowCard) {
  */
 class RowParts(
     private val row: List<RowCard>,
-    private val style: CardStyle,
+    private val withProgress: Boolean,
     private val studio: Studio,
     private val scope: CoroutineScope,
     before: RowParts? = null,
@@ -77,7 +78,7 @@ class RowParts(
     }
 
     private fun make(card: RowCard) = CardParts(card).also { parts ->
-        parts.job = scope.launch { studio.make(parts, style) }
+        parts.job = scope.launch { studio.make(parts, withProgress) }
     }
 
     private fun keepFrom(before: RowParts) {

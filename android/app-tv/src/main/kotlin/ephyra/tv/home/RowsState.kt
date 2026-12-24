@@ -5,21 +5,22 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import ephyra.shared.home.HomeRow
+import ephyra.shared.home.RowTitle
 import ephyra.tv.ui.Places
 
 /** The place of the first screen, among the names of the rows */
 private const val FIRST_SCREEN = ""
 
-/** The rows under the first screen of Home, and which of them is the current one */
+/** The rows of Home, and which of them is the current one. On the first screen none is, and the first of them looks in at the bottom */
 class RowsState(
     private val places: Places,
     private val texts: HomeTexts,
     private val tools: RowTools,
     step: Int,
 ) {
-    private val style = CardStyle(tools.current.scale, withProgress = false, withAbout = true)
     private val place = places["rows of Home"]
     private var shown = emptyList<HomeRow>()
+    private var remoteIsHere = false
 
     val page = PageMotion(tools.scope, tools.remote, step).also { tools.remote.page = it }
 
@@ -36,22 +37,33 @@ class RowsState(
         if (new == shown) return
 
         shown = new
+        val before = current
         val known = rows.associateBy { it.name }
-        rows = new.map { row ->
+        rows = new.mapIndexed { index, row ->
             val name = texts.row(row.title)
-            val state = known[name] ?: RowState(name, style, places[name], tools)
+            val aside = if (index == 0) Aside.Peeking else Aside.Next
+            val state = known[name]?.takeIf { it.aside == aside }
+                ?: RowState(name, row.title == RowTitle.ContinueWatching, aside, places[name], tools)
             state.also { it.show(row) }
         }
         page.show(rows.size, place.startIn(listOf(FIRST_SCREEN) + rows.map { it.name }))
+        if (remoteIsHere && current !== before) {
+            before?.motion?.leave()
+            enter()
+        }
     }
 
     /** The remote came in, from above */
     fun enter() {
+        remoteIsHere = true
         select(page.selected.coerceAtLeast(1))
         current?.motion?.enter()
     }
 
-    fun leave() = rows.forEach { it.motion.leave() }
+    fun leave() {
+        remoteIsHere = false
+        rows.forEach { it.motion.leave() }
+    }
 
     fun toFirstScreen() = select(0)
 

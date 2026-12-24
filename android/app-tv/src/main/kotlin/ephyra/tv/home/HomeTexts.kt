@@ -15,8 +15,7 @@ class HomeTexts(private val resources: Resources) {
 
     fun row(title: RowTitle) = rows.title(title)
 
-    /** For screen readers, which cannot see the cards */
-    fun card(card: RowCard, withProgress: Boolean): String = when (card) {
+    private fun card(card: RowCard, withProgress: Boolean): String = when (card) {
         is RowCard.Of -> item(card.item, withProgress)
         RowCard.SeeAll -> items.seeAll
     }
@@ -27,7 +26,7 @@ class HomeTexts(private val resources: Resources) {
         return if (more.isEmpty()) name else resources.getString(R.string.home_card, name, more)
     }
 
-    /** The current row and the card in it, for the same */
-    fun selected(row: String, card: RowCard?): String =
-        if (card == null) row else resources.getString(R.string.home_card, row, card(card, withProgress = false))
+    /** The current row and the card in it, for screen readers, which cannot see the cards */
+    fun selected(row: String, card: RowCard?, withProgress: Boolean): String =
+        if (card == null) row else resources.getString(R.string.home_card, row, card(card, withProgress))
 }

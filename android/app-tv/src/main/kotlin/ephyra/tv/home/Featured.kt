@@ -2,20 +2,39 @@ package ephyra.tv.home
 
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.inset
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.DpOffset
+import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.size
+import androidx.compose.ui.unit.width
+import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.home.Featured
 import ephyra.tv.R
@@ -24,42 +43,94 @@ import ephyra.tv.components.ItemTexts
 import ephyra.tv.components.Name
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Label
+import ephyra.tv.ui.Picture
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.leaves
 import ephyra.tv.ui.rememberParts
 
 private val LogoSize = DpSize(232.dp, 90.dp)
 
-/** What Home opens with. Its buttons are always at the same height, whatever is missing above them */
+/** Where the picture is */
+private val Card = DpRect(DpOffset(48.dp, 64.dp), DpSize(864.dp, 380.dp))
+private val Corner = 14.dp
+
+/** Dark at the left, for the text. It keeps more of the picture's upper part, where the faces are */
+private val ForText = Cropped(
+    "featured",
+    Shade(across = true, 0f to .94f, .34f to .74f, .64f to 0f),
+    corner = Corner / Card.width,
+    show = .25f,
+)
+
+/** The picture of what Home opens with. [gone] is how far it has faded, from 0 to 1. [done] also when it could not be loaded */
 @Composable
-fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
+    var loaded by remember(image) { mutableStateOf(false) }
+
+    Box(
+        Modifier.padding(start = Card.left, top = Card.top).size(Card.size).leaves(gone).drawWithContent {
+            if (!loaded) drawRoundRect(Colors.Surface, cornerRadius = CornerRadius(Corner.toPx()))
+            drawContent()
+            featuredLine()
+        },
+    ) {
+        if (image != null) Picture(image, Card.size, Modifier.fillMaxSize(), change = ForText, loaded = { loaded = true; done() }, failed = done)
+    }
+    if (image == null) LaunchedEffect(Unit) { done() }
+}
+
+/** Along the inside of the picture's edge */
+private fun DrawScope.featuredLine() = inset(.25.dp.toPx()) {
+    drawRoundRect(Colors.FeaturedLine, cornerRadius = CornerRadius(Corner.toPx() - .25.dp.toPx()), style = Stroke(.5.dp.toPx()))
+}
+
+/** The place of the picture while Home loads */
+fun DrawScope.featuredShape() = translate(Card.left.toPx(), Card.top.toPx()) {
+    inset(0f, 0f, size.width - Card.width.toPx(), size.height - Card.height.toPx()) {
+        drawRoundRect(Colors.FeaturedShape, cornerRadius = CornerRadius(Corner.toPx()))
+        featuredLine()
+    }
+}
+
+/** What Home opens with, on its picture. Its buttons are always at the same height, whatever is missing above them. [down] is what is below */
+@Composable
+fun Featured(
+    featured: Featured,
+    play: (Item) -> Unit,
+    open: (Item) -> Unit,
+    modifier: Modifier = Modifier,
+    down: FocusRequester = FocusRequester.Default,
+) {
     val about = featured.about
     val resources = LocalResources.current
     val items = remember(resources) { ItemTexts(resources) }
     val facts = remember(about, items) { items.facts(about) }
 
     Column(
-        modifier.focusGroup().fillMaxWidth().height(267.dp).padding(start = 48.dp, bottom = 27.dp),
+        modifier.focusGroup().padding(start = 76.dp, top = 64.dp).size(360.dp, 352.dp),
         Arrangement.spacedBy(10.dp, Alignment.Bottom),
     ) {
         Label(stringResource(R.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
-        Name(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Modifier.width(380.dp))
+        Name(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle)
         if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
-        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(380.dp)) }
+        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
 
-        Buttons(items.play(featured.play), { play(featured.play) }, { open(about) })
+        Buttons(items.play(featured.play), { play(featured.play) }, { open(about) }, down)
     }
 }
 
-/** Coming up from the cards, the one used last has the focus. Otherwise it would be the one nearest to the middle of the row */
+/** Coming up from the rows, the one used last has the focus */
 @Composable
-private fun Buttons(playText: String, play: () -> Unit, open: () -> Unit) {
+private fun Buttons(playText: String, play: () -> Unit, open: () -> Unit, down: FocusRequester) {
     val parts = rememberParts()
 
     with(parts) {
         Row(Modifier.padding(top = 6.dp).parts(), Arrangement.spacedBy(10.dp)) {
-            PrimaryButton(playText, play, R.drawable.ic_play, Modifier.part(0))
-            GlassButton(stringResource(R.string.home_more_info), open, R.drawable.ic_info, modifier = Modifier.part(1))
+            PrimaryButton(playText, play, R.drawable.ic_play, Modifier.part(0).focusProperties { this.down = down })
+            GlassButton(stringResource(R.string.home_more_info), open, R.drawable.ic_info, modifier = Modifier.part(1).focusProperties { this.down = down })
         }
     }
 }

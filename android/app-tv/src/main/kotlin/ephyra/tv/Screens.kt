@@ -47,7 +47,7 @@ fun Screens(
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     @Composable
-    fun UserBar(page: Destination, current: Tab?, down: FocusRequester, modifier: Modifier) {
+    fun UserBar(page: Destination, current: Tab, down: FocusRequester, modifier: Modifier) {
         val viewer by user.viewer.collectAsStateWithLifecycle()
         Bar(viewer, current, { open.goTo(page, it) }, switchUser, down, modifier)
     }
@@ -66,7 +66,6 @@ fun Screens(
         entry<Destination.Details> { page ->
             DetailsScreen(
                 viewModel { DetailsViewModel(library, page.item) },
-                bar = { tab, down, modifier -> UserBar(page, tab, down, modifier) },
                 play = { open.play(page, it) },
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },

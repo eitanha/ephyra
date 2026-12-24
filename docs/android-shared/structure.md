@@ -147,7 +147,7 @@ class GrowingList(library: Library, filter: Filter, scope: CoroutineScope) {
 `HomeSource` puts Home together from the library, and `HomeViewModel` shows it as one state. The app only draws it.
 
 ```kotlin
-/** What Home shows. The first of the [rows] is on its first screen, below [featured]. None of them is empty */
+/** What Home shows. It opens with [featured], and the [rows] are below it. None of them is empty */
 data class Home(val featured: Featured?, val rows: List<HomeRow>)
 
 /** What Home opens with. For an episode, [about] is its series and [play] is the episode. Otherwise they are the same */
@@ -165,8 +165,8 @@ data class Featured(val about: Item, val play: Item)
 - **Movies and shows take turns,** in the recent additions and in the genres. `genreRows` picks the genres: first the most common in Continue watching, then the most common among the recent additions. So a user who has not watched anything has them too.
 - **Featured is the first of Continue watching,** or the newest addition when there is nothing to continue.
 - **Home waits until every row has an answer,** so a slow row does not push the others down when it arrives.
-- **An empty row is left out.** Then the next one takes its place, also on the first screen.
-- **An episode knows too little about its series,** such as its genres. So Home asks for the series of everything in Continue watching, in one request.
+- **An empty row is left out.** Then the next one takes its place.
+- **An episode knows too little about its series,** such as its genres. So Home asks for the series of everything in Continue watching, in one request. Each item of a row comes with what it is about: its series for an episode, and otherwise the item itself.
 - **At most 20 items in a row** (provisional). A row of recent additions or a genre that has more says so, and its page, See all, shows [all of them](#browse).
 - **Without the server, the rows that are stored show,** with the notice that it cannot be reached. This is also what a cold start shows. Only when nothing is stored is there a problem in place of the page.
 

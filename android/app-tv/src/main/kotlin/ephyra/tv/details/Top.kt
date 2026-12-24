@@ -1,11 +1,9 @@
 package ephyra.tv.details
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
@@ -35,10 +33,13 @@ import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 
-private val LogoSize = DpSize(232.dp, 90.dp)
-private val SeriesLogoSize = DpSize(103.dp, 40.dp)
+private val LogoSize = DpSize(360.dp, 140.dp)
+private val SeriesLogoSize = DpSize(142.dp, 55.dp)
 
-/** What the item is, and its buttons. [row] is for its two rows that the remote goes through */
+/**
+ * What the item is, and its buttons. It ends at the same height for every item of a kind, however long its texts are.
+ * [row] is for its two rows that the remote goes through.
+ */
 @Composable
 fun Top(
     page: DetailsPage,
@@ -51,7 +52,10 @@ fun Top(
     val item = page.details.item
     val file = page.file
 
-    Column(Modifier.padding(start = 48.dp, top = 68.dp).width(430.dp), Arrangement.spacedBy(if (item.kind == Kind.EPISODE) 9.dp else 10.dp)) {
+    Column(
+        Modifier.fillMaxHeight().padding(start = 48.dp, bottom = if (item.kind == Kind.MOVIE) 27.dp else 30.dp).width(430.dp),
+        Arrangement.spacedBy(if (item.kind == Kind.EPISODE) 9.dp else 10.dp, Alignment.Bottom),
+    ) {
         if (item.kind == Kind.EPISODE) EpisodeNames(item) else ItemName(item)
         Facts(texts.facts(page.details), page.details.score?.let(texts::score))
         item.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 3) }
@@ -61,15 +65,11 @@ fun Top(
 }
 
 @Composable
-private fun ItemName(item: Item) = Box(Modifier.heightIn(min = LogoSize.height), Alignment.BottomStart) {
-    Name(item.name, item.logo, LogoSize, TextStyles.FeaturedTitle)
-}
+private fun ItemName(item: Item) = Name(item.name, item.logo, LogoSize, TextStyles.DetailsTitle, Modifier.padding(bottom = 6.dp))
 
 @Composable
 private fun EpisodeNames(item: Item) {
-    Box(Modifier.height(SeriesLogoSize.height), Alignment.BottomStart) {
-        item.series?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
-    }
+    item.series?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
     Label(item.name, TextStyles.EpisodeTitle, Colors.Text, lines = 2, modifier = Modifier.semantics { heading() })
 }
 

@@ -23,10 +23,8 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
 import ephyra.shared.home.Featured
-import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
-import ephyra.tv.components.Backdrop
 import ephyra.tv.ui.Curtain
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
@@ -41,23 +39,22 @@ private const val OPEN = 8
 private const val MOVE_ON = 16
 
 /**
- * Draws Home in the ways it looks while moving, a few times after opening, while it stands still. It is behind the backdrop, where
- * nobody sees it, so it starts when the backdrop is [covering]. A key stops it.
+ * Draws Home in the ways it looks while moving, a few times after opening, while it stands still. It goes under Home, behind a
+ * curtain. A key stops it.
  *
  * The first time the GPU has to draw something in a new way, it needs a program for it. The very first time the app is used, the TV
  * has to build each of them, about 50 ms, and keeps them for later. Without this, that happens during the first moves.
  */
 @Composable
-fun Rehearsal(home: Home, texts: HomeTexts, remote: Remote, covering: () -> Boolean) {
+fun Rehearsal(featured: Featured, rows: List<HomeRow>, texts: HomeTexts, remote: Remote) {
     var step by rememberSaveable { mutableIntStateOf(0) }
-    val featured = home.featured
-    if (step == STEPS || remote.used || featured == null) return
+    if (step == STEPS || remote.used) return
 
-    val first = rememberActor(home.rows.first(), texts, 1f)
-    val next = rememberActor(home.rows.last(), texts, CurrentScale)
+    val first = rememberActor(rows.first(), texts, Aside.Peeking)
+    val next = rememberActor(rows.last(), texts, Aside.Next)
 
     LaunchedEffect(Unit) {
-        snapshotFlow { covering() && first.isReady() && next.isReady() }.first { it }
+        snapshotFlow { first.isReady() && next.isReady() }.first { it }
         // A little at a time, so a key that is pressed now does not have to wait for all of it
         while (step < STEPS) {
             step++
@@ -66,15 +63,18 @@ fun Rehearsal(home: Home, texts: HomeTexts, remote: Remote, covering: () -> Bool
             delay(60)
         }
     }
-    if (step > 0) Stage(featured, texts, first, next, step)
+    if (step > 0) Stage(featured, first, next, step)
 }
 
 @Composable
-private fun Stage(featured: Featured, texts: HomeTexts, first: RowState, next: RowState, step: Int) {
+private fun Stage(featured: Featured, first: RowState, next: RowState, step: Int) {
     val waiting = remember(next) { next.withoutParts() }
 
     /** Changes every few steps. Each layer has its own rhythm, because the GPU draws things of several layers with one program */
     fun turn(every: Int) = step / every % 2 == 0
+
+    /** From one that stands aside to the current one, and between them */
+    fun grown() = (step % 3) * .45f + .1f * (step % 2)
 
     Box(
         Modifier
@@ -83,34 +83,27 @@ private fun Stage(featured: Featured, texts: HomeTexts, first: RowState, next: R
             .focusProperties { onEnter = { cancelFocusChange() } }
             .focusGroup(),
     ) {
-        featured.about.backdrop?.let { Backdrop(it, ForText, gone = { .5f }) }
-        Box(Modifier.rehearsed(faded = true, between = turn(1)).padding(top = 74.dp)) { Featured(featured, play = {}, open = {}) }
-        Spacer(
-            Modifier.rehearsed(faded = turn(1), between = turn(2)).drawBehind { drawCards(first.motion, first.parts, 368.dp.toPx()) },
-        )
-        Spacer(
-            Modifier.rehearsed(faded = turn(2), between = turn(4)).drawBehind { drawRow(next, grown = (step % 3) * .45f + .1f * (step % 2)) },
-        )
+        FeaturedPicture(featured.about.backdrop, gone = { .5f })
+        Box(Modifier.rehearsed(faded = true, between = turn(1))) { Featured(featured, play = {}, open = {}) }
+        Spacer(Modifier.padding(top = 300.dp).rehearsed(faded = turn(1), between = turn(2)).drawBehind { drawRow(first, grown()) })
+        Spacer(Modifier.rehearsed(faded = turn(2), between = turn(4)).drawBehind { drawRow(next, grown()) })
         // Cards whose pictures are still on their way
-        Spacer(Modifier.rehearsed(faded = turn(4), between = turn(1)).drawBehind { drawCards(next.motion, waiting) })
-        if (featured.about.backdrop == null) Spacer(Modifier.fillMaxSize().background(Curtain))
+        Spacer(Modifier.rehearsed(faded = turn(4), between = turn(1)).drawBehind { drawCards(next.motion, waiting, top = 0f, grown = 1f) })
+        Spacer(Modifier.fillMaxSize().background(Curtain))
     }
 }
 
 /** A row that only plays the part of [row]. It listens to a remote that nobody uses, and its place is not kept */
 @Composable
-private fun rememberActor(row: HomeRow, texts: HomeTexts, scale: Float): RowState {
+private fun rememberActor(row: HomeRow, texts: HomeTexts, aside: Aside): RowState {
     val scope = rememberCoroutineScope()
     val density = LocalDensity.current
     val width = LocalWindowInfo.current.containerSize.width
     val studio = rememberStudio()
 
     val actor = remember {
-        val isFirst = scale == 1f
-        val style = CardStyle(scale, withProgress = row.title == RowTitle.ContinueWatching, withAbout = !isFirst)
-        val small = RowSizes(density, if (isFirst) 1f else NextScale, width)
-        val tools = RowTools(scope, Remote(), studio, RowSizes(density, scale, width), small)
-        RowState(texts.row(row.title), style, Place(), tools).also { it.show(row) }
+        val tools = RowTools(scope, Remote(), studio, density, width)
+        RowState(texts.row(row.title), row.title == RowTitle.ContinueWatching, aside, Place(), tools).also { it.show(row) }
     }
     LaunchedEffect(actor) { actor.prepare(actor.motion.visibleCurrent()) }
     return actor

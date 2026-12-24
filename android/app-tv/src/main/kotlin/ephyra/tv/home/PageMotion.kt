@@ -8,7 +8,7 @@ import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
 
-/** Moves Home between its first screen, which is 0, and the rows under it, from 1 on. One of them takes [step] pixels of movement */
+/** Moves Home between its first screen, which is 0, and its rows, from 1 on. One of them takes [step] pixels of movement */
 class PageMotion(scope: CoroutineScope, private val remote: Remote, private val step: Int) : LetGo {
     private val motion = Motion("page", scope, remote)
     private var rows = 0

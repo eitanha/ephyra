@@ -16,6 +16,11 @@ object Colors {
 
     /** The grey shapes of a page that loads, and a card without its picture */
     val Shape = Surface
+
+    /** Featured on Home while it loads, the shapes on it, and the line around it */
+    val FeaturedShape = Color(0xFF111113)
+    val OnFeaturedShape = Color(0xFF1D1D20)
+    val FeaturedLine = Color.White.copy(alpha = .08f)
     val Line = Color(0xFF232326)
 
     val Text = Color(0xFFF2F2F3)
@@ -57,6 +62,7 @@ object Colors {
 
     /** On a picture, to keep what is drawn there readable */
     val Scrim = Ground.copy(alpha = .55f)
+    val EdgeScrim = Ground.copy(alpha = .7f)
     val ScrimLine = Color.White.copy(alpha = .2f)
 
     val AddUser = Color.White.copy(alpha = .03f)
