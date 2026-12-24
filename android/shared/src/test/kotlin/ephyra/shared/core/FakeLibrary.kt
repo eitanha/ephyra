@@ -1,0 +1,60 @@
+package ephyra.shared.core
+
+import ephyra.core.CoreLibraryInterface
+import ephyra.core.Details
+import ephyra.core.Filter
+import ephyra.core.Item
+import ephyra.core.ItemId
+import ephyra.core.Kind
+import ephyra.core.Mark
+import ephyra.core.MediaVersion
+import ephyra.core.Query
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+
+/** Answers like a server that has these [items] */
+class FakeLibrary : CoreLibraryInterface {
+    val items = mutableListOf<Item>()
+    val details = mutableMapOf<ItemId, Details>()
+    val watching = MutableStateFlow(emptyList<Item>())
+    val next = MutableStateFlow(emptyList<Item>())
+    val version = MutableStateFlow(0UL)
+    var before: suspend (Query) -> Unit = {}
+
+    override suspend fun find(query: Query, limit: UInt): List<Item> {
+        before(query)
+        return when (query) {
+            is Query.Items -> items.filter { query.v1.matches(it) }
+            is Query.NextUp -> next.value
+            else -> watching.value
+        }
+    }
+
+    private fun Filter.matches(item: Item) =
+        (ids.isEmpty() || item.id in ids) && item.kind in kinds && (genre == null || genre in item.genres) &&
+            (parent == null || parent == item.seriesId || parent == item.seasonId)
+
+    override fun version() = version.value
+
+    override suspend fun waitForChange(since: ULong) {
+        version.first { it > since }
+    }
+
+    override suspend fun cached(query: Query, limit: UInt) = null
+    override suspend fun cachedDetails(id: ItemId) = null
+    override suspend fun details(id: ItemId) = details.getValue(id)
+    override suspend fun mark(id: ItemId, mark: Mark) = Unit
+}
+
+fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null, season: Item? = null) = Item(
+    id = id, kind = kind, name = id, overview = null, year = null, lastYear = null, rating = null,
+    genres = genres.toList(), seasons = null, lengthMs = null, poster = null, backdrop = null, logo = null,
+    series = of?.name, seriesId = of?.id, seasonId = season?.id, season = null, episode = null,
+    watched = false, unwatched = null, favorite = false, positionMs = 0UL,
+)
+
+fun details(of: Item, versions: List<MediaVersion> = emptyList()) = Details(
+    item = of, score = null, critics = null, released = null, added = null, airing = null, episodes = null,
+    studios = emptyList(), tags = emptyList(), people = emptyList(), chapters = emptyList(), extras = emptyList(),
+    versions = versions,
+)

@@ -13,10 +13,12 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
+import coil3.request.transformations
+import coil3.transform.Transformation
 import ephyra.core.Image
 import ephyra.shared.pictures.Picture
 
-/** A picture from the server, asked for at the [size] it is drawn. Decoration only: a text says what it is */
+/** A picture from the server, asked for at the [size] it is drawn. Decoration only: a text says what it is. [change] is made to it once, when it loads */
 @Composable
 fun Picture(
     image: Image,
@@ -24,11 +26,14 @@ fun Picture(
     modifier: Modifier = Modifier,
     scale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
+    change: Transformation? = null,
     failed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val pixels = with(LocalDensity.current) { size.toSize().roundToIntSize() }
-    val request = remember(image, pixels) { context.request(image, pixels).build() }
+    val request = remember(image, pixels) {
+        context.request(image, pixels).transformations(listOfNotNull(change)).build()
+    }
 
     AsyncImage(
         request,

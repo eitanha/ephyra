@@ -5,7 +5,7 @@ use reqwest::Method;
 
 use super::{
     Call, Exchange,
-    items::{DetailsJson, ListJson},
+    items::{DetailsJson, ExtraJson, ListJson},
     read,
 };
 use crate::{
@@ -30,13 +30,28 @@ impl ServerLibrary {
         let answer = self.exchange.send(call).await?;
         Ok((server, answer))
     }
+
+    /// Jellyfin keeps trailers apart from the other extras
+    async fn extras(&self, id: &ItemId, of: &DetailsJson) -> Result<Vec<ExtraJson>, Error> {
+        let trailers = self.extras_in(of.has_trailers(), format!("/Items/{id}/LocalTrailers"));
+        let features = self.extras_in(of.has_features(), format!("/Items/{id}/SpecialFeatures"));
+        let (trailers, features) = tokio::try_join!(trailers, features)?;
+        Ok([trailers, features].concat())
+    }
+
+    async fn extras_in(&self, any: bool, path: String) -> Result<Vec<ExtraJson>, Error> {
+        if !any {
+            return Ok(Vec::new());
+        }
+        read(&self.send(Method::GET, &path, Vec::new()).await?.1)
+    }
 }
 
 #[async_trait]
 impl Library for ServerLibrary {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
         let (path, params) = request(query, limit);
-        let (server, answer) = self.send(Method::GET, path, params).await?;
+        let (server, answer) = self.send(Method::GET, &path, params).await?;
 
         let list: ListJson = read(&answer)?;
         Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
@@ -45,7 +60,8 @@ impl Library for ServerLibrary {
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
-        Ok(details.on(&server))
+        let extras = self.extras(id, &details).await?;
+        Ok(details.on(&server, extras))
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -61,12 +77,18 @@ impl Library for ServerLibrary {
 }
 
 /// Where a list comes from, and what to say after the `?`
-fn request(query: &Query, limit: u32) -> (&'static str, Params) {
+fn request(query: &Query, limit: u32) -> (String, Params) {
     let (path, own) = match query {
-        Query::Items(filter) => ("/Items", items(filter)),
+        Query::Items(filter) => ("/Items".into(), items(filter)),
         // Without the kinds, Jellyfin 12 also sends whole series and seasons
-        Query::ContinueWatching => ("/UserItems/Resume", vec![("includeItemTypes", "Movie,Episode".into())]),
-        Query::NextUp => ("/Shows/NextUp", Vec::new()),
+        Query::ContinueWatching => ("/UserItems/Resume".into(), vec![("includeItemTypes", "Movie,Episode".into())]),
+        Query::NextUp { series } => {
+            ("/Shows/NextUp".into(), series.iter().map(|series| ("seriesId", series.to_string())).collect())
+        }
+        Query::EpisodesFrom { series, episode } => {
+            (format!("/Shows/{series}/Episodes"), vec![("startItemId", episode.to_string())])
+        }
+        Query::Similar { to } => (format!("/Items/{to}/Similar"), Vec::new()),
     };
     let every = [
         ("limit", limit.to_string()),

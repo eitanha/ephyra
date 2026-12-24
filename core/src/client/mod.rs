@@ -15,9 +15,10 @@ use crate::{
     account::{Accounts, Book, Opened, SecretStore, Tokens},
     cache::{Cache, Cached, Memory},
     image::Images,
-    jellyfin::{self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary},
+    jellyfin::{self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerStreams},
+    playback::{Announced, Starter},
     runtime::Runtime,
-    server::{Logged, Reachable, Servers},
+    server::{Addresses, Logged, Reachable, Servers},
     store::{self, KnownServers, RememberedAccounts},
 };
 
@@ -28,6 +29,8 @@ pub struct Client {
     servers: Arc<Servers>,
     accounts: Arc<Accounts>,
     images: Arc<Images>,
+    addresses: Arc<dyn Addresses>,
+    identity: Identity,
     exchange: Arc<dyn Exchange>,
     auth: Arc<ServerAuth>,
     book: Arc<Book>,
@@ -46,16 +49,18 @@ impl Client {
         let book = Arc::new(Book::new(Arc::new(RememberedAccounts(database)), Tokens::new(secrets, runtime.clone())));
 
         let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(connections.clone(), runtime.clone()))));
+        let identity = Identity::new(&device);
         let addresses = Arc::new(Reachable::new(finder.clone(), known.clone()));
         let images = Arc::new(Images::new(addresses.clone()));
-        let http = Http { connections, addresses, identity: Identity::new(&device), runtime: runtime.clone() };
+        let http =
+            Http { connections, addresses: addresses.clone(), identity: identity.clone(), runtime: runtime.clone() };
         let exchange: Arc<dyn Exchange> = Arc::new(jellyfin::Logged(Arc::new(http)));
         let auth = Arc::new(ServerAuth { exchange: exchange.clone(), runtime: runtime.clone() });
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
         let accounts = Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), runtime.clone()));
 
-        Ok(Arc::new(Self { runtime, servers, accounts, images, exchange, auth, book }))
+        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book }))
     }
 
     pub fn servers(&self) -> Arc<Servers> {
@@ -74,10 +79,26 @@ impl Client {
     pub fn open(&self, account: String) -> Arc<Session> {
         let opened = Arc::new(Opened::new(account, self.book.clone()));
         let server = ServerLibrary { exchange: self.exchange.clone(), credentials: opened.clone() };
-        let library = Cached::new(Arc::new(server), Arc::new(Cache::new(Arc::new(Memory::default()))));
+        let cache = Arc::new(Cache::new(Arc::new(Memory::default())));
+        let library = Arc::new(Cached::new(Arc::new(server), cache.clone()));
+
+        let streams = ServerStreams {
+            exchange: self.exchange.clone(),
+            credentials: opened.clone(),
+            addresses: self.addresses.clone(),
+            identity: self.identity.clone(),
+        };
+        let reports = ServerReports { exchange: self.exchange.clone(), credentials: opened.clone() };
+        let playbacks = Starter {
+            library: library.clone(),
+            streams: Arc::new(streams),
+            reports: Arc::new(Announced { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) }),
+            runtime: self.runtime.clone(),
+        };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(Arc::new(library), self.runtime.clone())),
+            library: Arc::new(Library::new(library, self.runtime.clone())),
+            playbacks,
             auth: self.auth.clone(),
             book: self.book.clone(),
             opened,

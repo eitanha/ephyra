@@ -155,6 +155,22 @@ data class Featured(val about: Item, val play: Item)
 - **An episode knows too little about its series,** such as its genres. So Home asks for the series of everything in Continue watching, in one request.
 - **At most 50 items in a row.** Provisional. A longer list has its own page.
 
+## Details
+
+`DetailsSource` puts the page of one item together, and `DetailsViewModel` shows it as one state. What it holds depends on the kind of item:
+
+| Page of | Besides its `Details` |
+| --- | --- |
+| A movie | What is like it |
+| A series | The episode to go on with, the seasons with the episodes of one of them, and what is like it |
+| An episode | The seasons of its series, with the episodes of one of them |
+
+- **The seasons are the same part on both pages.** It opens at the season of the episode that will play. The specials come last.
+- **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
+- **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
+- **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
+- **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here.
+
 ## Session
 
 One view model holds the open account. Every signed-in page belongs to the same activity, and gets what it needs from here:
@@ -186,8 +202,10 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | Part | Its one job |
 | --- | --- |
 | `ExoPlayerBackend` | Plays what the core asks for |
+| `StreamTracks` | Finds the server's tracks in one stream, and selects them |
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
+| `PlayerViewModel` | Plays one item for the player page, and knows what the page shows |
 
 ```kotlin
 /** Plays what the core asks for */
@@ -229,6 +247,10 @@ class ExoPlayerBackend(
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
+- **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
+- **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.
+- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position.
+- **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
 
 ### Capabilities

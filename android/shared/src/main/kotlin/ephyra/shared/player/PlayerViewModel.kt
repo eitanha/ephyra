@@ -1,0 +1,102 @@
+package ephyra.shared.player
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ephyra.core.CoreException
+import ephyra.core.Details
+import ephyra.core.Item
+import ephyra.core.ItemId
+import ephyra.core.Kind
+import ephyra.core.MediaVersion
+import ephyra.core.PlaybackConfig
+import ephyra.core.PlaybackTracks
+import ephyra.core.Query
+import ephyra.shared.core.Session
+import ephyra.shared.core.asUiState
+import ephyra.shared.details.nextEpisode
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/**
+ * What the user wants to play. Without a [version] or [tracks], the core takes the ones of their account, and without
+ * [startMs] it goes on where they stopped
+ */
+data class Choice(
+    val item: ItemId,
+    val version: String? = null,
+    val tracks: PlaybackTracks? = null,
+    val startMs: ULong? = null,
+)
+
+/** What plays. [next] is the episode after it */
+data class NowPlaying(val item: Item, val version: MediaVersion, val next: Item? = null, val ended: Boolean = false)
+
+/** Plays one item for as long as its page is visible. Coming back to the page goes on from the same position */
+class PlayerViewModel(private val session: Session, private val choice: Choice, private val video: VideoPlayer) : ViewModel() {
+    private val library = session.library
+    private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
+    private val selected = MutableSharedFlow<PlaybackTracks>(extraBufferCapacity = 1)
+
+    /** Where the page went away. Null means it did not yet */
+    private var leftAt: ULong? = null
+
+    val player = video.player
+    val tracks = video.tracks
+    val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
+    val now = playing().asUiState(viewModelScope, again)
+
+    fun select(tracks: PlaybackTracks) {
+        selected.tryEmit(tracks)
+    }
+
+    fun tryAgain() {
+        again.tryEmit(Unit)
+    }
+
+    override fun onCleared() = video.release()
+
+    private fun playing(): Flow<NowPlaying> = channelFlow {
+        val details = details()
+        val now = NowPlaying(details.item, version(details))
+        send(now)
+
+        val finding = launch { next(details.item)?.let { send(now.copy(next = it)) } }
+        play(details.item)
+        finding.cancel()
+        send(now.copy(ended = true))
+    }
+
+    private suspend fun play(item: Item) {
+        val config = PlaybackConfig(leftAt ?: choice.startMs, choice.version, tracks.value ?: choice.tracks)
+        try {
+            session.play(item.id, video, config, selected)
+        } finally {
+            if (tracks.value != null) leftAt = player.currentPosition.coerceAtLeast(0).toULong()
+        }
+    }
+
+    /** A series plays the episode to go on with */
+    private suspend fun details(): Details {
+        val details = library.details(choice.item).first()
+        if (details.item.kind != Kind.SERIES) return details
+
+        val episode = library.nextEpisode(choice.item).first() ?: throw CoreException.Unplayable("a series without episodes")
+        return library.details(episode.id).first()
+    }
+
+    private fun version(details: Details) = details.versions.find { it.id == choice.version }
+        ?: details.versions.firstOrNull()
+        ?: throw CoreException.Unplayable("${details.item.id} has no file")
+
+    /** Without an answer there is only no button for it */
+    private suspend fun next(item: Item): Item? = try {
+        item.seriesId?.let { library.find(Query.EpisodesFrom(it, item.id), 2).first().getOrNull(1) }
+    } catch (_: CoreException) {
+        null
+    }
+}

@@ -1,0 +1,20 @@
+package ephyra.tv.components
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.unit.dp
+import ephyra.tv.ui.Colors
+
+/** How much of something is watched, from 0 to 1 */
+@Composable
+fun ProgressLine(part: Float, modifier: Modifier = Modifier) = Spacer(
+    modifier.height(2.5.dp).drawBehind {
+        pill(Colors.ProgressLine)
+        drawRoundRect(Colors.Progress, size = Size(size.width * part.coerceIn(0f, 1f), size.height), cornerRadius = CornerRadius(size.height / 2))
+    },
+)

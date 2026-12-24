@@ -7,8 +7,19 @@ pub enum Query {
     Items(Filter),
     /// Movies and episodes that were started, the last one first
     ContinueWatching,
-    /// The next episode of every series that was started
-    NextUp,
+    /// The episode to go on with, of every series that was started or only of this one
+    NextUp {
+        #[cfg_attr(feature = "uniffi", uniffi(default))]
+        series: Option<ItemId>,
+    },
+    /// This episode and the ones after it, also of the next seasons
+    EpisodesFrom {
+        series: ItemId,
+        episode: ItemId,
+    },
+    Similar {
+        to: ItemId,
+    },
 }
 
 /// Which items to list. What is not set leaves nothing out

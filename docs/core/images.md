@@ -15,7 +15,7 @@ session.images().url(&item.poster, width).await?        // the same, from a sess
 pub struct Image {
     pub server: String,
     pub of: String,     // the id of the item or the user
-    pub kind: Kind,     // Poster, Backdrop, Logo or User. In Kotlin: ImageKind
+    pub kind: Kind,     // Poster, Backdrop, Logo, Chapter or User. In Kotlin: ImageKind
     pub tag: String,
 }
 ```

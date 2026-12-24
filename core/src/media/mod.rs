@@ -2,11 +2,13 @@
 
 mod item;
 mod query;
+mod version;
 
 use async_trait::async_trait;
 
-pub use item::{Details, Item, ItemId, Kind, Mark, Person};
+pub use item::{Airing, Chapter, Details, Extra, ExtraKind, Item, ItemId, Job, Kind, Mark, Person};
 pub use query::{Filter, Query, Sort};
+pub use version::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack};
 
 use crate::Error;
 

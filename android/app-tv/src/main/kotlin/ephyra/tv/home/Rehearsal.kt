@@ -29,6 +29,7 @@ import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
+import ephyra.tv.components.Backdrop
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Place
 import kotlinx.coroutines.delay
@@ -83,8 +84,8 @@ private fun Stage(featured: Featured, texts: HomeTexts, first: RowState, next: R
             .focusProperties { onEnter = { cancelFocusChange() } }
             .focusGroup(),
     ) {
-        featured.about.backdrop?.let { Backdrop(it, gone = { .5f }) }
-        Box(Modifier.drawn(faded = true, between = turn(1)).padding(top = 74.dp)) { Featured(featured, texts, play = {}, open = {}) }
+        featured.about.backdrop?.let { Backdrop(it, ForText, gone = { .5f }) }
+        Box(Modifier.drawn(faded = true, between = turn(1)).padding(top = 74.dp)) { Featured(featured, play = {}, open = {}) }
         Spacer(
             Modifier.drawn(faded = turn(1), between = turn(2)).drawBehind { drawCards(first.motion, first.parts, 368.dp.toPx()) },
         )

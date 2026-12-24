@@ -119,11 +119,7 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 
 **Done when:** a movie and an episode play, pause, jump and switch audio and subtitles; the position is right when you resume in another Jellyfin app; and a file the TV cannot play is converted by the server.
 
-**To settle:**
-
-- How to ask for the next episode of a series, for "Resume S5 · E9".
-- How `Details` holds the file's video, audio and subtitle tracks.
-- "More like this": a new `Query`.
+**Settled:** [the queries](core/server-data.md#asking-for-items) for a series' next episode, the episodes after one, and "More like this"; [how `Details` holds the tracks](core/server-data.md#items-and-details); [how the pages connect](android-tv/structure.md#details), and [what the remote does in the player](android-tv/structure.md#player).
 
 ### 5. Browse
 
@@ -156,7 +152,7 @@ Then replace the numbers the docs call provisional.
 ## Left out for now
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
-- **Player:** Up next, pictures while seeking, quality, speed, subtitle style and offset, and the info overlay.
+- **Player:** Up next, pictures while seeking, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
 - **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 

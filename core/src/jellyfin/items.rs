@@ -2,13 +2,11 @@
 
 use serde::Deserialize;
 
+use super::{TICKS_PER_MS, number, versions::VersionJson};
 use crate::{
     image::{self, Image},
-    media::{Details, Item, ItemId, Kind, Person},
+    media::{Airing, Chapter, Details, Extra, ExtraKind, Item, ItemId, Job, Kind, Person},
 };
-
-/// Jellyfin counts time in ticks of 100 nanoseconds
-const TICKS_PER_MS: u64 = 10_000;
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -21,7 +19,18 @@ pub struct ListJson {
 pub struct DetailsJson {
     #[serde(flatten)]
     item: ItemJson,
+    community_rating: Option<f32>,
+    critic_rating: Option<f32>,
+    premiere_date: Option<String>,
+    date_created: Option<String>,
+    recursive_item_count: Option<i64>,
+    studios: Option<Vec<NameJson>>,
+    tags: Option<Vec<String>>,
+    chapters: Option<Vec<ChapterJson>>,
+    local_trailer_count: Option<i64>,
+    special_feature_count: Option<i64>,
     people: Option<Vec<PersonJson>>,
+    media_sources: Option<Vec<VersionJson>>,
 }
 
 #[derive(Deserialize)]
@@ -30,7 +39,35 @@ struct PersonJson {
     id: String,
     name: Option<String>,
     role: Option<String>,
+    #[serde(rename = "Type")]
+    job: Option<String>,
     primary_image_tag: Option<String>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct NameJson {
+    name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct ChapterJson {
+    name: Option<String>,
+    start_position_ticks: u64,
+    image_tag: Option<String>,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct ExtraJson {
+    id: String,
+    name: Option<String>,
+    #[serde(default)]
+    extra_type: ExtraKind,
+    run_time_ticks: Option<u64>,
+    #[serde(default)]
+    image_tags: TagsJson,
 }
 
 #[derive(Deserialize)]
@@ -58,6 +95,7 @@ pub struct ItemJson {
     parent_logo_image_tag: Option<String>,
 
     series_id: Option<String>,
+    season_id: Option<String>,
     series_name: Option<String>,
     series_primary_image_tag: Option<String>,
     index_number: Option<i64>,
@@ -67,7 +105,7 @@ pub struct ItemJson {
     user_data: UserDataJson,
 }
 
-#[derive(Default, Deserialize)]
+#[derive(Clone, Default, Deserialize)]
 #[serde(rename_all = "PascalCase")]
 struct TagsJson {
     primary: Option<String>,
@@ -90,7 +128,7 @@ impl ItemJson {
         let (season, episode) = match self.kind {
             Kind::Season => (self.index_number, None),
             Kind::Episode => (self.parent_index_number, self.index_number),
-            Kind::Movie | Kind::Series => (None, None),
+            Kind::Movie | Kind::Series | Kind::Extra => (None, None),
         };
 
         Item {
@@ -109,6 +147,7 @@ impl ItemJson {
             logo,
             series: self.series_name,
             series_id: self.series_id.map(ItemId),
+            season_id: self.season_id.map(ItemId),
             season: number(season),
             episode: number(episode),
             watched: self.user_data.played,
@@ -119,9 +158,19 @@ impl ItemJson {
     }
 
     /// Jellyfin also sends the end of a series that goes on: its newest episode
+    fn airing(&self) -> Option<Airing> {
+        match self.status.as_deref()? {
+            "Continuing" => Some(Airing::Continuing),
+            "Ended" => Some(Airing::Ended { on: day(self.end_date.as_ref()) }),
+            _ => None,
+        }
+    }
+
     fn last_year(&self) -> Option<u32> {
-        let ended = self.status.as_deref() == Some("Ended");
-        self.end_date.as_ref().filter(|_| ended)?.get(..4)?.parse().ok()
+        match self.airing()? {
+            Airing::Ended { on } => on?.get(..4)?.parse().ok(),
+            Airing::Continuing => None,
+        }
     }
 
     /// An episode's main picture is a wide one, so it shows its series' poster
@@ -154,9 +203,33 @@ impl ItemJson {
 }
 
 impl DetailsJson {
-    pub fn on(self, server: &str) -> Details {
-        let people = self.people.unwrap_or_default().into_iter().map(|person| person.on(server)).collect();
-        Details { item: self.item.on(server), people }
+    pub fn has_trailers(&self) -> bool {
+        self.local_trailer_count.is_some_and(|count| count > 0)
+    }
+
+    pub fn has_features(&self) -> bool {
+        self.special_feature_count.is_some_and(|count| count > 0)
+    }
+
+    pub fn on(self, server: &str, extras: Vec<ExtraJson>) -> Details {
+        let id = self.item.id.clone();
+        let chapters = self.chapters.unwrap_or_default().into_iter().enumerate();
+
+        Details {
+            airing: self.item.airing(),
+            episodes: number(self.recursive_item_count).filter(|_| self.item.kind == Kind::Series),
+            item: self.item.on(server),
+            score: self.community_rating,
+            critics: self.critic_rating,
+            released: day(self.premiere_date.as_ref()),
+            added: day(self.date_created.as_ref()),
+            studios: self.studios.unwrap_or_default().into_iter().map(|studio| studio.name).collect(),
+            tags: self.tags.unwrap_or_default(),
+            people: people(self.people.unwrap_or_default(), server),
+            chapters: chapters.map(|(index, chapter)| chapter.on(server, &id, index)).collect(),
+            extras: extras.into_iter().map(|extra| extra.on(server)).collect(),
+            versions: self.media_sources.unwrap_or_default().into_iter().map(VersionJson::version).collect(),
+        }
     }
 }
 
@@ -165,9 +238,75 @@ impl PersonJson {
         Person {
             picture: picture(server, image::Kind::Poster, Some(&self.id), self.primary_image_tag.as_ref()),
             name: self.name.unwrap_or_default(),
-            role: self.role.filter(|role| !role.is_empty()),
+            jobs: self.job.as_deref().and_then(job).into_iter().collect(),
+            role: self.role.filter(|role| !role.is_empty() && is_acting(self.job.as_deref())),
         }
     }
+}
+
+impl ChapterJson {
+    fn on(self, server: &str, of: &String, index: usize) -> Chapter {
+        let kind = image::Kind::Chapter { index: index as u32 };
+        Chapter {
+            name: self.name.unwrap_or_default(),
+            start_ms: self.start_position_ticks / TICKS_PER_MS,
+            picture: picture(server, kind, Some(of), self.image_tag.as_ref()),
+        }
+    }
+}
+
+impl ExtraJson {
+    fn on(self, server: &str) -> Extra {
+        Extra {
+            picture: picture(server, image::Kind::Poster, Some(&self.id), self.image_tags.primary.as_ref()),
+            id: ItemId(self.id),
+            name: self.name.unwrap_or_default(),
+            kind: self.extra_type,
+            length_ms: self.run_time_ticks.map(|ticks| ticks / TICKS_PER_MS),
+        }
+    }
+}
+
+/// Jellyfin names someone once for each thing they did
+fn people(all: Vec<PersonJson>, server: &str) -> Vec<Person> {
+    let mut people: Vec<(String, Person)> = Vec::new();
+    for json in all {
+        let id = json.id.clone();
+        let person = json.on(server);
+
+        match people.iter_mut().find(|(known, _)| *known == id) {
+            Some((_, known)) => join(known, person),
+            None => people.push((id, person)),
+        }
+    }
+    people.into_iter().map(|(_, person)| person).collect()
+}
+
+fn join(known: &mut Person, also: Person) {
+    let new = also.jobs.into_iter().filter(|job| !known.jobs.contains(job)).collect::<Vec<_>>();
+    known.jobs.extend(new);
+    known.role = known.role.take().or(also.role);
+}
+
+fn job(name: &str) -> Option<Job> {
+    match name {
+        "Creator" => Some(Job::Creator),
+        "Director" => Some(Job::Director),
+        "Writer" => Some(Job::Writer),
+        "Producer" => Some(Job::Producer),
+        "Composer" => Some(Job::Composer),
+        _ => None,
+    }
+}
+
+/// For others the role only repeats their job, in the words of whoever wrote it
+fn is_acting(job: Option<&str>) -> bool {
+    matches!(job, None | Some("Actor" | "GuestStar"))
+}
+
+/// Jellyfin also sends the time, which is midnight wherever the server is
+fn day(date: Option<&String>) -> Option<String> {
+    date?.get(..10).map(Into::into)
 }
 
 fn picture(server: &str, kind: image::Kind, of: Option<&String>, tag: Option<&String>) -> Option<Image> {
@@ -176,9 +315,4 @@ fn picture(server: &str, kind: image::Kind, of: Option<&String>, tag: Option<&St
 
 fn first(tags: Option<&Vec<String>>) -> Option<&String> {
     tags?.first()
-}
-
-/// A number that makes no sense, such as a year below zero, is one the server does not have
-fn number(json: Option<i64>) -> Option<u32> {
-    json?.try_into().ok()
 }

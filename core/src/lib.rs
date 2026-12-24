@@ -8,6 +8,7 @@ pub mod image;
 mod jellyfin;
 pub mod log;
 pub mod media;
+pub mod playback;
 mod runtime;
 pub mod server;
 mod store;

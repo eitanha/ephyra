@@ -1,0 +1,120 @@
+package ephyra.tv.details
+
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import ephyra.core.MediaVersion
+import ephyra.core.VideoTrack
+import ephyra.shared.details.ChosenFile
+import ephyra.tv.R
+import ephyra.tv.components.AudioMenu
+import ephyra.tv.components.Chip
+import ephyra.tv.components.Menu
+import ephyra.tv.components.MenuLine
+import ephyra.tv.components.Panel
+import ephyra.tv.components.SubtitlesMenu
+import ephyra.tv.components.line
+import ephyra.tv.components.trackTexts
+import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Icon
+import ephyra.tv.ui.Label
+import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.rememberParts
+import ephyra.tv.ui.startFocus
+import kotlinx.coroutines.flow.map
+
+/** What will play. Audio and Subtitles are menus, and so is Video when there is more than one version */
+@Composable
+fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoices, modifier: Modifier = Modifier) {
+    val texts = trackTexts()
+    val (version, tracks) = file
+    val video = version.video
+    val audio = version.audio.find { it.index == tracks.audio }
+    val subtitles = version.subtitles.find { it.index == tracks.subtitles }
+    val parts = rememberParts()
+
+    with(parts) {
+        Row(modifier.parts(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
+            Icon(R.drawable.ic_info, Colors.Secondary)
+            if (video != null) {
+                Opens(stringResource(R.string.track_video), texts.quality(video), Modifier.part(0)) { close ->
+                    if (versions.size > 1) VersionMenu(versions, version, choose.version, close) else VideoPanel(video, close)
+                }
+            }
+            if (version.audio.isNotEmpty()) {
+                val value = audio?.let(texts::short) ?: stringResource(R.string.track_unknown)
+                Opens(stringResource(R.string.track_audio), value, Modifier.part(1)) { close ->
+                    AudioMenu(version, tracks, choose.tracks, close)
+                }
+            }
+            if (version.subtitles.isNotEmpty()) {
+                val value = subtitles?.let { texts.language(it.language) } ?: stringResource(R.string.track_off)
+                Opens(stringResource(R.string.track_subtitles), value, Modifier.part(2)) { close ->
+                    SubtitlesMenu(version, tracks, choose.tracks, close)
+                }
+            }
+        }
+    }
+}
+
+/** A chip with something that opens under it. Closing that brings the remote back to the chip by itself */
+@Composable
+private fun Opens(text: String, value: String, modifier: Modifier, panel: @Composable (close: () -> Unit) -> Unit) {
+    var opened by remember { mutableStateOf(false) }
+
+    Box(modifier) {
+        Chip(text, { opened = true }, on = opened, height = 28.dp, value = value)
+        if (opened) panel { opened = false }
+    }
+}
+
+@Composable
+private fun VersionMenu(versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit, close: () -> Unit) {
+    val resources = LocalResources.current
+    val texts = trackTexts()
+    val about = remember(resources) { AboutTexts(resources) }
+
+    Menu(
+        stringResource(R.string.track_video),
+        pluralStringResource(R.plurals.track_versions, versions.size, versions.size),
+        versions.map { MenuLine(it.name, line(it.video?.let(texts::format), about.file(it))) },
+        selected = versions.indexOf(current),
+        choose = { choose(versions[it].id) },
+        close,
+    )
+}
+
+/** Only tells, so OK closes it like Back */
+@Composable
+private fun VideoPanel(video: VideoTrack, close: () -> Unit) {
+    val resources = LocalResources.current
+    val texts = trackTexts()
+    val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
+
+    Panel(stringResource(R.string.track_video), texts.format(video), close) {
+        Column(
+            Modifier.startFocus().clickable(null, indication = null, onClick = close).padding(10.dp, 4.dp, 10.dp, 6.dp),
+            Arrangement.spacedBy(6.dp),
+        ) {
+            for ((name, value) in facts) Row {
+                Label(name, TextStyles.MenuDetail, Colors.Detail, lines = 1, modifier = Modifier.width(100.dp))
+                Label(value, TextStyles.MenuDetail, Colors.Text, lines = 1)
+            }
+        }
+    }
+}

@@ -10,11 +10,13 @@ The core decides what to play and keeps the server informed; the platform's play
 let playback = session.play(item.id, player, Config::default()).await?;   // returns playback::Session
 
 playback.select(tracks);          // other audio or subtitles
-playback.stop().await?;           // when the user leaves
 playback.finished().await?;       // waits for the end, or the error
+playback.stop().await?;           // when the user leaves
 ```
 
-`Config` holds what is optional: where to start (the resume point by default), which version of the item, and which tracks.
+- **`Config` holds what is optional:** where to start (the resume point by default), which version of the item, and which tracks.
+- **`play` first asks the [library](server-data.md#items-and-details) for the item's `Details`,** which say all three. The page that was just open has usually asked for them already, so this costs no request.
+- **Closing the session without `stop()` stops it too.** `stop()` is for a caller that wants to know whether the server got the last position.
 
 ## The player
 
@@ -28,6 +30,19 @@ pub trait PlayerBackend: Send + Sync {
     fn stop(&self);
 }
 
+pub struct Stream {
+    pub url: String,
+    pub headers: HashMap<String, String>,   // holds the token, so it is never logged
+    pub audio: Vec<u32>,                    // the audio tracks inside, in the order of the file
+    pub subtitles: Vec<Subtitles>,          // every one the player can show, inside or in a file of its own
+    pub tracks: Tracks,                     // the ones to start with
+}
+
+pub struct Tracks {
+    pub audio: Option<u32>,
+    pub subtitles: Option<u32>,             // none means off
+}
+
 pub enum Event {
     Playing,
     Paused,
@@ -39,12 +54,28 @@ pub enum Event {
 
 - **Only what the core calls is in the interface.** The player's own type also has play, pause and seek, for the UI.
 - **`capabilities()` is asked before each playback,** because they can change, for example when a TV is connected to a sound system.
-- **`load` opens a stream and starts playing,** replacing the one before. `Stream` holds everything the player needs: the URL, its headers, and the audio and subtitles to start with. `select` is only for changing them during playback.
-- **Each `load` gets its own `EventSender`.** The player reports with `events.send(Event::Ended)`, which only queues. A late event from an old stream is recognised and ignored.
+- **`load` opens a stream and starts playing,** replacing the one before. `Stream` holds everything the player needs. `select` is only for changing the tracks during playback.
+- **Tracks have the server's numbers.** Players number them in their own way, so a player finds one by its place: the second in `audio` is the second audio track in the file.
+- **Each `load` gets its own `EventSender`.** The player reports with `events.send(Event::Ended)`, which only queues. Each has its own queue, and the old one is gone after a new `load`, so late events of an old stream reach nobody.
 - **Failures are events,** never errors from `load`: they can come an hour later.
 - **Methods return at once** and may be called from any thread.
 - **`Position` is sent at most once a second,** and at once after a jump, so the core always knows where to continue. Seek bars read the position from the player.
 - In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackConfig`, `PlaybackTracks`, `PlayerEvent`, `PlayerEventSender` and `PlayerCapabilities`.
+
+### Capabilities
+
+```rust
+pub struct Capabilities {
+    pub containers: Vec<Container>,         // Matroska, Mp4, MpegTs
+    pub video: Vec<VideoSupport>,           // a codec, its highest level and size, and whether it decodes 10 bits
+    pub audio: Vec<AudioSupport>,           // a codec, and how many channels
+    pub ranges: Vec<Range>,                 // what the screen shows: Sdr, Hdr10, Hlg, DolbyVision
+    pub subtitles: Vec<SubtitleFormat>,
+}
+```
+
+- **Only facts about the device.** What Jellyfin calls them, and what follows from them, is in `jellyfin`: a screen with HDR10 also shows Dolby Vision that has an HDR10 layer.
+- **Lists are in the order the player prefers.** When the server has to convert, it converts to the first.
 
 ## Choosing a stream
 
@@ -55,8 +86,13 @@ The core sends the server a device profile, built from the player's capabilities
 | Direct play | The original file. Always used when the server says the device can play it |
 | Transcoding | A link the server gives, to a version it converts during playback. The server decides how much to convert: often only the sound, with the video copied |
 
-- **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. If the default audio track is not known yet, the core asks once to learn it and again to name it.
-- **Tracks** start as the ones the server marked as default, from the user's account preferences. Selecting another one switches inside the current stream when possible, otherwise the core loads a new stream at the same position.
+- **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. Both are known from the item's `Details`.
+- **Tracks** start as the ones the server marked as default, from the user's account preferences.
+- **Selecting other subtitles** switches inside the stream, if it has them. **Selecting other audio** asks the server again, since only it knows whether the device can play that track directly. If it can, the player switches inside the file. In every other case the core loads a new stream at the same position.
+- **When a selection fails,** such as without a connection, what played goes on. The player says which tracks it plays, so the menu never shows one that is not on.
+- **A converted stream is HLS, with the whole length of the video,** so jumping works as in a file. When the core leaves one for another, it tells the server to stop converting the old one.
+- **Subtitles of a converted stream** come as text files. The server draws pictures, such as those of a Blu-ray, into the video.
+- **No limit on the bitrate** until the app has a quality setting.
 - **The token goes in a header,** [never in the URL](logging.md#secrets). The links the server gives contain it, so the core removes it from them.
 
 ## When playback fails
@@ -70,8 +106,11 @@ When a stream fails, or ends well before the item's length, the core looks at wh
 
 - **"Played"** means it moved more than 10 seconds (provisional) from where it started.
 - **Each attempt asks the server for a stream again,** on an [address](servers.md#servers-and-addresses) that answers. If none does, the error is `Unreachable`.
+- **If the server cannot be asked again,** that is the error: `Unreachable`, not `Unplayable`.
 - **Ending too early** is how mpv reports a lost connection, so it is handled like a failure. But a stream that ends without having played is at its real end, because the listed length can be wrong.
 - **Full transcoding comes last** because it is heavy for the server. It is needed when the device wrongly claims to support the video: normal transcoding would copy that video, and fail again.
+
+**So far only the first step is written:** after a failure the core asks the server for a stream again, but only to know whether it still answers. It does not load that stream. The user can press "Try again", which starts at the same position.
 
 ## Reporting to the server
 
@@ -80,14 +119,16 @@ The core reports the start, the progress and the stop, so the user can resume on
 - **One report at a time, always the latest.** Progress is reported every 10 seconds (provisional), and at once on pause and resume. A position that is newer replaces one still waiting to be sent.
 - **Nothing is reported after the stop.** A progress report that arrives after it moves the resume point back.
 - **The stop is always reported:** it is a [command](calls.md#calls-that-stop), sent also when the page closes without calling `stop()`, and [retried](errors.md#retries). It also ends the server's transcoding.
+- **After the stop, every [stored answer is out of date](caching.md),** so the open page shows the new resume point. `Announced`, a decorator around `Reports`, calls the function that `client` gives it for this.
 - **If the app is killed,** the last progress report is the resume point.
 
 ## Components
 
 | Component | Its one job |
 | --- | --- |
+| `Starter` | Starts a playback: works out what to play, from where, and with which tracks |
 | `Session` | Coordinates one playback. Takes calls and events one at a time, a stop first |
-| `Streams` | Asks the server for a stream |
+| `Streams` | Asks the server for a stream, and lets go of one |
 | `Reporter` | Decides when to report, and in what order |
 | `Reports` | Sends one report |
 

@@ -201,7 +201,7 @@ fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) 
             item.poster,
             Modifier
                 .size(110.dp, 165.dp)
-                .indication(remote, FocusRing(corner = 6.dp, grow = 1.08f)),
+                .indication(remote, FocusRing(corner = 6.dp)),
         )
         Label(item.name, TextStyles.CardTitle)
         Label(item.year.toString(), TextStyles.CardDetail)
@@ -219,7 +219,7 @@ fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) 
 | --- | --- |
 | Movies, TV Shows, See all | `CardGrid`, below |
 | Rows on Home | [One element](#rows-on-home) that draws all the rows and their cards |
-| Short rows, such as cast and episodes | A `LazyRow` with `focusRestorer`, until a measurement says otherwise |
+| Short rows, such as cast and episodes | `CardRow`: a `LazyRow` that keeps the selected card at the left and remembers it by its position, until a measurement says otherwise |
 
 ### Grids
 
@@ -394,44 +394,41 @@ It belongs to the component, so it is the same on every screen. Cards use `Focus
 
 ```kotlin
 /** A white ring around what has the focus, which also grows a little */
-data class FocusRing(private val corner: Dp, private val grow: Float) : IndicationNodeFactory {
-    override fun create(interactionSource: InteractionSource): DelegatableNode =
-        FocusRingNode(interactionSource, corner, grow)
+data class FocusRing(private val corner: Dp, private val grow: Float = 1.05f) : IndicationNodeFactory {
+    override fun create(interactionSource: InteractionSource): DelegatableNode = FocusNode(interactionSource) { shown ->
+        val content = this
+        scale(1f + (grow - 1f) * shown) {
+            content.drawContent()
+            if (shown > 0f) ring(corner, shown)
+        }
+    }
 }
 
-private class FocusRingNode(
+/** It only draws, so moving the focus composes and measures nothing. The look gets how much of it shows, from 0 to 1 */
+private class FocusNode(
     private val remote: InteractionSource,
-    private val corner: Dp,
-    private val grow: Float,
+    private val look: ContentDrawScope.(shown: Float) -> Unit,
 ) : Modifier.Node(), DrawModifierNode {
-    private val focused = Animatable(0f)
+    private val shown = Animatable(0f)
 
     override fun onAttach() {
         coroutineScope.launch {
             remote.interactions.collectLatest { change ->
                 when (change) {
-                    is FocusInteraction.Focus -> focused.animateTo(1f, tween(150))
-                    is FocusInteraction.Unfocus -> focused.animateTo(0f, tween(150))
+                    is FocusInteraction.Focus -> shown.animateTo(1f, tween(MOVE, easing = Move))
+                    is FocusInteraction.Unfocus -> shown.animateTo(0f, tween(MOVE, easing = Move))
                 }
             }
         }
     }
 
-    override fun ContentDrawScope.draw() {
-        val shown = focused.value
-
-        scale(1f + (grow - 1f) * shown) {
-            this@draw.drawContent()
-            if (shown > 0f) {
-                drawRoundRect(Colors.Focus, alpha = shown, cornerRadius = CornerRadius(corner.toPx()), style = Stroke(2.dp.toPx()))
-            }
-        }
-    }
+    override fun ContentDrawScope.draw() = look(shown.value)
 }
 ```
 
-- **It only draws.** `focused` is read while drawing, so nothing is composed or measured again.
-- **The whole card takes the focus,** and passes it to its picture through `remote`. The picture draws the ring and grows.
+- **It only draws.** `shown` is read while drawing, so nothing is composed or measured again.
+- **The whole card takes the focus,** and passes it to its picture through `remote`. The picture draws the ring and grows. The texts below it use `FocusDrop`, which moves them out of the ring's way.
+- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in `ui/Movement.kt`, so a ring, a row and a page move as one.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 
@@ -463,6 +460,7 @@ A weak TV has to draw each frame in time. Where these come from is in [making th
 - **Fade with `CompositingStrategy.ModulateAlpha`,** where nothing in the element overlaps.
 - **No blur.** The design's glass surfaces blur what is behind them. Use the glass colour without the blur.
 - **Ask for a picture at the size it is drawn.**
+- **Cut and shade a picture once,** when it loads, with a Coil `Transformation` such as `Cropped`. Clipping or shading it on the page costs a layer in every frame.
 - **Measure on the TV, in a release build** with a Baseline Profile. [How](performance.md#measuring-smoothness).
 
 ## Decisions

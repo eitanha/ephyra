@@ -38,9 +38,6 @@
     <string name="bar_server_offline">Server %1$s, cannot be reached</string>
 
     <string name="home_featured">Featured</string>
-    <string name="home_play">Play</string>
-    <string name="home_resume">Resume</string>
-    <string name="home_resume_episode">Resume %1$s</string>
     <string name="home_more_info">More info</string>
     <string name="home_empty">There is nothing to watch on this server yet.</string>
     <string name="home_card">%1$s, %2$s</string>
@@ -60,6 +57,110 @@
     <string name="item_minutes">%1$d min</string>
     <string name="item_hours">%1$d h %2$d min</string>
     <string name="item_left">%1$s left</string>
+
+    <plurals name="item_episodes">
+        <item quantity="one">%1$d episode</item>
+        <item quantity="other">%1$d episodes</item>
+    </plurals>
+
+    <string name="play">Play</string>
+    <string name="play_episode">Play %1$s</string>
+    <string name="resume">Resume</string>
+    <string name="resume_episode">Resume %1$s</string>
+
+    <string name="details_mark_watched">Mark as watched</string>
+    <string name="details_watched">Watched</string>
+    <string name="details_mark_favorite">Add to favorites</string>
+    <string name="details_favorite">In favorites</string>
+    <string name="details_series">Series Details</string>
+    <string name="details_episodes">Episodes</string>
+    <string name="details_episode_title">%1$d. %2$s</string>
+    <string name="details_this_episode">This episode</string>
+    <string name="details_unwatched">%1$d left to watch</string>
+    <string name="details_all_watched">all watched</string>
+    <string name="details_similar">More like this</string>
+    <string name="details_chapters">Chapters</string>
+    <string name="details_cast">Cast &amp; crew</string>
+    <string name="details_extras">Extras</string>
+    <string name="details_about">About</string>
+
+    <string name="about_directed">Directed by</string>
+    <string name="about_written">Written by</string>
+    <string name="about_created">Created by</string>
+    <string name="about_studios">Studios</string>
+    <string name="about_network">Network</string>
+    <string name="about_released">Released</string>
+    <string name="about_first_aired">First aired</string>
+    <string name="about_aired">Aired</string>
+    <string name="about_status">Status</string>
+    <string name="about_continuing">Continuing</string>
+    <string name="about_ended">Ended</string>
+    <string name="about_seasons">Seasons</string>
+    <string name="about_season">Season %1$d</string>
+    <string name="about_series">Series</string>
+    <string name="about_genres">Genres</string>
+    <string name="about_tags">Tags</string>
+    <string name="about_critics">Critics</string>
+    <string name="about_file">File</string>
+    <string name="about_added">Added</string>
+
+    <string name="file_gb">%1$s GB</string>
+    <string name="file_mb">%1$s MB</string>
+
+    <string name="extra_trailer">Trailer</string>
+    <string name="extra_behind_the_scenes">Behind the scenes</string>
+    <string name="extra_deleted_scene">Deleted scene</string>
+    <string name="extra_interview">Interview</string>
+    <string name="extra_scene">Scene</string>
+    <string name="extra_clip">Clip</string>
+    <string name="extra_featurette">Featurette</string>
+    <string name="extra_short">Short</string>
+    <string name="extra_other">Extra</string>
+
+    <string name="job_creator">Creator</string>
+    <string name="job_director">Director</string>
+    <string name="job_writer">Writer</string>
+    <string name="job_producer">Producer</string>
+    <string name="job_composer">Composer</string>
+
+    <string name="menu_selected">Selected</string>
+    <string name="track_video">Video</string>
+    <string name="track_audio">Audio</string>
+    <string name="track_subtitles">Subtitles</string>
+    <string name="track_off">Off</string>
+    <string name="track_unknown">Unknown</string>
+    <string name="track_mono">Mono</string>
+    <string name="track_stereo">Stereo</string>
+    <string name="track_channels">%1$d channels</string>
+    <string name="track_forced">Forced</string>
+    <string name="track_external">External</string>
+    <plurals name="track_count">
+        <item quantity="one">%1$d track</item>
+        <item quantity="other">%1$d tracks</item>
+    </plurals>
+    <plurals name="track_versions">
+        <item quantity="one">%1$d version</item>
+        <item quantity="other">%1$d versions</item>
+    </plurals>
+
+    <string name="video_resolution">Resolution</string>
+    <string name="video_size">%1$d × %2$d</string>
+    <string name="video_codec">Codec</string>
+    <string name="video_range">Dynamic range</string>
+    <string name="video_frame_rate">Frame rate</string>
+    <string name="video_fps">%1$s fps</string>
+    <string name="video_bitrate">Bitrate</string>
+    <string name="video_mbps">%1$s Mbps</string>
+    <string name="video_aspect_ratio">Aspect ratio</string>
+
+    <string name="player_restart">Play from the start</string>
+    <string name="player_next">Next episode</string>
+    <string name="player_pause">Pause</string>
+    <string name="player_paused">Paused</string>
+    <string name="player_position">Position</string>
+    <string name="player_problem">Can’t play this</string>
+    <string name="player_problem_movie">Can’t play this movie</string>
+    <string name="player_problem_episode">Can’t play this episode</string>
 
     <string name="later">This page is not built yet.</string>
     <string name="back">Back</string>

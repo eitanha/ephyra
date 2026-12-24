@@ -50,6 +50,51 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 - **The dot at the server's name turns grey** when the server cannot be reached.
 - **Pages that are not built yet** open `LaterScreen`, which only says so.
 
-## Not decided yet
+### Details
 
-- The screens after Home and how they connect.
+A movie, a series and an episode each have a page, which look alike. The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how.
+
+| From | Opens |
+| --- | --- |
+| Any card | The page of its item. A card in Continue watching opens the episode |
+| More info on Home | The page of the movie or the series |
+| Series Details, on an episode's page | The page of its series |
+| Play or Resume, also on Home | The player. For a series, with its next episode |
+| A chapter | The player, from the start of that chapter |
+| An extra | The player, from its start |
+
+- **The focus starts on Play or Resume,** so OK twice on an episode's card plays it. Back returns to the card.
+- **Below the buttons are sections,** and a page leaves out those it has nothing for:
+
+| Page of | Sections, from the top |
+| --- | --- |
+| A movie | More like this, Chapters, Cast & crew, Extras, About |
+| A series | Episodes, More like this, Cast & crew, Extras, About |
+| An episode | Episodes, Chapters, Cast & crew, About |
+
+- **Down goes through the sections one at a time.** The one with the focus moves to the top of the screen, the ones above it and the picture fade out, and the bar stays. `Sections` does this, so a page only lists its sections.
+- **About has nothing to select,** so it shows under the section before it. Lines without a value are left out.
+- **In a row, the selected card stays at the left and the row slides under it,** as on Home. At the end the row stops, and the selection moves on.
+- **Episodes opens at the episode that will play.** OK on a season shows its episodes. Moving over the seasons does not, so passing them loads nothing.
+- **A person's picture shows the head and shoulders.** Servers have high portraits close to the face, so the circle holds more of the height than fits. The narrow gap at its sides is filled with the picture's own edges in mirror image.
+- **OK on a person does nothing yet.** The design has no page for a person.
+- **Audio and Subtitles are menus,** Video only tells. Only an item with more than one version gets a menu there, to choose one. The design has none for this.
+- **A menu too long for the space under its button** moves up, and scrolls when it is taller than the screen.
+- **A button that is on,** such as Watched, has the purple of an open one.
+
+### Player
+
+Our own controls over Media3's picture and subtitles.
+
+| Key | Without the controls | With them |
+| --- | --- | --- |
+| OK | Pauses, and shows them | Presses what has the focus |
+| Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
+| Up, Down | Shows them | Moves the focus |
+| Back | Leaves the player | Ends seeking, otherwise hides them. While paused: leaves |
+| Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
+
+- **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
+- **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
+- **At the end the player closes.** The next episode has a button, and [does not start by itself yet](../prototype-plan.md#left-out-for-now).
+- **"More settings" is left out,** since nothing that belongs in it is built.

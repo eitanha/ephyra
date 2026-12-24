@@ -4,12 +4,15 @@ use super::Library;
 use crate::{
     Error,
     account::{Account, Auth, Book, Credentials, Opened},
+    media::ItemId,
+    playback::{self, PlayerBackend, Starter},
 };
 
 /// One user's open account. It is theirs for life: another user gets another session
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreSession"))]
 pub struct Session {
     pub(super) library: Arc<Library>,
+    pub(super) playbacks: Starter,
     pub(super) auth: Arc<dyn Auth>,
     pub(super) book: Arc<Book>,
     pub(super) opened: Arc<Opened>,
@@ -19,6 +22,16 @@ pub struct Session {
 impl Session {
     pub fn library(&self) -> Arc<Library> {
         self.library.clone()
+    }
+
+    /// Plays an item on the platform's player. `Unplayable` when neither the player nor the server can
+    pub async fn play(
+        &self,
+        item: ItemId,
+        player: Arc<dyn PlayerBackend>,
+        config: playback::Config,
+    ) -> Result<Arc<playback::Session>, Error> {
+        self.playbacks.play(item, player, config).await
     }
 
     /// The account, as this device knows it

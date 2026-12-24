@@ -8,6 +8,9 @@ import ephyra.tv.R
 private const val MINUTE = 60_000L
 private const val DOT = " · "
 
+/** Puts the parts of a line together that there are */
+fun line(vararg parts: String?) = parts.filterNotNull().filter { it.isNotEmpty() }.joinToString(DOT)
+
 /** What the user reads about an item, in their language */
 class ItemTexts(private val resources: Resources) {
 
@@ -33,7 +36,19 @@ class ItemTexts(private val resources: Resources) {
     /** Such as "S5 · E9 · 31 min left" */
     fun progress(item: Item) = line(episode(item), left(item))
 
-    private fun left(item: Item): String? {
+    /** What the button plays, such as "Resume S5 · E9". [withEpisode] is for where the page does not say which */
+    fun play(item: Item, withEpisode: Boolean = true): String {
+        val episode = if (withEpisode) episode(item) else null
+        return when {
+            item.positionMs > 0UL && episode != null -> resources.getString(R.string.resume_episode, episode)
+            item.positionMs > 0UL -> resources.getString(R.string.resume)
+            episode != null -> resources.getString(R.string.play_episode, episode)
+            else -> resources.getString(R.string.play)
+        }
+    }
+
+    /** Such as "31 min left" */
+    fun left(item: Item): String? {
         val whole = item.lengthMs?.toLong() ?: return null
         val left = whole - item.positionMs.toLong()
         return if (left <= 0) null else resources.getString(R.string.item_left, length(left))
@@ -45,8 +60,8 @@ class ItemTexts(private val resources: Resources) {
         return if (last == null || last == first) "$first" else resources.getString(R.string.item_years, first, last)
     }
 
-    /** Rounded up, so that something short never takes 0 minutes */
-    private fun length(ms: Long): String {
+    /** Such as "1 h 14 min". Rounded up, so that something short never takes 0 minutes */
+    fun length(ms: Long): String {
         val minutes = ((ms + MINUTE - 1) / MINUTE).toInt()
         val hours = minutes / 60
         return when (hours) {
@@ -55,5 +70,10 @@ class ItemTexts(private val resources: Resources) {
         }
     }
 
-    private fun line(vararg parts: String?) = parts.filterNotNull().filter { it.isNotEmpty() }.joinToString(DOT)
+}
+
+/** How much of it is watched, from 0 to 1 */
+fun Item.progress(): Float {
+    val whole = lengthMs?.toFloat()?.takeIf { it > 0 } ?: return 0f
+    return (positionMs.toFloat() / whole).coerceAtMost(1f)
 }

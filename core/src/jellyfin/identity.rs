@@ -11,20 +11,32 @@ pub struct Device {
 
 /// Introduces this app and device, and the user if there is one
 #[derive(Clone)]
-pub struct Identity(String);
+pub struct Identity {
+    device: String,
+    introduction: String,
+}
 
 impl Identity {
     pub fn new(device: &Device) -> Self {
         // Jellyfin decodes them, so a name can hold a quote or any letter
         let [id, name] = [&device.id, &device.name].map(|text| utf8_percent_encode(text, NON_ALPHANUMERIC));
         let version = env!("CARGO_PKG_VERSION");
-        Self(format!(r#"MediaBrowser Client="Ephyra", Version="{version}", DeviceId="{id}", Device="{name}""#))
+        let introduction =
+            format!(r#"MediaBrowser Client="Ephyra", Version="{version}", DeviceId="{id}", Device="{name}""#);
+        Self { device: device.id.clone(), introduction }
+    }
+
+    /// This device's id, which the server gives to what it converts for us
+    pub fn device(&self) -> &str {
+        &self.device
     }
 
     pub fn header(&self, token: Option<&str>) -> HeaderValue {
         let text = match token {
-            Some(token) => format!(r#"{}, Token="{}""#, self.0, utf8_percent_encode(token, NON_ALPHANUMERIC)),
-            None => self.0.clone(),
+            Some(token) => {
+                format!(r#"{}, Token="{}""#, self.introduction, utf8_percent_encode(token, NON_ALPHANUMERIC))
+            }
+            None => self.introduction.clone(),
         };
         let mut header = HeaderValue::from_str(&text).expect("everything unusual is encoded");
         header.set_sensitive(true);

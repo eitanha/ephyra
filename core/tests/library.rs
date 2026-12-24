@@ -14,7 +14,7 @@ use wiremock::ResponseTemplate;
 const SERVER: &str = "f0b3381645f04afb9a0e392e74b6a1b0";
 
 /// As Jellyfin sends them, with what the app does not read left out
-const EPISODE: &str = r#"{"Items":[{"Name":"Gliding Over All","Id":"e8","CanDelete":false,"Overview":"Walt covers his tracks.","OfficialRating":"TV-MA","Genres":[],"ProductionYear":2012,"RunTimeTicks":28800000000,"IndexNumber":8,"ParentIndexNumber":5,"Type":"Episode","UserData":{"PlaybackPositionTicks":10200000000,"PlayCount":1,"IsFavorite":false,"Played":false,"Key":"1"},"SeriesName":"Breaking Bad","SeriesId":"s1","SeriesPrimaryImageTag":"a1","ParentLogoItemId":"s1","ParentLogoImageTag":"b2","ParentBackdropItemId":"s1","ParentBackdropImageTags":["c3"],"ImageTags":{"Primary":"d4"},"BackdropImageTags":[]}],"TotalRecordCount":0,"StartIndex":0}"#;
+const EPISODE: &str = r#"{"Items":[{"Name":"Gliding Over All","Id":"e8","CanDelete":false,"Overview":"Walt covers his tracks.","OfficialRating":"TV-MA","Genres":[],"ProductionYear":2012,"RunTimeTicks":28800000000,"IndexNumber":8,"ParentIndexNumber":5,"Type":"Episode","UserData":{"PlaybackPositionTicks":10200000000,"PlayCount":1,"IsFavorite":false,"Played":false,"Key":"1"},"SeriesName":"Breaking Bad","SeriesId":"s1","SeasonId":"n5","SeriesPrimaryImageTag":"a1","ParentLogoItemId":"s1","ParentLogoImageTag":"b2","ParentBackdropItemId":"s1","ParentBackdropImageTags":["c3"],"ImageTags":{"Primary":"d4"},"BackdropImageTags":[]}],"TotalRecordCount":0,"StartIndex":0}"#;
 
 const SERIES: &str = r#"{"Items":[
     {"Name":"Breaking Bad","Id":"s1","Type":"Series","ProductionYear":2008,"EndDate":"2013-09-29T00:00:00.0000000Z","Status":"Ended","ChildCount":6,"Genres":["Crime","Drama"],"ImageTags":{"Primary":"a1","Logo":"b2","Thumb":"z"},"BackdropImageTags":["c3"],"UserData":{"UnplayedItemCount":14,"PlaybackPositionTicks":0,"IsFavorite":true,"Played":false}},
@@ -55,6 +55,7 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         logo: picture("s1", image::Kind::Logo, "b2"),
         series: Some("Breaking Bad".into()),
         series_id: Some(ItemId("s1".into())),
+        season_id: Some(ItemId("n5".into())),
         season: Some(5),
         episode: Some(8),
         watched: false,
@@ -122,6 +123,24 @@ async fn a_filter_becomes_jellyfins_own_words() {
     ];
     assert_eq!(params, expected);
     assert!(request.headers["authorization"].to_str().unwrap().contains(TOKEN));
+}
+
+#[tokio::test]
+async fn lists_about_one_item_name_it() {
+    let jellyfin = Jellyfin::start().await;
+    let session = jellyfin.open(&Tv::new().start()).await;
+    let (series, episode) = (ItemId("s1".into()), ItemId("e8".into()));
+    let lists = [
+        ("/Shows/NextUp", "seriesId=s1", Query::NextUp { series: Some(series.clone()) }),
+        ("/Shows/s1/Episodes", "startItemId=e8", Query::EpisodesFrom { series, episode }),
+        ("/Items/m1/Similar", "limit=2", Query::Similar { to: ItemId("m1".into()) }),
+    ];
+
+    for (path, param, query) in lists {
+        jellyfin.answer("GET", path, json(EPISODE)).await;
+        assert_eq!(session.library().find(query, 2).await.unwrap().len(), 1);
+        assert!(jellyfin.requests(path).await[0].url.query().unwrap().starts_with(param), "{path}");
+    }
 }
 
 #[tokio::test]

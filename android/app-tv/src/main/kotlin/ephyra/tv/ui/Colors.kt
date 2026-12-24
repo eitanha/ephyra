@@ -6,6 +6,9 @@ import androidx.compose.ui.graphics.Color
 object Colors {
     val Ground = Color(0xFF0A0A0B)
 
+    /** Behind a film, and what darkens it for the controls */
+    val Film = Color.Black
+
     /** From the middle of Who's watching to its edges, which are [Ground] */
     val Glow = Color(0xFF1E1C22)
     val GlowEdge = Color(0xFF121115)
@@ -37,6 +40,19 @@ object Colors {
     val Glass = Color.White.copy(alpha = .03f)
     val GlassLine = Color.White.copy(alpha = .12f)
     val OnGlass = Color(0xFFE4E4E6)
+
+    /** Something that is chosen or turned on */
+    val On = Accent.copy(alpha = .22f)
+    val OnLine = Accent.copy(alpha = .6f)
+    val OnText = Color(0xFFF3E2FA)
+
+    val Panel = Color(0xFF141416)
+    val PanelLine = Color.White.copy(alpha = .1f)
+    val PanelFocus = Color.White.copy(alpha = .08f)
+
+    /** On a picture, to keep what is drawn there readable */
+    val Scrim = Ground.copy(alpha = .55f)
+    val ScrimLine = Color.White.copy(alpha = .2f)
 
     val AddUser = Color.White.copy(alpha = .03f)
     val AddUserLine = Color.White.copy(alpha = .22f)

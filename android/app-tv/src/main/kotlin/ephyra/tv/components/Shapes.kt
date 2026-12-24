@@ -1,0 +1,27 @@
+package ephyra.tv.components
+
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.DpRect
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.height
+import androidx.compose.ui.unit.size
+import ephyra.tv.ui.Colors
+
+/** A page while it loads: grey where its content will be. [lines] are texts and buttons, with round ends */
+@Composable
+fun Shapes(lines: List<DpRect>, pictures: List<DpRect>) = Spacer(
+    Modifier.fillMaxSize().drawBehind {
+        for (line in lines) shape(line, corner = line.height.toPx() / 2)
+        for (picture in pictures) shape(picture, corner = 6.dp.toPx())
+    },
+)
+
+private fun DrawScope.shape(at: DpRect, corner: Float) =
+    drawRoundRect(Colors.Shape, Offset(at.left.toPx(), at.top.toPx()), at.size.toSize(), CornerRadius(corner))

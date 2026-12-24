@@ -1,17 +1,12 @@
 package ephyra.shared.home
 
-import ephyra.core.CoreLibraryInterface
-import ephyra.core.Details
-import ephyra.core.Item
-import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.Mark
 import ephyra.core.Query
-import ephyra.core.Sort
+import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
+import ephyra.shared.core.item
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
-import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -97,41 +92,4 @@ class HomeSourceTest {
     private suspend fun home() = source().home().first()
 
     private fun test(check: suspend TestScope.() -> Unit) = runTest(main) { check() }
-
-    /** Answers like a server that has these [items] */
-    private class FakeLibrary : CoreLibraryInterface {
-        val items = mutableListOf<Item>()
-        val watching = MutableStateFlow(emptyList<Item>())
-        val version = MutableStateFlow(0UL)
-        var before: suspend (Query) -> Unit = {}
-
-        override suspend fun find(query: Query, limit: UInt): List<Item> {
-            before(query)
-            if (query !is Query.Items) return watching.value
-
-            val filter = query.v1
-            return items.filter {
-                (filter.ids.isEmpty() || it.id in filter.ids) && it.kind in filter.kinds &&
-                    (filter.genre == null || filter.genre in it.genres)
-            }
-        }
-
-        override fun version() = version.value
-
-        override suspend fun waitForChange(since: ULong) {
-            version.first { it > since }
-        }
-
-        override suspend fun cached(query: Query, limit: UInt) = null
-        override suspend fun cachedDetails(id: ItemId) = null
-        override suspend fun details(id: ItemId): Details = error("not asked for here")
-        override suspend fun mark(id: ItemId, mark: Mark) = Unit
-    }
 }
-
-private fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null) = Item(
-    id = id, kind = kind, name = id, overview = null, year = null, lastYear = null, rating = null,
-    genres = genres.toList(), seasons = null, lengthMs = null, poster = null, backdrop = null, logo = null,
-    series = of?.name, seriesId = of?.id, season = null, episode = null,
-    watched = false, unwatched = null, favorite = false, positionMs = 0UL,
-)

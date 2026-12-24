@@ -7,6 +7,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusDirection
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
@@ -32,9 +33,17 @@ class Parts(private val saved: MutableIntState) {
         .onFocusChanged { if (it.hasFocus) saved.intValue = index }
 }
 
-/** [first] is the one to start in */
+/** Left and Right end at the ends of a row. Otherwise they would go on to whatever is there in another row */
+fun Modifier.staysInRow() = focusProperties {
+    onExit = {
+        val sideways = requestedFocusDirection == FocusDirection.Left || requestedFocusDirection == FocusDirection.Right
+        if (sideways) cancelFocusChange()
+    }
+}
+
+/** [first] is the one to start in. When another one is, they start again */
 @Composable
 fun rememberParts(first: Int = 0): Parts {
-    val saved = rememberSaveable { mutableIntStateOf(first) }
-    return remember { Parts(saved) }
+    val saved = rememberSaveable(first) { mutableIntStateOf(first) }
+    return remember(saved) { Parts(saved) }
 }

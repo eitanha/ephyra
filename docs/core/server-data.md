@@ -37,7 +37,9 @@ let movies = session.library().find(Query::Items(filter), 100).await?;    // Vec
 pub enum Query {
     Items(Filter),
     ContinueWatching,
-    NextUp,
+    NextUp { series: Option<ItemId> },                  // every series that was started, or only this one
+    EpisodesFrom { series: ItemId, episode: ItemId },   // this episode and the ones after it, also of the next seasons
+    Similar { to: ItemId },                             // "More like this"
 }
 
 pub struct Filter {
@@ -87,6 +89,7 @@ pub struct Item {
 
     pub series: Option<String>,     // for "Harbor Street, S2 E4"
     pub series_id: Option<ItemId>,
+    pub season_id: Option<ItemId>,
     pub season: Option<u32>,
     pub episode: Option<u32>,
 
@@ -98,11 +101,38 @@ pub struct Item {
 
 pub struct Details {
     pub item: Item,
-    pub people: Vec<Person>,
+    pub score: Option<f32>,         // what viewers think of it, out of 10
+    pub critics: Option<f32>,       // what critics think of it, in percent
+    pub released: Option<String>,   // the day, such as "2013-08-11"
+    pub added: Option<String>,      // the day it came to the server
+    pub airing: Option<Airing>,     // of a series: whether more is coming, or the day it ended
+    pub episodes: Option<u32>,      // in a series
+    pub studios: Vec<String>,       // for a series, its network
+    pub tags: Vec<String>,
+    pub people: Vec<Person>,        // each once, with everything they did
+    pub chapters: Vec<Chapter>,     // a name, where it starts, and a picture
+    pub extras: Vec<Extra>,         // trailers, interviews and the like, which play like any item
+    pub versions: Vec<Version>,     // none for a series or a season
+}
+
+/// One file of an item. Most have one. Another can be a different cut or quality
+pub struct Version {
+    pub id: String,
+    pub name: String,
+    pub container: Option<String>,          // the kind of file, such as "mkv"
+    pub size: Option<u64>,                  // in bytes
+    pub bitrate: Option<u32>,
+    pub video: Option<VideoTrack>,          // its size, codec, range, frame rate and bitrate
+    pub audio: Vec<AudioTrack>,             // each with its number, language, codec and channels
+    pub subtitles: Vec<SubtitleTrack>,      // each with its number, language, codec, and whether it is forced or external
+    pub default_audio: Option<u32>,         // what plays when the user chooses nothing, from their account's preferences
+    pub default_subtitles: Option<u32>,
 }
 ```
 
 - **Two types, because Jellyfin leaves things out of lists,** such as the cast. With one type, a page could not tell "none" from "not asked for".
+- **A track has the number the server gives it,** which [playback](playback.md#the-player) uses too. Codecs have the names ffmpeg gives them, such as `eac3`. Each platform turns those and the languages into text.
+- **An extra is an item too,** of the kind `Extra`. Lists never have one, and it has no page. Its own `Details` are what the player asks for.
 - **A field is added when a page needs it,** to `Item` only if lists show it.
 
 ### Big lists
@@ -114,7 +144,7 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 
 ## Asking Jellyfin
 
-`ServerLibrary` turns each call into one request, and the JSON it gets back into the core's own types:
+`ServerLibrary` turns each call into a request, and the JSON it gets back into the core's own types:
 
 ```rust
 /// One user's library, as the server has it
@@ -136,7 +166,8 @@ impl Library for ServerLibrary {
     async fn details(&self, id: ItemId) -> Result<Details, Error> {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
-        Ok(details.on(&server))
+        let extras = self.extras(id, &details).await?;
+        Ok(details.on(&server, extras))
     }
 
     async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
@@ -156,19 +187,22 @@ impl Library for ServerLibrary {
 | --- | --- |
 | `find(Query::Items(filter), limit)` | `GET /Items`, with the filter after the `?` |
 | `find(Query::ContinueWatching, limit)` | `GET /UserItems/Resume` |
-| `find(Query::NextUp, limit)` | `GET /Shows/NextUp` |
-| `details(id)` | `GET /Items/{id}` |
+| `find(Query::NextUp { series }, limit)` | `GET /Shows/NextUp`, for one series with `seriesId` |
+| `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId` |
+| `find(Query::Similar { to }, limit)` | `GET /Items/{to}/Similar` |
+| `details(id)` | `GET /Items/{id}`. Then `/Items/{id}/LocalTrailers` and `/Items/{id}/SpecialFeatures`, at the same time, but only when the first answer says there are any |
 | `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
 | `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
 
 `request` says where each list comes from:
 
 ```rust
-fn request(query: &Query, limit: u32) -> (&'static str, Params) {
+fn request(query: &Query, limit: u32) -> (String, Params) {
     let (path, own) = match query {
-        Query::Items(filter) => ("/Items", items(filter)),
-        Query::ContinueWatching => ("/UserItems/Resume", vec![("includeItemTypes", "Movie,Episode".into())]),
-        Query::NextUp => ("/Shows/NextUp", Vec::new()),
+        Query::Items(filter) => ("/Items".into(), items(filter)),
+        Query::ContinueWatching => ("/UserItems/Resume".into(), vec![("includeItemTypes", "Movie,Episode".into())]),
+        Query::Similar { to } => (format!("/Items/{to}/Similar"), Vec::new()),
+        // and the others
     };
     // Every list also gets the limit, the fields and the kinds of picture
 }
@@ -181,6 +215,7 @@ fn request(query: &Query, limit: u32) -> (&'static str, Params) {
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
+- **Next up for one series** is the episode to go on with: the one that was started, or the first one that is not watched. A series that is watched to the end has none.
 - **The total is not asked for,** which saves the server from counting.
 
 ## User changes

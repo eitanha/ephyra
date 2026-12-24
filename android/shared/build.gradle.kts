@@ -22,7 +22,10 @@ dependencies {
     api(libs.coroutines.android)
     api(libs.lifecycle.viewmodel)
     api(libs.lifecycle.viewmodel.savedstate)
+    api(libs.media3.exoplayer)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.media3.hls)
+    implementation(libs.media3.okhttp)
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(providers.cargoVersion(workspace.file("Cargo.lock"), "rustls-platform-verifier-android").map { "org.rustls:rustls-platform-verifier:$it" })
 

@@ -26,18 +26,29 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
+import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeViewModel
 import ephyra.tv.R
+import ephyra.tv.components.Backdrop
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
 import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.Places
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
+
+/** Dark at the left, for the text, and at the top and the bottom, for the bar and the cards */
+internal val ForText = Cropped(
+    "backdrop of Home",
+    Shade(across = true, 0f to .95f, .3f to .7f, .6f to 0f),
+    Shade(across = false, 0f to .6f, .18f to 0f, .45f to 0f, .72f to .9f, 1f to 1f),
+)
 
 @Composable
 fun HomeScreen(
@@ -90,7 +101,7 @@ fun HomeContent(home: Home, remote: Remote, play: (Item) -> Unit, open: (Item) -
                     }
                     .padding(top = 74.dp),
             ) {
-                home.featured?.let { Featured(it, texts, play, open, Modifier.part(0)) }
+                home.featured?.let { Featured(it, play, open, Modifier.part(0)) }
                 FirstRow(
                     home.rows.first(),
                     places,
@@ -114,7 +125,7 @@ private fun Behind(home: Home, texts: HomeTexts, remote: Remote, moving: Boolean
     var covered by remember { mutableStateOf(image == null) }
 
     if (!moving) Rehearsal(home, texts, remote) { covered }
-    if (image != null) Backdrop(image, gone, loaded = { covered = true })
+    if (image != null) Backdrop(image, ForText, gone, loaded = { covered = true })
     ReportDrawnWhen { covered }
 }
 

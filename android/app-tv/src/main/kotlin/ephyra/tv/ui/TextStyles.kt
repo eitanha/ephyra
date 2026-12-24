@@ -35,6 +35,33 @@ object TextStyles {
     val OpenCardTitle = inter(18.sp, 21.sp, FontWeight.Bold).copy(letterSpacing = (-.2).sp)
     val CardDetail = inter(10.sp, 13.sp, FontWeight.Medium)
 
+    val CardName = inter(11.sp, 14.sp, FontWeight.Medium)
+    val CardLine = inter(9.sp, 11.sp)
+    val CardText = inter(9.sp, 13.sp)
+    val PersonName = inter(10.sp, 13.sp, FontWeight.Medium).copy(textAlign = TextAlign.Center)
+    val PersonRole = CardLine.copy(textAlign = TextAlign.Center)
+    val PersonInitials = inter(20.sp, 24.sp, FontWeight.SemiBold)
+
+    val SeriesName = inter(14.sp, 17.sp, FontWeight.SemiBold)
+    val EpisodeTitle = inter(36.sp, 38.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
+    val FactName = inter(9.sp, 12.sp)
+    val Fact = inter(11.sp, 15.sp)
+
+    val MenuTitle = inter(13.sp, 16.sp, FontWeight.SemiBold)
+    val MenuDetail = inter(10.sp, 13.sp)
+    val MenuLine = inter(12.sp, 15.sp, FontWeight.Medium)
+    val MenuSelected = inter(9.sp, 12.sp, FontWeight.SemiBold)
+
+    val PlayerTitle = inter(16.sp, 20.sp, FontWeight.SemiBold)
+    val PlayerSubtitle = inter(14.sp, 18.sp, FontWeight.Medium)
+    val PlayerTime = inter(13.sp, 16.sp, FontWeight.Medium).copy(fontFeatureSettings = "'cv11', 'ss01', 'tnum'")
+    val PlayerButton = PlayerSubtitle
+    val SeekTime = inter(14.sp, 18.sp, FontWeight.SemiBold).copy(fontFeatureSettings = "'cv11', 'ss01', 'tnum'")
+    val Paused = inter(15.sp, 20.sp, FontWeight.SemiBold)
+    val PausedEpisode = inter(22.sp, 28.sp, FontWeight.SemiBold).copy(letterSpacing = (-.3).sp)
+    val ProblemTitle = inter(24.sp, 29.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp, textAlign = TextAlign.Center)
+    val ProblemText = inter(13.sp, 18.sp).copy(textAlign = TextAlign.Center)
+
     val Tab = inter(12.sp, 15.sp, FontWeight.Medium)
     val CurrentTab = inter(12.sp, 15.sp, FontWeight.SemiBold)
 

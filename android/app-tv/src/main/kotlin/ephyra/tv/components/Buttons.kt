@@ -60,10 +60,7 @@ fun GlassButton(
     val color = { focused: Boolean -> if (focused) Colors.OnPrimary else Colors.OnGlass }
 
     Pill(text, icon, size, size.glass, color, press, modifier) { focused ->
-        if (focused) return@Pill pill(Colors.Primary)
-
-        pill(Colors.Glass)
-        inset(.25.dp.toPx()) { pill(Colors.GlassLine, Stroke(.5.dp.toPx())) }
+        if (focused) pill(Colors.Primary) else glass()
     }
 }
 
@@ -99,7 +96,16 @@ private fun Pill(
     }
 }
 
-private fun DrawScope.pill(color: Color, style: DrawStyle = Fill) {
+/** The design's glass, without its blur. Purple for something that is [on] */
+internal fun DrawScope.glass(on: Boolean = false) {
+    pill(if (on) Colors.On else Colors.Glass)
+    outline(if (on) Colors.OnLine else Colors.GlassLine, .5.dp)
+}
+
+/** Along the inside of a pill */
+internal fun DrawScope.outline(color: Color, width: Dp) = inset(width.toPx() / 2) { pill(color, Stroke(width.toPx())) }
+
+internal fun DrawScope.pill(color: Color, style: DrawStyle = Fill) {
     val corner = CornerRadius(size.height / 2)
     drawRoundRect(color, Offset.Zero, size, corner, style)
 }

@@ -24,6 +24,10 @@ pub enum Kind {
     Poster,
     Backdrop,
     Logo,
+    /// A picture from the video, where a chapter starts
+    Chapter {
+        index: u32,
+    },
     User,
 }
 
@@ -62,6 +66,7 @@ fn path(image: &Image) -> String {
         Kind::Poster => "Primary",
         Kind::Backdrop => "Backdrop",
         Kind::Logo => "Logo",
+        Kind::Chapter { index } => return format!("/Items/{}/Images/Chapter/{index}", image.of),
         Kind::User => return "/UserImage".into(),
     };
     format!("/Items/{}/Images/{kind}", image.of)

@@ -6,6 +6,7 @@ import ephyra.core.Kind
 import ephyra.shared.home.RowTitle
 import ephyra.tv.R
 import ephyra.tv.components.ItemTexts
+import ephyra.tv.components.progress
 
 /** What the user reads on Home, in their language */
 class HomeTexts(private val resources: Resources) {
@@ -15,14 +16,6 @@ class HomeTexts(private val resources: Resources) {
         RowTitle.ContinueWatching -> resources.getString(R.string.row_continue_watching)
         is RowTitle.Added -> resources.getString(ofKind(title.kind, R.string.row_added_movies, R.string.row_added_shows))
         is RowTitle.Genre -> resources.getString(ofKind(title.kind, R.string.row_genre_movies, R.string.row_genre_shows), title.name)
-    }
-
-    /** What the button plays, such as "Resume S5 · E9" */
-    fun play(item: Item): String {
-        if (item.positionMs == 0UL) return resources.getString(R.string.home_play)
-
-        val episode = items.episode(item) ?: return resources.getString(R.string.home_resume)
-        return resources.getString(R.string.home_resume_episode, episode)
     }
 
     /** For screen readers, which cannot see the cards */

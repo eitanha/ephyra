@@ -1,13 +1,20 @@
 package ephyra.shared.core
 
 import ephyra.core.Account
+import ephyra.core.CoreException
 import ephyra.core.CoreSessionInterface
+import ephyra.core.ItemId
+import ephyra.core.PlaybackConfig
+import ephyra.core.PlaybackTracks
+import ephyra.core.PlayerBackend
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 /** The open account, and what belongs to it */
 class Session(
@@ -21,4 +28,18 @@ class Session(
         emit(core.rememberedAccount())
         emit(core.account())
     }.distinctUntilChanged().flowOn(background)
+
+    /**
+     * Plays an item, and returns at its end. Cancelling it stops the player, and the server is still told where. While it
+     * plays, it changes to each of the [selected] tracks.
+     */
+    @Throws(CoreException::class)
+    suspend fun play(item: ItemId, player: PlayerBackend, config: PlaybackConfig, selected: Flow<PlaybackTracks>) =
+        withContext(background) {
+            core.play(item, player, config).use { playback ->
+                val selecting = launch { selected.collect(playback::select) }
+                playback.finished()
+                selecting.cancel()
+            }
+        }
 }

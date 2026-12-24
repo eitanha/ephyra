@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
 import ephyra.shared.core.UiState
+import ephyra.shared.home.Home
 import ephyra.shared.session.Viewer
 import ephyra.tv.R
 import ephyra.tv.ui.Colors
@@ -53,17 +54,17 @@ enum class Tab(@StringRes val title: Int) {
     Shows(R.string.bar_shows),
 }
 
-/** The top of every main page: who is watching, the pages, and the server. [down] is what is under it */
+/** The top of every main page: who is watching, the pages, and the server. [down] is what is under it. [current] is null until the page knows it */
 @Composable
 fun Bar(
     viewer: UiState<Viewer>,
-    current: Tab,
+    current: Tab?,
     goTo: (Tab) -> Unit,
     switchUser: () -> Unit,
     down: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    val parts = rememberParts(first = 1 + current.ordinal)
+    val parts = rememberParts(first = 1 + (current ?: Tab.Home).ordinal)
 
     Row(
         modifier.padding(horizontal = 48.dp).padding(top = 24.dp).fillMaxWidth().height(28.dp),

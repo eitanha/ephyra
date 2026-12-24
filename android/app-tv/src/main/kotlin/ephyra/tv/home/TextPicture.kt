@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextPainter
+import ephyra.tv.ui.onGpu
 import kotlin.math.roundToInt
 
 /**
@@ -42,6 +43,3 @@ class TextPicture(val text: TextLayoutResult, private val scale: Float = 1f) {
         return picture.asAndroidBitmap().onGpu().asImageBitmap()
     }
 }
-
-/** In the GPU's memory from the start, so the first frame that shows it does not have to copy it there */
-fun Bitmap.onGpu(): Bitmap = copy(Bitmap.Config.HARDWARE, false) ?: this

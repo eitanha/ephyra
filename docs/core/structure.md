@@ -60,7 +60,7 @@ One crate, one folder in `src/` per module.
 | `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
 | `Preferences` | The account's playback preferences | `get`, `save` | `account` | `jellyfin`, over HTTP |
 | `Upload` | Sending the logs | `send` | `log` | `jellyfin`, over HTTP |
-| `Streams` | Choosing a stream | `choose` | `playback` | `jellyfin`, over HTTP |
+| `Streams` | Choosing a stream | `choose`, `release` | `playback` | `jellyfin`, over HTTP |
 | `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
 | `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
 

@@ -29,6 +29,8 @@ import ephyra.core.Item
 import ephyra.shared.pictures.Background
 import ephyra.tv.components.ItemTexts
 import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Cropped
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.request
 import kotlin.math.roundToInt
