@@ -14,11 +14,16 @@ import ephyra.core.Query
 import ephyra.shared.core.Session
 import ephyra.shared.core.asUiState
 import ephyra.shared.details.nextEpisode
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -37,7 +42,12 @@ data class Choice(
 data class NowPlaying(val item: Item, val version: MediaVersion, val next: Item? = null, val ended: Boolean = false)
 
 /** Plays one item for as long as its page is visible. Coming back to the page goes on from the same position */
-class PlayerViewModel(private val session: Session, private val choice: Choice, private val video: VideoPlayer) : ViewModel() {
+class PlayerViewModel(
+    private val session: Session,
+    private val choice: Choice,
+    private val video: VideoPlayer,
+    previews: SeekPreviews,
+) : ViewModel() {
     private val library = session.library
     private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     private val selected = MutableSharedFlow<PlaybackTracks>(extraBufferCapacity = 1)
@@ -49,6 +59,19 @@ class PlayerViewModel(private val session: Session, private val choice: Choice, 
     val tracks = video.tracks
     val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
     val now = playing().asUiState(viewModelScope, again)
+
+    /** Where the user seeks to. Null while they do not */
+    private val mark = MutableStateFlow<Long?>(null)
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val preview = now.mapNotNull { it.value?.version }
+        .distinctUntilChanged()
+        .flatMapLatest { previews.of(it, mark) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    fun seekingTo(ms: Long?) {
+        mark.value = ms
+    }
 
     fun select(tracks: PlaybackTracks) {
         selected.tryEmit(tracks)

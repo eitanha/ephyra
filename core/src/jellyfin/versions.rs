@@ -1,9 +1,11 @@
 //! The shapes in which Jellyfin sends an item's files.
 
+use std::collections::HashMap;
+
 use serde::Deserialize;
 
 use super::number;
-use crate::media::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack};
+use crate::media::{AudioTrack, Previews, Range, SubtitleTrack, Version, VideoTrack};
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
@@ -44,8 +46,45 @@ struct TrackJson {
     is_external: bool,
 }
 
+/// By the id of the file, and then by width. Jellyfin calls its previews this
+pub type TrickplayJson = HashMap<String, HashMap<String, SheetsJson>>;
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct SheetsJson {
+    width: i64,
+    height: i64,
+    /// How many are next to each other, and below each other
+    tile_width: i64,
+    tile_height: i64,
+    thumbnail_count: i64,
+    interval: i64,
+}
+
+impl SheetsJson {
+    /// None when a number makes no sense, since the app divides by some of them
+    fn previews(&self, server: &str, of: &str) -> Option<Previews> {
+        let some = |json: i64| number(Some(json)).filter(|number| *number > 0);
+
+        Some(Previews {
+            server: server.into(),
+            of: of.into(),
+            width: some(self.width)?,
+            height: some(self.height)?,
+            columns: some(self.tile_width)?,
+            rows: some(self.tile_height)?,
+            count: some(self.thumbnail_count)?,
+            interval_ms: some(self.interval)?,
+        })
+    }
+}
+
 impl VersionJson {
-    pub fn version(self) -> Version {
+    pub fn on(self, server: &str, trickplay: &TrickplayJson) -> Version {
+        let sheets = trickplay.get(&self.id).into_iter().flat_map(HashMap::values);
+        let mut previews: Vec<_> = sheets.filter_map(|sheets| sheets.previews(server, &self.id)).collect();
+        previews.sort_by_key(|previews| previews.width);
+
         let tracks = self.media_streams.unwrap_or_default();
         let of = |kind: &'static str| tracks.iter().filter(move |track| track.kind == kind);
 
@@ -60,6 +99,7 @@ impl VersionJson {
             subtitles: of("Subtitle").filter_map(TrackJson::subtitles).collect(),
             default_audio: number(self.default_audio_stream_index),
             default_subtitles: number(self.default_subtitle_stream_index),
+            previews,
         }
     }
 }

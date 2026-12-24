@@ -1,10 +1,11 @@
 //! Pictures: which one it is, and where to get it.
 
-use std::sync::Arc;
+use std::{collections::HashMap, fmt, sync::Arc};
 
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
-use crate::{Error, server::Addresses};
+use crate::{Error, media::Previews, server::Addresses};
 
 /// One picture on a server. `tag` changes when the picture does, so a copy of it stays right for as long as it is kept
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -29,6 +30,28 @@ pub enum Kind {
         index: u32,
     },
     User,
+}
+
+/// Where to download one sheet of previews. Only a signed-in user may, unlike with other pictures
+#[derive(Clone, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "PreviewSheet"))]
+pub struct Sheet {
+    pub url: String,
+    /// They hold the user's token, so they must never reach a log
+    pub headers: HashMap<String, String>,
+}
+
+impl fmt::Debug for Sheet {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.debug_struct("Sheet").field("url", &self.url).finish_non_exhaustive()
+    }
+}
+
+/// Says where the sheets of previews are, for one user
+#[async_trait]
+pub trait Sheets: Send + Sync {
+    /// The first is 0
+    async fn sheet(&self, previews: &Previews, number: u32) -> Result<Sheet, Error>;
 }
 
 /// Says where pictures are, at the address their server has now. It works signed out

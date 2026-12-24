@@ -39,7 +39,10 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         private set
     var positionMs by mutableLongStateOf(player.currentPosition)
         private set
-    private var seekTo by mutableStateOf<Long?>(null)
+
+    /** Where the user seeks to, and null while they do not */
+    var seekTo by mutableStateOf<Long?>(null)
+        private set
     private var used by mutableIntStateOf(0)
 
     /** A menu has the remote. The controls stay for as long */
@@ -158,12 +161,14 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
 }
 
 @Composable
-fun rememberControls(player: Player, status: PlayerStatus, lengthMs: Long?): ControlsState {
+fun rememberControls(player: Player, status: PlayerStatus, lengthMs: Long?, seekingTo: (Long?) -> Unit): ControlsState {
+    val latest by rememberUpdatedState(seekingTo)
     val length by rememberUpdatedState(lengthMs)
     val runs by rememberUpdatedState(!status.paused && !status.waiting)
     val controls = remember(player) { ControlsState(player) { length } }
 
     LaunchedEffect(controls) { controls.hideLater { runs } }
+    LaunchedEffect(controls) { snapshotFlow { controls.seekTo }.collect { latest(it) } }
     LaunchedEffect(controls, controls.shown) { if (controls.shown) controls.watchPosition() }
     return controls
 }

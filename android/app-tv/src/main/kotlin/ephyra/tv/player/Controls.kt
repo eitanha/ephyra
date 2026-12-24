@@ -40,6 +40,7 @@ import ephyra.core.MediaVersion
 import ephyra.core.PlaybackTracks
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
+import ephyra.shared.player.Preview
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.IconButton
@@ -67,6 +68,7 @@ fun Controls(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
+    preview: Preview?,
     select: (PlaybackTracks) -> Unit,
     next: (() -> Unit)?,
     leave: () -> Unit,
@@ -85,7 +87,7 @@ fun Controls(
                     .padding(start = 40.dp, top = 96.dp, end = 40.dp, bottom = 32.dp),
                 Arrangement.spacedBy(16.dp),
             ) {
-                SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0)
+                SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
                 Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
                     PlayButton(plays = !status.paused && !controls.seeking, controls::playOrPause, Modifier.focusRequester(controls.playButton).startFocus())
                     Spacer(Modifier.weight(1f))

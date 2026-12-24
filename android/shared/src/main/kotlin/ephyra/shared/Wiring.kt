@@ -9,10 +9,14 @@ import ephyra.shared.core.Accounts
 import ephyra.shared.core.Certificates
 import ephyra.shared.core.Log
 import ephyra.shared.core.Servers
+import ephyra.shared.core.Session
+import ephyra.shared.pictures.SheetPicture
 import ephyra.shared.pictures.pictureLoader
+import ephyra.shared.pictures.sheet
 import ephyra.shared.player.CapabilityProbe
 import ephyra.shared.player.ExoPlayerBackend
 import ephyra.shared.player.PlayerLog
+import ephyra.shared.player.SeekPreviews
 import ephyra.shared.player.VideoPlayer
 import ephyra.shared.storage.TokenStore
 import ephyra.shared.storage.keystoreKey
@@ -44,6 +48,11 @@ class Wiring(private val context: Context, development: Boolean) {
     val accounts = Accounts(client.accounts())
     val pictures = pictureLoader(context, client.images()) { http.asNetworkClient() }
     private val probe = CapabilityProbe(context)
+
+    /** The pictures over the bar while the user seeks, drawn [width] pixels wide */
+    fun seekPreviews(session: Session, width: Int) = SeekPreviews(width) { of, number ->
+        pictures.sheet(context, SheetPicture(of, number) { session.sheet(of, number) }, of, width)
+    }
 
     /** A new one for each time something plays, so none keeps a decoder while nothing does */
     fun videoPlayer(): VideoPlayer = ExoPlayerBackend(ExoPlayerBackend.player(context), http, probe)

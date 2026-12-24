@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -14,6 +15,7 @@ import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.SeeAllViewModel
+import ephyra.shared.core.Session
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
@@ -21,6 +23,7 @@ import ephyra.shared.home.RowTitle
 import ephyra.shared.home.filter
 import ephyra.shared.player.Choice
 import ephyra.shared.player.PlayerViewModel
+import ephyra.shared.player.SeekPreviews
 import ephyra.shared.player.VideoPlayer
 import ephyra.shared.session.SessionViewModel
 import ephyra.tv.browse.BrowseScreen
@@ -31,6 +34,7 @@ import ephyra.tv.components.tab
 import ephyra.tv.details.DetailsScreen
 import ephyra.tv.home.HomeScreen
 import ephyra.tv.player.PlayerScreen
+import ephyra.tv.player.PreviewSize
 import ephyra.tv.ui.Pages
 import kotlinx.serialization.Serializable
 
@@ -61,9 +65,16 @@ data class Tracks(val audio: Int?, val subtitles: Int?)
 
 /** Creates every screen of a signed-in user with what it needs, and moves between them */
 @Composable
-fun Screens(user: SessionViewModel, videoPlayer: () -> VideoPlayer, switchUser: () -> Unit, signIn: () -> Unit) {
+fun Screens(
+    user: SessionViewModel,
+    videoPlayer: () -> VideoPlayer,
+    seekPreviews: (Session, width: Int) -> SeekPreviews,
+    switchUser: () -> Unit,
+    signIn: () -> Unit,
+) {
     val open = rememberNavBackStack(Destination.Home)
     val library = user.session.library
+    val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     fun back() = open.removeAt(open.lastIndex)
     fun details(item: ItemId) = open.add(Destination.Details(item))
@@ -107,7 +118,7 @@ fun Screens(user: SessionViewModel, videoPlayer: () -> VideoPlayer, switchUser: 
         }
         entry<Destination.Player> { page ->
             PlayerScreen(
-                viewModel { PlayerViewModel(user.session, page.choice(), videoPlayer()) },
+                viewModel { PlayerViewModel(user.session, page.choice(), videoPlayer(), seekPreviews(user.session, previewWidth)) },
                 playNext = { open[open.lastIndex] = Destination.Player(it) },
                 leave = ::back,
                 signIn,

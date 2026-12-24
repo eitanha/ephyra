@@ -1,5 +1,8 @@
+use std::collections::HashMap;
+
 use percent_encoding::{NON_ALPHANUMERIC, utf8_percent_encode};
-use reqwest::header::HeaderValue;
+use reqwest::header::{AUTHORIZATION, HeaderValue};
+use secrecy::{ExposeSecret, SecretString};
 
 /// Who we are to a server, which lists it on its Devices page
 #[derive(Debug, Clone)]
@@ -41,6 +44,13 @@ impl Identity {
         let mut header = HeaderValue::from_str(&text).expect("everything unusual is encoded");
         header.set_sensitive(true);
         header
+    }
+
+    /// For what the platform asks the server for by itself. They hold the token, so they must never reach a log
+    pub fn headers(&self, token: &SecretString) -> HashMap<String, String> {
+        let header = self.header(Some(token.expose_secret()));
+        let text = header.to_str().unwrap_or_default();
+        HashMap::from([(AUTHORIZATION.to_string(), text.into())])
     }
 }
 

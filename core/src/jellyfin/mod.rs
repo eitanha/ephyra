@@ -9,6 +9,7 @@ mod library;
 mod problem;
 mod profile;
 mod reports;
+mod sheets;
 mod streams;
 mod tls;
 mod versions;
@@ -21,6 +22,7 @@ pub use finder::ServerFinder;
 pub use identity::{Device, Identity};
 pub use library::ServerLibrary;
 pub use reports::ServerReports;
+pub use sheets::ServerSheets;
 pub use streams::ServerStreams;
 
 use crate::Error;

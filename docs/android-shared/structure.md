@@ -217,6 +217,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | `StreamTracks` | Finds the server's tracks in one stream, and selects them |
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
+| `SeekPreviews` | Finds the picture of the place the user seeks to |
 | `PlayerViewModel` | Plays one item for the player page, and knows what the page shows |
 
 ```kotlin
@@ -265,6 +266,20 @@ class ExoPlayerBackend(
 - **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
 
+### Pictures while seeking
+
+The page tells the view model where the mark is, with `seekingTo(ms)`, and shows its `preview`. `SeekPreviews` finds it on the [sheets the server has](../core/images.md#previews):
+
+| `preview` | Means |
+| --- | --- |
+| Null | The user does not seek, or there is no picture |
+| A `Preview` without a part | The first sheet still loads |
+| A `Preview` with a part | A sheet, and where on it the picture is |
+
+- **The last picture stays while the next sheet loads,** and each sheet is loaded once, however fast the mark moves over it.
+- **It takes the sharpest one that is not wider than it is drawn.** A sheet of 10 × 10 pictures, 320 pixels wide, takes 11 MB in memory, with two bytes for a pixel instead of four.
+- **Coil loads the sheets,** so it also caches them, like [other pictures](#images).
+
 ### Capabilities
 
 | Part of the answer | Read |
@@ -285,22 +300,27 @@ The second part matters because sound the device cannot decode still plays direc
 
 ## Images
 
-Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Two small parts connect it to the core:
+Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Three small parts connect it to the core:
 
 - **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, written out with fixed names, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
+- **`SheetPicture`,** a sheet of [previews](#pictures-while-seeking), with a key of its own. It asks the session where the sheet is.
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
 ```kotlin
 /** Downloads a picture from the address the server has at that moment */
 class ImageClient(
     private val http: NetworkClient,
-    private val url: suspend () -> String,
+    private val where: suspend () -> Download, // Its URL, and the headers to send
 ) : NetworkClient {
 
     override suspend fun <T> executeRequest(
         request: NetworkRequest,
         block: suspend (NetworkResponse) -> T,
-    ): T = http.executeRequest(request.copy(url = url()), block)
+    ): T {
+        val download = where()
+        val headers = request.headers.newBuilder().addAll(download.headers).build()
+        return http.executeRequest(request.copy(url = download.url, headers = headers), block)
+    }
 }
 ```
 

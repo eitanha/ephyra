@@ -1,8 +1,7 @@
 use std::{collections::HashMap, sync::Arc};
 
 use async_trait::async_trait;
-use reqwest::{Method as Verb, header::AUTHORIZATION};
-use secrecy::{ExposeSecret, SecretString};
+use reqwest::Method as Verb;
 use serde::Deserialize;
 use serde_json::json;
 use url::Url;
@@ -46,7 +45,7 @@ impl Streams for ServerStreams {
         let call = Call { token: Some(token.clone()), body: Some(body), ..Call::new(Verb::POST, &server, &path) };
         let answer: AnswerJson = read(&self.exchange.send(call).await?)?;
 
-        let headers = self.headers(&token);
+        let headers = self.identity.headers(&token);
         answer.chosen(wanted, &self.addresses.current(&server).await?, headers)
     }
 
@@ -55,15 +54,6 @@ impl Streams for ServerStreams {
         let params = vec![("deviceId", self.identity.device().into()), ("playSessionId", id.into())];
         let call = Call { token: Some(token), params, ..Call::new(Verb::DELETE, &server, "/Videos/ActiveEncodings") };
         self.exchange.send(call).await.map(drop)
-    }
-}
-
-impl ServerStreams {
-    /// For the player, which sends its own requests
-    fn headers(&self, token: &SecretString) -> HashMap<String, String> {
-        let header = self.identity.header(Some(token.expose_secret()));
-        let text = header.to_str().unwrap_or_default();
-        HashMap::from([(AUTHORIZATION.to_string(), text.into())])
     }
 }
 

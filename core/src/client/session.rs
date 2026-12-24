@@ -4,7 +4,8 @@ use super::Library;
 use crate::{
     Error,
     account::{Account, Auth, Book, Credentials, Opened},
-    media::ItemId,
+    image::{Sheet, Sheets},
+    media::{ItemId, Previews},
     playback::{self, PlayerBackend, Starter},
 };
 
@@ -13,6 +14,7 @@ use crate::{
 pub struct Session {
     pub(super) library: Arc<Library>,
     pub(super) playbacks: Starter,
+    pub(super) sheets: Arc<dyn Sheets>,
     pub(super) auth: Arc<dyn Auth>,
     pub(super) book: Arc<Book>,
     pub(super) opened: Arc<Opened>,
@@ -32,6 +34,11 @@ impl Session {
         config: playback::Config,
     ) -> Result<Arc<playback::Session>, Error> {
         self.playbacks.play(item, player, config).await
+    }
+
+    /// Where to download a sheet of previews. The first is 0
+    pub async fn preview_sheet(&self, previews: Previews, number: u32) -> Result<Sheet, Error> {
+        self.sheets.sheet(&previews, number).await
     }
 
     /// The account, as this device knows it

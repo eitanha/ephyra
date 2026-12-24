@@ -2,7 +2,10 @@
 
 use serde::Deserialize;
 
-use super::{TICKS_PER_MS, number, versions::VersionJson};
+use super::{
+    TICKS_PER_MS, number,
+    versions::{TrickplayJson, VersionJson},
+};
 use crate::{
     image::{self, Image},
     media::{Airing, Chapter, Details, Extra, ExtraKind, Item, ItemId, Job, Kind, Person},
@@ -49,6 +52,7 @@ pub struct DetailsJson {
     special_feature_count: Option<i64>,
     people: Option<Vec<PersonJson>>,
     media_sources: Option<Vec<VersionJson>>,
+    trickplay: Option<TrickplayJson>,
 }
 
 #[derive(Deserialize)]
@@ -232,6 +236,8 @@ impl DetailsJson {
     pub fn on(self, server: &str, extras: Vec<ExtraJson>) -> Details {
         let id = self.item.id.clone();
         let chapters = self.chapters.unwrap_or_default().into_iter().enumerate();
+        let versions = self.media_sources.unwrap_or_default().into_iter();
+        let trickplay = self.trickplay.unwrap_or_default();
 
         Details {
             airing: self.item.airing(),
@@ -246,7 +252,7 @@ impl DetailsJson {
             people: people(self.people.unwrap_or_default(), server),
             chapters: chapters.map(|(index, chapter)| chapter.on(server, &id, index)).collect(),
             extras: extras.into_iter().map(|extra| extra.on(server)).collect(),
-            versions: self.media_sources.unwrap_or_default().into_iter().map(VersionJson::version).collect(),
+            versions: versions.map(|version| version.on(server, &trickplay)).collect(),
         }
     }
 }

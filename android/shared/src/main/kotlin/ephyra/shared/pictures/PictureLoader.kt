@@ -26,8 +26,13 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
     ImageLoader.Builder(context)
         .serviceLoaderEnabled(false) // It would only find the downloader that is given here
         .components {
+            val downloads = Downloads(lazy(http))
             add(Keyer<Picture> { picture, _ -> picture.key })
-            add(PictureFetchers(images, lazy(http)))
+            add(Keyer<SheetPicture> { sheet, _ -> sheet.key })
+            add(Fetcher.Factory<Picture> { picture, options, loader ->
+                downloads.fetcher(picture.key, options, loader) { Download(images.url(picture.image, picture.width.toUInt())) }
+            })
+            add(Fetcher.Factory<SheetPicture> { sheet, options, loader -> downloads.fetcher(sheet.key, options, loader, sheet.where) })
         }
         .memoryCache { MemoryCache.Builder().maxSizeBytes(IN_MEMORY).build() }
         .coroutineContext(Background)
@@ -35,16 +40,12 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
         .build()
 
 /** Coil's own downloader for each picture, which finds out where the picture is when it has to download it */
-private class PictureFetchers(
-    private val images: CoreImagesInterface,
-    private val http: Lazy<NetworkClient>,
-) : Fetcher.Factory<Picture> {
-
-    override fun create(data: Picture, options: Options, imageLoader: ImageLoader): Fetcher = NetworkFetcher(
-        url = data.key,
-        options = options.copy(diskCacheKey = data.key),
-        networkClient = lazy { ImageClient(http.value) { images.url(data.image, data.width.toUInt()) } },
-        diskCache = lazy { imageLoader.diskCache },
+private class Downloads(private val http: Lazy<NetworkClient>) {
+    fun fetcher(key: String, options: Options, loader: ImageLoader, where: suspend () -> Download): Fetcher = NetworkFetcher(
+        url = key,
+        options = options.copy(diskCacheKey = key),
+        networkClient = lazy { ImageClient(http.value, where) },
+        diskCache = lazy { loader.diskCache },
         cacheStrategy = lazyOf(CacheStrategy.DEFAULT),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
         concurrentRequestStrategy = lazyOf(ConcurrentRequestStrategy.UNCOORDINATED),

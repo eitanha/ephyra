@@ -18,6 +18,25 @@ pub struct Version {
     /// What plays when the user chooses nothing, from their account's preferences
     pub default_audio: Option<u32>,
     pub default_subtitles: Option<u32>,
+    /// Pictures for choosing a place in the video, the narrowest first. Often the server has none
+    #[serde(default)]
+    pub previews: Vec<Previews>,
+}
+
+/// Small pictures of a video, one for each `interval_ms`. They come in sheets of `columns` × `rows`, in the order of a text
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "VideoPreviews"))]
+pub struct Previews {
+    pub server: String,
+    /// The id of the version they are of
+    pub of: String,
+    /// Of one picture, in pixels
+    pub width: u32,
+    pub height: u32,
+    pub columns: u32,
+    pub rows: u32,
+    pub count: u32,
+    pub interval_ms: u32,
 }
 
 /// Codecs, here and below, have the names ffmpeg gives them, such as "hevc"

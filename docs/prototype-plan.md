@@ -111,11 +111,12 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | --- | --- |
 | Core: `playback`, with direct play, transcoding when the server asks for it, and reports | [Playback](core/playback.md) |
 | `ExoPlayerBackend`, `PlayerReporter`, `CapabilityProbe` | [Player](android-shared/structure.md#player) |
+| [Pictures while seeking](core/images.md#previews), from the server's trickplay images | [Android shared layer](android-shared/structure.md#pictures-while-seeking), and the design |
 | Screens: Details for a movie, a series and an episode; Player | The design |
 
 The player's buttons, seek bar and menus are our own, as the design shows. Media3 plays, and shows the picture and the subtitles.
 
-**Done when:** a movie and an episode play, pause, jump and switch audio and subtitles; the position is right when you resume in another Jellyfin app; and a file the TV cannot play is converted by the server.
+**Done when:** a movie and an episode play, pause, jump and switch audio and subtitles; seeking shows a picture of the place, when the server has them; the position is right when you resume in another Jellyfin app; and a file the TV cannot play is converted by the server.
 
 **Settled:** [the queries](core/server-data.md#asking-for-items) for a series' next episode, the episodes after one, and "More like this"; [how `Details` holds the tracks](core/server-data.md#items-and-details); [how the pages connect](android-tv/structure.md#details), and [what the remote does in the player](android-tv/structure.md#player).
 
@@ -153,7 +154,7 @@ Then replace the numbers the docs call provisional.
 ## Left out for now
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
-- **Player:** Up next, pictures while seeking, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
+- **Player:** Up next, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
 - **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 

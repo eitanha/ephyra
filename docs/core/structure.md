@@ -50,6 +50,7 @@ One crate, one folder in `src/` per module.
 | `Library` | [Finding and marking items](server-data.md#library) | `find`, `count`, `genres`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
 | `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
 | `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `Memory`; `store`, over SQLite |
+| `Sheets` | [Where the previews of a video are](images.md#previews) | `sheet` | `image` | `jellyfin` |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
 | `Addresses` | Which address of a server works now | `current`, `lost` | `server` | `Reachable`, over `Finder` and `Known` |

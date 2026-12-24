@@ -48,6 +48,10 @@ object Colors {
 
     val Panel = Color(0xFF141416)
     val PanelLine = Color.White.copy(alpha = .1f)
+
+    /** Where the user seeks to, until its picture is there */
+    val NoPreview = Color(0xFF3A404A)
+    val PreviewLine = Color.White.copy(alpha = .18f)
     val PanelFocus = Color.White.copy(alpha = .08f)
 
     /** On a picture, to keep what is drawn there readable */

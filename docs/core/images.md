@@ -27,6 +27,33 @@ pub struct Image {
 - **The URL is built only for a picture that is not cached yet,** off the UI thread, with the address in use at that moment. If there is none yet, the call waits until one is found.
 - **Requested at drawn size.** Each URL asks Jellyfin's image API for the exact pixel size and format the UI draws (for example `maxWidth=300&format=webp`), so the server resizes and the app downloads small files. It needs no token. Only a user's picture comes in its own size, since Jellyfin 12 cannot resize those.
 
+## Previews
+
+Small pictures of a video, one every few seconds, that show where the user seeks to. Jellyfin calls them trickplay images. It makes them only when its owner turned that on for the library, so often there are none.
+
+```rust
+let previews = &details.versions[0].previews;                       // the narrowest first, empty when there are none
+let sheet = session.preview_sheet(previews[0].clone(), 2).await?;   // where to download the third sheet
+```
+
+```rust
+pub struct Previews {
+    pub server: String,
+    pub of: String,             // the id of the version
+    pub width: u32,             // of one picture
+    pub height: u32,
+    pub columns: u32,           // how many are next to each other on a sheet
+    pub rows: u32,
+    pub count: u32,             // of the whole video
+    pub interval_ms: u32,
+}
+```
+
+- **They come in sheets,** often of 10 × 10, so one download shows many minutes. The platform cuts the picture out.
+- **They need the user's token,** unlike other pictures. So only a session can say where a sheet is, and `Sheet` holds a URL and the headers to send, [never the token in the URL](logging.md#secrets).
+- **`Sheets` is defined in `image` and implemented in `jellyfin`,** as `ServerSheets`.
+- **The platform caches a sheet as it does other pictures:** by everything that says which one it is, not by its URL.
+
 ## Decisions
 
 | Decision | Buys | Costs |

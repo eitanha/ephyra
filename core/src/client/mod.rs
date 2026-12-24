@@ -15,7 +15,10 @@ use crate::{
     account::{Accounts, Book, Opened, SecretStore, Tokens},
     cache::{Cache, Cached, Storages},
     image::Images,
-    jellyfin::{self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerStreams},
+    jellyfin::{
+        self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerSheets,
+        ServerStreams,
+    },
     playback::{Announced, Starter},
     runtime::Runtime,
     server::{Addresses, Logged, Reachable, Servers},
@@ -102,9 +105,16 @@ impl Client {
             runtime: self.runtime.clone(),
         };
 
+        let sheets = ServerSheets {
+            credentials: opened.clone(),
+            addresses: self.addresses.clone(),
+            identity: self.identity.clone(),
+        };
+
         Arc::new(Session {
             library: Arc::new(Library::new(library, self.runtime.clone())),
             playbacks,
+            sheets: Arc::new(sheets),
             auth: self.auth.clone(),
             book: self.book.clone(),
             opened,

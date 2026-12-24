@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.view.isInvisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -22,6 +23,7 @@ import ephyra.core.PlaybackTracks
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
+import ephyra.shared.player.Preview
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.WhenDone
 
@@ -30,6 +32,8 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
     val state by viewModel.now.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val actions = PlayerActions(viewModel::select, viewModel::seekingTo, playNext, leave)
     val (now, error) = state
 
     WhenDone(now?.takeIf { it.ended }) { leave() }
@@ -37,10 +41,18 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Spinner(Modifier.align(Alignment.Center))
-            else -> PlayerContent(viewModel.player, now, status, tracks, viewModel::select, playNext, leave)
+            else -> PlayerContent(viewModel.player, now, status, tracks, preview, actions)
         }
     }
 }
+
+/** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
+class PlayerActions(
+    val select: (PlaybackTracks) -> Unit,
+    val seekingTo: (Long?) -> Unit,
+    val playNext: (ItemId) -> Unit,
+    val leave: () -> Unit,
+)
 
 /** The film, and over it the controls when they show. [tracks] is null until the film is open */
 @Composable
@@ -49,26 +61,25 @@ fun PlayerContent(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    select: (PlaybackTracks) -> Unit,
-    playNext: (ItemId) -> Unit,
-    leave: () -> Unit,
+    preview: Preview?,
+    actions: PlayerActions,
 ) {
-    val controls = rememberControls(player, status, lengthMs = status.lengthMs ?: now.item.lengthMs?.toLong())
-    val next = now.next?.let { { playNext(it.id) } }
+    val controls = rememberControls(player, status, lengthMs = status.lengthMs ?: now.item.lengthMs?.toLong(), actions.seekingTo)
+    val next = now.next?.let { { actions.playNext(it.id) } }
 
     BackHandler(controls.backStays(status.paused), controls::back)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.key(it, next) }) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls))
         if (status.waiting) Spinner(Modifier.align(Alignment.Center))
         if (status.paused && !controls.seeking) PausedInfo(now.item)
-        Controls(controls, now, status, tracks, select, next, leave)
+        Controls(controls, now, status, tracks, preview, actions.select, next, actions.leave)
     }
 }
 
-/** Media3's picture and subtitles. [under] is the part of the height that stays free below the subtitles */
+/** Media3's picture and subtitles. [under] is the part of the height that stays free below the subtitles, and null hides them */
 @OptIn(UnstableApi::class)
 @Composable
-private fun Film(player: Player, playing: Boolean, under: Float) = AndroidView(
+private fun Film(player: Player, playing: Boolean, under: Float?) = AndroidView(
     factory = { context ->
         PlayerView(context).apply {
             useController = false
@@ -79,14 +90,15 @@ private fun Film(player: Player, playing: Boolean, under: Float) = AndroidView(
     onRelease = { it.player = null },
     update = {
         it.keepScreenOn = playing // Otherwise the TV starts its screen saver
-        it.subtitleView?.setBottomPaddingFraction(under)
+        it.subtitleView?.isInvisible = under == null
+        if (under != null) it.subtitleView?.setBottomPaddingFraction(under)
     },
 )
 
-/** Above the controls, and above the time over the bar while the user seeks */
+/** Above the controls. While the user seeks, the preview is there, and shows another moment than they do */
 @OptIn(UnstableApi::class)
 private fun subtitlesUnder(controls: ControlsState) = when {
-    controls.seeking -> .3f
+    controls.seeking -> null
     controls.shown -> .24f
     else -> SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
 }

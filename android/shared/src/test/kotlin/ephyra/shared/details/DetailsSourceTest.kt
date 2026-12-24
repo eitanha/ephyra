@@ -41,7 +41,7 @@ class DetailsSourceTest {
     private val coast = item("coast", Kind.MOVIE)
     private val sound = listOf(1u, 2u).map { AudioTrack(it, "eng", null, "aac", null, 2u) }
     private val words = SubtitleTrack(3u, "eng", null, "subrip", false, false)
-    private val file = MediaVersion("v1", "Coast", null, null, null, null, sound, listOf(words), 2u, null)
+    private val file = MediaVersion("v1", "Coast", null, null, null, null, sound, listOf(words), 2u, null, emptyList())
 
     @Test
     fun `a series opens at the episode to go on with`() = test {

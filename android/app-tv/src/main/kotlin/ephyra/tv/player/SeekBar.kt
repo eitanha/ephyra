@@ -28,23 +28,21 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
-import androidx.compose.ui.layout.layout
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
-import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
+import ephyra.shared.player.Preview
 import ephyra.tv.R
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.clock
-import kotlin.math.roundToInt
 
-/** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there */
+/** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */
 @Composable
-fun SeekBar(controls: ControlsState, lengthMs: Long, modifier: Modifier = Modifier) {
+fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val name = stringResource(R.string.player_position)
@@ -66,7 +64,8 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, modifier: Modifier = Modifi
                     stateDescription = time
                 },
         ) {
-            if (controls.seeking) Bubble(time, mark)
+            if (controls.seeking) Time(time, mark)
+            if (controls.seeking && preview != null) SeekPicture(preview, Modifier.over(mark, gap = 40.dp))
         }
         Label(clock((lengthMs - controls.markMs).coerceAtLeast(0)), TextStyles.PlayerTime, Colors.Text, lines = 1)
     }
@@ -84,19 +83,13 @@ private fun seeks(event: KeyEvent, controls: ControlsState): Boolean {
 
 /** The time at the mark, over it */
 @Composable
-private fun Bubble(time: String, mark: Float) = Label(
+private fun Time(time: String, mark: Float) = Label(
     time,
     TextStyles.SeekTime,
     Colors.Text,
     lines = 1,
     modifier = Modifier
-        .layout { measurable, constraints ->
-            val bubble = measurable.measure(Constraints())
-            layout(0, 0) {
-                val left = (constraints.maxWidth * mark - bubble.width / 2f).roundToInt()
-                bubble.place(left.coerceIn(0, constraints.maxWidth - bubble.width), -bubble.height - 6.dp.roundToPx())
-            }
-        }
+        .over(mark, gap = 6.dp)
         .background(Colors.Panel, CircleShape)
         .border(1.dp, Colors.PanelLine, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),

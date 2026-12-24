@@ -7,6 +7,8 @@ import ephyra.core.ItemId
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackTracks
 import ephyra.core.PlayerBackend
+import ephyra.core.VideoPreviews
+import ephyra.shared.pictures.Download
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
@@ -28,6 +30,11 @@ class Session(
         emit(core.rememberedAccount())
         emit(core.account())
     }.distinctUntilChanged().flowOn(background)
+
+    /** Where to download a sheet of previews. The first is 0 */
+    suspend fun sheet(of: VideoPreviews, number: Int): Download = withContext(background) {
+        core.previewSheet(of, number.toUInt()).let { Download(it.url, it.headers) }
+    }
 
     /**
      * Plays an item, and returns at its end. Cancelling it stops the player, and the server is still told where. While it

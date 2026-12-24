@@ -31,7 +31,8 @@ const MOVIE: &str = r#"{"Name":"El Camino","Id":"m1","Type":"Movie","ProductionY
         {"Type":"Subtitle","Index":3,"Codec":"subrip","Language":"eng"},
         {"Type":"Subtitle","Index":4,"Codec":"subrip","Language":"spa","IsExternal":true},
         {"Type":"Subtitle","Index":5,"Codec":"DVDSUB","Language":"eng","IsForced":true}
-    ]}]}"#;
+    ]}],
+    "Trickplay":{"v1":{"640":{"Width":640,"Height":268,"TileWidth":10,"TileHeight":10,"ThumbnailCount":732,"Interval":10000,"Bandwidth":1},"320":{"Width":320,"Height":134,"TileWidth":10,"TileHeight":10,"ThumbnailCount":732,"Interval":10000,"Bandwidth":1},"0":{"Width":0,"Height":0,"TileWidth":10,"TileHeight":10,"ThumbnailCount":0,"Interval":0,"Bandwidth":0}}}}"#;
 
 const TRAILERS: &str = r#"[{"Name":"Official trailer","Id":"t1","Type":"Trailer","ExtraType":"Trailer","RunTimeTicks":1200000000,"ImageTags":{"Primary":"d4"}},{"Name":"Odd","Id":"t2","Type":"Video","ExtraType":"ThemeVideo"}]"#;
 
@@ -164,6 +165,21 @@ async fn a_movie_has_its_files_and_their_tracks() {
     assert_eq!(audio, [(1, Some(6)), (2, Some(8))]);
     let subtitles: Vec<_> = version.subtitles.iter().map(|one| (one.index, one.external, one.forced)).collect();
     assert_eq!(subtitles, [(3, false, false), (4, true, false), (5, false, true)]);
+}
+
+#[tokio::test]
+async fn a_file_has_previews_which_need_the_users_token() {
+    let evening = Evening::new(DIRECT).await;
+
+    let details = evening.session.library().details(ItemId("m1".into())).await.unwrap();
+    let previews = &details.versions[0].previews;
+    let sheet = evening.session.preview_sheet(previews[0].clone(), 2).await.unwrap();
+
+    let widths: Vec<_> = previews.iter().map(|one| one.width).collect();
+    assert_eq!(widths, [320, 640], "the narrowest first, and without the empty one");
+    assert_eq!((previews[0].columns, previews[0].count, previews[0].interval_ms), (10, 732, 10_000));
+    assert_eq!(sheet.url, format!("{}/Videos/v1/Trickplay/320/2.jpg", evening.jellyfin.0.uri()));
+    assert!(sheet.headers["authorization"].contains(TOKEN) && !format!("{sheet:?}").contains(TOKEN));
 }
 
 #[tokio::test]
