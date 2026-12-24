@@ -19,6 +19,7 @@ android {
         ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") } // JNA brings its library for every processor
     }
     buildFeatures { compose = true }
+    testOptions.unitTests.isReturnDefaultValues = true // Android does nothing in a unit test, such as writing to a recording
 
     buildTypes {
         release {

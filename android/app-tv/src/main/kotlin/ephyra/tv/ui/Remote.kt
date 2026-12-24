@@ -43,7 +43,7 @@ class Remote {
         return false
     }
 
-    private fun down(repeats: Int, time: Long) {
+    internal fun down(repeats: Int, time: Long) {
         held = repeats > 0
         val since = time - last
         last = time
@@ -51,7 +51,7 @@ class Remote {
         if (repeats > 1 && since in 20..200) repeat = lerp(repeat, since.toFloat(), .2f)
     }
 
-    private fun up() {
+    internal fun up() {
         if (!held) return
 
         held = false

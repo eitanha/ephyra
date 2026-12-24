@@ -51,7 +51,6 @@ class RowMotion(
     private val motion = Motion("row", scope, remote)
     private var count = 0
     private var focused = false
-    private var held = false
     private var looks by mutableStateOf(emptyList<Look>())
     private var textLeft by mutableFloatStateOf(0f)
 
@@ -150,17 +149,10 @@ class RowMotion(
 
     private fun start(open: Boolean) {
         val card = selected
-        val opens = focused && open
-        val wasHeld = held
-        held = focused && !open
-
         val to = place(card, open)
-        val spec = when {
-            held && to in 1 until furthest(open) -> motion.steady(to, sizes.step)
-            held || wasHeld -> motion.slowDown(to)
-            else -> motion.once()
-        }
-        motion.move(to, spec, change(card, opens, quick = held)) {
+        val further = !open && to in 1 until furthest(open) // An open card is where the row stops
+
+        motion.go(to, sizes.step, further, change(card, opens = focused && open, quick = focused && !open)) {
             if (focused && !open) start(open = true) // Still held, but there is nowhere further to go
         }
     }

@@ -87,13 +87,8 @@ class CardRowMotion(
 
     private fun start() {
         val to = place(selected)
-        val spec = when {
-            remote.held && to != motion.place && to in 1 until sizes.furthest(count) -> motion.steady(to, sizes.step)
-            remote.held || motion.place != to && motion.isMoving -> motion.slowDown(to)
-            else -> motion.once()
-        }
         val change = looks.change(selected, focused, quick = remote.held)
-        motion.move(to, spec, each = { progress ->
+        motion.go(to, sizes.step, further = to in 1 until sizes.furthest(count), each = { progress ->
             change(progress)
             moved()
         })

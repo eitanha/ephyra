@@ -9,7 +9,7 @@ import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
 
 /** Moves Home between its first screen, which is 0, and its rows, from 1 on. One of them takes [step] pixels of movement */
-class PageMotion(scope: CoroutineScope, private val remote: Remote, private val step: Int) : LetGo {
+class PageMotion(scope: CoroutineScope, remote: Remote, private val step: Int) : LetGo {
     private val motion = Motion("page", scope, remote)
     private var rows = 0
 
@@ -31,20 +31,12 @@ class PageMotion(scope: CoroutineScope, private val remote: Remote, private val 
     fun select(index: Int) {
         if (index == selected) return
         selected = index
-
-        val to = index * step
-        motion.move(
-            to,
-            when {
-                !remote.held -> motion.once()
-                index in 1 until rows -> motion.steady(to, step)
-                else -> motion.slowDown(to)
-            },
-        )
+        go()
     }
 
     override fun letGo() {
-        val to = selected * step
-        if (motion.place != to) motion.move(to, motion.slowDown(to))
+        if (motion.isMoving) go()
     }
+
+    private fun go() = motion.go(selected * step, step, further = selected in 1 until rows)
 }

@@ -135,12 +135,7 @@ private class SectionsState(private val parts: Parts, private val landing: Float
         val to = current * STEP
         if (to == motion.place && !motion.isMoving) return
 
-        val spec = when {
-            remote.held && to != motion.place && current in 1 until count -> motion.steady(to, STEP)
-            remote.held || motion.isMoving -> motion.slowDown(to)
-            else -> motion.once()
-        }
-        motion.move(to, spec)
+        motion.go(to, STEP, further = current in 1 until count)
     }
 
     override fun letGo() = follow()

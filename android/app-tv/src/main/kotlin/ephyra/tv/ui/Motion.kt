@@ -62,16 +62,19 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
     }
 
     /**
+     * Moves there in the way that fits what the remote does, which is the same for everything that moves. [step] is what one press
+     * moves by, and [further] says that a held key would go on after [to].
+     *
      * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [MOVE], also when the place
      * is reached earlier. [then] runs on arrival.
      */
-    fun move(to: Int, spec: FiniteAnimationSpec<Float>, each: ((Float) -> Unit)? = null, then: () -> Unit = {}) {
+    fun go(to: Int, step: Int, further: Boolean, each: ((Float) -> Unit)? = null, then: () -> Unit = {}) {
         if (still) {
             jump(to)
             each?.invoke(1f)
             return then()
         }
-        val slide = TargetBasedAnimation(spec, Float.VectorConverter, place.toFloat(), to.toFloat(), speed)
+        val slide = TargetBasedAnimation(way(to, step, further), Float.VectorConverter, place.toFloat(), to.toFloat(), speed)
         val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, MOVE * MS)
 
         plan = Plan(slide, length, each ?: {}, then)
@@ -111,14 +114,20 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         plan.then()
     }
 
+    private fun way(to: Int, step: Int, further: Boolean) = when {
+        remote.held && further && to != place -> steady(to, step)
+        remote.held || isMoving && to != place -> slowDown(to)
+        else -> once()
+    }
+
     /** For a single press */
-    fun once(): FiniteAnimationSpec<Float> = tween(MOVE, easing = Move)
+    private fun once(): FiniteAnimationSpec<Float> = tween(MOVE, easing = Move)
 
     /**
      * For a held key: one [step] for every repeat, at an even speed. It hardly changes when a repeat comes a frame early or late,
      * because the list stays about one step behind. It starts slower to get that far behind.
      */
-    fun steady(to: Int, step: Int): FiniteAnimationSpec<Float> {
+    private fun steady(to: Int, step: Int): FiniteAnimationSpec<Float> {
         val steps = abs(to - place) / step.toFloat()
         val pace = when {
             steps < 1.5f -> lerp(.6f, .96f, (steps - 1f).coerceAtLeast(0f) * 2)
@@ -127,8 +136,8 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         return tween((steps * remote.repeat / pace).roundToInt().coerceAtLeast(1), easing = LinearEasing)
     }
 
-    /** For when the key is let go: goes on at the current speed and slows down, without going past [to] */
-    fun slowDown(to: Int): FiniteAnimationSpec<Float> {
+    /** For when the key is let go, or comes again on the way: goes on at the current speed and slows down, without going past [to] */
+    private fun slowDown(to: Int): FiniteAnimationSpec<Float> {
         val fastest = abs(speed) / abs(to - place).coerceAtLeast(1)
         val rate = maxOf(sqrt(Spring.StiffnessMedium), fastest).coerceAtMost(200f)
         return spring(stiffness = rate * rate)

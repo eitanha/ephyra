@@ -90,14 +90,8 @@ class GridMotion(
     }
 
     private fun start() {
-        val to = plan.scroll(line)
-        val spec = when {
-            remote.held && to != motion.place && plan.movesOn(line) -> motion.steady(to, sizes.step)
-            remote.held || motion.place != to && motion.isMoving -> motion.slowDown(to)
-            else -> motion.once()
-        }
         val change = looks.change(selected, focused, quick = remote.held)
-        motion.move(to, spec, each = { progress ->
+        motion.go(plan.scroll(line), sizes.step, further = plan.movesOn(line), each = { progress ->
             change(progress)
             moved()
         })

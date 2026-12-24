@@ -88,9 +88,10 @@ Each key used to cancel the running animation and start another. An animation sp
 
 - **It moves on the very first frame,** as if it had begun one frame earlier.
 - **It works inside `withFrameNanos`.** After it, a change would only show in the next frame.
-- **A new place keeps the current speed,** so nothing jerks.
+- **A new place on the way keeps the current speed,** so nothing jerks. A key that comes again before the last movement has ended uses `slowDown`.
 - **A single press** takes 220 ms with the design's easing, in every direction.
 - **A held key uses `steady`:** one step for every repeat, at an even speed. The list stays about one step behind, so a repeat can come a frame early or late. At the first or last place, and when the key is let go, `slowDown` takes over, so the list does not stop suddenly.
+- **`Motion` chooses between these three,** so Home, the rows of cards, the grid and the sections of Details all move alike. They only say where to go, how long one step is, and whether there is more after it. An open card on Home counts as the end, because the row stops there.
 - **`Remote` measures how fast the key repeats,** since a remote or TV can differ from Android's 50 ms.
 - **With animations turned off** in Android's settings, it jumps to the end.
 - **Whether a key is held** comes from `repeatCount` in `onPreviewKeyEvent` on the whole page.
