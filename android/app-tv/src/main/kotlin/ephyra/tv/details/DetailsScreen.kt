@@ -20,6 +20,7 @@ import ephyra.tv.components.Backdrop
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
 import ephyra.tv.components.Tab
+import ephyra.tv.components.tab
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.startFocus
@@ -45,7 +46,7 @@ fun DetailsScreen(
         DetailsChoices(viewModel::chooseSeason, viewModel::chooseVersion, viewModel::chooseTracks, viewModel::mark)
     }
 
-    BarPage({ down, modifier -> bar(state.value?.tab(), down, modifier) }) { inBar ->
+    BarPage({ down, modifier -> bar(state.value?.run { details.item.kind.tab() }, down, modifier) }) { inBar ->
         Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->
             DetailsContent(page, choose, play, open, Modifier.startFocus(inBar))
         }
@@ -99,8 +100,6 @@ private fun sections(
     if (details.extras.isNotEmpty()) add(Section { row, _ -> ExtrasSection(details.extras, texts, { play(Choice(it.id)) }, row(0)) })
     add(Section { _, _ -> AboutSection(details, page.file?.version) })
 }
-
-private fun DetailsPage.tab() = if (details.item.kind == Kind.MOVIE) Tab.Movies else Tab.Shows
 
 /** Where the first section starts. The same for every item of a kind, however long its texts are */
 private fun Item.topHeight() = when (kind) {

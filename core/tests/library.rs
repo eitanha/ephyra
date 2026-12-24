@@ -147,7 +147,8 @@ async fn lists_about_one_item_name_it() {
 async fn a_new_answer_is_not_asked_for_again() {
     let jellyfin = Jellyfin::start().await;
     jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
-    let library = jellyfin.open(&Tv::new().start()).await.library();
+    let tv = Tv::new();
+    let library = jellyfin.open(&tv.start()).await.library();
     assert_eq!(library.cached(Query::ContinueWatching, 20).await, None);
 
     let first = library.find(Query::ContinueWatching, 20).await.unwrap();
@@ -245,4 +246,68 @@ async fn a_picture_comes_from_the_address_that_works() {
 
     let address = &server.addresses[0];
     assert_eq!(url, format!("{address}/Items/s1/Images/Logo?tag=b2&format=webp&maxWidth=241"));
+}
+
+const MOVIES: &str = r#"{"Items":[{"Name":"Up","Id":"m1","Type":"Movie"}],"TotalRecordCount":0}"#;
+
+fn movies() -> Filter {
+    Filter { kinds: vec![Kind::Movie], ..Filter::default() }
+}
+
+#[tokio::test]
+async fn a_filter_can_be_counted() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(r#"{"Items":[],"TotalRecordCount":1234}"#)).await;
+    let session = jellyfin.open(&Tv::new().start()).await;
+
+    assert_eq!(session.library().count(movies()).await.unwrap(), 1234);
+
+    let request = &jellyfin.requests("/Items").await[0];
+    let params: Vec<_> = request.url.query_pairs().map(|(name, value)| format!("{name}={value}")).collect();
+    assert!(params.contains(&"limit=0".into()) && params.contains(&"enableTotalRecordCount=true".into()));
+}
+
+#[tokio::test]
+async fn genres_are_those_of_one_kind() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin
+        .answer("GET", "/Genres", json(r#"{"Items":[{"Name":"Crime","Id":"g1"},{"Name":"Drama","Id":"g2"}]}"#))
+        .await;
+    let session = jellyfin.open(&Tv::new().start()).await;
+
+    assert_eq!(session.library().genres(Kind::Series).await.unwrap(), ["Crime", "Drama"]);
+
+    let request = &jellyfin.requests("/Genres").await[0];
+    assert!(request.url.query_pairs().any(|(name, value)| name == "includeItemTypes" && value == "Series"));
+}
+
+#[tokio::test]
+async fn answers_are_still_there_after_a_restart_but_out_of_date() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(MOVIES)).await;
+    let tv = Tv::new();
+    let found = jellyfin.open(&tv.start()).await.library().find(Query::Items(movies()), 20).await.unwrap();
+
+    let client = tv.start();
+    let account = client.accounts().remembered().await.unwrap().remove(0);
+    let library = client.open(account.id).library();
+
+    assert_eq!(library.cached(Query::Items(movies()), 20).await, Some(found));
+    library.find(Query::Items(movies()), 20).await.unwrap();
+    assert_eq!(jellyfin.requests("/Items").await.len(), 2);
+}
+
+#[tokio::test]
+async fn signing_out_deletes_the_answers() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(MOVIES)).await;
+    let tv = Tv::new();
+    let client = tv.start();
+    jellyfin.open(&client).await.library().find(Query::Items(movies()), 20).await.unwrap();
+
+    let account = client.accounts().remembered().await.unwrap().remove(0);
+    client.accounts().sign_out(account.id).await.unwrap();
+
+    let library = jellyfin.open(&tv.start()).await.library();
+    assert_eq!(library.cached(Query::Items(movies()), 20).await, None);
 }

@@ -3,6 +3,7 @@ use std::sync::Arc;
 use super::{Account, Auth, Book, Codes, Options, Proof, QuickConnect};
 use crate::{
     Error,
+    cache::Storages,
     runtime::Runtime,
     server::{Known, Server},
 };
@@ -14,6 +15,7 @@ pub struct Accounts {
     codes: Arc<dyn Codes>,
     known: Arc<dyn Known>,
     book: Arc<Book>,
+    answers: Storages,
     runtime: Runtime,
 }
 
@@ -23,9 +25,10 @@ impl Accounts {
         codes: Arc<dyn Codes>,
         known: Arc<dyn Known>,
         book: Arc<Book>,
+        answers: Storages,
         runtime: Runtime,
     ) -> Self {
-        Self { auth, codes, known, book, runtime }
+        Self { auth, codes, known, book, answers, runtime }
     }
 
     async fn server(&self, id: &str) -> Result<Server, Error> {
@@ -72,12 +75,14 @@ impl Accounts {
         }))
     }
 
-    /// Forgets the account, also when its server cannot be told
+    /// Forgets the account and what is stored for it, also when its server cannot be told
     pub async fn sign_out(&self, id: String) -> Result<(), Error> {
         let (auth, book, runtime) = (self.auth.clone(), self.book.clone(), self.runtime.clone());
+        let answers = (self.answers)(&id);
         self.runtime
             .command(async move {
                 let opened = book.open(&id).await;
+                answers.clear().await;
                 book.remove(&id).await?;
 
                 // Without waiting: a server that is off would keep the user waiting too

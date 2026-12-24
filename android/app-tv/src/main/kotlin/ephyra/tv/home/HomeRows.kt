@@ -32,8 +32,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import ephyra.core.Item
 import ephyra.shared.home.HomeRow
+import ephyra.shared.home.RowTitle
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Places
+import ephyra.tv.ui.Remote
 import kotlin.math.abs
 
 /** How big the cards are in the current row and in the next one, compared with the first screen */
@@ -56,14 +58,20 @@ private val RowStep = (Tops[2] - Tops[1]).dp
  * builds nothing: a layer that has left at the top shows the row that comes in at the bottom.
  */
 @Composable
-fun HomeRows(state: RowsState, texts: HomeTexts, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun HomeRows(
+    state: RowsState,
+    texts: HomeTexts,
+    open: (Item) -> Unit,
+    seeAll: (RowTitle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     Box(
         modifier
             .fillMaxSize()
             .onFocusChanged { if (it.isFocused) state.enter() else state.leave() }
             .onKeyEvent(state::move)
             .semantics { contentDescription = state.current?.let { texts.selected(it.name, it.selected) }.orEmpty() }
-            .clickable(null, indication = null) { state.current?.selected?.let(open) },
+            .clickable(null, indication = null) { state.current?.press(open, seeAll) },
     ) {
         repeat(LAYERS) { layer -> Layer(state, layer) }
     }

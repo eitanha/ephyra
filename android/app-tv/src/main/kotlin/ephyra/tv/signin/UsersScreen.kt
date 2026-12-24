@@ -86,8 +86,8 @@ private fun Everyone(
 
 /** Remembers that the remote is here, and puts it here when the page opens if it was before */
 @Composable
-private fun Modifier.placed(place: Place, key: String, index: Int, start: Place.Start): Modifier {
-    val here = if (index == start.index) startFocus() else this
+private fun Modifier.placed(place: Place, key: String, index: Int, start: Int): Modifier {
+    val here = if (index == start) startFocus() else this
     return here.onFocusChanged { if (it.hasFocus) place.set(key, index) }
 }
 

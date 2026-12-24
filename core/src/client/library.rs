@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Item, ItemId, Mark, Query},
+    media::{CachedLibrary, Details, Filter, Item, ItemId, Kind, Mark, Query},
     runtime::Runtime,
 };
 
@@ -28,6 +28,22 @@ impl Library {
 
     pub async fn find(&self, query: Query, limit: u32) -> Result<Vec<Item>, Error> {
         self.inner.find(&query, limit).await
+    }
+
+    pub async fn cached_count(&self, filter: Filter) -> Option<u32> {
+        self.inner.cached_count(&filter).await
+    }
+
+    pub async fn count(&self, filter: Filter) -> Result<u32, Error> {
+        self.inner.count(&filter).await
+    }
+
+    pub async fn cached_genres(&self, kind: Kind) -> Option<Vec<String>> {
+        self.inner.cached_genres(kind).await
+    }
+
+    pub async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
+        self.inner.genres(kind).await
     }
 
     pub async fn cached_details(&self, id: ItemId) -> Option<Details> {

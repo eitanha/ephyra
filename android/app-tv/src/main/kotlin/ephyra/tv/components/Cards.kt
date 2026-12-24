@@ -31,8 +31,9 @@ import ephyra.tv.ui.Label
 import ephyra.tv.ui.Picture
 import ephyra.tv.ui.TextStyles
 
-private val PosterSize = DpSize(110.dp, 165.dp)
-private val Corner = 6.dp
+val PosterSize = DpSize(110.dp, 165.dp)
+val PosterCorner = 6.dp
+private val Corner = PosterCorner
 
 /** A movie or a series, by its poster. [detail] is the line under its name */
 @Composable

@@ -3,6 +3,9 @@ package ephyra.tv.home
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
+import ephyra.tv.ui.LetGo
+import ephyra.tv.ui.Motion
+import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
 
 /** Moves Home between its first screen, which is 0, and the rows under it, from 1 on. One of them takes [step] pixels of movement */

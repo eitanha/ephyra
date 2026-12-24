@@ -5,7 +5,7 @@ use reqwest::Method;
 
 use super::{
     Call, Exchange,
-    items::{DetailsJson, ExtraJson, ListJson},
+    items::{CountJson, DetailsJson, ExtraJson, GenresJson, ListJson},
     read,
 };
 use crate::{
@@ -57,6 +57,23 @@ impl Library for ServerLibrary {
         Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
     }
 
+    async fn count(&self, filter: &Filter) -> Result<u32, Error> {
+        let none = [("limit", "0".into()), ("enableTotalRecordCount", "true".into())];
+        let params = items(filter).into_iter().chain(none).collect();
+        let count: CountJson = read(&self.send(Method::GET, "/Items", params).await?.1)?;
+        Ok(count.total_record_count)
+    }
+
+    async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
+        let params = vec![
+            ("includeItemTypes", kinds(&[kind])),
+            ("sortBy", "SortName".into()),
+            ("enableTotalRecordCount", "false".into()),
+        ];
+        let genres: GenresJson = read(&self.send(Method::GET, "/Genres", params).await?.1)?;
+        Ok(genres.items.into_iter().map(|genre| genre.name).collect())
+    }
+
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
@@ -103,6 +120,7 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
 fn items(filter: &Filter) -> Params {
     let (by, order) = match filter.sort {
         Sort::Name => ("SortName", "Ascending"),
+        Sort::Year => ("ProductionYear,SortName", "Descending,Ascending"),
         Sort::Added => ("DateLastContentAdded,DateCreated", "Descending"),
     };
     let ids = filter.ids.iter().map(ItemId::to_string).collect::<Vec<_>>();

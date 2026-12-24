@@ -105,31 +105,42 @@ A list that can be longer than 100 items uses a `GrowingList`, which [asks for a
 ```kotlin
 /** A list that gets longer as the user scrolls */
 @OptIn(ExperimentalCoroutinesApi::class)
-class GrowingList(library: Library, query: Query, scope: CoroutineScope) {
+class GrowingList(library: Library, filter: Filter, scope: CoroutineScope) {
     private val limit = MutableStateFlow(100)
+    private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val items: StateFlow<UiState<List<Item>>> = limit
-        .flatMapLatest { library.find(query, it) }
-        .asUiState(scope)
+        .flatMapLatest { library.find(Query.Items(filter), it) }
+        .asUiState(scope, again)
+
+    /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
+    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, again)
 
     /** Called when the user nears the end */
     fun more() {
         val isFull = items.value.value?.size == limit.value
         if (isFull) limit.value *= 2
     }
-}
-```
 
-```kotlin
-class MoviesViewModel(library: Library) : ViewModel() {
-    private val query = Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))
-
-    val movies = GrowingList(library, query, viewModelScope)
+    fun tryAgain() {
+        again.tryEmit(Unit)
+    }
 }
 ```
 
 - **The page calls `more()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
 - **What is on screen stays** while the longer list loads.
+
+### Browse
+
+| View model | Its page |
+| --- | --- |
+| `BrowseViewModel` | All movies, or all shows, with the genre and the order the user picked |
+| `SeeAllViewModel` | All of what one row of Home shows the start of |
+
+- **One `GrowingList` for each genre and order,** kept while the page is open. So going back to a genre shows it at once.
+- **What the user picked is in `SavedStateHandle`,** so it is still there after Android killed the app. Leaving the page forgets it.
+- **After Android killed the app, a list starts at 100 items again.** A place further down moves to the last of them. That is rare, and asking for thousands of items at launch would slow down every return.
 
 ## Home
 
@@ -153,7 +164,8 @@ data class Featured(val about: Item, val play: Item)
 - **Home waits until every row has an answer,** so a slow row does not push the others down when it arrives.
 - **An empty row is left out.** Then the next one takes its place, also on the first screen.
 - **An episode knows too little about its series,** such as its genres. So Home asks for the series of everything in Continue watching, in one request.
-- **At most 50 items in a row.** Provisional. A longer list has its own page.
+- **At most 20 items in a row** (provisional). A row of recent additions or a genre that has more says so, and its page, See all, shows [all of them](#browse).
+- **Without the server, the rows that are stored show,** with the notice that it cannot be reached. This is also what a cold start shows. Only when nothing is stored is there a problem in place of the page.
 
 ## Details
 
@@ -275,7 +287,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Two small parts connect it to the core:
 
-- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
+- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, written out with fixed names, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
 ```kotlin

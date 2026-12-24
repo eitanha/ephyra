@@ -1,4 +1,4 @@
-package ephyra.tv.home
+package ephyra.tv.ui
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -22,7 +22,7 @@ class Remote {
     var held = false
         private set
 
-    /** Whether any key has been pressed */
+    /** Whether any key has been pressed on the page */
     var used by mutableStateOf(false)
         private set
 
@@ -36,7 +36,7 @@ class Remote {
 
     /** For onPreviewKeyEvent. Never handles the key itself */
     fun watch(event: KeyEvent): Boolean {
-        used = true
+        used = used || event.type == KeyEventType.KeyDown // The key that opened the page is let go on it
         if (event.key !in Arrows) return false
 
         if (event.type == KeyEventType.KeyDown) down(event.nativeKeyEvent.repeatCount, event.nativeKeyEvent.eventTime) else up()

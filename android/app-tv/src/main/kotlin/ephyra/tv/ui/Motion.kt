@@ -1,8 +1,7 @@
-package ephyra.tv.home
+package ephyra.tv.ui
 
 import android.os.Trace
 import androidx.compose.animation.core.AnimationVector1D
-import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.Spring
@@ -26,7 +25,6 @@ private const val MS = 1_000_000L
 
 /** At 60 Hz. At another rate, only the first frame of a movement is a little off */
 private const val FRAME = 16_666_667L
-private val Ease = CubicBezierEasing(.2f, 0f, 0f, 1f)
 
 /**
  * Moves something to a [place] in pixels. One loop runs as long as it moves. A new place only changes where the loop goes: starting
@@ -51,6 +49,8 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
     private var running = false
     private var speed = 0f
 
+    val isMoving get() = plan != null
+
     /** Android's animations are turned off */
     private val still get() = scope.coroutineContext[MotionDurationScale]?.scaleFactor == 0f
 
@@ -62,7 +62,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
     }
 
     /**
-     * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [DURATION], also when the place
+     * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [MOVE], also when the place
      * is reached earlier. [then] runs on arrival.
      */
     fun move(to: Int, spec: FiniteAnimationSpec<Float>, each: ((Float) -> Unit)? = null, then: () -> Unit = {}) {
@@ -72,7 +72,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
             return then()
         }
         val slide = TargetBasedAnimation(spec, Float.VectorConverter, place.toFloat(), to.toFloat(), speed)
-        val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, DURATION * MS)
+        val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, MOVE * MS)
 
         plan = Plan(slide, length, each ?: {}, then)
         began = lastFrame
@@ -103,7 +103,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         place = plan.slide.getValueFromNanos(time).roundToInt()
         speed = plan.slide.getVelocityVectorFromNanos(time).value
         Trace.setCounter(name, place.toLong())
-        plan.each(Ease.transform((time / (DURATION * MS).toFloat()).coerceIn(0f, 1f)))
+        plan.each(Move.transform((time / (MOVE * MS).toFloat()).coerceIn(0f, 1f)))
 
         if (time < plan.length) return
         this.plan = null
@@ -112,7 +112,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
     }
 
     /** For a single press */
-    fun once(): FiniteAnimationSpec<Float> = tween(DURATION, easing = Ease)
+    fun once(): FiniteAnimationSpec<Float> = tween(MOVE, easing = Move)
 
     /**
      * For a held key: one [step] for every repeat, at an even speed. It hardly changes when a repeat comes a frame early or late,
@@ -132,10 +132,5 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         val fastest = abs(speed) / abs(to - place).coerceAtLeast(1)
         val rate = maxOf(sqrt(Spring.StiffnessMedium), fastest).coerceAtMost(200f)
         return spring(stiffness = rate * rate)
-    }
-
-    companion object {
-        /** How long one press takes, in ms */
-        const val DURATION = 220
     }
 }

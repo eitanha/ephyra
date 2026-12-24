@@ -53,7 +53,25 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 
 - **The bar leads to Movies and TV Shows,** and the user's picture to Who's watching. It has no Search yet.
 - **The dot at the server's name turns grey** when the server cannot be reached.
-- **Pages that are not built yet** open `LaterScreen`, which only says so.
+- **A row that has more than it shows ends in a "See all" card,** which opens its page.
+
+### Movies, TV Shows and See all
+
+A grid of posters, 7 in a line, under a header that leaves when the grid moves up. The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks, and [performance](performance.md#the-grid-of-posters) how it is drawn. [Which lists they are](../android-shared/structure.md#browse) comes from the shared layer.
+
+| Page | Its header |
+| --- | --- |
+| Movies, TV Shows | "All" and a chip for each genre. At the right the order and how many there are, such as "Name A–Z · 28 shows" |
+| See all | The name of the row, how many there are, and the order, which is fixed |
+
+- **Always posters,** not backdrops. An item without one is a dark card, and its name is under it as for any other.
+- **OK on the order goes on to the next one:** by name, by release year, by date added. The design has no menu for it on the TV.
+- **By release year, each year has a heading** and starts a new line. It has no number of its own, since that is only known once the whole year has loaded.
+- **The line with the remote is at the top,** under the bar, and the one above it fades out. At the end the grid stops, and the remote moves on.
+- **Up from the first line goes to the header:** to the order from the last two columns, and to the genres from the others.
+- **The number on a poster** is how many episodes of a series are left to watch.
+- **A list grows when the remote is past its middle,** so a held key does not reach the end first.
+- **A genre without anything** says so, and offers all of them.
 
 ### Details
 

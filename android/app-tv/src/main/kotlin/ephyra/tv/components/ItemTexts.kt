@@ -14,6 +14,9 @@ fun line(vararg parts: String?) = parts.filterNotNull().filter { it.isNotEmpty()
 /** What the user reads about an item, in their language */
 class ItemTexts(private val resources: Resources) {
 
+    /** On the last card of a row that has more */
+    val seeAll: String get() = resources.getString(R.string.browse_see_all)
+
     /** An episode goes by the name of its series */
     fun title(item: Item) = item.series ?: item.name
 
@@ -24,6 +27,13 @@ class ItemTexts(private val resources: Resources) {
         item.seasons?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
         item.lengthMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
         item.genres.take(2).joinToString().ifEmpty { null },
+    )
+
+    /** Such as "2008 · 5 seasons" or "2014 · 1 h 52 min", for the line under a poster */
+    fun short(item: Item) = line(
+        item.year?.toString(),
+        item.seasons?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
+        item.lengthMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
     )
 
     /** Such as "S5 · E9", when it is an episode */

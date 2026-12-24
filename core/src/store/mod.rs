@@ -1,12 +1,18 @@
 //! Reads and writes SQLite. Private to the core.
 
 mod accounts;
+mod answers;
 mod database;
 mod servers;
 
+use std::path::Path;
+
 pub use accounts::RememberedAccounts;
-pub use database::Database;
+pub use answers::Answers;
+pub use database::{Database, Shape};
 pub use servers::KnownServers;
+
+use crate::runtime::Runtime;
 
 /// Turns `ephyra.db` into its newest shape, one step for each version. A step that was released never changes
 const EPHYRA: &[&str] = &[
@@ -33,7 +39,27 @@ const EPHYRA: &[&str] = &[
 ",
 ];
 
+/// `cache.db`. A change to it, or to the JSON in it that old text would be misread as, needs a new version
+const CACHE: Shape = Shape::Disposable {
+    version: 1,
+    tables: "
+    CREATE TABLE answer (
+        id INTEGER PRIMARY KEY, -- The newest has the highest
+        account TEXT NOT NULL,
+        name TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        value TEXT NOT NULL,
+        UNIQUE (account, name)
+    ) STRICT;
+",
+};
+
 /// The servers and accounts of this device
-pub fn ephyra(folder: &std::path::Path, runtime: crate::runtime::Runtime) -> Database {
-    Database::new(folder.join("ephyra.db"), EPHYRA, runtime)
+pub fn ephyra(folder: &Path, runtime: Runtime) -> Database {
+    Database::new(folder.join("ephyra.db"), Shape::Steps(EPHYRA), runtime)
+}
+
+/// The stored answers of every account
+pub fn cache(folder: &Path, runtime: Runtime) -> Database {
+    Database::new(folder.join("cache.db"), CACHE, runtime)
 }

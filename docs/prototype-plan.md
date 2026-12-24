@@ -105,8 +105,6 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | New fields in `Item` | [Server data](core/server-data.md) |
 | When do the rows appear? | Together, once each has an answer |
 
-**Still open:** when the server cannot be reached and only some rows have a stored answer, Home shows a problem instead of those rows. This matters once answers are kept on disk.
-
 ### 4. Watch
 
 | Build | From |
@@ -131,11 +129,14 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 
 **Done when:** a list of 1,000 or more movies scrolls smoothly while Down is held, and Home shows its stored rows right after a cold start, also with the server turned off.
 
-**To settle:**
+**Settled:**
 
-- A list of genres. `Filter` can already ask for one.
-- The total number of items ("28 shows"), next to the list.
-- The layout with a heading for each year. The number of shows per year is only known once that whole year has loaded, so leave it out.
+| Question | Answer |
+| --- | --- |
+| Which genres are there, and how many movies? | [Two questions of their own](core/server-data.md#library), `genres` and `count` |
+| What does the text for the order do? | It is a button that goes on to the [next order](android-tv/structure.md#movies-tv-shows-and-see-all), since the design has no menu for it on the TV |
+| The layout with a heading for each year | It shows when the order is by year. Without the number of shows per year, which is only known once that whole year has loaded |
+| Home without the server | It shows [the rows that are stored](android-shared/structure.md#home) |
 
 ### 6. Measure
 

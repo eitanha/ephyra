@@ -35,7 +35,7 @@ Page(state, loading = { DetailsShapes() }) { details ->
 }
 ```
 
-The [rows on Home](#rows-on-home) are the one component that cannot be this simple, because they have to be fast. The complexity stays inside: from outside it takes rows of items and `open(item)`, like any other list.
+The [rows on Home](#rows-on-home) and the [grid of posters](#grids) cannot be this simple, because they have to be fast. The complexity stays inside: from outside each takes rows of items and `open(item)`, like any other list.
 
 ## Folders
 
@@ -47,9 +47,9 @@ app-tv/
 ├─ home/                     one folder per screen: the screen and what only it uses
 ├─ details/
 ├─ player/
-├─ later/                    what a page shows that is not built yet
-├─ components/               what more than one screen uses: PosterCard, GlassButton, GenreChip
-└─ ui/                       the helpers in this guide, colours and text styles
+├─ browse/                   Movies, TV Shows and See all, with their grid
+├─ components/               what more than one screen uses: PosterCard, GlassButton
+└─ ui/                       the helpers in this guide, the loop that moves lists, colours and text styles
 ```
 
 A component starts in the folder of its screen, and moves to `components/` when a second screen needs it.
@@ -217,86 +217,40 @@ fun PosterCard(item: Item, open: (Item) -> Unit, modifier: Modifier = Modifier) 
 
 | List | Built as |
 | --- | --- |
-| Movies, TV Shows, See all | `CardGrid`, below |
+| Movies, TV Shows, See all | [`PosterGrid`](#grids): one element that draws its posters |
 | Rows on Home | [One element](#rows-on-home) that draws all the rows and their cards |
 | Short rows, such as cast and episodes | `CardRow`: a `LazyRow` that keeps the selected card at the left and remembers it by its position, until a measurement says otherwise |
 
 ### Grids
 
-Every grid is a `CardGrid`:
+Every page of posters is a `PosterGrid`:
 
 ```kotlin
-CardGrid(movies, Item::id, columns = 7, more = viewModel.movies::more) { movie, modifier ->
-    PosterCard(movie, open, modifier)
-}
+val grid = rememberGrid(texts)
+
+PosterGrid(grid, movies, Sort.NAME, more = list::more, open = open, modifier = Modifier.startFocus(inBar))
 ```
 
-```kotlin
-/** A grid of cards that keeps the remote's place, also while the page is closed */
-@Composable
-fun <T : Any> CardGrid(
-    items: List<T>,
-    key: (T) -> String,
-    columns: Int,
-    more: () -> Unit,
-    card: @Composable (T, Modifier) -> Unit,
-) {
-    val list = rememberLazyListState()
-    val place = rememberSaveable(saver = Place.Saver) { Place() }
-    val start = remember(items) { place.startIn(items.map(key)) }
-    val focus = remember { FocusRequester() }
+Like the [rows on Home](#rows-on-home), it is one element that draws its posters. With an element for each, a line took the TV about twice the time a held key has for it. [How it is built, and why](performance.md#the-grid-of-posters).
 
-    LazyColumn(Modifier.focusRestorer(focus).onFocusChanged { place.inside = it.hasFocus }, list) {
-        itemsIndexed(items.chunked(columns)) { row, cards ->
-            Row {
-                cards.forEachIndexed { column, item ->
-                    val index = row * columns + column
-                    val first = if (index == start.index) Modifier.focusRequester(focus) else Modifier
+| Part | Its one job |
+| --- | --- |
+| `gridLines` | Puts items in lines of 7. A heading starts a new one |
+| `GridPlan` | Knows where each line is, and how far the grid moves up for it |
+| `GridMotion` | Moves the remote and the grid |
+| `GridParts` | Has pictures and texts ready for the lines near the screen, and drops the others |
+| `drawLine` | Draws one line |
+| `GridState` | Connects them, and [keeps the remote's place](#focus) |
 
-                    key(key(item)) {
-                        card(item, first.onFocusChanged { if (it.isFocused) place.set(key(item), index) })
-                    }
-                }
-            }
-        }
-    }
-
-    OnNearEnd(list, more)
-    LaunchedEffect(start) {
-        withFrameNanos { } // The cards exist from the next frame
-        if (start.focus) focus.requestFocus()
-    }
-}
-```
-
-- **Not `LazyVerticalGrid`.** In Compose 1.13 it loses the column when the next row is not on screen yet: Down from the fourth card went 10, 17, then 21 instead of 24. A column of rows does not.
-- **`key`** says which item is which, so the focus stays on a film when it changes or moves.
-- **`more`** is the list's [`GrowingList.more`](../android-shared/structure.md#big-lists), called when the user comes near the end:
-
-```kotlin
-/** Calls more each time the user comes near the end of what is loaded */
-@Composable
-fun OnNearEnd(list: LazyListState, more: () -> Unit) {
-    val latest by rememberUpdatedState(more)
-    val near by remember(list) {
-        derivedStateOf {
-            val shown = list.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-            list.layoutInfo.totalItemsCount - shown < 5
-        }
-    }
-    val rows = list.layoutInfo.totalItemsCount
-
-    LaunchedEffect(near, rows) {
-        if (near) latest()
-    }
-}
-```
+- **It asks for [`more`](../android-shared/structure.md#big-lists)** when the remote is past the middle of what is loaded.
+- **It describes the selected poster** to screen readers, since the posters are not elements.
+- **`grid.scrolled` moves what is above it,** such as the header. Read it only while drawing.
 
 ### Rows on Home
 
 Home's cards widen, and one row takes the place of another while a key is held. With an element for every card this stuttered, so the rows are one element that draws their cards. "Continue watching" is a second one, built the same way. [How it is built, and why](performance.md#an-element-per-card-was-too-slow).
 
-- **Only on Home.** Elsewhere a card is an element, which is less code and works with screen readers by itself.
+- **Only on Home and in grids,** where a held key brings a new row every 50 ms. Elsewhere a card is an element, which is less code and works with screen readers by itself.
 - **It describes the selected card** and its row to screen readers, since the cards are not elements.
 - **What the design asks:** below the top of Home, two rows show. The current one is enlarged, and has details below its selected card. The next one is smaller. The sizes are in the design.
 - **A new way of moving needs a new [rehearsal](performance.md#the-first-scrolls-froze).** Otherwise it freezes the first time, on a TV that has not used the app before.
@@ -306,7 +260,7 @@ Home's cards widen, and one row takes the place of another while a key is held. 
 
 The remote moves the focus, and Compose finds the next element by its position. Two things need code of ours:
 
-| What happens | Without our code | With `CardGrid` |
+| What happens | Without our code | With `Place` |
 | --- | --- | --- |
 | Open a movie, then go back | The first movie on screen | Same movie, also after Android killed the app |
 | The focused movie leaves the list | Jumps to another row, or off the list | The one that took its place, or next to it |
@@ -332,10 +286,11 @@ with(buttons) {
 
 ```kotlin
 /** Where the remote is in a list. Not a state, so moving the remote rebuilds nothing */
-class Place(private var key: String = "", private var index: Int = 0) {
-    var inside = true
-
-    class Start(val index: Int, val focus: Boolean)
+class Place(key: String = "", index: Int = 0) {
+    var key = key
+        private set
+    var index = index
+        private set
 
     fun set(key: String, index: Int) {
         this.key = key
@@ -343,10 +298,9 @@ class Place(private var key: String = "", private var index: Int = 0) {
     }
 
     /** Where to go on in a new list: at the same item, or at the one that took its place */
-    fun startIn(keys: List<String>): Start {
+    fun startIn(keys: List<String>): Int {
         val same = keys.indexOf(key)
-        val index = if (same >= 0) same else index.coerceIn(0, maxOf(0, keys.lastIndex))
-        return Start(index, inside)
+        return if (same >= 0) same else index.coerceIn(0, maxOf(0, keys.lastIndex))
     }
 
     companion object {
@@ -362,7 +316,7 @@ class Place(private var key: String = "", private var index: Int = 0) {
 - **A page asks for the focus once,** when its content first arrives, with `Modifier.startFocus()`. A Details page puts it on Play or Resume.
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
 - **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page. While a page loads, the remote waits in the bar, and moves into the page unless the user has used the bar meanwhile.
-- **Never take the focus from somewhere else.** `inside` is false while the user is on a button, so a list that changes leaves them there.
+- **Never take the focus from somewhere else.** A list that changes only moves its own place, so a user who is on a button stays there.
 
 ### Text fields
 
@@ -469,5 +423,5 @@ A weak TV has to draw each frame in time. Where these come from is in [making th
 | --- | --- | --- |
 | Navigation 3 | The open screens are a plain list, saved for us; each page keeps its state and its view model | A young library, without anything for TV |
 | Compose's basic parts, no Material | No look to undo, and less code in the app | We write our own buttons and text component |
-| One grid for every page of cards | The code for focus is written and tested once | A page that mixes kinds of cards needs its own |
-| Rows on Home draw their cards | Smooth while a key is held | [Code of our own](performance.md#downsides) for what Compose does for elements |
+| One grid for every page of posters | The code for moving and focus is written and tested once | A page with another kind of card needs its own |
+| Rows on Home and grids draw their cards | Smooth while a key is held | [Code of our own](performance.md#downsides) for what Compose does for elements |

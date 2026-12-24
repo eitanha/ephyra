@@ -5,6 +5,8 @@ mod cache;
 mod library;
 mod memory;
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use serde::{Serialize, de::DeserializeOwned};
 
@@ -19,6 +21,9 @@ pub trait Storage: Send + Sync {
     async fn put(&self, key: &str, value: &str);
     async fn clear(&self);
 }
+
+/// Gives the storage of one account
+pub type Storages = Arc<dyn Fn(&str) -> Arc<dyn Storage> + Send + Sync>;
 
 /// Says what is stored, and under which name
 pub trait Key: Send + Sync {

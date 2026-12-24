@@ -23,11 +23,20 @@ class Progress(val watched: Float, val left: TextLayoutResult)
 /** What stands under the selected card */
 class About(val facts: TextLayoutResult, val overview: TextLayoutResult)
 
+/** What a card of a row stands for */
+sealed interface RowCard {
+    data class Of(val item: Item) : RowCard
+
+    /** The last one of a row that has more than it shows */
+    data object SeeAll : RowCard
+}
+
 /** What a card shows. Each part is drawn once it is ready */
-class CardParts(val item: Item) {
+class CardParts(val card: RowCard) {
+    private val item = (card as? RowCard.Of)?.item
     val ground = when {
-        item.backdrop != null -> Ground.Backdrop
-        item.poster != null -> Ground.Poster
+        item?.backdrop != null -> Ground.Backdrop
+        item?.poster != null -> Ground.Poster
         else -> Ground.Plain
     }
 
@@ -47,7 +56,7 @@ class CardParts(val item: Item) {
  * Cards that were in the row [before] keep what they have.
  */
 class RowParts(
-    private val items: List<Item>,
+    private val row: List<RowCard>,
     private val style: CardStyle,
     private val studio: Studio,
     private val scope: CoroutineScope,
@@ -64,17 +73,17 @@ class RowParts(
     /** Has these cards ready, and drops all others */
     fun prepare(cards: IntRange) {
         for (index in ready.keys.filter { it !in cards }) ready.remove(index)?.job?.cancel()
-        for (index in cards) if (index !in ready) ready[index] = make(items[index])
+        for (index in cards) if (index !in ready) ready[index] = make(row[index])
     }
 
-    private fun make(item: Item) = CardParts(item).also { card ->
-        card.job = scope.launch { studio.make(card, style) }
+    private fun make(card: RowCard) = CardParts(card).also { parts ->
+        parts.job = scope.launch { studio.make(parts, style) }
     }
 
     private fun keepFrom(before: RowParts) {
-        val old = before.ready.values.associateBy { it.item }.toMutableMap()
+        val old = before.ready.values.associateBy { it.card }.toMutableMap()
 
-        items.forEachIndexed { index, item -> old.remove(item)?.let { ready[index] = it } }
+        row.forEachIndexed { index, card -> old.remove(card)?.let { ready[index] = it } }
         old.values.forEach { it.job?.cancel() }
     }
 }

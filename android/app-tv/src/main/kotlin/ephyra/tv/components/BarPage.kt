@@ -11,7 +11,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
 
@@ -33,11 +35,14 @@ fun BarPage(
     val startsInBar = remember { parts.last == BAR }
     var used by remember { mutableStateOf(false) }
 
-    /** While the page loads, the bar is all there is, and Android puts the remote there by itself. That does not count */
+    /**
+     * While the page loads, the bar is all there is, and Android puts the remote there by itself. That does not count, and
+     * neither does letting go of the key that opened the page.
+     */
     fun inBar() = parts.last == BAR && (startsInBar || used)
 
     with(parts) {
-        Box(modifier.fillMaxSize().onPreviewKeyEvent { used = true; false }) {
+        Box(modifier.fillMaxSize().onPreviewKeyEvent { used = used || it.type == KeyEventType.KeyDown; false }) {
             Box(Modifier.part(CONTENT).focusRequester(page).focusGroup()) { content(::inBar) }
             bar(page, Modifier.part(BAR).startFocus(elsewhere = { !startsInBar }).focusGroup())
         }

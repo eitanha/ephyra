@@ -3,8 +3,10 @@ package ephyra.shared.core
 import ephyra.core.CoreException
 import ephyra.core.CoreLibraryInterface
 import ephyra.core.Details
+import ephyra.core.Filter
 import ephyra.core.Item
 import ephyra.core.ItemId
+import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
@@ -20,28 +22,29 @@ class Library(
     private val core: CoreLibraryInterface,
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    fun find(query: Query, limit: Int = 100): Flow<List<Item>> = flow {
-        while (true) {
-            val version = core.version()
+    fun find(query: Query, limit: Int = 100): Flow<List<Item>> =
+        answers(stored = { core.cached(query, limit.toUInt()) }, ask = { core.find(query, limit.toUInt()) })
 
-            core.cached(query, limit.toUInt())?.let { emit(it) }
-            emit(core.find(query, limit.toUInt()))
+    /** How many items there are */
+    fun count(filter: Filter): Flow<Int> =
+        answers(stored = { core.cachedCount(filter)?.toInt() }, ask = { core.count(filter).toInt() })
 
-            core.waitForChange(since = version)
-        }
-    }.distinctUntilChanged().flowOn(background)
+    /** The genres that items of this kind have, by name */
+    fun genres(kind: Kind): Flow<List<String>> = answers(stored = { core.cachedGenres(kind) }, ask = { core.genres(kind) })
 
-    fun details(id: ItemId): Flow<Details> = flow {
-        while (true) {
-            val version = core.version()
-
-            core.cachedDetails(id)?.let { emit(it) }
-            emit(core.details(id))
-
-            core.waitForChange(since = version)
-        }
-    }.distinctUntilChanged().flowOn(background)
+    fun details(id: ItemId): Flow<Details> = answers(stored = { core.cachedDetails(id) }, ask = { core.details(id) })
 
     @Throws(CoreException::class)
     suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }
+
+    private fun <T : Any> answers(stored: suspend () -> T?, ask: suspend () -> T): Flow<T> = flow {
+        while (true) {
+            val version = core.version()
+
+            stored()?.let { emit(it) }
+            emit(ask())
+
+            core.waitForChange(since = version)
+        }
+    }.distinctUntilChanged().flowOn(background)
 }

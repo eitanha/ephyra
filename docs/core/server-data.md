@@ -15,8 +15,10 @@ Everything the app reads or marks goes through one trait, `Library`. It is defin
 #[async_trait]
 pub trait Library: Send + Sync {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
-    async fn details(&self, id: ItemId) -> Result<Details, Error>;
-    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error>;
+    async fn count(&self, filter: &Filter) -> Result<u32, Error>;
+    async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
+    async fn details(&self, id: &ItemId) -> Result<Details, Error>;
+    async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 ```
 
@@ -64,6 +66,7 @@ Filter { kinds: vec![Kind::Episode], parent: Some(season.id), ..Filter::default(
 | `Sort` | Order |
 | --- | --- |
 | `Name` | As Jellyfin sorts names. The default |
+| `Year` | The newest year first, and by name within a year |
 | `Added` | The newest first. A series is as new as its newest episode |
 
 ### Items and details
@@ -141,6 +144,7 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 
 - **Not in separate parts.** If something is marked between loading items 1 to 100 and 101 to 200, everything after it moves by one place, so an item goes missing or shows twice.
 - **A list as long as its `limit` may have more.** A shorter one is complete.
+- **How long the whole list is** is a question of its own, `count(filter)`, so a list never waits until the server has counted.
 
 ## Asking Jellyfin
 
@@ -163,14 +167,14 @@ impl Library for ServerLibrary {
         Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
     }
 
-    async fn details(&self, id: ItemId) -> Result<Details, Error> {
+    async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
         let extras = self.extras(id, &details).await?;
         Ok(details.on(&server, extras))
     }
 
-    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+    async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
         let (path, on) = match mark {
             Mark::Watched(on) => ("/UserPlayedItems", on),
             Mark::Favorite(on) => ("/UserFavoriteItems", on),
@@ -190,6 +194,8 @@ impl Library for ServerLibrary {
 | `find(Query::NextUp { series }, limit)` | `GET /Shows/NextUp`, for one series with `seriesId` |
 | `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId` |
 | `find(Query::Similar { to }, limit)` | `GET /Items/{to}/Similar` |
+| `count(filter)` | `GET /Items` with the same filter, `limit=0` and `enableTotalRecordCount=true` |
+| `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |
 | `details(id)` | `GET /Items/{id}`. Then `/Items/{id}/LocalTrailers` and `/Items/{id}/SpecialFeatures`, at the same time, but only when the first answer says there are any |
 | `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
 | `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
@@ -216,7 +222,7 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
 - **Next up for one series** is the episode to go on with: the one that was started, or the first one that is not watched. A series that is watched to the end has none.
-- **The total is not asked for,** which saves the server from counting.
+- **A list does not ask for the total,** which saves the server from counting.
 
 ## User changes
 
@@ -227,7 +233,7 @@ session.library().mark(item.id, Mark::Watched(true)).await?;    // or Mark::Favo
 - **A [command](calls.md#calls-that-stop):** it finishes even if the page closes, because `client::Library` spawns it:
 
 ```rust
-pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+pub async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
     let library = self.inner.clone();
     self.runtime.spawn(async move { library.mark(id, mark).await }).await?
 }

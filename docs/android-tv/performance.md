@@ -83,7 +83,7 @@ On the first screen, all rows wait at 560 and are not visible. While Home moves,
 
 Each key used to cancel the running animation and start another. An animation spends its first frame at its starting place, so the row stood still for a frame at every repeat of the key: 24 of 248 frames showed nothing new. **Recordings of late frames do not show this,** because no frame was late. Record the scroll position too ([below](#check-that-the-movement-is-even)).
 
-**What worked: one loop runs as long as the list moves,** and a key only changes where it goes. This is [`Motion`](../../android/app-tv/src/main/kotlin/ephyra/tv/home/Motion.kt). The page has one, and so does each row:
+**What worked: one loop runs as long as the list moves,** and a key only changes where it goes. This is [`Motion`](../../android/app-tv/src/main/kotlin/ephyra/tv/ui/Motion.kt). The page has one, and so does each row:
 
 - **It moves on the very first frame,** as if it had begun one frame earlier.
 - **It works inside `withFrameNanos`.** After it, a change would only show in the next frame.
@@ -124,7 +124,7 @@ The first time the graphics chip draws something in a new way, it needs a progra
 - **It starts when the backdrop has loaded,** which hides it, and its own pictures too. Without a backdrop, a curtain in the color of the page hides it. The curtain is a gradient, because the graphics chip leaves out everything under a plain color.
 - **Any key stops it,** so it does not get in the way.
 
-A screen that moves in new ways needs a rehearsal of its own.
+A screen that moves in new ways needs a rehearsal of its own. The [grid of posters](#the-grid-of-posters) has one.
 
 The first scrolls the very first time the app is used, with its storage cleared before every run:
 
@@ -176,6 +176,21 @@ A library that comes with Compose loads an emoji font shortly after launch, and 
 - **A remembered place** for the page and for each row, in `Places`. Without it, going back from Details lost the place.
 - **A Baseline Profile,** recorded again after larger changes to a screen. An old one does not cover the new code. [`profile.sh`](#measuring-smoothness) records it.
 
+## The grid of posters
+
+Movies, TV Shows and See all show all of a library, 7 posters in a line. The first version was a `LazyColumn` with an element for each poster. With 1,200 movies on the Skyworth TV, holding Down went on about 10 lines a second in place of 20, with 10 late frames in 59, one of them 209 ms, and at the end nothing had the focus any more.
+
+**So the grid is built as Home is:** one element that has the focus and draws the posters, moved by the same [loop](#each-key-press-stopped-the-movement).
+
+- **Five layers take turns showing the lines,** one more than can be on the screen at once.
+- **The texts of a line are measured first, then its pictures load,** both [in the background](#loading-pictures-took-the-processor). Only the lines on the screen and one above and below are ready.
+- **The corners are cut into the picture** when it loads, so nothing is clipped while drawing.
+- **While a key is held, the ring goes over at once,** since the next poster comes before it could fade.
+- **A longer list changes nothing on the screen.** Where each line is, is worked out again for the whole list, but no line that is shown is made again.
+- **It rehearses once after opening,** like [Home](#the-first-scrolls-froze). There is no backdrop to hide that, so it happens under the grid, behind a curtain in the color of the page.
+
+Holding Down and then Up through 1,200 movies, in an emulator with the TV's 4 cores, 2 GB of memory, Android 14 and 1080p at 60 Hz: 6 late frames in 264 and 10 in 339, none of them later than one frame. **An emulator has the computer's fast processor and graphics,** so this only shows that nothing is wrong with how the grid moves. It still has to be measured on a TV, and so does whether its rehearsal helps: the emulator had no drawing program to build in either case.
+
 ## The widening card
 
 Sizes in dp, as on the first screen. In the rows, the canvas makes the whole card bigger or smaller, but not its corners and its ring.
@@ -222,7 +237,7 @@ The scripts are in [`android/app-tv/measure`](../../android/app-tv/measure). The
 | Script | What it does |
 | --- | --- |
 | `install.sh` | Installs the release with its Baseline Profile compiled, as an app store would |
-| `smooth.py` | Moves around Home, and counts the late frames and the frames in which nothing moved. About 50 s |
+| `smooth.py` | Moves around Home and Movies, and counts the late frames and the frames in which nothing moved. About a minute |
 | `profile.sh` | Records the Baseline Profile, from the `record` build |
 | `remote.py` | Presses or really holds a key: `remote.py hold:RIGHT:2000 wait:500 press:OK` |
 
@@ -241,6 +256,6 @@ Before measuring:
 
 ### Check that the movement is even
 
-A list that stands still for a frame is not late, so the number of late frames misses it. `Motion` therefore writes its place into the recording on every frame, with a counter called "page" or "row", and `smooth.py` counts the frames in the middle of a movement in which it did not change. This needs `<profileable android:shell="true" />` in the manifest.
+A list that stands still for a frame is not late, so the number of late frames misses it. `Motion` therefore writes its place into the recording on every frame, with a counter called "page", "row" or "grid", and `smooth.py` counts the frames in the middle of a movement in which it did not change. This needs `<profileable android:shell="true" />` in the manifest.
 
 While Right is held, each frame should move a third of a card and its gap, because a new one comes every 3 frames: 72 pixels in "Continue watching" and 92 in the current row.

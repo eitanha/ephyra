@@ -48,6 +48,27 @@
     <string name="row_genre_movies">%1$s Movies</string>
     <string name="row_genre_shows">%1$s TV Shows</string>
 
+    <string name="browse_all">All</string>
+    <string name="browse_by_name">Name A–Z</string>
+    <string name="browse_by_year">Release year</string>
+    <string name="browse_by_added">Date added</string>
+    <string name="browse_no_year">No year</string>
+    <string name="browse_no_movies_match">No movies match</string>
+    <string name="browse_no_shows_match">No shows match</string>
+    <string name="browse_no_match_hint">Try another genre or show everything.</string>
+    <string name="browse_show_all">Show everything</string>
+    <string name="browse_no_movies">There are no movies on this server yet.</string>
+    <string name="browse_no_shows">There are no shows on this server yet.</string>
+    <string name="browse_see_all">See all</string>
+    <plurals name="browse_movies">
+        <item quantity="one">%1$d movie</item>
+        <item quantity="other">%1$d movies</item>
+    </plurals>
+    <plurals name="browse_shows">
+        <item quantity="one">%1$d show</item>
+        <item quantity="other">%1$d shows</item>
+    </plurals>
+
     <string name="item_years">%1$d–%2$d</string>
     <string name="item_episode">S%1$d · E%2$d</string>
     <plurals name="item_seasons">
@@ -162,7 +183,6 @@
     <string name="player_problem_movie">Can’t play this movie</string>
     <string name="player_problem_episode">Can’t play this episode</string>
 
-    <string name="later">This page is not built yet.</string>
     <string name="back">Back</string>
 
     <string name="cancel">Cancel</string>

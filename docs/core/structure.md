@@ -47,8 +47,8 @@ One crate, one folder in `src/` per module.
 
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
-| `Library` | [Finding and marking items](server-data.md#library) | `find`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
-| `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
+| `Library` | [Finding and marking items](server-data.md#library) | `find`, `count`, `genres`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
+| `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
 | `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `Memory`; `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
@@ -118,7 +118,7 @@ let items = session.library().find(query, 100).await?;
 | Access token | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
 
-- **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, the core deletes it and starts empty. Only `ephyra.db` has migrations.
+- **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
 - **A setting the core needs is passed to it as an argument.** The core has no settings component.
 - **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 

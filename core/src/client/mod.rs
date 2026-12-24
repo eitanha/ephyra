@@ -13,13 +13,13 @@ pub use crate::jellyfin::Device;
 use crate::{
     Error,
     account::{Accounts, Book, Opened, SecretStore, Tokens},
-    cache::{Cache, Cached, Memory},
+    cache::{Cache, Cached, Storages},
     image::Images,
     jellyfin::{self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerStreams},
     playback::{Announced, Starter},
     runtime::Runtime,
     server::{Addresses, Logged, Reachable, Servers},
-    store::{self, KnownServers, RememberedAccounts},
+    store::{self, Answers, KnownServers, RememberedAccounts},
 };
 
 /// The core, as an app sees it. Each app creates one at launch and keeps it for the life of the process
@@ -34,6 +34,7 @@ pub struct Client {
     exchange: Arc<dyn Exchange>,
     auth: Arc<ServerAuth>,
     book: Arc<Book>,
+    answers: Storages,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export)]
@@ -48,6 +49,10 @@ impl Client {
         let known = Arc::new(KnownServers(database.clone()));
         let book = Arc::new(Book::new(Arc::new(RememberedAccounts(database)), Tokens::new(secrets, runtime.clone())));
 
+        let stored = store::cache(Path::new(&folder), runtime.clone());
+        let answers: Storages =
+            Arc::new(move |account| Arc::new(Answers { database: stored.clone(), account: account.into() }));
+
         let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(connections.clone(), runtime.clone()))));
         let identity = Identity::new(&device);
         let addresses = Arc::new(Reachable::new(finder.clone(), known.clone()));
@@ -58,9 +63,10 @@ impl Client {
         let auth = Arc::new(ServerAuth { exchange: exchange.clone(), runtime: runtime.clone() });
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
-        let accounts = Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), runtime.clone()));
+        let accounts =
+            Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), answers.clone(), runtime.clone()));
 
-        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book }))
+        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book, answers }))
     }
 
     pub fn servers(&self) -> Arc<Servers> {
@@ -77,9 +83,9 @@ impl Client {
 
     /// Opens an account that signed in before. It does no work yet, so it returns at once
     pub fn open(&self, account: String) -> Arc<Session> {
+        let cache = Arc::new(Cache::new((self.answers)(&account)));
         let opened = Arc::new(Opened::new(account, self.book.clone()));
         let server = ServerLibrary { exchange: self.exchange.clone(), credentials: opened.clone() };
-        let cache = Arc::new(Cache::new(Arc::new(Memory::default())));
         let library = Arc::new(Cached::new(Arc::new(server), cache.clone()));
 
         let streams = ServerStreams {

@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import ephyra.core.Kind
 import ephyra.core.Server
 import ephyra.shared.core.UiState
 import ephyra.shared.home.Home
@@ -53,6 +54,9 @@ enum class Tab(@StringRes val title: Int) {
     Movies(R.string.bar_movies),
     Shows(R.string.bar_shows),
 }
+
+/** The page of the bar that items of this kind belong to */
+fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
 /** The top of every main page: who is watching, the pages, and the server. [down] is what is under it. [current] is null until the page knows it */
 @Composable

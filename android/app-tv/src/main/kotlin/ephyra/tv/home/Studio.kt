@@ -63,34 +63,38 @@ class Studio(
         TextPicture(measure(text, TextStyles.SectionTitle.copy(color = Colors.Text), lines = 1))
     }
 
-    /** Fills [card] in, one part after the other */
-    suspend fun make(card: CardParts, style: CardStyle) = withContext(Background) {
-        val item = card.item
-
-        if (style.withProgress) card.progress = progress(item)
-        if (style.withAbout) card.about = about(item, style.scale)
-        coroutineScope {
-            launch { brand(card, style.scale) }
-            launch { card.picture = picture(card, style.scale) }
+    /** Fills [parts] in, one after the other */
+    suspend fun make(parts: CardParts, style: CardStyle) = withContext(Background) {
+        when (val card = parts.card) {
+            is RowCard.Of -> make(parts, card.item, style)
+            RowCard.SeeAll -> parts.title = title(texts.seeAll, style.scale)
         }
-        card.done = true
+        parts.done = true
+    }
+
+    private suspend fun make(parts: CardParts, item: Item, style: CardStyle) {
+        if (style.withProgress) parts.progress = progress(item)
+        if (style.withAbout) parts.about = about(item, style.scale)
+        coroutineScope {
+            launch { brand(parts, item, style.scale) }
+            launch { parts.picture = picture(parts.ground, item, style.scale) }
+        }
     }
 
     /** Its logo. Without one, its title */
-    private suspend fun brand(card: CardParts, scale: Float) {
-        card.logo = card.item.logo?.let { load(it, OpenLogoBox, scale) }
-        if (card.logo != null) return
-
-        val title = texts.title(card.item)
-        card.title = CardTitle(
-            narrow = title(title, TextStyles.CardTitle, 84.dp, scale),
-            open = title(title, TextStyles.OpenCardTitle, 140.dp, scale),
-        )
+    private suspend fun brand(parts: CardParts, item: Item, scale: Float) {
+        parts.logo = item.logo?.let { load(it, OpenLogoBox, scale) }
+        if (parts.logo == null) parts.title = title(texts.title(item), scale)
     }
 
-    private suspend fun picture(card: CardParts, scale: Float) = when (card.ground) {
-        Ground.Backdrop -> card.item.backdrop?.let { load(it, OpenCard, scale, UnderLogo) }
-        Ground.Poster -> card.item.poster?.let { load(it, DpSize(CardWidth, CardHeight), scale, Poster) }
+    private fun title(text: String, scale: Float) = CardTitle(
+        narrow = title(text, TextStyles.CardTitle, 84.dp, scale),
+        open = title(text, TextStyles.OpenCardTitle, 140.dp, scale),
+    )
+
+    private suspend fun picture(ground: Ground, item: Item, scale: Float) = when (ground) {
+        Ground.Backdrop -> item.backdrop?.let { load(it, OpenCard, scale, UnderLogo) }
+        Ground.Poster -> item.poster?.let { load(it, DpSize(CardWidth, CardHeight), scale, Poster) }
         Ground.Plain -> null
     }
 

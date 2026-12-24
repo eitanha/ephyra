@@ -26,6 +26,10 @@ object TextStyles {
     val Countdown = inter(9.sp, 11.sp).copy(fontFeatureSettings = "'cv11', 'ss01', 'tnum'")
     val CodeDigit = inter(24.sp, 28.sp, FontWeight.SemiBold)
 
+    val ListTitle = inter(20.sp, 24.sp, FontWeight.SemiBold).copy(letterSpacing = (-.4).sp)
+    val YearHeading = inter(17.sp, 21.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp)
+    val Badge = inter(8.sp, 10.sp, FontWeight.SemiBold)
+
     val Eyebrow = inter(9.sp, 11.sp, FontWeight.SemiBold).copy(letterSpacing = 1.sp)
     val FeaturedTitle = inter(44.sp, 46.sp, FontWeight.Bold).copy(letterSpacing = (-1.25).sp)
     val Facts = inter(11.sp, 14.sp)

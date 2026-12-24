@@ -1,5 +1,6 @@
 package ephyra.shared.home
 
+import ephyra.core.CoreException
 import ephyra.core.Kind
 import ephyra.core.Query
 import ephyra.shared.core.FakeLibrary
@@ -15,6 +16,7 @@ import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -85,6 +87,34 @@ class HomeSourceTest {
 
         assertEquals(Featured(episode, episode), home.featured)
         assertNull(home.rows.drop(1).firstOrNull())
+    }
+
+    @Test
+    fun `without the server, the rows that are stored show, and then the problem`() = test {
+        val refused = CoreException.Unreachable("refused")
+        core.before = { throw refused }
+        core.stored[Query.ContinueWatching] = listOf(episode)
+        core.stored[Query.Items(RowTitle.Added(Kind.MOVIE).filter())] = listOf(coast)
+        val seen = mutableListOf<Home>()
+
+        val problem = runCatching { source().home().toList(seen) }.exceptionOrNull()
+
+        assertEquals(refused, problem)
+        assertEquals(listOf(RowTitle.ContinueWatching, RowTitle.Added(Kind.MOVIE)), seen.last().rows.map { it.title })
+    }
+
+    @Test
+    fun `without the server and anything stored, there is only the problem`() = test {
+        core.before = { throw CoreException.Unreachable("refused") }
+
+        assertTrue(runCatching { home() }.exceptionOrNull() is CoreException.Unreachable)
+    }
+
+    @Test
+    fun `a row that was cut off has more`() = test {
+        core.items += List(30) { item("$it", Kind.MOVIE) } + coast + harbor
+
+        assertEquals(listOf(false, true), home().rows.map { it.hasMore })
     }
 
     private fun source() = HomeSource(Library(core, main), main)

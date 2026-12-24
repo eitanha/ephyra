@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""smooth.py [rounds] [test...]: how Home moves on the TV, from Android's own record of every frame. About 50 s for a round.
+"""smooth.py [rounds] [test...]: how Home and Movies move on the TV, from Android's own record of every frame. About a minute for a round.
 
 late     frames that came at least 8 ms later after the previous one than planned, so pauses with nothing to draw do not count
 longer   those that were later than 25 ms, which is more than one frame
@@ -26,7 +26,7 @@ QUERY = f"""with frame as (
   select t.name, c.ts, c.value - lag(c.value) over (partition by t.id order by c.ts) moved,
     lead(c.value) over (partition by t.id order by c.ts) - c.value next,
     c.ts - lag(c.ts) over (partition by t.id order by c.ts) since, lead(c.ts) over (partition by t.id order by c.ts) - c.ts until
-  from counter c join process_counter_track t on c.track_id = t.id where t.name in ('row', 'page')
+  from counter c join process_counter_track t on c.track_id = t.id where t.name in ('row', 'page', 'grid')
 )
 select count(*), sum(ms between 8 and 25), sum(ms > 25), cast(max(ms) as int),
   (select count(*) from place where moved = 0 and next != 0 and since < 4e7 and until < 4e7) from delay"""
@@ -37,6 +37,7 @@ TESTS = dict(
     right=(["hold:UP:1500"] + ["press:DOWN"] * 4 + ["wait:500"], ["hold:RIGHT:2300", "wait:300", "hold:LEFT:1500"], 8),
     presses=(["hold:UP:1500", "press:DOWN"], ["press:DOWN", "wait:350"] * 4 + ["press:RIGHT", "wait:350"] * 4, 9),
     first=(["hold:UP:1500", "press:DOWN", "press:DOWN", "wait:500"], ["hold:RIGHT:600", "wait:300", "hold:LEFT:600"] + ["press:RIGHT", "wait:350"] * 3, 8),
+    movies=(["hold:UP:1500", "press:RIGHT", "press:OK", "wait:2500"], ["hold:DOWN:3000", "wait:300", "hold:UP:1500"], 8),
 )
 
 def adb(*command, **how):

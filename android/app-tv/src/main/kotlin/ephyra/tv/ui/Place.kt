@@ -8,9 +8,6 @@ class Place(key: String = "", index: Int = 0) {
         private set
     var index = index
         private set
-    var inside = true
-
-    class Start(val index: Int, val focus: Boolean)
 
     fun set(key: String, index: Int) {
         this.key = key
@@ -18,10 +15,9 @@ class Place(key: String = "", index: Int = 0) {
     }
 
     /** Where to go on in a new list: at the same item, or at the one that took its place */
-    fun startIn(keys: List<String>): Start {
+    fun startIn(keys: List<String>): Int {
         val same = keys.indexOf(key)
-        val index = if (same >= 0) same else index.coerceIn(0, maxOf(0, keys.lastIndex))
-        return Start(index, inside)
+        return if (same >= 0) same else index.coerceIn(0, maxOf(0, keys.lastIndex))
     }
 
     companion object {

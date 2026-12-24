@@ -18,9 +18,6 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.focus.focusProperties
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -30,8 +27,10 @@ import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
 import ephyra.tv.components.Backdrop
-import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Curtain
 import ephyra.tv.ui.Place
+import ephyra.tv.ui.Remote
+import ephyra.tv.ui.rehearsed
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 
@@ -85,27 +84,17 @@ private fun Stage(featured: Featured, texts: HomeTexts, first: RowState, next: R
             .focusGroup(),
     ) {
         featured.about.backdrop?.let { Backdrop(it, ForText, gone = { .5f }) }
-        Box(Modifier.drawn(faded = true, between = turn(1)).padding(top = 74.dp)) { Featured(featured, play = {}, open = {}) }
+        Box(Modifier.rehearsed(faded = true, between = turn(1)).padding(top = 74.dp)) { Featured(featured, play = {}, open = {}) }
         Spacer(
-            Modifier.drawn(faded = turn(1), between = turn(2)).drawBehind { drawCards(first.motion, first.parts, 368.dp.toPx()) },
+            Modifier.rehearsed(faded = turn(1), between = turn(2)).drawBehind { drawCards(first.motion, first.parts, 368.dp.toPx()) },
         )
         Spacer(
-            Modifier.drawn(faded = turn(2), between = turn(4)).drawBehind { drawRow(next, grown = (step % 3) * .45f + .1f * (step % 2)) },
+            Modifier.rehearsed(faded = turn(2), between = turn(4)).drawBehind { drawRow(next, grown = (step % 3) * .45f + .1f * (step % 2)) },
         )
         // Cards whose pictures are still on their way
-        Spacer(Modifier.drawn(faded = turn(4), between = turn(1)).drawBehind { drawCards(next.motion, waiting) })
-        // Not one plain color: the GPU would leave out everything that is under that
+        Spacer(Modifier.rehearsed(faded = turn(4), between = turn(1)).drawBehind { drawCards(next.motion, waiting) })
         if (featured.about.backdrop == null) Spacer(Modifier.fillMaxSize().background(Curtain))
     }
-}
-
-private val Curtain = Brush.verticalGradient(listOf(Colors.Ground, Colors.Ground.copy(red = 0f)))
-
-/** While moving, the edges are [between] two pixels. Those are other programs too, both for what is faded and for what is not */
-private fun Modifier.drawn(faded: Boolean, between: Boolean) = fillMaxSize().graphicsLayer {
-    alpha = if (faded) .5f else 1f
-    translationY = if (between) .4f else 0f
-    compositingStrategy = CompositingStrategy.ModulateAlpha
 }
 
 /** A row that only plays the part of [row]. It listens to a remote that nobody uses, and its place is not kept */
@@ -121,7 +110,7 @@ private fun rememberActor(row: HomeRow, texts: HomeTexts, scale: Float): RowStat
         val style = CardStyle(scale, withProgress = row.title == RowTitle.ContinueWatching, withAbout = !isFirst)
         val small = RowSizes(density, if (isFirst) 1f else NextScale, width)
         val tools = RowTools(scope, Remote(), studio, RowSizes(density, scale, width), small)
-        RowState(texts.row(row.title), style, Place(), tools).also { it.show(row.items) }
+        RowState(texts.row(row.title), style, Place(), tools).also { it.show(row) }
     }
     LaunchedEffect(actor) { actor.prepare(actor.motion.visibleCurrent()) }
     return actor

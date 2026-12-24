@@ -19,12 +19,13 @@ class FakeLibrary : CoreLibraryInterface {
     val watching = MutableStateFlow(emptyList<Item>())
     val next = MutableStateFlow(emptyList<Item>())
     val version = MutableStateFlow(0UL)
+    val stored = mutableMapOf<Query, List<Item>>()
     var before: suspend (Query) -> Unit = {}
 
     override suspend fun find(query: Query, limit: UInt): List<Item> {
         before(query)
         return when (query) {
-            is Query.Items -> items.filter { query.v1.matches(it) }
+            is Query.Items -> items.filter { query.v1.matches(it) }.take(limit.toInt())
             is Query.NextUp -> next.value
             else -> watching.value
         }
@@ -40,7 +41,11 @@ class FakeLibrary : CoreLibraryInterface {
         version.first { it > since }
     }
 
-    override suspend fun cached(query: Query, limit: UInt) = null
+    override suspend fun cached(query: Query, limit: UInt) = stored[query]
+    override suspend fun count(filter: Filter) = items.count { filter.matches(it) }.toUInt()
+    override suspend fun cachedCount(filter: Filter) = null
+    override suspend fun genres(kind: Kind) = items.filter { it.kind == kind }.flatMap { it.genres }.distinct().sorted()
+    override suspend fun cachedGenres(kind: Kind) = null
     override suspend fun cachedDetails(id: ItemId) = null
     override suspend fun details(id: ItemId) = details.getValue(id)
     override suspend fun mark(id: ItemId, mark: Mark) = Unit

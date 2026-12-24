@@ -16,6 +16,24 @@ pub struct ListJson {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
+pub struct CountJson {
+    pub total_record_count: u32,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct GenresJson {
+    pub items: Vec<GenreJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct GenreJson {
+    pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
 pub struct DetailsJson {
     #[serde(flatten)]
     item: ItemJson,

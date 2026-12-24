@@ -32,6 +32,7 @@ import ephyra.shared.home.RowTitle
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.Places
+import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
 
 /**
@@ -39,7 +40,15 @@ import ephyra.tv.ui.TextStyles
  * focus and draws the cards on the screen itself. With an element for each card, building a row took the TV longer than a frame.
  */
 @Composable
-fun FirstRow(row: HomeRow, places: Places, remote: Remote, texts: HomeTexts, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun FirstRow(
+    row: HomeRow,
+    places: Places,
+    remote: Remote,
+    texts: HomeTexts,
+    open: (Item) -> Unit,
+    seeAll: (RowTitle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val state = rememberFirstRow(row, places, remote, texts)
     val withProgress = row.title == RowTitle.ContinueWatching
 
@@ -67,7 +76,7 @@ fun FirstRow(row: HomeRow, places: Places, remote: Remote, texts: HomeTexts, ope
                 }
                 .semantics { contentDescription = state.selected?.let { texts.card(it, withProgress) }.orEmpty() }
                 .drawBehind { drawCards(state.motion, state.parts) }
-                .clickable(null, indication = null) { state.selected?.let(open) },
+                .clickable(null, indication = null) { state.press(open, seeAll) },
         )
     }
 }
@@ -84,7 +93,7 @@ private fun rememberFirstRow(row: HomeRow, places: Places, remote: Remote, texts
         val style = CardStyle(1f, withProgress = row.title == RowTitle.ContinueWatching, withAbout = false)
         RowState(name, style, places[name], RowTools(scope, remote, studio, RowSizes(density, 1f, width)))
     }
-    SideEffect { state.show(row.items) }
+    SideEffect { state.show(row) }
     LaunchedEffect(state) {
         snapshotFlow { state.parts to state.ahead() }.collect { (_, cards) -> state.prepare(cards) }
     }

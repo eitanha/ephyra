@@ -18,7 +18,9 @@ A server cannot say what is stored, so [`Library`](server-data.md#library) stays
 #[async_trait]
 pub trait CachedLibrary: Library {
     async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>>;
-    async fn cached_details(&self, id: ItemId) -> Option<Details>;
+    async fn cached_count(&self, filter: &Filter) -> Option<u32>;
+    async fn cached_genres(&self, kind: Kind) -> Option<Vec<String>>;
+    async fn cached_details(&self, id: &ItemId) -> Option<Details>;
     fn version(&self) -> u64;
     async fn wait_for_change(&self, since: u64);
 }
@@ -32,28 +34,37 @@ pub struct Cached {
     cache: Arc<Cache>,
 }
 
-#[async_trait]
-impl Library for Cached {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        let key = List { query, limit };
-
-        if let Some(items) = self.cache.fresh(&key).await {
-            return Ok(items);
+impl Cached {
+    /// The stored answer when it is new enough, or else what the server says to `ask`
+    async fn answer<K: Key>(
+        &self,
+        key: &K,
+        ask: impl Future<Output = Result<K::Value, Error>> + Send,
+    ) -> Result<K::Value, Error> {
+        if let Some(answer) = self.cache.fresh(key).await {
+            return Ok(answer);
         }
 
         let version = self.cache.version();
-        let items = self.library.find(query, limit).await?;
-        self.cache.put(&key, &items, version).await;
-        Ok(items)
+        let answer = ask.await?;
+        self.cache.put(key, &answer, version).await;
+        Ok(answer)
+    }
+}
+
+#[async_trait]
+impl Library for Cached {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        self.answer(&List { query, limit }, self.library.find(query, limit)).await
     }
 
-    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+    async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
         self.library.mark(id, mark).await?;
         self.cache.invalidate();
         Ok(())
     }
 
-    // details is written like find, with the id as its key
+    // count, genres and details are written like find, each with its own key
 }
 ```
 
@@ -66,9 +77,7 @@ impl CachedLibrary for Cached {
         self.cache.stored(&List { query, limit }).await
     }
 
-    async fn cached_details(&self, id: ItemId) -> Option<Details> {
-        self.cache.stored(&id).await
-    }
+    // cached_count, cached_genres and cached_details are the same with their keys
 
     fn version(&self) -> u64 {
         self.cache.version()
@@ -84,11 +93,11 @@ What pages get from it:
 
 | Call | Returns |
 | --- | --- |
-| `cached(query, limit)`, `cached_details(id)` | The stored answer, or nothing. Never asks the server |
-| `find(query, limit)`, `details(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
+| `cached(query, limit)`, `cached_count(filter)`, `cached_genres(kind)`, `cached_details(id)` | The stored answer, or nothing. Never asks the server |
+| `find(query, limit)`, `count(filter)`, `genres(kind)`, `details(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
-- **One cache for lists and details.** A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`.
+- **One cache for everything.** A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`, and so on.
 - **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
 - **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
@@ -119,8 +128,8 @@ pub trait Storage: Send + Sync {
 Stacked(vec![memory, sqlite])   // fastest first
 ```
 
-- **One storage per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one to the session and to `account`, which can then clear the answers of a user whose session is not open.
-- **Each storage limits its own size** and removes its oldest pages. The limits are set after measuring.
+- **One storage per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one, `Storages`, to the session and to `account`, which can then clear the answers of a user whose session is not open.
+- **Each storage limits its own size** and removes its oldest answers. SQLite keeps 16 MB of text for each account (provisional).
 - **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
 - **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
 - **SQLite alone comes first.** Memory goes in front of it only if a measurement on the TV shows SQLite is too slow.

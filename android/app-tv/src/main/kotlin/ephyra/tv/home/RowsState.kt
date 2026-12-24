@@ -40,9 +40,9 @@ class RowsState(
         rows = new.map { row ->
             val name = texts.row(row.title)
             val state = known[name] ?: RowState(name, style, places[name], tools)
-            state.also { it.show(row.items) }
+            state.also { it.show(row) }
         }
-        page.show(rows.size, place.startIn(listOf(FIRST_SCREEN) + rows.map { it.name }).index)
+        page.show(rows.size, place.startIn(listOf(FIRST_SCREEN) + rows.map { it.name }))
     }
 
     /** The remote came in, from above */

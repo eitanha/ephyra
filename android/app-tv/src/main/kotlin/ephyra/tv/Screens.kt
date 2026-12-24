@@ -5,23 +5,31 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.NavKey
 import androidx.navigation3.runtime.rememberNavBackStack
 import ephyra.core.ItemId
+import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
+import ephyra.shared.browse.BrowseViewModel
+import ephyra.shared.browse.SeeAllViewModel
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
+import ephyra.shared.home.RowTitle
+import ephyra.shared.home.filter
 import ephyra.shared.player.Choice
 import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.VideoPlayer
 import ephyra.shared.session.SessionViewModel
+import ephyra.tv.browse.BrowseScreen
+import ephyra.tv.browse.SeeAllScreen
 import ephyra.tv.components.Bar
 import ephyra.tv.components.Tab
+import ephyra.tv.components.tab
 import ephyra.tv.details.DetailsScreen
 import ephyra.tv.home.HomeScreen
-import ephyra.tv.later.LaterScreen
 import ephyra.tv.player.PlayerScreen
 import ephyra.tv.ui.Pages
 import kotlinx.serialization.Serializable
@@ -40,8 +48,11 @@ sealed interface Destination : NavKey {
         val startMs: Long? = null,
     ) : Destination
 
-    /** Until the page that belongs here exists */
-    @Serializable data object Later : Destination
+    /** All movies, or all shows */
+    @Serializable data class Browse(val kind: Kind) : Destination
+
+    /** All of a row of Home: the newest of one kind, or of one [genre] of it */
+    @Serializable data class SeeAll(val kind: Kind, val genre: String? = null) : Destination
 }
 
 /** What the user chose to hear and to read, by the server's numbers */
@@ -61,7 +72,11 @@ fun Screens(user: SessionViewModel, videoPlayer: () -> VideoPlayer, switchUser: 
     /** The pages of the bar all lie on Home, so Back always ends there */
     fun goTo(tab: Tab) {
         while (open.size > 1) back()
-        if (tab != Tab.Home) open.add(Destination.Later)
+        when (tab) {
+            Tab.Home -> Unit
+            Tab.Movies -> open.add(Destination.Browse(Kind.MOVIE))
+            Tab.Shows -> open.add(Destination.Browse(Kind.SERIES))
+        }
     }
 
     @Composable
@@ -77,6 +92,7 @@ fun Screens(user: SessionViewModel, videoPlayer: () -> VideoPlayer, switchUser: 
                 bar = { down, modifier -> UserBar(Tab.Home, down, modifier) },
                 play = { play(Choice(it.id)) },
                 open = { details(it.id) },
+                seeAll = { row -> if (row is RowTitle.OfKind) open.add(row.destination()) },
                 signIn,
             )
         }
@@ -97,9 +113,30 @@ fun Screens(user: SessionViewModel, videoPlayer: () -> VideoPlayer, switchUser: 
                 signIn,
             )
         }
-        entry<Destination.Later> { LaterScreen(::back) }
+        entry<Destination.Browse> { page ->
+            BrowseScreen(
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle()) },
+                page.kind,
+                bar = { down, modifier -> UserBar(page.kind.tab(), down, modifier) },
+                open = ::details,
+                signIn,
+            )
+        }
+        entry<Destination.SeeAll> { page ->
+            SeeAllScreen(
+                viewModel { SeeAllViewModel(library, page.row().filter()) },
+                page.row(),
+                bar = { down, modifier -> UserBar(page.kind.tab(), down, modifier) },
+                open = ::details,
+                signIn,
+            )
+        }
     }
 }
+
+private fun RowTitle.OfKind.destination() = Destination.SeeAll(kind, (this as? RowTitle.Genre)?.name)
+
+private fun Destination.SeeAll.row() = if (genre == null) RowTitle.Added(kind) else RowTitle.Genre(genre, kind)
 
 private fun Choice.destination() = Destination.Player(
     item,

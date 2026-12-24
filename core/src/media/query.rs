@@ -49,6 +49,8 @@ pub struct Filter {
 pub enum Sort {
     #[default]
     Name,
+    /// The newest year first, and by name within a year
+    Year,
     /// The newest first. A series is as new as its newest episode
     Added,
 }

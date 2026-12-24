@@ -29,6 +29,7 @@ import ephyra.core.Item
 import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeViewModel
+import ephyra.shared.home.RowTitle
 import ephyra.tv.R
 import ephyra.tv.components.Backdrop
 import ephyra.tv.components.BarPage
@@ -38,6 +39,7 @@ import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.Places
+import ephyra.tv.ui.Remote
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
@@ -56,6 +58,7 @@ fun HomeScreen(
     bar: @Composable (FocusRequester, Modifier) -> Unit,
     play: (Item) -> Unit,
     open: (Item) -> Unit,
+    seeAll: (RowTitle) -> Unit,
     signIn: () -> Unit,
 ) {
     val state by viewModel.home.collectAsStateWithLifecycle()
@@ -65,7 +68,7 @@ fun HomeScreen(
         Page(state, viewModel::tryAgain, signIn, loading = { HomeShapes() }) { home ->
             when {
                 home.rows.isEmpty() -> Empty(viewModel::tryAgain, Modifier.startFocus(inBar))
-                else -> HomeContent(home, remote, play, open, Modifier.startFocus(inBar))
+                else -> HomeContent(home, remote, play, open, seeAll, Modifier.startFocus(inBar))
             }
         }
     }
@@ -76,7 +79,14 @@ fun HomeScreen(
  * [remote] hears every key of the page.
  */
 @Composable
-fun HomeContent(home: Home, remote: Remote, play: (Item) -> Unit, open: (Item) -> Unit, modifier: Modifier = Modifier) {
+fun HomeContent(
+    home: Home,
+    remote: Remote,
+    play: (Item) -> Unit,
+    open: (Item) -> Unit,
+    seeAll: (RowTitle) -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val resources = LocalResources.current
     val texts = remember(resources) { HomeTexts(resources) }
     val places = rememberSaveable(saver = Places.Saver) { Places() }
@@ -108,11 +118,12 @@ fun HomeContent(home: Home, remote: Remote, play: (Item) -> Unit, open: (Item) -
                     remote,
                     texts,
                     open,
+                    seeAll,
                     Modifier.part(1).focusRequester(first).focusProperties { if (home.rows.size > 1) down = below },
                 )
             }
             if (home.rows.size > 1) {
-                HomeRows(rows, texts, open, Modifier.part(2).focusRequester(below).focusProperties { up = first })
+                HomeRows(rows, texts, open, seeAll, Modifier.part(2).focusRequester(below).focusProperties { up = first })
             }
         }
     }

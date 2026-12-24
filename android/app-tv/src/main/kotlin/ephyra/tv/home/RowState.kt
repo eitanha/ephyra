@@ -4,7 +4,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import ephyra.core.Item
+import ephyra.shared.home.HomeRow
+import ephyra.shared.home.RowTitle
 import ephyra.tv.ui.Place
+import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 
@@ -26,30 +29,40 @@ class RowState(
 ) {
     val motion = RowMotion(tools.scope, tools.remote, tools.current, tools.small)
 
-    var items by mutableStateOf(emptyList<Item>())
-        private set
+    private var row by mutableStateOf<HomeRow?>(null)
+    private var cards by mutableStateOf(emptyList<RowCard>())
     var parts by mutableStateOf(parts(emptyList()))
         private set
     var title by mutableStateOf<TextPicture?>(null)
         private set
 
-    val selected: Item? get() = items.getOrNull(motion.selected)
+    val selected: RowCard? get() = cards.getOrNull(motion.selected)
 
-    fun show(items: List<Item>) {
-        if (items == this.items) return
+    fun show(row: HomeRow) {
+        if (row == this.row) return
 
-        this.items = items
-        parts = parts(items, before = parts)
-        motion.show(items.size, place.startIn(items.map(Item::id)).index)
+        this.row = row
+        cards = row.items.map(RowCard::Of) + if (row.hasMore) listOf(RowCard.SeeAll) else emptyList()
+        parts = parts(cards, before = parts)
+        motion.show(cards.size, place.startIn(cards.map { it.key }))
+    }
+
+    /** Does what the selected card is for */
+    fun press(open: (Item) -> Unit, seeAll: (RowTitle) -> Unit) {
+        when (val card = selected) {
+            is RowCard.Of -> open(card.item)
+            RowCard.SeeAll -> row?.let { seeAll(it.title) }
+            null -> Unit
+        }
     }
 
     fun step(by: Int) {
-        if (motion.step(by)) place.set(items[motion.selected].id, motion.selected)
+        if (motion.step(by)) place.set(cards[motion.selected].key, motion.selected)
     }
 
     /** The cards on the screen, one before them and three after, because the remote is here */
-    fun ahead() = motion.visibleCurrent().let { cards ->
-        (cards.first - 1).coerceAtLeast(0)..(cards.last + 3).coerceAtMost(items.lastIndex)
+    fun ahead() = motion.visibleCurrent().let { visible ->
+        (visible.first - 1).coerceAtLeast(0)..(visible.last + 3).coerceAtMost(cards.lastIndex)
     }
 
     fun prepare(cards: IntRange) {
@@ -60,7 +73,9 @@ class RowState(
     fun drop() = parts.prepare(IntRange.EMPTY)
 
     /** Its cards, with nothing ready */
-    fun withoutParts() = parts(items)
+    fun withoutParts() = parts(cards)
 
-    private fun parts(items: List<Item>, before: RowParts? = null) = RowParts(items, style, tools.studio, tools.scope, before)
+    private val RowCard.key get() = if (this is RowCard.Of) item.id else "see all"
+
+    private fun parts(cards: List<RowCard>, before: RowParts? = null) = RowParts(cards, style, tools.studio, tools.scope, before)
 }

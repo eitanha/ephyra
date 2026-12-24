@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use super::{Cache, Key};
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Item, ItemId, Library, Mark, Query},
+    media::{CachedLibrary, Details, Filter, Item, ItemId, Kind, Library, Mark, Query},
 };
 
 /// Any library, with a cache in front of it
@@ -17,6 +17,22 @@ pub struct Cached {
 impl Cached {
     pub fn new(library: Arc<dyn Library>, cache: Arc<Cache>) -> Self {
         Self { library, cache }
+    }
+
+    /// The stored answer when it is new enough, or else what the server says to `ask`
+    async fn answer<K: Key>(
+        &self,
+        key: &K,
+        ask: impl Future<Output = Result<K::Value, Error>> + Send,
+    ) -> Result<K::Value, Error> {
+        if let Some(answer) = self.cache.fresh(key).await {
+            return Ok(answer);
+        }
+
+        let version = self.cache.version();
+        let answer = ask.await?;
+        self.cache.put(key, &answer, version).await;
+        Ok(answer)
     }
 }
 
@@ -34,6 +50,30 @@ impl Key for List<'_> {
     }
 }
 
+struct Count<'a> {
+    filter: &'a Filter,
+}
+
+impl Key for Count<'_> {
+    type Value = u32;
+
+    fn name(&self) -> String {
+        format!("count {:?}", self.filter)
+    }
+}
+
+struct Genres {
+    kind: Kind,
+}
+
+impl Key for Genres {
+    type Value = Vec<String>;
+
+    fn name(&self) -> String {
+        format!("genres {:?}", self.kind)
+    }
+}
+
 impl Key for ItemId {
     type Value = Details;
 
@@ -45,26 +85,19 @@ impl Key for ItemId {
 #[async_trait]
 impl Library for Cached {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        let key = List { query, limit };
-        if let Some(items) = self.cache.fresh(&key).await {
-            return Ok(items);
-        }
+        self.answer(&List { query, limit }, self.library.find(query, limit)).await
+    }
 
-        let version = self.cache.version();
-        let items = self.library.find(query, limit).await?;
-        self.cache.put(&key, &items, version).await;
-        Ok(items)
+    async fn count(&self, filter: &Filter) -> Result<u32, Error> {
+        self.answer(&Count { filter }, self.library.count(filter)).await
+    }
+
+    async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
+        self.answer(&Genres { kind }, self.library.genres(kind)).await
     }
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
-        if let Some(details) = self.cache.fresh(id).await {
-            return Ok(details);
-        }
-
-        let version = self.cache.version();
-        let details = self.library.details(id).await?;
-        self.cache.put(id, &details, version).await;
-        Ok(details)
+        self.answer(id, self.library.details(id)).await
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -78,6 +111,14 @@ impl Library for Cached {
 impl CachedLibrary for Cached {
     async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
         self.cache.stored(&List { query, limit }).await
+    }
+
+    async fn cached_count(&self, filter: &Filter) -> Option<u32> {
+        self.cache.stored(&Count { filter }).await
+    }
+
+    async fn cached_genres(&self, kind: Kind) -> Option<Vec<String>> {
+        self.cache.stored(&Genres { kind }).await
     }
 
     async fn cached_details(&self, id: &ItemId) -> Option<Details> {
