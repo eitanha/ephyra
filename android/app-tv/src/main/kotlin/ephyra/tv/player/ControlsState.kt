@@ -29,7 +29,7 @@ private const val TICK = 250L
 
 /**
  * The controls over the film: whether they show, where the film is, and what the keys of the remote do. While the user seeks, only
- * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away.
+ * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away, and pausing does not bring them.
  */
 class ControlsState(private val player: Player, private val lengthMs: () -> Long?) {
     val playButton = FocusRequester()
@@ -58,7 +58,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         val to = seekTo
         when {
             to != null -> goOnFrom(to)
-            player.playWhenReady -> pause()
+            player.playWhenReady -> player.pause()
             else -> play()
         }
     }
@@ -103,13 +103,13 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         shown = false
     }
 
-    /** What a key does that brought the controls back */
+    /** What a key does without the controls. OK only pauses or plays, and all others bring them back */
     private fun firstKey(event: KeyEvent): Boolean {
-        show()
         when (event.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> playOrPause()
+            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (!event.held) playOrPause()
             Key.DirectionLeft -> startSeeking(-1)
             Key.DirectionRight -> startSeeking(1)
+            else -> show()
         }
         return true
     }
@@ -117,9 +117,9 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     /** The keys that say what they do, wherever the remote is */
     private fun mediaKey(event: KeyEvent, next: (() -> Unit)?): Boolean {
         val press: () -> Unit = when (event.key) {
-            Key.MediaPlayPause -> ::playOrPause
+            Key.MediaPlayPause -> { { if (!event.held) playOrPause() } }
             Key.MediaPlay -> { { goOnFrom(seekTo) } }
-            Key.MediaPause -> ::pause
+            Key.MediaPause -> player::pause
             Key.MediaRewind -> { { startSeeking(-1, event.nativeKeyEvent.repeatCount) } }
             Key.MediaFastForward -> { { startSeeking(1, event.nativeKeyEvent.repeatCount) } }
             Key.MediaNext -> next ?: return false
@@ -153,12 +153,10 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         player.play()
         shown = false
     }
-
-    private fun pause() {
-        player.pause()
-        show()
-    }
 }
+
+/** Sent again while the key is down. Otherwise a long press would pause and play in turns */
+private val KeyEvent.held get() = nativeKeyEvent.repeatCount > 0
 
 @Composable
 fun rememberControls(player: Player, status: PlayerStatus, lengthMs: Long?, seekingTo: (Long?) -> Unit): ControlsState {
