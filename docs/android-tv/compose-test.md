@@ -290,6 +290,16 @@ The picture, two gradients and the fade were four full-screen layers, and a fram
 - **The gradients are drawn into the picture once,** when it loads, by a Coil `Transformation`. This makes the backdrop appear about 0.1 s later.
 - **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. The first screen and the rows use the same.
 
+### Turn off the navigation sounds
+
+The app makes no sound when moving or pressing OK. One setting in the theme does this for every screen:
+
+```xml
+<item name="android:soundEffectsEnabled">false</item>
+```
+
+With the sounds on, Android plays one only when the focus goes to another element. Inside the rows, which are one element, it was silent. If the sounds ever come back, the rows have to call `View.playSoundEffect` themselves when the selection moves.
+
 ### Also needed
 
 - **Read the scroll position only while drawing,** such as inside `graphicsLayer { }`. Reading it anywhere else rebuilds the page in every frame.
