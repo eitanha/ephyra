@@ -12,7 +12,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
 | [5. `PlayerViewModel` does several jobs](#5-playerviewmodel-does-several-jobs) | Clean code | Medium |
-| [7. `Library.fresh()` can give an old answer](#7-libraryfresh-can-give-an-old-answer) | Bug, rare | Small |
 | [8. An effect in `FeaturedPicture`](#8-an-effect-in-featuredpicture) | Clean code | Small |
 | [9. Small things](#9-small-things) | Clean code | Small |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
@@ -78,19 +77,6 @@ It chooses what to play, plays it, remembers the place where the page went away,
 - A series plays the episode to go on with.
 - A series without episodes, and an item without a file, are `Unplayable`.
 - A newer answer without files does not replace the stored one.
-
-## 7. `Library.fresh()` can give an old answer
-
-**Where:** `shared/…/core/Library.kt:45`, used in `PlayerViewModel.kt:176`
-
-Its comment and the [shared layer's structure](android-shared/structure.md) say "only the server's answers". It leaves out only the first, stored answer. `find` in the core still returns a stored copy that is [less than 30 seconds old](core/caching.md) (`core/src/cache/cache.rs:12`).
-
-**What can go wrong:** Play on a series starts the wrong episode, if one was watched on another device within those 30 seconds. Watching on this device is no problem, since that makes every stored answer out of date. Found by reading the code, not seen on the TV.
-
-**Fix, one of the two (to settle):**
-
-- **Say what it does (recommended).** Correct the comment and the doc to "at most 30 seconds old". The bug is rare, and the user sees at once which episode plays.
-- **Ask the server for real.** The core needs a way to pass over the stored copy, which is one more thing in the interface for one caller.
 
 ## 8. An effect in `FeaturedPicture`
 

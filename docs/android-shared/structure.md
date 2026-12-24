@@ -89,7 +89,7 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 - **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
 - **"Try again" is for everything on the screen.** The session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is pressed. The parts ask the same server, so they have usually failed together.
 - **A page of several parts turns each part's error into a value** with `orError`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
-- **`fresh()` gives only the server's answers,** for the few things that must not be old, such as which episode of a series to play.
+- **`fresh()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
