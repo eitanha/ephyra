@@ -5,12 +5,14 @@ import androidx.annotation.OptIn
 import androidx.media3.common.util.UnstableApi
 import coil3.network.okhttp.asNetworkClient
 import ephyra.core.Client
+import ephyra.core.VideoPreviews
 import ephyra.shared.core.Accounts
 import ephyra.shared.core.Certificates
 import ephyra.shared.core.Log
 import ephyra.shared.core.Servers
 import ephyra.shared.core.Session
 import ephyra.shared.pictures.SheetPicture
+import ephyra.shared.pictures.download
 import ephyra.shared.pictures.pictureLoader
 import ephyra.shared.pictures.sheet
 import ephyra.shared.player.CapabilityProbe
@@ -50,8 +52,14 @@ class Wiring(private val context: Context, development: Boolean) {
     private val probe = CapabilityProbe(context)
 
     /** The pictures over the bar while the user seeks, drawn [width] pixels wide */
-    fun seekPreviews(session: Session, width: Int) = SeekPreviews(width) { of, number ->
-        pictures.sheet(context, SheetPicture(of, number) { session.sheet(of, number) }, of, width)
+    fun seekPreviews(session: Session, width: Int): SeekPreviews {
+        fun sheet(of: VideoPreviews, number: Int) = SheetPicture(of, number) { session.sheet(of, number) }
+
+        return SeekPreviews(
+            width,
+            download = { of, number -> pictures.download(context, sheet(of, number)) },
+            load = { of, number -> pictures.sheet(context, sheet(of, number), of, width) },
+        )
     }
 
     /** A new one for each time something plays, so none keeps a decoder while nothing does */

@@ -280,7 +280,11 @@ The page tells the view model where the mark is, with `seekingTo(ms)`, and shows
 | A `Preview` with a part | A sheet, and where on it the picture is |
 
 - **It also takes a newer answer.** Playing starts with what is stored, which can be from before the server made the pictures. So `newest` gives what the server says about the file after that.
-- **The last picture stays while the next sheet loads,** and each sheet is loaded once, however fast the mark moves over it.
+- **A sheet is ready before the mark gets there.** While a key is held, the mark needs another one about every second, and downloading and decoding one can take longer than that. So the work is done ahead:
+  - Once the film plays, all its sheets are downloaded to the device, one after the other. For two hours that is about 4 MB.
+  - The sheet of the place where the film is waits decoded, so the first picture is there as soon as the user seeks.
+  - While they seek, the sheets on both sides of the mark are decoded too. No others are, since each takes much memory.
+- **The last picture stays while the next sheet loads,** for when it is not ready after all.
 - **It takes the sharpest one that is not wider than it is drawn.** A sheet of 10 × 10 pictures, 320 pixels wide, takes 11 MB in memory, with two bytes for a pixel instead of four.
 - **Coil loads the sheets,** so it also caches them, like [other pictures](#images).
 

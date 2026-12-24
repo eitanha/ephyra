@@ -21,16 +21,21 @@ class SeekPreviewsTest {
     private val sheets = List(3) { ColorImage(width = 1000, height = 600) }
     private val answers = List(3) { CompletableDeferred<Image?>() }
     private val loaded = mutableListOf<Pair<Int, Int>>()
+    private val stored = mutableListOf<Int>()
     private val mark = MutableStateFlow<Long?>(null)
     private val shown = mutableListOf<Preview?>()
 
     /** 10 in a line, 10 lines on a sheet, one for every 10 seconds */
     private val small = VideoPreviews("s", "v1", 200u, 100u, 10u, 10u, 250u, 10_000u)
 
-    private val previews = SeekPreviews(drawnWidth = 500) { of, number ->
-        loaded += of.width.toInt() to number
-        answers[number].await()
-    }
+    private val previews = SeekPreviews(
+        drawnWidth = 500,
+        download = { _, number -> stored += number },
+        load = { of, number ->
+            loaded += of.width.toInt() to number
+            answers[number].await()
+        },
+    )
 
     @Test
     fun `the picture is cut from the sheet at the moment, also when the sheet was loaded smaller`() = runTest {
@@ -40,11 +45,36 @@ class SeekPreviewsTest {
         mark.value = 125_000
 
         assertEquals(Preview(Preview.Part(sheets[0], left = 200, top = 50, width = 100, height = 50)), shown.last())
-        assertEquals(listOf(200 to 0), loaded)
     }
 
     @Test
-    fun `the last picture stays until the next sheet is there, which is loaded once while the mark moves on`() = runTest {
+    fun `the sheets beside the one at the mark are loaded next, and no others`() = runTest {
+        follow(small)
+        answers.forEach { it.complete(null) }
+
+        mark.value = 1_000_000
+        assertEquals(listOf(1, 2, 0), loaded.map { it.second })
+
+        loaded.clear()
+        mark.value = 2_000_000
+        assertEquals("there are only three", listOf(2, 1), loaded.map { it.second })
+    }
+
+    @Test
+    fun `while the film plays, the sheet of its position is loaded, and all are stored`() = runTest {
+        answers.forEach { it.complete(null) }
+        val position = MutableStateFlow(1_200_000L)
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) { previews.prepare(version(small), position) }
+
+        assertEquals(1, loaded.first().second)
+        assertEquals(listOf(0, 1, 2), stored)
+
+        position.value = 2_000_000
+        assertEquals(2, loaded.last().second)
+    }
+
+    @Test
+    fun `the last picture stays until the next sheet is there, which goes on loading while the mark moves on`() = runTest {
         follow(small)
         mark.value = 990_000
         assertEquals("it still loads", Preview(), shown.last())
@@ -57,7 +87,7 @@ class SeekPreviewsTest {
         answers[1].complete(sheets[1])
 
         assertEquals(Preview(Preview.Part(sheets[1], left = 100, top = 0, width = 100, height = 50)), shown.last())
-        assertEquals(listOf(200 to 0, 200 to 1), loaded)
+        assertEquals("each once for the mark and once as a neighbour", listOf(0, 1, 1, 2), loaded.map { it.second })
     }
 
     @Test
