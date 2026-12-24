@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -79,7 +78,6 @@ fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
     ) {
         if (image != null) Picture(image, Card.size, Modifier.fillMaxSize(), change = ForText, loaded = { loaded = true; done() }, failed = done)
     }
-    if (image == null) LaunchedEffect(Unit) { done() }
 }
 
 /** Along the inside of the picture's edge */

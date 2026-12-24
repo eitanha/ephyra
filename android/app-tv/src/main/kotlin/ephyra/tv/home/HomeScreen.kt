@@ -86,7 +86,8 @@ fun HomeContent(
     val parts = rememberParts()
     val state = rememberRows(rows, places, remote, texts)
     val (top, below) = remember { FocusRequester.createRefs() }
-    var ready by remember { mutableStateOf(false) }
+    var pictureDone by remember { mutableStateOf(false) }
+    val ready = pictureDone || featured.about.backdrop == null
 
     /** How much of the first screen is gone, from 0 to 1. Read only while drawing */
     fun gone() = state.page.at.coerceAtMost(1f)
@@ -95,7 +96,7 @@ fun HomeContent(
     with(parts) {
         Box(modifier.fillMaxSize().parts()) {
             if (ready && state.page.selected == 0) Rehearsal(featured, rows, texts, remote)
-            FeaturedPicture(featured.about.backdrop, ::gone, done = { ready = true })
+            FeaturedPicture(featured.about.backdrop, ::gone, done = { pictureDone = true })
             Featured(
                 featured,
                 play,
