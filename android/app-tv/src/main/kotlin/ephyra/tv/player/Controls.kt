@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -79,7 +80,7 @@ fun Controls(
                 )
                 SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)
                 if (next != null) RoundButton(R.drawable.ic_next, stringResource(R.string.player_next), next)
                 ListButton(now, open = { controls.inList = true })

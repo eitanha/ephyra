@@ -127,6 +127,7 @@ Our own controls over Media3's picture and subtitles.
 - **Play is beside the bar,** and the other buttons are under them: Restart, Next episode and Episodes at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
 - **Left and Right on Play seek too,** in both directions, and the focus goes to the bar with the first press.
 - **Up and Down leave the bar,** since Left and Right seek there. Down goes to Play, wherever the mark is, and Up to the button that leaves the player.
+- **Up from the buttons under the bar goes to Play,** also from the ones at the right, which are nearer to the bar.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
