@@ -8,48 +8,7 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 
 | Issue | Kind | Size |
 | --- | --- | --- |
-| [2. No CI](#2-no-ci) | Missing | Medium |
-| [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
-
-## 2. No CI
-
-**Where:** there is no `.github/workflows/`, although [structure.md](structure.md#repository-layout) and the [core's structure](core/structure.md) describe it.
-
-Nothing runs the tests on a push, so issue 1 reached `main`.
-
-**Fix:** a workflow for every push, with these jobs:
-
-| Job | Runs |
-| --- | --- |
-| Rust | `cargo fmt --check`, `cargo clippy --workspace --all-targets`, `cargo test --workspace --no-fail-fast` |
-| Core without UniFFI | `cargo test -p ephyra-core` |
-| Kotlin | `./gradlew :shared:testDebugUnitTest :app-tv:testDebugUnitTest` |
-| Release build | `./gradlew :app-tv:assembleRelease`, since R8 can break what the debug build does not |
-
-The Gradle jobs need the Android SDK, the NDK version in `android/shared/build.gradle.kts`, `cargo-ndk` and both Android targets of Rust.
-
-The core's structure also promises a small Kotlin program that signs in to a fake server through the bindings. It can come later.
-
-## 3. The rule for a held key is written five times
-
-**Where:**
-
-| File | Moves |
-| --- | --- |
-| `app-tv/…/components/CardRowMotion.kt:90` | A row of cards |
-| `app-tv/…/browse/GridMotion.kt:94` | The grid |
-| `app-tv/…/home/RowMotion.kt:158` | A row on Home |
-| `app-tv/…/home/PageMotion.kt:38` | Home, from row to row |
-| `app-tv/…/details/Sections.kt:138` | Details, from section to section |
-
-Each decides between the same three ways to move: `steady` while a key is held and there is further to go, `slowDown` when it is let go or at the end, and `once` for a single press. The conditions differ slightly, and nothing says which differences are meant. A fix in one is easily forgotten in the others, and none of them has a test.
-
-**Fix:** one function in `ui/Motion.kt` that chooses, given where to go, the step, and whether there is further to go. Each caller only works out those three. Write down any difference that has to stay, and why.
-
-**Done when:** `steady` and `slowDown` are called in one place, that place has tests, and the [smoothness measurements](android-tv/performance.md#measuring-smoothness) on the TV are no worse.
-
-After that, look at what else Home shares with the other rows: `home/Studio.kt`, `RowParts.kt` and `HomeCard.kt` do the same jobs as `components/CardStudio.kt`, `CardRow.kt` and `DrawCard.kt`. Join only what is truly the same. Home's card widens, and the others do not.
 
 ## 10. The Baseline Profile is old
 

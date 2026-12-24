@@ -105,7 +105,7 @@ let items = session.library().find(query, 100).await?;
 - Jellyfin's API types (the shapes of its JSON) are private to the core. UIs see only the core's own types, so a server API change stays inside the core.
 - **`uniffi` feature:** an optional Cargo feature that adds UniFFI annotations to the core's public types and functions. Only `ephyra-ffi-kotlin` turns it on; the desktop builds the core without it. CI builds and tests the core both ways.
 - The public API stays within what UniFFI can express: no generics or borrowed types in exported signatures, shared objects behind `Arc`.
-- **Checked from Kotlin.** CI generates the bindings, compiles them, and runs a small Kotlin program that signs in to a fake server, opens a session and calls `find`. Some mistakes compile in Rust and fail only in Kotlin, or only at launch.
+- **Checked from Kotlin.** CI generates the bindings and compiles them with the app. Still to come: a small Kotlin program that signs in to a fake server, opens a session and calls `find`. Some mistakes compile in Rust and fail only in Kotlin, or only at launch.
 
 ## Where data lives
 
