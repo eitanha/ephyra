@@ -1,9 +1,9 @@
 //! The shapes in which Jellyfin sends items.
 
-use serde::Deserialize;
+use serde::{Deserialize, Deserializer, de::IntoDeserializer};
 
 use super::{
-    TICKS_PER_MS, number,
+    ms, number,
     versions::{TrickplayJson, VersionJson},
 };
 use crate::{
@@ -14,7 +14,15 @@ use crate::{
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct ListJson {
-    pub items: Vec<ItemJson>,
+    items: Vec<ItemJson>,
+}
+
+impl ListJson {
+    /// Without what the app has no page for. A server can put it in a list where nobody asked for it
+    pub fn on(self, server: &str) -> Vec<Item> {
+        let known = self.items.into_iter().filter_map(|item| item.on(server));
+        known.filter(|item| item.kind != Kind::Extra).collect()
+    }
 }
 
 #[derive(Deserialize)]
@@ -44,13 +52,13 @@ pub struct SegmentsJson {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct SegmentJson {
-    start_ticks: u64,
-    end_ticks: u64,
+    start_ticks: i64,
+    end_ticks: i64,
 }
 
 impl SegmentJson {
-    pub fn intro(&self) -> Intro {
-        Intro { start_ms: self.start_ticks / TICKS_PER_MS, end_ms: self.end_ticks / TICKS_PER_MS }
+    pub fn intro(&self) -> Option<Intro> {
+        Some(Intro { start_ms: ms(Some(self.start_ticks))?, end_ms: ms(Some(self.end_ticks))? })
     }
 }
 
@@ -95,7 +103,7 @@ struct NameJson {
 #[serde(rename_all = "PascalCase")]
 struct ChapterJson {
     name: Option<String>,
-    start_position_ticks: u64,
+    start_position_ticks: i64,
     image_tag: Option<String>,
 }
 
@@ -106,7 +114,7 @@ pub struct ExtraJson {
     name: Option<String>,
     #[serde(default)]
     extra_type: ExtraKind,
-    run_time_ticks: Option<u64>,
+    run_time_ticks: Option<i64>,
     #[serde(default)]
     image_tags: TagsJson,
 }
@@ -115,8 +123,8 @@ pub struct ExtraJson {
 #[serde(rename_all = "PascalCase")]
 pub struct ItemJson {
     id: String,
-    #[serde(rename = "Type")]
-    kind: Kind,
+    #[serde(rename = "Type", deserialize_with = "kind")]
+    kind: Option<Kind>,
     name: Option<String>,
     overview: Option<String>,
     production_year: Option<i64>,
@@ -125,7 +133,7 @@ pub struct ItemJson {
     official_rating: Option<String>,
     genres: Option<Vec<String>>,
     child_count: Option<i64>,
-    run_time_ticks: Option<u64>,
+    run_time_ticks: Option<i64>,
 
     #[serde(default)]
     image_tags: TagsJson,
@@ -159,30 +167,31 @@ struct UserDataJson {
     played: bool,
     is_favorite: bool,
     unplayed_item_count: Option<i64>,
-    playback_position_ticks: u64,
+    playback_position_ticks: i64,
 }
 
 impl ItemJson {
-    /// As the core knows it. `server` is who sent it
-    pub fn on(self, server: &str) -> Item {
+    /// As the core knows it. `server` is who sent it. None for a kind that the core does not know
+    fn on(self, server: &str) -> Option<Item> {
+        let kind = self.kind?;
         let (poster, backdrop, logo) = (self.poster(server), self.backdrop(server), self.logo(server));
-        let (season, episode) = match self.kind {
+        let (season, episode) = match kind {
             Kind::Season => (self.index_number, None),
             Kind::Episode => (self.parent_index_number, self.index_number),
             Kind::Movie | Kind::Series | Kind::Extra => (None, None),
         };
 
-        Item {
+        Some(Item {
             last_year: self.last_year(),
-            seasons: if self.kind == Kind::Series { number(self.child_count) } else { None },
+            seasons: if kind == Kind::Series { number(self.child_count) } else { None },
             id: ItemId(self.id),
-            kind: self.kind,
+            kind,
             name: self.name.unwrap_or_default(),
             overview: self.overview,
             year: number(self.production_year),
             rating: self.official_rating,
             genres: self.genres.unwrap_or_default(),
-            length_ms: self.run_time_ticks.map(|ticks| ticks / TICKS_PER_MS),
+            length_ms: ms(self.run_time_ticks),
             poster,
             backdrop,
             logo,
@@ -194,8 +203,8 @@ impl ItemJson {
             watched: self.user_data.played,
             unwatched: number(self.user_data.unplayed_item_count),
             favorite: self.user_data.is_favorite,
-            position_ms: self.user_data.playback_position_ticks / TICKS_PER_MS,
-        }
+            position_ms: ms(Some(self.user_data.playback_position_ticks)).unwrap_or_default(),
+        })
     }
 
     /// Jellyfin also sends the end of a series that goes on: its newest episode
@@ -216,7 +225,7 @@ impl ItemJson {
 
     /// An episode's main picture is a wide one, so it shows its series' poster
     fn poster(&self, server: &str) -> Option<Image> {
-        let own = self.image_tags.primary.as_ref().filter(|_| self.kind != Kind::Episode);
+        let own = self.image_tags.primary.as_ref().filter(|_| self.kind != Some(Kind::Episode));
         picture(server, image::Kind::Poster, Some(&self.id), own).or_else(|| {
             picture(server, image::Kind::Poster, self.series_id.as_ref(), self.series_primary_image_tag.as_ref())
         })
@@ -224,7 +233,9 @@ impl ItemJson {
 
     fn backdrop(&self, server: &str) -> Option<Image> {
         let own = match self.kind {
-            Kind::Episode => picture(server, image::Kind::Poster, Some(&self.id), self.image_tags.primary.as_ref()),
+            Some(Kind::Episode) => {
+                picture(server, image::Kind::Poster, Some(&self.id), self.image_tags.primary.as_ref())
+            }
             _ => picture(server, image::Kind::Backdrop, Some(&self.id), first(self.backdrop_image_tags.as_ref())),
         };
         let parent = || {
@@ -252,16 +263,17 @@ impl DetailsJson {
         self.special_feature_count.is_some_and(|count| count > 0)
     }
 
-    pub fn on(self, server: &str, extras: Vec<ExtraJson>) -> Details {
+    /// None for a kind of item that the core does not know
+    pub fn on(self, server: &str, extras: Vec<ExtraJson>) -> Option<Details> {
         let id = self.item.id.clone();
         let chapters = self.chapters.unwrap_or_default().into_iter().enumerate();
         let versions = self.media_sources.unwrap_or_default().into_iter();
         let trickplay = self.trickplay.unwrap_or_default();
 
-        Details {
+        Some(Details {
             airing: self.item.airing(),
-            episodes: number(self.recursive_item_count).filter(|_| self.item.kind == Kind::Series),
-            item: self.item.on(server),
+            episodes: number(self.recursive_item_count).filter(|_| self.item.kind == Some(Kind::Series)),
+            item: self.item.on(server)?,
             score: self.community_rating,
             critics: self.critic_rating,
             released: day(self.premiere_date.as_ref()),
@@ -272,7 +284,7 @@ impl DetailsJson {
             chapters: chapters.map(|(index, chapter)| chapter.on(server, &id, index)).collect(),
             extras: extras.into_iter().map(|extra| extra.on(server)).collect(),
             versions: versions.map(|version| version.on(server, &trickplay)).collect(),
-        }
+        })
     }
 }
 
@@ -292,7 +304,7 @@ impl ChapterJson {
         let kind = image::Kind::Chapter { index: index as u32 };
         Chapter {
             name: self.name.unwrap_or_default(),
-            start_ms: self.start_position_ticks / TICKS_PER_MS,
+            start_ms: ms(Some(self.start_position_ticks)).unwrap_or_default(),
             picture: picture(server, kind, Some(of), self.image_tag.as_ref()),
         }
     }
@@ -305,7 +317,7 @@ impl ExtraJson {
             id: ItemId(self.id),
             name: self.name.unwrap_or_default(),
             kind: self.extra_type,
-            length_ms: self.run_time_ticks.map(|ticks| ticks / TICKS_PER_MS),
+            length_ms: ms(self.run_time_ticks),
         }
     }
 }
@@ -329,6 +341,13 @@ fn join(known: &mut Person, also: Person) {
     let new = also.jobs.into_iter().filter(|job| !known.jobs.contains(job)).collect::<Vec<_>>();
     known.jobs.extend(new);
     known.role = known.role.take().or(also.role);
+}
+
+/// None for a kind that the core does not know, so that one such item does not make a whole answer unreadable
+fn kind<'de, D: Deserializer<'de>>(json: D) -> Result<Option<Kind>, D::Error> {
+    let name = String::deserialize(json)?;
+    let known: Result<Kind, serde::de::value::Error> = Kind::deserialize(name.into_deserializer());
+    Ok(known.ok())
 }
 
 fn job(name: &str) -> Option<Job> {

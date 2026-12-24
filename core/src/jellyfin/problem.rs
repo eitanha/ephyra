@@ -44,6 +44,12 @@ pub async fn answered(response: Response) -> Error {
     }
 }
 
+/// Whether a program in front of the server answered, such as a proxy, because the server did not. Cloudflare has numbers
+/// of its own for that, from 520 on
+pub fn is_in_front(status: StatusCode) -> bool {
+    matches!(status.as_u16(), 502..=504 | 520..=530)
+}
+
 /// What the server says about it. A web page is not a message, and comes from something in front of the server
 async fn message(response: Response) -> String {
     let kind = response.headers().get(CONTENT_TYPE).and_then(|kind| kind.to_str().ok()).unwrap_or_default();

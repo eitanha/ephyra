@@ -44,6 +44,7 @@ fun Screens(
 ) {
     val open = rememberOpenScreens(Destination.Home)
     val library = user.session.library
+    val retry = user.session.retry
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     @Composable
@@ -55,7 +56,7 @@ fun Screens(
     Pages(open) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library)) },
+                viewModel { HomeViewModel(HomeSource(library), retry) },
                 bar = { down, modifier -> UserBar(page, Tab.Home, down, modifier) },
                 play = { open.play(page, Choice(it.id)) },
                 open = { open.details(page, it.id) },
@@ -65,7 +66,7 @@ fun Screens(
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item) },
+                viewModel { DetailsViewModel(library, page.item, retry) },
                 play = { open.play(page, it) },
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },
@@ -74,7 +75,10 @@ fun Screens(
         }
         entry<Destination.Player> { page ->
             PlayerScreen(
-                viewModel { PlayerViewModel(user.session, page.choice(), videoPlayer(), seekPreviews(user.session, previewWidth)) },
+                viewModel {
+                    val previews = seekPreviews(user.session, previewWidth)
+                    PlayerViewModel(user.session, page.choice(), videoPlayer(), previews, createSavedStateHandle())
+                },
                 playNext = { open.replace(page, by = Destination.Player(it)) },
                 leave = { open.close(page) },
                 signIn,
@@ -82,7 +86,7 @@ fun Screens(
         }
         entry<Destination.Browse> { page ->
             BrowseScreen(
-                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle()) },
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) },
                 page.kind,
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
                 open = { open.details(page, it) },
@@ -91,7 +95,7 @@ fun Screens(
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter()) },
+                viewModel { SeeAllViewModel(library, page.row().filter(), retry) },
                 page.row(),
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
                 open = { open.details(page, it) },

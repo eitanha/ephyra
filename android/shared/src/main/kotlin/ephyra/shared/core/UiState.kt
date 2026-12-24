@@ -7,8 +7,14 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.channelFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
@@ -17,18 +23,38 @@ import kotlinx.coroutines.flow.stateIn
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
-/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
+/** Never fails: what went wrong comes with the last value. So one part of a page can fail, and the others go on */
+fun <T> Flow<T>.orError(): Flow<UiState<T>> = flow {
+    var last: T? = null
+    val states = onEach { last = it }.map { UiState(value = it) }
+
+    emitAll(states.catch { error -> if (error is CoreException) emit(UiState(last, error)) else throw error })
+}
+
+/**
+ * Adds the parts that belong to a value. They start again only for another value, so an error that comes with the same one does
+ * not make them load twice
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> {
+fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiState<R>> = channelFlow {
+    val states = stateIn(this)
+    val found = states.map { it.value }.distinctUntilChanged().flatMapLatest { if (it == null) flowOf(UiState()) else parts(it) }
+
+    combine(states, found) { state, part -> UiState(part.value, state.error ?: part.error) }.collect(::send)
+}
+
+/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> = orError().keepLast(scope, again)
+
+/** The same for a page of parts that already say what went wrong */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> {
     var last: T? = null
 
-    val loading = onEach { last = it }
-        .map { UiState(value = it) }
-        .onStart { emit(UiState(last)) }
-        .catch { error ->
-            if (error !is CoreException) throw error
-            emit(UiState(last, error))
-        }
+    val loading = onStart { emit(UiState()) }.map { state ->
+        last = state.value ?: last
+        UiState(last, state.error)
+    }
     return again.onStart { emit(Unit) }
         .flatMapLatest { loading }
         .stateIn(scope, SharingStarted.WhileSubscribed(), UiState())

@@ -7,15 +7,16 @@
 The core decides what to play and keeps the server informed; the platform's player opens a URL and reports events. Play, pause and seek go straight from the UI to the player, so the core only hears about them.
 
 ```rust
-let playback = session.play(item.id, player, Config::default()).await?;   // returns playback::Session
+let playback = session.play(item.id, player, Config::default());   // returns playback::Session at once
 
-playback.select(tracks);          // other audio or subtitles
-playback.finished().await?;       // waits for the end, or the error
-playback.stop().await?;           // when the user leaves
+playback.select(Selection::Audio(2));   // or Selection::Subtitles(None)
+playback.finished().await?;             // waits for the end, or for what went wrong
+playback.stop().await?;                 // when the user leaves
 ```
 
-- **`Config` holds what is optional:** where to start (the resume point by default), which version of the item, and which tracks.
-- **`play` first asks the [library](server-data.md#items-and-details) for the item's `Details`,** which say all three. The page that was just open has usually asked for them already, so this costs no request.
+- **`Config` holds what is optional:** where to start (the resume point by default), whether it starts paused, which version of the item, and which tracks.
+- **`play` returns before anything has happened,** and an error at the start comes out of `finished()` too. If it were a call to wait for, a page that closes just as it returns would never get the session, and the film would play on without a page.
+- **It first asks the [library](server-data.md#items-and-details) for the item's `Details`,** which say all three. The page that was just open has usually asked for them already, so this costs no request.
 - **Closing the session without `stop()` stops it too.** `stop()` is for a caller that wants to know whether the server got the last position.
 
 ## The player
@@ -25,9 +26,14 @@ playback.stop().await?;           // when the user leaves
 #[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
 pub trait PlayerBackend: Send + Sync {
     fn capabilities(&self) -> Capabilities;
-    fn load(&self, stream: Stream, start_ms: u64, events: Arc<EventSender>);
+    fn load(&self, stream: Stream, start: Start, events: Arc<EventSender>);
     fn select(&self, tracks: Tracks);
     fn stop(&self);
+}
+
+pub struct Start {
+    pub position_ms: u64,
+    pub paused: bool,                       // otherwise it plays as soon as it can
 }
 
 pub struct Stream {
@@ -54,13 +60,13 @@ pub enum Event {
 
 - **Only what the core calls is in the interface.** The player's own type also has play, pause and seek, for the UI.
 - **`capabilities()` is asked before each playback,** because they can change, for example when a TV is connected to a sound system.
-- **`load` opens a stream and starts playing,** replacing the one before. `Stream` holds everything the player needs. `select` is only for changing the tracks during playback.
+- **`load` opens a stream,** replacing the one before, and plays it unless the user had paused. `Stream` holds everything the player needs. `select` is only for changing the tracks during playback.
 - **Tracks have the server's numbers.** Players number them in their own way, so a player finds one by its place: the second in `audio` is the second audio track in the file.
 - **Each `load` gets its own `EventSender`.** The player reports with `events.send(Event::Ended)`, which only queues. Each has its own queue, and the old one is gone after a new `load`, so late events of an old stream reach nobody.
 - **Failures are events,** never errors from `load`: they can come an hour later.
 - **Methods return at once** and may be called from any thread.
 - **`Position` is sent at most once a second,** and at once after a jump, so the core always knows where to continue. Seek bars read the position from the player.
-- In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackConfig`, `PlaybackTracks`, `PlayerEvent`, `PlayerEventSender` and `PlayerCapabilities`.
+- In Kotlin these types are called `PlaybackSession`, `PlaybackStream`, `PlaybackStart`, `PlaybackConfig`, `PlaybackTracks`, `PlaybackSelection`, `PlayerEvent`, `PlayerEventSender` and `PlayerCapabilities`.
 
 ### Capabilities
 
@@ -88,7 +94,9 @@ The core sends the server a device profile, built from the player's capabilities
 
 - **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. Both are known from the item's `Details`.
 - **Tracks** start as the ones the server marked as default, from the user's account preferences.
-- **Selecting other subtitles** switches inside the stream, if it has them. **Selecting other audio** asks the server again, since only it knows whether the device can play that track directly. If it can, the player switches inside the file. In every other case the core loads a new stream at the same position.
+- **Selecting other subtitles** switches inside the stream, if it has them. **Selecting other audio** asks the server again, since only it knows whether the device can play that track directly. If it can, the player switches inside the file. In every other case the core loads a new stream at the same position, and a paused film stays paused.
+- **The film goes on while the server is asked,** and its events are still heard. So a new stream starts where the film is by then, not where it was when the user chose.
+- **A `Selection` changes one thing,** the audio or the subtitles, and the core adds it to what was chosen last. So choosing a second thing while the first still waits keeps both.
 - **When a selection fails,** such as without a connection, what played goes on. The player says which tracks it plays, so the menu never shows one that is not on.
 - **A converted stream is HLS, with the whole length of the video,** so jumping works as in a file. When the core leaves one for another, it tells the server to stop converting the old one.
 - **Subtitles of a converted stream** come as text files. The server draws pictures, such as those of a Blu-ray, into the video.
@@ -119,6 +127,7 @@ The core reports the start, the progress and the stop, so the user can resume on
 - **One report at a time, always the latest.** Progress is reported every 10 seconds (provisional), and at once on pause and resume. A position that is newer replaces one still waiting to be sent.
 - **Nothing is reported after the stop.** A progress report that arrives after it moves the resume point back.
 - **The stop is always reported:** it is a [command](calls.md#calls-that-stop), sent also when the page closes without calling `stop()`, and [retried](errors.md#retries). It also ends the server's transcoding.
+- **It stops trying when the position can be old:** after 5 minutes (provisional), or when the item plays again on this device. The time is read from the clock, since a TV that sleeps would otherwise go on trying when it wakes up, and undo what was watched on a phone meanwhile.
 - **After the stop, every [stored answer is out of date](caching.md),** so the open page shows the new resume point. `Announced`, a decorator around `Reports`, calls the function that `client` gives it for this.
 - **If the app is killed,** the last progress report is the resume point.
 

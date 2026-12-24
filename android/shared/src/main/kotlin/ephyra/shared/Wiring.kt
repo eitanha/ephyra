@@ -20,8 +20,8 @@ import ephyra.shared.player.ExoPlayerBackend
 import ephyra.shared.player.PlayerLog
 import ephyra.shared.player.SeekPreviews
 import ephyra.shared.player.VideoPlayer
+import ephyra.shared.storage.KeystoreKey
 import ephyra.shared.storage.TokenStore
-import ephyra.shared.storage.keystoreKey
 import ephyra.shared.storage.thisDevice
 import okhttp3.OkHttpClient
 
@@ -40,7 +40,7 @@ class Wiring(private val context: Context, development: Boolean) {
     val client = Client(
         secrets = TokenStore(
             folder.resolve("tokens"),
-            key = { keystoreKey("tokens") },
+            key = KeystoreKey("tokens"),
             unreadable = { Log.warn("tokens", "the file cannot be read: $it") },
         ),
         folder = folder.path,

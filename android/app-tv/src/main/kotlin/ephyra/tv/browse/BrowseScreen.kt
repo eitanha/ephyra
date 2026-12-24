@@ -1,18 +1,15 @@
 package ephyra.tv.browse
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
 import ephyra.core.ItemId
@@ -22,7 +19,6 @@ import ephyra.shared.browse.Browsing
 import ephyra.shared.core.UiState
 import ephyra.tv.R
 import ephyra.tv.components.BarPage
-import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Colors
@@ -52,8 +48,8 @@ fun BrowseScreen(
     val browsing by viewModel.browsing.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
     val list = viewModel.list(browsing)
-    val items by key(browsing) { list.items.collectAsStateWithLifecycle() }
-    val count by key(browsing) { list.count.collectAsStateWithLifecycle() }
+    val items by key(browsing.name) { list.items.collectAsStateWithLifecycle() }
+    val count by key(browsing.name) { list.count.collectAsStateWithLifecycle() }
 
     val resources = LocalResources.current
     val texts = remember(resources, kind) { BrowseTexts(resources, kind) }
@@ -73,26 +69,21 @@ fun BrowseContent(
     actions: BrowseActions,
     bar: @Composable (FocusRequester, Modifier) -> Unit,
 ) {
-    val (header, order) = remember { FocusRequester.createRefs() }
-    val grid = key(browsing) { rememberGrid(texts) }
-    // The notice of a problem takes its place
-    val sorted = if (items.error == null) texts.sorted(browsing.sort, count) else null
+    val (header, end) = remember { FocusRequester.createRefs() }
+    val grid = key(browsing.name) { rememberGrid(texts) }
 
     BarPage({ _, modifier -> bar(header, modifier) }) { inBar ->
         BarPage({ down, modifier ->
-            BrowseHeader(
-                browsing,
-                genres,
-                sorted,
-                actions.chooseGenre,
-                actions.nextSort,
-                order,
-                down,
-                modifier.header(grid::scrolled).focusRequester(header),
-            )
+            BrowseHeader(browsing, genres, actions.chooseGenre, down, grid::scrolled, modifier.focusRequester(header)) {
+                HeaderEnd(items, texts.sorted(browsing.sort, count), actions, down, grid::scrolled, Modifier.focusRequester(end))
+            }
         }) { inHeader ->
-            /** The order is over the last posters of a line, and the genres over the others */
-            fun up() = (if (sorted != null && grid.column >= COLUMNS - 2) order else header).requestFocus()
+            /** The end of the header is over the last posters of a line, and the genres over the others */
+            fun leave(by: Key) = when {
+                by == Key.DirectionUp -> (if (grid.column >= COLUMNS - 2) end else header).requestFocus()
+                by == Key.DirectionRight && items.error != null -> end.requestFocus()
+                else -> false
+            }
 
             /** The button goes away with the genre, and the remote must not */
             fun showAll() {
@@ -100,12 +91,12 @@ fun BrowseContent(
                 actions.chooseGenre(null)
             }
 
-            Page(items, actions.tryAgain, actions.signIn, loading = { PosterShapes() }) { shown ->
+            Page(items, actions.tryAgain, actions.signIn, notice = null, loading = { PosterShapes() }) { shown ->
                 val start = Modifier.startFocus { inBar() || inHeader() }
 
                 when {
-                    shown.isNotEmpty() -> key(browsing) {
-                        PosterGrid(grid, shown, browsing.sort, actions.more, actions.open, start, ::up)
+                    shown.isNotEmpty() -> key(browsing.name) {
+                        PosterGrid(grid, shown, browsing.sort, actions.more, actions.open, start, ::leave)
                     }
                     browsing.genre != null -> NoMatch(texts.noMatch, ::showAll, start)
                     else -> Nothing(texts.nothing, actions.tryAgain, start)
@@ -115,20 +106,26 @@ fun BrowseContent(
     }
 }
 
+/** The order, or in its place what went wrong. When there are no posters at all, the page says that itself */
+@Composable
+private fun HeaderEnd(
+    items: UiState<List<Item>>,
+    order: String,
+    actions: BrowseActions,
+    posters: FocusRequester,
+    scrolled: () -> Int,
+    modifier: Modifier,
+) {
+    val (shown, error) = items
+    when {
+        error == null -> SortButton(order, actions.nextSort, modifier.leadsTo(posters).scrollsAway(scrolled))
+        shown != null -> HeaderNotice(error, posters, actions.tryAgain, actions.signIn, modifier)
+    }
+}
+
 @Composable
 private fun NoMatch(title: String, showAll: () -> Unit, modifier: Modifier) = Message {
     Label(title, TextStyles.ListTitle, Colors.Text)
     Label(stringResource(R.string.browse_no_match_hint), TextStyles.Description, Colors.Secondary)
     PrimaryButton(stringResource(R.string.browse_show_all), showAll, modifier = modifier)
 }
-
-/** As on Home, when there is nothing at all */
-@Composable
-private fun Nothing(text: String, tryAgain: () -> Unit, modifier: Modifier) = Message {
-    Label(text, TextStyles.Body, Colors.Label)
-    GlassButton(stringResource(R.string.try_again), tryAgain, modifier = modifier)
-}
-
-@Composable
-private fun Message(content: @Composable () -> Unit) =
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp), horizontalAlignment = Alignment.CenterHorizontally) { content() }

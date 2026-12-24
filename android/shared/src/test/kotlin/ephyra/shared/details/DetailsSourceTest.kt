@@ -2,14 +2,18 @@ package ephyra.shared.details
 
 import ephyra.core.AudioTrack
 import ephyra.core.CoreException
+import ephyra.core.Filter
 import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.MediaVersion
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.core.Query
+import ephyra.core.Sort
 import ephyra.core.SubtitleTrack
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
+import ephyra.shared.core.UiState
 import ephyra.shared.core.details
 import ephyra.shared.core.item
 import kotlinx.coroutines.CompletableDeferred
@@ -17,12 +21,14 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -81,6 +87,36 @@ class DetailsSourceTest {
     }
 
     @Test
+    fun `when a season fails, the others can still be chosen`() = test {
+        core.items += listOf(first, second, pilot, storm)
+        answer(harbor)
+        val states = states(harbor)
+        core.before = { if (it is Query.Items && it.v1.parent == second.id) throw CoreException.Unreachable("gone") }
+
+        choices.value = Choices(season = second.id)
+        assertNotNull(states.last().error)
+        assertEquals(second, states.last().value?.episodes?.current)
+
+        choices.value = Choices(season = first.id)
+        assertNull(states.last().error)
+        assertEquals(Episodes(listOf(first, second), first, listOf(pilot)), states.last().value?.episodes)
+    }
+
+    @Test
+    fun `without the server, everything that is stored shows`() = test {
+        fun stored(kind: Kind, parent: Item) = Query.Items(Filter(kinds = listOf(kind), parent = parent.id, sort = Sort.NAME))
+        core.storedDetails[harbor.id] = details(harbor)
+        core.stored[stored(Kind.SEASON, harbor)] = listOf(first)
+        core.stored[stored(Kind.EPISODE, first)] = listOf(pilot)
+        core.before = { throw CoreException.Unreachable("refused") }
+
+        val state = states(harbor).last()
+
+        assertNotNull(state.error)
+        assertEquals(Episodes(listOf(first), first, listOf(pilot)), state.value?.episodes)
+    }
+
+    @Test
     fun `a movie neither waits for others like it nor fails with them`() = test {
         val slow = CompletableDeferred<Unit>()
         core.before = { if (it is Query.Similar) slow.await() }
@@ -98,10 +134,10 @@ class DetailsSourceTest {
         core.details[coast.id] = details(coast, listOf(file))
         core.watching.value = listOf(harbor)
         val source = DetailsSource(Library(core, main), coast.id)
-        source.page(choices).first { it.similar != null }
+        source.page(choices).first { it.value?.similar != null }
         core.before = { awaitCancellation() }
 
-        assertEquals(listOf(harbor), source.page(choices).first().similar)
+        assertEquals(listOf(harbor), source.page(choices).first().value?.similar)
     }
 
     @Test
@@ -109,7 +145,10 @@ class DetailsSourceTest {
         val pages = pages(coast)
         assertEquals(ChosenFile(file, PlaybackTracks(2u, null)), pages.last().file)
 
-        choices.value = Choices(tracks = PlaybackTracks(1u, 3u))
+        choices.value = Choices(audio = PlaybackSelection.Audio(1u))
+        assertEquals(ChosenFile(file, PlaybackTracks(1u, null)), pages.last().file)
+
+        choices.value = choices.value.copy(subtitles = PlaybackSelection.Subtitles(3u))
         assertEquals(ChosenFile(file, PlaybackTracks(1u, 3u)), pages.last().file)
     }
 
@@ -125,13 +164,23 @@ class DetailsSourceTest {
     }
 
     private fun TestScope.pages(of: Item): List<DetailsPage> {
-        val versions = if (of.kind == Kind.MOVIE) listOf(file) else emptyList()
-        core.details[of.id] = details(of, versions)
-
         val seen = mutableListOf<DetailsPage>()
-        backgroundScope.launch { DetailsSource(Library(core, main), of.id).page(choices).toList(seen) }
+        answer(of)
+        backgroundScope.launch { page(of).mapNotNull { it.value }.toList(seen) }
         return seen
     }
+
+    private fun TestScope.states(of: Item): List<UiState<DetailsPage>> {
+        val seen = mutableListOf<UiState<DetailsPage>>()
+        backgroundScope.launch { page(of).toList(seen) }
+        return seen
+    }
+
+    private fun answer(about: Item) {
+        core.details[about.id] = details(about, if (about.kind == Kind.MOVIE) listOf(file) else emptyList())
+    }
+
+    private fun page(of: Item) = DetailsSource(Library(core, main), of.id).page(choices)
 
     private fun test(check: suspend TestScope.() -> Unit) = runTest(main) { check() }
 }

@@ -167,14 +167,15 @@ impl Library for ServerLibrary {
         let (server, answer) = self.send(Method::GET, path, params).await?;
 
         let list: ListJson = read(&answer)?;
-        Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
+        Ok(list.on(&server))
     }
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
         let extras = self.extras(id, &details).await?;
-        Ok(details.on(&server, extras))
+        let unknown = || Error::Server { detail: format!("{id} is of a kind we do not know") };
+        details.on(&server, extras).ok_or_else(unknown)
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -196,7 +197,7 @@ impl Library for ServerLibrary {
 | `find(Query::ContinueWatching, limit)` | `GET /UserItems/Resume` |
 | `find(Query::History, limit)` | `GET /Items`, movies and episodes, sorted by `DatePlayed` |
 | `find(Query::NextUp { series }, limit)` | `GET /Shows/NextUp`, for one series with `seriesId` |
-| `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId` |
+| `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId`, and `isMissing=false` |
 | `find(Query::Similar { to }, limit)` | `GET /Items/{to}/Similar` |
 | `count(filter)` | `GET /Items` with the same filter, `limit=0` and `enableTotalRecordCount=true` |
 | `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |
@@ -222,7 +223,9 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
 - **`Exchange` sends the requests of everything in `jellyfin`.** `Http` adds the server's address and the token, turns a failed answer into an [`Error`](errors.md), and [repeats a request](errors.md#retries) that could not connect. `Logged` around it logs what failed.
 - **`Credentials` say whose library it is:** the server and the token of one account, [read once](structure.md#client-and-session).
 - **`ListJson` and `DetailsJson` are Jellyfin's shapes,** private to `jellyfin`. `on(server)` turns them into ours; pictures need to know their server.
-- **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`.
+- **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`. When a server sends another kind anyway, such as a Live TV programme among similar movies, the list leaves it out.
+- **Movies in a collection are listed one by one.** An administrator can choose to group them, and then Jellyfin answers with the collection in their place, unless the request says no.
+- **Episodes without a file are left out.** A server can know about episodes that nobody has downloaded yet. A list of seasons does not leave them out, since Jellyfin counts a season without a folder of its own as one of those, although its episodes have files.
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.

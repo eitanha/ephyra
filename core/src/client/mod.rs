@@ -3,7 +3,7 @@
 mod library;
 mod session;
 
-use std::{path::Path, sync::Arc};
+use std::{path::Path, sync::Arc, time::SystemTime};
 
 pub use library::Library;
 pub use session::Session;
@@ -98,12 +98,14 @@ impl Client {
             identity: self.identity.clone(),
         };
         let reports = ServerReports { exchange: self.exchange.clone(), credentials: opened.clone() };
-        let playbacks = Starter {
-            library: library.clone(),
-            streams: Arc::new(streams),
-            reports: Arc::new(Announced { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) }),
-            runtime: self.runtime.clone(),
-        };
+        let reports = Announced { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) };
+        let playbacks = Starter::new(
+            library.clone(),
+            Arc::new(streams),
+            Arc::new(reports),
+            self.runtime.clone(),
+            Arc::new(SystemTime::now),
+        );
 
         let sheets = ServerSheets {
             credentials: opened.clone(),

@@ -56,6 +56,6 @@ pub trait Addresses: Send + Sync {
     /// The address that works. Looks for one if there is none yet
     async fn current(&self, server: &str) -> Result<Address, Error>;
 
-    /// Nothing could connect to this address any more
+    /// The server does not answer at this address any more
     fn lost(&self, server: &str, address: &Address);
 }

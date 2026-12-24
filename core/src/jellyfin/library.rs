@@ -16,6 +16,11 @@ use crate::{
 
 type Params = Vec<(&'static str, String)>;
 
+/// Without it, a server can be set up to answer with a collection in place of the movies in it
+fn apart() -> (&'static str, String) {
+    ("collapseBoxSetItems", "false".into())
+}
+
 /// One user's library, as the server has it
 pub struct ServerLibrary {
     pub exchange: Arc<dyn Exchange>,
@@ -54,7 +59,7 @@ impl Library for ServerLibrary {
         let (server, answer) = self.send(Method::GET, &path, params).await?;
 
         let list: ListJson = read(&answer)?;
-        Ok(list.items.into_iter().map(|item| item.on(&server)).collect())
+        Ok(list.on(&server))
     }
 
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
@@ -78,14 +83,15 @@ impl Library for ServerLibrary {
         let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
         let details: DetailsJson = read(&answer)?;
         let extras = self.extras(id, &details).await?;
-        Ok(details.on(&server, extras))
+        let unknown = || Error::Server { detail: format!("{id} is of a kind we do not know") };
+        details.on(&server, extras).ok_or_else(unknown)
     }
 
     async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
         let params = vec![("includeSegmentTypes", "Intro".into())];
         let answer = self.send(Method::GET, &format!("/MediaSegments/{version}"), params).await?.1;
         let segments: SegmentsJson = read(&answer)?;
-        Ok(segments.items.first().map(SegmentJson::intro))
+        Ok(segments.items.first().and_then(SegmentJson::intro))
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -113,14 +119,16 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
                 ("includeItemTypes", kinds(&[Kind::Movie, Kind::Episode])),
                 ("sortBy", "DatePlayed".into()),
                 ("sortOrder", "Descending".into()),
+                apart(),
             ],
         ),
         Query::NextUp { series } => {
             ("/Shows/NextUp".into(), series.iter().map(|series| ("seriesId", series.to_string())).collect())
         }
-        Query::EpisodesFrom { series, episode } => {
-            (format!("/Shows/{series}/Episodes"), vec![("startItemId", episode.to_string())])
-        }
+        Query::EpisodesFrom { series, episode } => (
+            format!("/Shows/{series}/Episodes"),
+            vec![("startItemId", episode.to_string()), ("isMissing", "false".into())],
+        ),
         Query::Similar { to } => (format!("/Items/{to}/Similar"), Vec::new()),
     };
     let every = [
@@ -146,6 +154,7 @@ fn items(filter: &Filter) -> Params {
         ("includeItemTypes", kinds(&filter.kinds)),
         ("sortBy", by.into()),
         ("sortOrder", order.into()),
+        apart(),
     ];
     let optional = [
         ("ids", (!ids.is_empty()).then(|| ids.join(","))),
@@ -154,9 +163,16 @@ fn items(filter: &Filter) -> Params {
         ("isFavorite", filter.favorite.map(|on| on.to_string())),
         ("isPlayed", filter.watched.map(|on| on.to_string())),
         ("searchTerm", filter.search.clone()),
+        ("excludeLocationTypes", only_files(&filter.kinds).then(|| "Virtual".into())),
     ];
     params.extend(optional.into_iter().filter_map(|(name, value)| Some((name, value?))));
     params
+}
+
+/// A server can list episodes that it only knows about. Seasons are not left out: one without a folder counts as such too,
+/// although its episodes have files
+fn only_files(kinds: &[Kind]) -> bool {
+    kinds.contains(&Kind::Episode) && !kinds.contains(&Kind::Season)
 }
 
 /// Always sent, since a server also has kinds that the app has no page for

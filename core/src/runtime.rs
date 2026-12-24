@@ -15,6 +15,9 @@ const WORKERS: usize = 2;
 /// For what cannot wait without holding a thread, such as SQLite
 const BLOCKING: usize = 2;
 
+/// For the names of servers. Android can take half a minute to give up on one, and nothing can stop it earlier
+const LOOKUPS: usize = 4;
+
 /// A share of the core's threads. They stop when the last share is dropped.
 ///
 /// A `Handle` would not keep them: Android can collect the `Client` while a page still uses what it handed out.
@@ -23,15 +26,11 @@ pub struct Runtime(Arc<Threads>);
 
 impl Runtime {
     pub fn start() -> Result<Self, Error> {
-        let tokio = Builder::new_multi_thread()
-            .worker_threads(WORKERS)
-            .max_blocking_threads(BLOCKING)
-            .thread_name("ephyra")
-            .enable_all()
-            .build()
-            .map_err(Error::internal)?;
-
-        Ok(Self(Arc::new(Threads { handle: tokio.handle().clone(), tokio: Some(tokio) })))
+        // The HTTP library looks names up on the blocking threads of the runtime that it runs on
+        let workers = Pool::new(Builder::new_multi_thread().worker_threads(WORKERS).max_blocking_threads(LOOKUPS))?;
+        // It runs nothing but blocking work, so it needs no worker
+        let blocking = Pool::new(Builder::new_current_thread().max_blocking_threads(BLOCKING))?;
+        Ok(Self(Arc::new(Threads { workers, blocking })))
     }
 
     pub fn spawn<T: Send + 'static>(&self, work: impl Future<Output = T> + Send + 'static) -> JoinHandle<T> {
@@ -43,7 +42,7 @@ impl Runtime {
         &self,
         work: impl FnOnce() -> Result<T, Error> + Send + 'static,
     ) -> Result<T, Error> {
-        self.handle().spawn_blocking(work).await.map_err(Error::internal)?
+        self.0.blocking.handle.spawn_blocking(work).await.map_err(Error::internal)?
     }
 
     /// For what the user asked for: it finishes, even if the caller stops waiting
@@ -55,16 +54,29 @@ impl Runtime {
     }
 
     pub fn handle(&self) -> &Handle {
-        &self.0.handle
+        &self.0.workers.handle
     }
 }
 
+/// Apart, so that a name server which does not answer never keeps a page from what is stored
 struct Threads {
+    workers: Pool,
+    blocking: Pool,
+}
+
+struct Pool {
     handle: Handle,
     tokio: Option<Tokio>,
 }
 
-impl Drop for Threads {
+impl Pool {
+    fn new(builder: &mut Builder) -> Result<Self, Error> {
+        let tokio = builder.thread_name("ephyra").enable_all().build().map_err(Error::internal)?;
+        Ok(Self { handle: tokio.handle().clone(), tokio: Some(tokio) })
+    }
+}
+
+impl Drop for Pool {
     /// Without waiting: the last share can be dropped on one of these threads, where tokio panics if asked to wait
     fn drop(&mut self) {
         if let Some(tokio) = self.tokio.take() {
@@ -89,5 +101,21 @@ mod tests {
         });
 
         assert_eq!(wait.recv(), Ok(()));
+    }
+
+    #[test]
+    fn stored_data_does_not_wait_for_the_names_of_servers() {
+        let runtime = Runtime::start().unwrap();
+        let (answer, no_answer) = std::sync::mpsc::channel::<()>();
+        let no_answer = Arc::new(std::sync::Mutex::new(no_answer));
+        for _ in 0..LOOKUPS {
+            let no_answer = no_answer.clone();
+            runtime.handle().spawn_blocking(move || no_answer.lock().unwrap().recv());
+        }
+
+        let stored = runtime.handle().block_on(runtime.blocking(|| Ok("stored")));
+
+        assert_eq!(stored, Ok("stored"));
+        drop(answer);
     }
 }

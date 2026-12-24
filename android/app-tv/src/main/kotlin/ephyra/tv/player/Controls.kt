@@ -24,6 +24,7 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
@@ -54,7 +55,7 @@ fun Controls(
     status: PlayerStatus,
     tracks: PlaybackTracks?,
     preview: Preview?,
-    select: (PlaybackTracks) -> Unit,
+    select: (PlaybackSelection) -> Unit,
     next: (() -> Unit)?,
     leave: () -> Unit,
 ) {

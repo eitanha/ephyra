@@ -12,7 +12,8 @@ use async_trait::async_trait;
 
 pub(crate) use announced::Announced;
 pub use capabilities::{AudioCodec, AudioSupport, Capabilities, Container, SubtitleFormat, VideoCodec, VideoSupport};
-pub use player::{Event, EventSender, PlayerBackend, Stream, SubtitleFile, Subtitles, Tracks};
+pub use player::{Event, EventSender, PlayerBackend, Selection, Start, Stream, SubtitleFile, Subtitles, Tracks};
+pub(crate) use reporter::Clock;
 pub use session::Session;
 pub(crate) use starter::Starter;
 
@@ -25,6 +26,9 @@ pub struct Config {
     /// Where the user stopped the last time, by default
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub start_ms: Option<u64>,
+    /// Only opens it, for a user who had paused it
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
+    pub paused: bool,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub version: Option<String>,
     #[cfg_attr(feature = "uniffi", uniffi(default))]

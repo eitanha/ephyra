@@ -26,14 +26,14 @@ impl Session {
         self.library.clone()
     }
 
-    /// Plays an item on the platform's player. `Unplayable` when neither the player nor the server can
-    pub async fn play(
+    /// Plays an item on the platform's player. It returns at once, and what goes wrong comes out of `finished`
+    pub fn play(
         &self,
         item: ItemId,
         player: Arc<dyn PlayerBackend>,
         config: playback::Config,
-    ) -> Result<Arc<playback::Session>, Error> {
-        self.playbacks.play(item, player, config).await
+    ) -> Arc<playback::Session> {
+        self.playbacks.play(item, player, config)
     }
 
     /// Where to download a sheet of previews. The first is 0

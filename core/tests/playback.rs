@@ -13,8 +13,8 @@ use ephyra_core::{
     client::Session,
     media::{Details, ExtraKind, ItemId, Job, Range},
     playback::{
-        self, AudioCodec, AudioSupport, Capabilities, Config, Container, Event, EventSender, PlayerBackend, Stream,
-        SubtitleFormat, Tracks, VideoCodec, VideoSupport,
+        self, AudioCodec, AudioSupport, Capabilities, Config, Container, Event, EventSender, PlayerBackend, Selection,
+        Start, Stream, SubtitleFormat, Tracks, VideoCodec, VideoSupport,
     },
 };
 use serde_json::Value;
@@ -50,7 +50,7 @@ const TRANSCODED: &str = r#"{"PlaySessionId":"play-2","MediaSources":[{"Id":"v1"
 
 #[derive(Default)]
 struct Player {
-    loaded: Mutex<Vec<(Stream, u64, Arc<EventSender>)>>,
+    loaded: Mutex<Vec<(Stream, Start, Arc<EventSender>)>>,
     selected: Mutex<Vec<Tracks>>,
     stopped: Mutex<usize>,
 }
@@ -72,8 +72,8 @@ impl PlayerBackend for Player {
         }
     }
 
-    fn load(&self, stream: Stream, start_ms: u64, events: Arc<EventSender>) {
-        self.loaded.lock().unwrap().push((stream, start_ms, events));
+    fn load(&self, stream: Stream, start: Start, events: Arc<EventSender>) {
+        self.loaded.lock().unwrap().push((stream, start, events));
     }
 
     fn select(&self, tracks: Tracks) {
@@ -94,10 +94,10 @@ impl Player {
         self.loaded.lock().unwrap().len()
     }
 
-    fn last(&self) -> (Stream, u64) {
+    fn last(&self) -> (Stream, Start) {
         let loaded = self.loaded.lock().unwrap();
-        let (stream, start_ms, _) = loaded.last().unwrap();
-        (stream.clone(), *start_ms)
+        let (stream, start, _) = loaded.last().unwrap();
+        (stream.clone(), *start)
     }
 }
 
@@ -125,8 +125,16 @@ impl Evening {
         Self { jellyfin, session, player: Arc::default(), _tv: tv }
     }
 
-    async fn play(&self, config: Config) -> Result<Arc<playback::Session>, Error> {
-        self.session.play(ItemId("m1".into()), self.player.clone(), config).await
+    /// Returns once the player has its stream
+    async fn play(&self, config: Config) -> Arc<playback::Session> {
+        let before = self.player.loads();
+        let playback = self.start(config);
+        eventually("a stream", async || self.player.loads() > before).await;
+        playback
+    }
+
+    fn start(&self, config: Config) -> Arc<playback::Session> {
+        self.session.play(ItemId("m1".into()), self.player.clone(), config)
     }
 
     /// What the server was sent to this path
@@ -203,11 +211,11 @@ async fn a_movie_has_its_people_its_chapters_and_its_extras() {
 async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
     let evening = Evening::new(DIRECT).await;
 
-    let _playback = evening.play(Config::default()).await.unwrap();
+    let _playback = evening.play(Config::default()).await;
 
-    let (stream, start_ms) = evening.player.last();
+    let (stream, start) = evening.player.last();
     let home = evening.jellyfin.0.uri();
-    assert_eq!(start_ms, 48 * 60_000);
+    assert_eq!(start, Start { position_ms: 48 * 60_000, paused: false });
     assert_eq!(stream.url, format!("{home}/Videos/m1/stream?static=true&mediaSourceId=v1&playSessionId=play-1"));
     assert!(stream.headers["authorization"].contains(TOKEN));
     assert_eq!((stream.audio.as_slice(), stream.tracks), ([1, 2].as_slice(), tracks(1, Some(3))));
@@ -226,7 +234,7 @@ async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
 async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
     let evening = Evening::new(DIRECT).await;
     let library = evening.session.library();
-    let playback = evening.play(Config { start_ms: Some(0), ..Config::default() }).await.unwrap();
+    let playback = evening.play(Config { start_ms: Some(0), ..Config::default() }).await;
     let version = library.version();
     eventually("a report of the start", async || !evening.sent("/Sessions/Playing").await.is_empty()).await;
 
@@ -251,7 +259,7 @@ async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
 #[tokio::test]
 async fn a_page_that_only_closes_stops_it_too() {
     let evening = Evening::new(DIRECT).await;
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
 
     drop(playback);
 
@@ -262,15 +270,15 @@ async fn a_page_that_only_closes_stops_it_too() {
 #[tokio::test]
 async fn other_tracks_of_the_file_need_no_new_stream() {
     let evening = Evening::new(DIRECT).await;
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
     let asked = async || evening.sent("/Items/m1/PlaybackInfo").await.len();
 
-    playback.select(tracks(1, None));
-    playback.select(tracks(1, Some(4)));
+    playback.select(Selection::Subtitles(None));
+    playback.select(Selection::Subtitles(Some(4)));
     eventually("two selections", async || evening.player.selected.lock().unwrap().len() == 2).await;
     assert_eq!(asked().await, 1, "it knows its subtitles");
 
-    playback.select(tracks(2, Some(4)));
+    playback.select(Selection::Audio(2));
     eventually("a third", async || evening.player.selected.lock().unwrap().len() == 3).await;
     assert_eq!(asked().await, 2, "only the server knows if the player can play this sound");
     assert_eq!(evening.player.loads(), 1);
@@ -279,19 +287,19 @@ async fn other_tracks_of_the_file_need_no_new_stream() {
 #[tokio::test]
 async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position() {
     let evening = Evening::new(DIRECT).await;
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
     let old = evening.player.loaded.lock().unwrap()[0].2.clone();
     evening.player.send(Event::Position { ms: 60_000 });
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     evening.change(json(TRANSCODED)).await;
-    playback.select(tracks(2, Some(3)));
+    playback.select(Selection::Audio(2));
     eventually("a new stream", async || evening.player.loads() == 2).await;
 
-    let (stream, start_ms) = evening.player.last();
+    let (stream, start) = evening.player.last();
     let home = evening.jellyfin.0.uri();
     let url = format!("{home}/videos/m1/master.m3u8?MediaSourceId=v1&PlaySessionId=play-2&VideoCodec=h264");
-    assert_eq!((stream.url, start_ms), (url, 60_000));
+    assert_eq!((stream.url, start), (url, Start { position_ms: 60_000, paused: false }));
     assert!(stream.audio.is_empty());
 
     old.send(Event::Failed { detail: "too late".into() });
@@ -305,10 +313,10 @@ async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position()
 #[tokio::test]
 async fn leaving_a_converted_stream_ends_the_converting() {
     let evening = Evening::new(TRANSCODED).await;
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
 
     evening.change(json(DIRECT)).await;
-    playback.select(tracks(1, Some(5)));
+    playback.select(Selection::Subtitles(Some(5)));
     eventually("a new stream", async || evening.player.loads() == 2).await;
 
     let released = async || evening.jellyfin.requests("/Videos/ActiveEncodings").await;
@@ -319,10 +327,10 @@ async fn leaving_a_converted_stream_ends_the_converting() {
 #[tokio::test]
 async fn a_selection_that_fails_changes_nothing() {
     let evening = Evening::new(DIRECT).await;
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
 
     evening.change(ResponseTemplate::new(500)).await;
-    playback.select(tracks(2, Some(3)));
+    playback.select(Selection::Audio(2));
     eventually("an attempt", async || evening.sent("/Items/m1/PlaybackInfo").await.len() == 2).await;
     playback.stop().await.unwrap();
 
@@ -335,11 +343,11 @@ async fn a_failure_says_whether_it_was_the_video_or_the_server() {
     let evening = Evening::new(DIRECT).await;
     let failed = Event::Failed { detail: "decoder".into() };
 
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
     evening.player.send(failed.clone());
     assert_eq!(playback.finished().await, Err(Error::Unplayable { detail: "decoder".into() }));
 
-    let playback = evening.play(Config::default()).await.unwrap();
+    let playback = evening.play(Config::default()).await;
     evening.change(ResponseTemplate::new(503)).await;
     evening.player.send(failed);
     assert!(matches!(playback.finished().await, Err(Error::Server { .. } | Error::Unreachable { .. })));
@@ -349,8 +357,68 @@ async fn a_failure_says_whether_it_was_the_video_or_the_server() {
 async fn an_item_that_the_server_cannot_offer_is_unplayable() {
     let evening = Evening::new(r#"{"MediaSources":[],"PlaySessionId":"x","ErrorCode":"NoCompatibleStream"}"#).await;
 
-    let error = evening.play(Config::default()).await.err();
+    let playback = evening.start(Config::default());
 
-    assert_eq!(error, Some(Error::Unplayable { detail: "NoCompatibleStream".into() }));
+    assert_eq!(playback.finished().await, Err(Error::Unplayable { detail: "NoCompatibleStream".into() }));
+    assert_eq!(playback.stop().await, Ok(()));
+    assert!(evening.sent("/Sessions/Playing/Stopped").await.is_empty(), "nothing played");
+    assert_eq!(evening.player.loads(), 0);
+}
+
+/// It answers after a second, in which the film goes on
+fn slow(answer: &str) -> ResponseTemplate {
+    json(answer).set_delay(Duration::from_secs(1))
+}
+
+#[tokio::test]
+async fn another_stream_goes_on_with_what_happened_while_the_server_was_asked() {
+    let evening = Evening::new(DIRECT).await;
+    let playback = evening.play(Config::default()).await;
+
+    evening.change(slow(TRANSCODED)).await;
+    playback.select(Selection::Audio(2));
+    eventually("a question", async || evening.sent("/Items/m1/PlaybackInfo").await.len() == 2).await;
+    evening.player.send(Event::Position { ms: 64_000 });
+    evening.player.send(Event::Paused);
+    eventually("a new stream", async || evening.player.loads() == 2).await;
+
+    assert_eq!(evening.player.last().1, Start { position_ms: 64_000, paused: true });
+}
+
+#[tokio::test]
+async fn a_selection_builds_on_the_one_that_still_waits() {
+    let evening = Evening::new(DIRECT).await;
+    let playback = evening.play(Config::default()).await;
+
+    evening.change(slow(DIRECT)).await;
+    playback.select(Selection::Audio(2));
+    playback.select(Selection::Subtitles(None));
+    eventually("both", async || !evening.player.selected.lock().unwrap().is_empty()).await;
+
+    assert_eq!(*evening.player.selected.lock().unwrap(), [tracks(2, None)]);
+}
+
+#[tokio::test]
+async fn a_paused_film_opens_paused() {
+    let evening = Evening::new(DIRECT).await;
+
+    let _playback = evening.play(Config { start_ms: Some(5000), paused: true, ..Config::default() }).await;
+
+    assert_eq!(evening.player.last().1, Start { position_ms: 5000, paused: true });
+    eventually("a report", async || !evening.sent("/Sessions/Playing").await.is_empty()).await;
+    assert_eq!(evening.sent("/Sessions/Playing").await[0]["IsPaused"], true);
+}
+
+#[tokio::test]
+async fn leaving_while_it_still_starts_plays_nothing() {
+    let evening = Evening::new(DIRECT).await;
+    evening.change(slow(DIRECT)).await;
+
+    let playback = evening.start(Config::default());
+    eventually("a question", async || evening.sent("/Items/m1/PlaybackInfo").await.len() == 1).await;
+
+    assert_eq!(playback.stop().await, Ok(()));
+    assert_eq!(playback.finished().await, Ok(()));
+    tokio::time::sleep(Duration::from_millis(1200)).await;
     assert_eq!(evening.player.loads(), 0);
 }

@@ -1,7 +1,7 @@
 use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
-use reqwest::{Method, header::AUTHORIZATION};
+use reqwest::{Method, StatusCode, header::AUTHORIZATION};
 use secrecy::{ExposeSecret, SecretString};
 use serde::de::DeserializeOwned;
 use tokio_util::task::AbortOnDropHandle;
@@ -49,7 +49,8 @@ pub fn read<T: DeserializeOwned>(answer: &[u8]) -> Result<T, Error> {
 
 /// Sends requests over HTTP, to the address that works.
 ///
-/// A request that could not connect is sent once more, since the server never saw it.
+/// An address where the server did not answer is given up, so that the next request looks for one that works. A request
+/// that could not connect is sent once more itself, since the server never saw it.
 pub struct Http {
     pub connections: reqwest::Client,
     pub addresses: Arc<dyn Addresses>,
@@ -62,8 +63,8 @@ impl Exchange for Http {
     async fn send(&self, call: Call) -> Result<Vec<u8>, Error> {
         let address = self.addresses.current(&call.server).await?;
 
-        match self.ask(&call, address.clone()).await {
-            Err(Failed::ToConnect(_)) => self.addresses.lost(&call.server, &address),
+        match self.ask(&call, address).await {
+            Err(Failed::ToConnect(_)) => {}
             answered => return answered.map_err(Failed::into_error),
         }
         let address = self.addresses.current(&call.server).await?;
@@ -73,6 +74,14 @@ impl Exchange for Http {
 
 impl Http {
     async fn ask(&self, call: &Call, address: Address) -> Result<Vec<u8>, Failed> {
+        let answer = self.exchange(call, address.clone()).await;
+        if let Err(Failed::ToConnect(_) | Failed::Halfway(_)) = answer {
+            self.addresses.lost(&call.server, &address);
+        }
+        answer
+    }
+
+    async fn exchange(&self, call: &Call, address: Address) -> Result<Vec<u8>, Failed> {
         let mut request = self
             .connections
             .request(call.method.clone(), address.join(&call.path))
@@ -85,33 +94,40 @@ impl Http {
 
         let answer = AbortOnDropHandle::new(self.runtime.spawn(async move {
             let response = request.send().await.map_err(|error| Failed::sending(error, &address))?;
-            if !response.status().is_success() {
-                return Err(Failed::Later(problem::answered(response).await));
+            let status = response.status();
+            if !status.is_success() {
+                return Err(Failed::answered(status, problem::answered(response).await));
             }
             let body = response.bytes().await;
-            body.map(Vec::from).map_err(|error| Failed::Later(problem::sending(error, &address)))
+            body.map(Vec::from).map_err(|error| Failed::Halfway(problem::sending(error, &address)))
         }));
-        answer.await.map_err(|error| Failed::Later(Error::internal(error)))?
+        answer.await.map_err(|error| Failed::Answered(Error::internal(error)))?
     }
 }
 
 enum Failed {
     /// The server never saw the request
     ToConnect(Error),
-    /// It may have
-    Later(Error),
+    /// The server may have seen it, but its answer did not come through
+    Halfway(Error),
+    /// The server itself said no
+    Answered(Error),
 }
 
 impl Failed {
     fn sending(error: reqwest::Error, address: &Address) -> Self {
         let connecting = error.is_connect();
         let error = problem::sending(error, address);
-        if connecting { Self::ToConnect(error) } else { Self::Later(error) }
+        if connecting { Self::ToConnect(error) } else { Self::Halfway(error) }
+    }
+
+    fn answered(status: StatusCode, error: Error) -> Self {
+        if problem::is_in_front(status) { Self::Halfway(error) } else { Self::Answered(error) }
     }
 
     fn into_error(self) -> Error {
         match self {
-            Self::ToConnect(error) | Self::Later(error) => error,
+            Self::ToConnect(error) | Self::Halfway(error) | Self::Answered(error) => error,
         }
     }
 }

@@ -1,12 +1,20 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    future::pending,
+    sync::Arc,
+    time::{Duration, SystemTime},
+};
 
 use tokio::{
-    sync::watch,
+    select,
+    sync::{
+        broadcast::{self, error::RecvError},
+        watch,
+    },
     time::{sleep, timeout},
 };
 
 use super::{Report, Reports};
-use crate::Error;
+use crate::{Error, media::ItemId};
 
 /// How often to say how far a playback is. Provisional
 const EVERY: Duration = Duration::from_secs(10);
@@ -15,18 +23,29 @@ const EVERY: Duration = Duration::from_secs(10);
 const AGAIN: [Duration; 4] =
     [Duration::from_secs(1), Duration::from_secs(5), Duration::from_secs(20), Duration::from_secs(60)];
 
+/// How long the last position is worth sending. Somebody can have watched on elsewhere since. Provisional
+const WORTH_IT: Duration = Duration::from_secs(5 * 60);
+
+/// Tells the time of day, which also passes while the TV sleeps. The waits of tokio stand still then
+pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
+
 /// Decides when to report. One report at a time, always the latest, and nothing after the stop
-pub struct Reporter(pub Arc<dyn Reports>);
+pub struct Reporter {
+    pub reports: Arc<dyn Reports>,
+    /// Which items started to play since this one did
+    pub started: broadcast::Receiver<ItemId>,
+    pub clock: Clock,
+}
 
 impl Reporter {
     /// Reports until nobody can change `latest` any more, then reports the stop. Returns whether the server got that
-    pub async fn run(self, mut latest: watch::Receiver<Report>) -> Result<(), Error> {
+    pub async fn run(mut self, mut latest: watch::Receiver<Report>) -> Result<(), Error> {
         let mut sent = latest.borrow().clone();
         // One that fails is made up for by the next one
-        let _ = self.0.start(&sent).await;
+        let _ = self.reports.start(&sent).await;
 
         while let Some(report) = next(&sent, &mut latest).await {
-            let _ = self.0.progress(&report).await;
+            let _ = self.reports.progress(&report).await;
             sent = report;
         }
         let last = latest.borrow().clone();
@@ -34,14 +53,35 @@ impl Reporter {
     }
 
     /// Tries for a while, since this is where the user goes on the next time. Reporting it twice does no harm
-    async fn stop(&self, last: &Report) -> Result<(), Error> {
+    async fn stop(&mut self, last: &Report) -> Result<(), Error> {
+        let stopped = (self.clock)();
+
         for wait in AGAIN {
-            match self.0.stop(last).await {
-                Err(Error::Unreachable { .. } | Error::Server { .. }) => sleep(wait).await,
-                answered => return answered,
+            let answer = self.reports.stop(last).await;
+            let did_not_arrive = matches!(answer, Err(Error::Unreachable { .. } | Error::Server { .. }));
+            if !did_not_arrive || !self.is_still_last(wait, &last.item, stopped).await {
+                return answer;
             }
         }
-        self.0.stop(last).await
+        self.reports.stop(last).await
+    }
+
+    /// Waits, and then says whether this is still where the user stopped, as far as this device can tell
+    async fn is_still_last(&mut self, wait: Duration, item: &ItemId, stopped: SystemTime) -> bool {
+        select! {
+            () = sleep(wait) => (self.clock)().duration_since(stopped).is_ok_and(|past| past < WORTH_IT),
+            () = plays_again(&mut self.started, item) => false,
+        }
+    }
+}
+
+async fn plays_again(started: &mut broadcast::Receiver<ItemId>, item: &ItemId) {
+    loop {
+        match started.recv().await {
+            Ok(other) if other == *item => return,
+            Ok(_) | Err(RecvError::Lagged(_)) => {}
+            Err(RecvError::Closed) => pending().await,
+        }
     }
 }
 
@@ -126,6 +166,16 @@ mod tests {
         }
     }
 
+    /// Of a playback after which nothing else plays, on a TV that stays on
+    fn reporter(server: &Arc<Server>) -> Reporter {
+        let (_, started) = broadcast::channel(1);
+        Reporter { reports: server.clone(), started, clock: clock(server.start) }
+    }
+
+    fn clock(start: Instant) -> Clock {
+        Arc::new(move || SystemTime::UNIX_EPOCH + start.elapsed())
+    }
+
     async fn play_for(report: &watch::Sender<Report>, seconds: u64) {
         for _ in 0..seconds {
             sleep(Duration::from_secs(1)).await;
@@ -137,7 +187,7 @@ mod tests {
     async fn a_position_is_reported_every_10_seconds_and_a_pause_at_once() {
         let server = Server::new(0);
         let (report, latest) = watch::channel(report());
-        let reporting = tokio::spawn(Reporter(server.clone()).run(latest));
+        let reporting = tokio::spawn(reporter(&server).run(latest));
 
         play_for(&report, 15).await;
         report.send_modify(|report| report.paused = true);
@@ -155,7 +205,7 @@ mod tests {
     async fn the_stop_waits_for_a_report_on_its_way_and_is_the_last() {
         let server = Server::new(0);
         let (report, latest) = watch::channel(report());
-        let reporting = tokio::spawn(Reporter(server.clone()).run(latest));
+        let reporting = tokio::spawn(reporter(&server).run(latest));
 
         sleep(Duration::from_secs(1)).await;
         report.send_modify(|report| report.paused = true);
@@ -173,7 +223,7 @@ mod tests {
         let (report, latest) = watch::channel(report());
         drop(report);
 
-        assert_eq!(Reporter(server.clone()).run(latest).await, Ok(()));
+        assert_eq!(reporter(&server).run(latest).await, Ok(()));
         assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0), (6, "stop", 0)]);
     }
 
@@ -182,7 +232,40 @@ mod tests {
         let server = Server::new(9);
         let (_, latest) = watch::channel(report());
 
-        assert!(matches!(Reporter(server.clone()).run(latest).await, Err(Error::Unreachable { .. })));
+        assert!(matches!(reporter(&server).run(latest).await, Err(Error::Unreachable { .. })));
         assert_eq!(server.heard().len(), 6);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_position_from_before_the_tv_slept_is_not_sent() {
+        let server = Server::new(9);
+        let (_, latest) = watch::channel(report());
+        let (start, awake) = (server.start, clock(server.start));
+        // After three seconds it sleeps for an hour, and nothing in the app moves
+        let clock: Clock = Arc::new(move || {
+            let slept = if start.elapsed() < Duration::from_secs(3) { 0 } else { 3600 };
+            awake() + Duration::from_secs(slept)
+        });
+
+        let answer = Reporter { clock, ..reporter(&server) }.run(latest).await;
+
+        assert!(matches!(answer, Err(Error::Unreachable { .. })));
+        assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0)]);
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_position_is_not_sent_once_the_item_plays_again() {
+        let server = Server::new(9);
+        let (_, latest) = watch::channel(report());
+        let (starts, started) = broadcast::channel(4);
+        let reporting = tokio::spawn(Reporter { started, ..reporter(&server) }.run(latest));
+
+        sleep(Duration::from_secs(2)).await;
+        starts.send(ItemId("another".into())).unwrap();
+        sleep(Duration::from_secs(5)).await;
+        starts.send(ItemId("m1".into())).unwrap();
+
+        assert!(reporting.await.unwrap().is_err());
+        assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0), (6, "stop", 0)]);
     }
 }

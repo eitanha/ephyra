@@ -4,42 +4,87 @@ use std::{
 };
 
 use async_trait::async_trait;
-use futures_util::{StreamExt, stream::FuturesUnordered};
-use tokio::sync::OnceCell;
+use futures_util::{
+    FutureExt, StreamExt,
+    future::{BoxFuture, Shared, WeakShared},
+    stream::FuturesUnordered,
+};
 
 use super::{Address, Addresses, Finder, Info, Known, Server};
 use crate::Error;
 
 /// Finds which of a server's addresses works now, by asking all of them who they are.
 ///
-/// Requests made while it looks share one search.
+/// Requests made while it looks share one search, and also its failure. The next request after that looks anew.
 pub(crate) struct Reachable {
     finder: Arc<dyn Finder>,
     known: Arc<dyn Known>,
-    found: Mutex<HashMap<String, Arc<OnceCell<Address>>>>,
+    places: Arc<Mutex<Places>>,
+}
+
+type Answer = BoxFuture<'static, Result<Address, Error>>;
+
+/// By the id of the server
+#[derive(Default)]
+struct Places {
+    found: HashMap<String, Address>,
+    /// Held by the requests that wait for them, so a search ends when nobody does any more
+    searches: HashMap<String, WeakShared<Answer>>,
+}
+
+impl Places {
+    fn finish(&mut self, server: String, answer: &Result<Address, Error>) {
+        self.searches.remove(&server);
+        if let Ok(address) = answer {
+            self.found.insert(server, address.clone());
+        }
+    }
 }
 
 impl Reachable {
     pub fn new(finder: Arc<dyn Finder>, known: Arc<dyn Known>) -> Self {
-        Self { finder, known, found: Mutex::default() }
+        Self { finder, known, places: Arc::default() }
     }
 
-    fn found(&self, server: &str) -> Arc<OnceCell<Address>> {
-        self.found.lock().unwrap().entry(server.to_owned()).or_default().clone()
+    /// The search that is on its way, or a new one
+    fn search(&self, places: &mut Places, server: &str) -> Shared<Answer> {
+        if let Some(search) = places.searches.get(server).and_then(WeakShared::upgrade) {
+            return search;
+        }
+        let new = self.look(server.to_owned()).shared();
+        places.searches.extend(new.downgrade().map(|search| (server.to_owned(), search)));
+        new
+    }
+
+    fn look(&self, server: String) -> Answer {
+        let (finder, known, places) = (self.finder.clone(), self.known.clone(), self.places.clone());
+        let looking = async move {
+            let answer = search(&*finder, &*known, &server).await;
+            places.lock().unwrap().finish(server, &answer);
+            answer
+        };
+        looking.boxed()
     }
 }
 
 #[async_trait]
 impl Addresses for Reachable {
     async fn current(&self, server: &str) -> Result<Address, Error> {
-        self.found(server).get_or_try_init(|| search(&*self.finder, &*self.known, server)).await.cloned()
+        let search = {
+            let mut places = self.places.lock().unwrap();
+            if let Some(address) = places.found.get(server) {
+                return Ok(address.clone());
+            }
+            self.search(&mut places, server)
+        };
+        search.await
     }
 
     fn lost(&self, server: &str, address: &Address) {
-        let mut found = self.found.lock().unwrap();
+        let mut places = self.places.lock().unwrap();
         // Another request can have noticed first, and then a new address is here already
-        if found.get(server).is_some_and(|found| found.get() == Some(address)) {
-            found.remove(server);
+        if places.found.get(server) == Some(address) {
+            places.found.remove(server);
         }
     }
 }
@@ -145,6 +190,28 @@ mod tests {
 
         assert_eq!(first, second);
         assert_eq!(network.1.load(Ordering::Relaxed), 2, "each address is asked once");
+    }
+
+    #[tokio::test]
+    async fn requests_share_a_failure() {
+        let network = Network::new([]);
+        let reachable = reachable(network.clone());
+
+        let (first, second) = tokio::join!(reachable.current("1"), reachable.current("1"));
+
+        assert!(first.is_err() && first == second);
+        assert_eq!(network.1.load(Ordering::Relaxed), 2, "each address is asked once, not once for each request");
+    }
+
+    #[tokio::test]
+    async fn a_search_goes_on_when_the_one_who_started_it_leaves() {
+        let reachable = reachable(Network::new([(HOME, "1")]));
+        let (mut first, mut second) = (reachable.current("1"), reachable.current("1"));
+        assert!(futures_util::poll!(&mut first).is_pending());
+        assert!(futures_util::poll!(&mut second).is_pending());
+        drop(first);
+
+        assert_eq!(second.await.unwrap().to_string(), HOME);
     }
 
     #[tokio::test]

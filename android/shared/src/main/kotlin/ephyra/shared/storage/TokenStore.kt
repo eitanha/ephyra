@@ -1,5 +1,6 @@
 package ephyra.shared.storage
 
+import ephyra.core.CoreException
 import ephyra.core.SecretStore
 import java.io.ByteArrayOutputStream
 import java.io.File
@@ -8,22 +9,33 @@ import java.nio.file.Files
 import java.nio.file.StandardCopyOption.ATOMIC_MOVE
 import java.security.GeneralSecurityException
 import java.util.Properties
+import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+/** What the tokens are encrypted with */
+interface TokenKey {
+    fun get(): SecretKey
+
+    /** Whether it can never be used again. Any other [problem] can pass */
+    fun isLost(problem: GeneralSecurityException): Boolean
+
+    /** Makes a new one. What the old one encrypted cannot be read any more */
+    fun renew()
+}
+
 /**
- * Keeps the access tokens in one encrypted file. [key] is asked for once, since the Keystore is slow.
+ * Keeps the access tokens in one encrypted file.
  *
- * A file that cannot be read any more counts as empty, so the users sign in again. [unreadable] hears why.
+ * When that can never be read again, it counts as empty, so the users sign in again. [unreadable] hears why. Any other problem
+ * fails the call before it writes, so the tokens are still there the next time.
  */
 class TokenStore(
     private val file: File,
-    key: () -> SecretKey,
+    private val key: TokenKey,
     private val unreadable: (GeneralSecurityException) -> Unit,
 ) : SecretStore {
-    private val key by lazy(key)
-
     @Synchronized
     override fun get(key: String): String? = read().getProperty(key)
 
@@ -35,14 +47,19 @@ class TokenStore(
 
     private fun read(): Properties {
         val tokens = Properties()
-        if (!file.exists()) return tokens
-
-        try {
-            tokens.load(decrypt(file.readBytes()).inputStream())
-        } catch (problem: GeneralSecurityException) {
-            unreadable(problem)
-        }
+        if (file.exists()) tokens.load(content().inputStream())
         return tokens
+    }
+
+    private fun content(): ByteArray = try {
+        decrypt(file.readBytes())
+    } catch (problem: GeneralSecurityException) {
+        when {
+            key.isLost(problem) -> key.renew()
+            problem !is AEADBadTagException -> throw CoreException.Internal("the tokens cannot be read now: $problem")
+        }
+        unreadable(problem)
+        ByteArray(0)
     }
 
     /** All or nothing, also when the TV loses its power halfway */
@@ -58,15 +75,15 @@ class TokenStore(
     }
 
     private fun encrypt(plain: ByteArray): ByteArray {
-        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key) }
+        val cipher = Cipher.getInstance(CIPHER).apply { init(Cipher.ENCRYPT_MODE, key.get()) }
         return cipher.iv + cipher.doFinal(plain)
     }
 
     private fun decrypt(bytes: ByteArray): ByteArray {
-        if (bytes.size < IV_BYTES) throw GeneralSecurityException("the file was cut off")
+        if (bytes.size < IV_BYTES) throw AEADBadTagException("the file was cut off")
 
         val cipher = Cipher.getInstance(CIPHER)
-        cipher.init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
+        cipher.init(Cipher.DECRYPT_MODE, key.get(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
         return cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
     }
 

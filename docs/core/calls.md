@@ -47,8 +47,10 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | --- | --- | --- |
 | Async workers | 2 | Network requests and reading their responses, the server WebSocket, commands |
 | Blocking pool | at most 2 | SQLite, and `SecretStore` calls, so a slow keychain never holds up SQLite or an async worker |
+| Name lookups | at most 4 | Finding the address behind a server's host name, which the HTTP library does on a thread that waits |
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
+- **Name lookups have threads of their own.** Without internet Android can take half a minute to give up on a name, and nothing can stop that earlier. On the threads of SQLite, two of them would keep every page from what is stored. So the blocking pool is a second, very small runtime.
 - **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given a share of it. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
 
 | Work | Uses |
@@ -67,4 +69,4 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| A small tokio runtime of its own (2 workers, up to 2 blocking threads) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |
+| A small tokio runtime of its own (2 workers, up to 2 blocking threads, up to 4 for name lookups) | Same behaviour in every app and in tests; Kotlin and Qt need no runtime of their own; a fixed, small thread count on the TV | Each command must be spawned, or leaving a page can lose it; code between the edges cannot use tokio's timers |

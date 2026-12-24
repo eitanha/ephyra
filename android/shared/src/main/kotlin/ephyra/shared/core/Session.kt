@@ -5,7 +5,7 @@ import ephyra.core.CoreException
 import ephyra.core.CoreSessionInterface
 import ephyra.core.ItemId
 import ephyra.core.PlaybackConfig
-import ephyra.core.PlaybackTracks
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlayerBackend
 import ephyra.core.VideoPreviews
 import ephyra.shared.pictures.Download
@@ -24,6 +24,7 @@ class Session(
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val library = Library(core.library(), background)
+    val retry = Retry()
 
     /** The account as this device knows it, then as the server has it */
     fun account(): Flow<Account> = flow {
@@ -38,10 +39,10 @@ class Session(
 
     /**
      * Plays an item, and returns at its end. Cancelling it stops the player, and the server is still told where. While it
-     * plays, it changes to each of the [selected] tracks.
+     * plays, it changes to everything that is [selected].
      */
     @Throws(CoreException::class)
-    suspend fun play(item: ItemId, player: PlayerBackend, config: PlaybackConfig, selected: Flow<PlaybackTracks>) =
+    suspend fun play(item: ItemId, player: PlayerBackend, config: PlaybackConfig, selected: Flow<PlaybackSelection>) =
         withContext(background) {
             core.play(item, player, config).use { playback ->
                 val selecting = launch { selected.collect(playback::select) }

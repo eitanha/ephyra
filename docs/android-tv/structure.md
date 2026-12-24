@@ -77,6 +77,7 @@ A grid of posters, 7 in a line, under a header that leaves when the grid moves u
 - **By release year, each year has a heading** and starts a new line. It has no number of its own, since that is only known once the whole year has loaded.
 - **The line with the remote is at the top,** under the bar, and the one above it fades out. At the end the grid stops, and the remote moves on.
 - **Up from the first line goes to the header:** to the order from the last two columns, and to the genres from the others.
+- **A problem shows in the place of the order,** with its button. It stays when the header scrolls away, and Right from the end of a line leads to it from anywhere in the list.
 - **The number on a poster** is how many episodes of a series are left to watch.
 - **A list grows when the remote is past its middle,** so a held key does not reach the end first.
 - **A genre without anything** says so, and offers all of them.
@@ -94,6 +95,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 | A chapter | The player, from the start of that chapter |
 | An extra | The player, from its start |
 
+- **Without the server, a page shows what is stored,** with the problem at the top right. Up from the buttons leads to it, and Down back to them.
 - **A Details page has no bar.** The picture fills the screen, and what the item is stands at the bottom left, so it always ends at the same height. Back leads to the pages of the bar.
 - **The focus starts on Play or Resume,** so OK twice on an episode's card plays it.
 - **A series and its episodes are one page for Back.** They take each other's place, so Back returns to where the user came from, such as the card on Home, however many episodes they looked at.
@@ -130,6 +132,7 @@ Our own controls over Media3's picture and subtitles.
 | Back | Closes Skip intro, otherwise leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
+- **Until the film is open, only Back does something.** The player is at 0 then, so seeking would lose the place where the film goes on.
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
 - **Play is beside the bar,** and the other buttons are under them: Restart, Next episode and Episodes at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
 - **Left and Right on Play seek too,** in both directions, and the focus goes to the bar with the first press.

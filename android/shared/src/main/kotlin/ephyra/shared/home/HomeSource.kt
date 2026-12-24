@@ -7,19 +7,16 @@ import ephyra.core.Kind
 import ephyra.core.Query
 import ephyra.core.Sort
 import ephyra.shared.core.Library
+import ephyra.shared.core.orError
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.flatMapLatest
-import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.transform
 
 /** How many items a row has at most. Provisional */
@@ -45,7 +42,6 @@ class HomeSource(private val library: Library, private val background: Coroutine
 
     /** What is known, and what went wrong with the rest */
     private class Known<T>(val value: T, val error: CoreException?)
-
 
     /** The rows that every Home has. The others follow from them */
     private class Top(val watching: Known<HomeRow>, movies: Known<HomeRow>, series: Known<HomeRow>) {
@@ -91,12 +87,8 @@ class HomeSource(private val library: Library, private val background: Coroutine
     }
 
     /** It does not fail: the last answer stays, or an empty one, so that the other rows can still show */
-    private fun known(query: Query, limit: Int): Flow<Known<List<Item>>> = flow {
-        var last = emptyList<Item>()
-        val answers = library.find(query, limit).onEach { last = it }.map { Known(it, error = null) }
-
-        emitAll(answers.catch { error -> if (error is CoreException) emit(Known(last, error)) else throw error })
-    }
+    private fun known(query: Query, limit: Int): Flow<Known<List<Item>>> =
+        library.find(query, limit).orError().map { Known(it.value.orEmpty(), it.error) }
 
     private fun HomeRow.featured() = if (items.isEmpty()) null else Featured(about.first(), items.first())
 }

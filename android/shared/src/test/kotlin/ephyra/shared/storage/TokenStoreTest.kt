@@ -1,11 +1,14 @@
 package ephyra.shared.storage
 
+import ephyra.core.CoreException
 import java.io.File
+import java.security.GeneralSecurityException
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertThrows
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -13,7 +16,7 @@ import org.junit.rules.TemporaryFolder
 class TokenStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
-    private val key = newKey()
+    private var key = Key()
     private var unreadable = 0
     private val file get() = File(folder.root, "tokens")
 
@@ -43,17 +46,54 @@ class TokenStoreTest {
     fun `starts empty when the key is gone or the file is broken`() {
         store().put("home/alice", "secret-1")
 
-        val other = store(newKey())
-        assertNull(other.get("home/alice"))
+        key = Key()
+        assertNull(store().get("home/alice"))
         assertEquals(1, unreadable)
-        other.put("home/alice", "secret-2")
-        assertEquals("secret-2", other.get("home/alice"))
+        store().put("home/alice", "secret-2")
+        assertEquals("secret-2", store().get("home/alice"))
 
         file.writeBytes(byteArrayOf(1, 2, 3))
-        assertNull(other.get("home/alice"))
+        assertNull(store().get("home/alice"))
     }
 
-    private fun store(key: SecretKey = this.key) = TokenStore(file, { key }, { unreadable++ })
+    @Test
+    fun `a lost key is made anew, so users can sign in again`() {
+        store().put("home/alice", "secret-1")
 
-    private fun newKey(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+        key.problem = KeyLost()
+        assertNull(store().get("home/alice"))
+        store().put("home/alice", "secret-2")
+        assertEquals("secret-2", store().get("home/alice"))
+    }
+
+    @Test
+    fun `a problem that passes loses nobody's token`() {
+        store().put("home/alice", "secret-1")
+
+        key.problem = GeneralSecurityException("busy")
+        assertThrows(CoreException::class.java) { store().put("home/bob", "secret-2") }
+        assertThrows(CoreException::class.java) { store().get("home/alice") }
+
+        key.problem = null
+        assertEquals("secret-1", store().get("home/alice"))
+    }
+
+    private fun store() = TokenStore(file, key, { unreadable++ })
+
+    private class KeyLost : GeneralSecurityException()
+
+    private class Key : TokenKey {
+        private var key = new()
+        var problem: GeneralSecurityException? = null
+
+        override fun get() = problem?.let { throw it } ?: key
+        override fun isLost(problem: GeneralSecurityException) = problem is KeyLost
+
+        override fun renew() {
+            problem = null
+            key = new()
+        }
+
+        private fun new(): SecretKey = KeyGenerator.getInstance("AES").apply { init(256) }.generateKey()
+    }
 }

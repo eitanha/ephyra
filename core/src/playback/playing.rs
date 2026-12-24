@@ -1,11 +1,12 @@
-use std::sync::Arc;
+use std::{future::pending, sync::Arc};
 
+use futures_util::{FutureExt, future::BoxFuture};
 use tokio::{
     select,
     sync::{mpsc, watch},
 };
 
-use super::{Chosen, Event, EventSender, Method, PlayerBackend, Report, Streams, Tracks, Wanted};
+use super::{Chosen, Event, EventSender, Method, PlayerBackend, Report, Selection, Start, Streams, Tracks, Wanted};
 use crate::Error;
 
 /// What plays now, and what becomes of it with each call and event.
@@ -16,9 +17,16 @@ pub struct Playing {
     player: Arc<dyn PlayerBackend>,
     wanted: Wanted,
     chosen: Chosen,
+    asked: Option<Asked>,
     events: mpsc::UnboundedReceiver<Event>,
     /// What the server should know. Everything about the playback that others can see
     report: watch::Sender<Report>,
+}
+
+/// Other tracks, for which the server still looks for a stream
+struct Asked {
+    tracks: Tracks,
+    answer: BoxFuture<'static, (Wanted, Result<Chosen, Error>)>,
 }
 
 impl Playing {
@@ -28,7 +36,7 @@ impl Playing {
         player: Arc<dyn PlayerBackend>,
         wanted: Wanted,
         chosen: Chosen,
-        start_ms: u64,
+        start: Start,
     ) -> Self {
         let report = watch::Sender::new(Report {
             item: wanted.item.clone(),
@@ -36,13 +44,13 @@ impl Playing {
             tracks: wanted.tracks,
             stream: chosen.id.clone(),
             method: chosen.method,
-            position_ms: start_ms,
-            paused: false,
+            position_ms: start.position_ms,
+            paused: start.paused,
         });
         let (sender, events) = EventSender::new();
-        player.load(chosen.stream.clone(), start_ms, sender);
+        player.load(chosen.stream.clone(), start, sender);
 
-        Self { streams, player, wanted, chosen, events, report }
+        Self { streams, player, wanted, chosen, asked: None, events, report }
     }
 
     pub fn report(&self) -> watch::Receiver<Report> {
@@ -50,15 +58,20 @@ impl Playing {
     }
 
     /// Returns when the video has ended, or cannot be played
-    pub async fn run(&mut self, selected: &mut mpsc::UnboundedReceiver<Tracks>) -> Result<(), Error> {
+    pub async fn run(&mut self, selected: &mut mpsc::UnboundedReceiver<Selection>) -> Result<(), Error> {
         loop {
             let event = select! {
-                Some(tracks) = selected.recv() => {
-                    self.select(tracks).await;
+                biased;
+                Some(selection) = selected.recv() => {
+                    self.select(selection);
                     continue;
                 }
+                // Before an answer, so that another stream goes on from where this one is by then
                 Some(event) = self.events.recv() => event,
-                else => std::future::pending().await,
+                (wanted, chosen) = answer(&mut self.asked) => {
+                    self.answered(wanted, chosen).await;
+                    continue;
+                }
             };
             match event {
                 Event::Playing => self.report.send_modify(|report| report.paused = false),
@@ -70,17 +83,31 @@ impl Playing {
         }
     }
 
-    /// Without a stream for the new tracks, the old ones play on
-    async fn select(&mut self, tracks: Tracks) {
+    /// The film plays on until the server has an answer. A new selection takes the place of one that still waits
+    fn select(&mut self, selection: Selection) {
+        let last = self.asked.take().map_or(self.wanted.tracks, |asked| asked.tracks);
+        let tracks = last.with(selection);
         if self.is_inside(tracks) {
             return self.switch(tracks);
         }
+
+        let (streams, player) = (self.streams.clone(), self.player.clone());
         let wanted = Wanted { tracks, ..self.wanted.clone() };
-        let Ok(chosen) = self.streams.choose(&wanted, &self.player.capabilities()).await else {
+        let answer = async move {
+            let chosen = streams.choose(&wanted, &player.capabilities()).await;
+            (wanted, chosen)
+        };
+        self.asked = Some(Asked { tracks, answer: answer.boxed() });
+    }
+
+    /// Without a stream for the new tracks, the old ones play on
+    async fn answered(&mut self, wanted: Wanted, chosen: Result<Chosen, Error>) {
+        self.asked = None;
+        let Ok(chosen) = chosen else {
             return;
         };
         if self.chosen.method == Method::Direct && chosen.method == Method::Direct {
-            return self.switch(tracks);
+            return self.switch(wanted.tracks);
         }
         self.load(wanted, chosen).await;
     }
@@ -100,14 +127,16 @@ impl Playing {
 
     async fn load(&mut self, wanted: Wanted, chosen: Chosen) {
         let (sender, events) = EventSender::new();
-        let position = self.report.borrow().position_ms;
-        self.player.load(chosen.stream.clone(), position, sender);
+        let start = {
+            let report = self.report.borrow();
+            Start { position_ms: report.position_ms, paused: report.paused }
+        };
+        self.player.load(chosen.stream.clone(), start, sender);
 
         self.report.send_modify(|report| {
             report.tracks = wanted.tracks;
             report.stream.clone_from(&chosen.id);
             report.method = chosen.method;
-            report.paused = false;
         });
         self.events = events;
         self.wanted = wanted;
@@ -119,9 +148,17 @@ impl Playing {
     }
 
     /// Asks once more, since a server that does not answer is the better reason
-    async fn failed(&self, detail: String) -> Error {
+    async fn failed(&mut self, detail: String) -> Error {
         tracing::warn!("the player failed: {detail}");
         let again = self.streams.choose(&self.wanted, &self.player.capabilities()).await;
         again.err().unwrap_or(Error::Unplayable { detail })
+    }
+}
+
+/// The answer to what was asked last. Waits forever when nothing was
+async fn answer(asked: &mut Option<Asked>) -> (Wanted, Result<Chosen, Error>) {
+    match asked {
+        Some(asked) => (&mut asked.answer).await,
+        None => pending().await,
     }
 }

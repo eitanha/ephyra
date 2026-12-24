@@ -25,7 +25,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
     val viewer = flow {
         val everyone = accounts.remembered().map { it.id }
         emitAll(session.account().map { Viewer(it, maxOf(0, everyone.indexOf(it.id))) })
-    }.asUiState(viewModelScope)
+    }.asUiState(viewModelScope, session.retry.pressed)
 
     override fun onCleared() = core.close()
 

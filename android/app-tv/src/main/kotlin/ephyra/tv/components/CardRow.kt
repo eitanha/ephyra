@@ -90,12 +90,15 @@ class CardRowState(
         return true
     }
 
-    /** What the user reads on the card with the remote, for screen readers */
+    /** The number of the card with the remote. Null while the row has none, also when the remote is here */
+    val selected get() = motion.selected.takeIf { it in cards.indices }
+
+    /** What the user reads on that card, for screen readers */
     fun describe(watched: String) =
-        cards.getOrNull(motion.selected)?.run { line(title, detail, about, watched.takeIf { this.watched }) }.orEmpty()
+        selected?.let(cards::get)?.run { line(title, detail, about, watched.takeIf { this.watched }) }.orEmpty()
 
     private fun remember() {
-        cards.getOrNull(motion.selected)?.let { place.set(it.id, motion.selected) }
+        selected?.let { place.set(cards[it].id, it) }
     }
 
     /** Gives every layer what it shows now. It runs in every frame of a movement, so it only sets plain values */
@@ -157,7 +160,7 @@ fun CardRow(
             .onFocusChanged { if (it.isFocused) state.motion.enter() else state.motion.leave() }
             .onKeyEvent(state::handle)
             .semantics { contentDescription = state.describe(watched) }
-            .clickable(null, indication = null) { press?.invoke(state.motion.selected) },
+            .clickable(null, indication = null) { state.selected?.let { press?.invoke(it) } },
     ) {
         state.layers.forEach { Card(it, look, icons, about) }
     }

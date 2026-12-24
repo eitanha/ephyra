@@ -9,7 +9,7 @@ use ephyra_core::{
     media::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
 };
 use futures_util::{FutureExt, future::join};
-use wiremock::ResponseTemplate;
+use wiremock::{Mock, ResponseTemplate, matchers::any};
 
 const SERVER: &str = "f0b3381645f04afb9a0e392e74b6a1b0";
 
@@ -112,6 +112,7 @@ async fn a_filter_becomes_jellyfins_own_words() {
         "includeItemTypes=Series",
         "sortBy=DateLastContentAdded,DateCreated",
         "sortOrder=Descending",
+        "collapseBoxSetItems=false",
         "ids=s1,s2",
         "genres=Sci-Fi & Fantasy",
         "isPlayed=false",
@@ -126,6 +127,34 @@ async fn a_filter_becomes_jellyfins_own_words() {
 }
 
 #[tokio::test]
+async fn a_list_leaves_out_what_the_app_does_not_know() {
+    let jellyfin = Jellyfin::start().await;
+    let strange = r#"{"Items":[{"Id":"b1","Type":"BoxSet"},{"Id":"l1","Type":"LiveTvProgram"},{"Id":"t1","Type":"Trailer"},
+        {"Id":"m1","Type":"Movie","RunTimeTicks":-1,"UserData":{"PlaybackPositionTicks":-10000}}]}"#;
+    jellyfin.answer("GET", "/Items/m2/Similar", json(strange)).await;
+
+    let items = find(&jellyfin, Query::Similar { to: ItemId("m2".into()) }).await;
+
+    let facts: Vec<_> = items.iter().map(|item| (item.id.0.as_str(), item.length_ms, item.position_ms)).collect();
+    assert_eq!(facts, [("m1", None, 0)]);
+}
+
+#[tokio::test]
+async fn only_episodes_with_a_file_are_asked_for() {
+    let jellyfin = Jellyfin::start().await;
+    jellyfin.answer("GET", "/Items", json(EMPTY)).await;
+
+    for kind in [Kind::Episode, Kind::Season] {
+        find(&jellyfin, Query::Items(Filter { kinds: vec![kind], ..Filter::default() })).await;
+    }
+
+    let asked = jellyfin.requests("/Items").await;
+    let only_files = |url: &str| url.contains("excludeLocationTypes=Virtual");
+    assert!(only_files(asked[0].url.as_str()));
+    assert!(!only_files(asked[1].url.as_str()), "a season without a folder of its own still has files");
+}
+
+#[tokio::test]
 async fn the_history_starts_with_the_last_one() {
     let jellyfin = Jellyfin::start().await;
     jellyfin.answer("GET", "/Items", json(EMPTY)).await;
@@ -133,7 +162,7 @@ async fn the_history_starts_with_the_last_one() {
     find(&jellyfin, Query::History).await;
 
     let request = &jellyfin.requests("/Items").await[0];
-    let asked = "recursive=true&includeItemTypes=Movie%2CEpisode&sortBy=DatePlayed&sortOrder=Descending&limit=20";
+    let asked = "recursive=true&includeItemTypes=Movie%2CEpisode&sortBy=DatePlayed&sortOrder=Descending&collapseBoxSetItems=false&limit=20";
     assert!(request.url.query().unwrap().starts_with(asked), "{}", request.url);
 }
 
@@ -264,6 +293,24 @@ const MOVIES: &str = r#"{"Items":[{"Name":"Up","Id":"m1","Type":"Movie"}],"Total
 
 fn movies() -> Filter {
     Filter { kinds: vec![Kind::Movie], ..Filter::default() }
+}
+
+/// Such as a proxy, whose way to the server is down
+#[tokio::test]
+async fn an_address_without_the_server_behind_it_is_given_up() {
+    let (public, home) = (Jellyfin::start().await, Jellyfin::start().await);
+    home.answer("GET", "/Items", json(EMPTY)).await;
+    let tv = Tv::new();
+    let client = tv.start();
+    let session = public.open(&client).await;
+    home.add_to(&client).await;
+
+    let down = Mock::given(any()).respond_with(ResponseTemplate::new(502));
+    down.with_priority(1).mount(&public.0).await;
+    let list = async || session.library().find(Query::Items(Filter::default()), 20).await;
+
+    assert!(matches!(list().await, Err(Error::Server { .. })), "it is not repeated: the server may have seen it");
+    assert_eq!(list().await, Ok(vec![]), "the next one finds the other address");
 }
 
 #[tokio::test]

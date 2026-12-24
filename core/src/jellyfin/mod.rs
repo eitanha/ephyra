@@ -33,6 +33,12 @@ const CONNECT: Duration = Duration::from_secs(5);
 /// Jellyfin counts time in ticks of 100 nanoseconds
 const TICKS_PER_MS: u64 = 10_000;
 
+/// Milliseconds. A time below zero is one the server does not have
+fn ms(ticks: Option<i64>) -> Option<u64> {
+    let ticks = u64::try_from(ticks?).ok()?;
+    Some(ticks / TICKS_PER_MS)
+}
+
 /// A number that makes no sense, such as a year below zero, is one the server does not have
 fn number(json: Option<i64>) -> Option<u32> {
     json?.try_into().ok()

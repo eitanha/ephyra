@@ -11,7 +11,7 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
-import ephyra.core.PlaybackTracks
+import ephyra.core.PlaybackSelection
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.player.Choice
@@ -25,7 +25,7 @@ import ephyra.tv.ui.startFocus
 class DetailsChoices(
     val season: (ItemId) -> Unit,
     val version: (String) -> Unit,
-    val tracks: (PlaybackTracks) -> Unit,
+    val select: (PlaybackSelection) -> Unit,
     val mark: (Mark) -> Unit,
 )
 
@@ -39,7 +39,7 @@ fun DetailsScreen(
 ) {
     val state by viewModel.page.collectAsStateWithLifecycle()
     val choose = remember(viewModel) {
-        DetailsChoices(viewModel::chooseSeason, viewModel::chooseVersion, viewModel::chooseTracks, viewModel::mark)
+        DetailsChoices(viewModel::chooseSeason, viewModel::chooseVersion, viewModel::select, viewModel::mark)
     }
 
     Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->

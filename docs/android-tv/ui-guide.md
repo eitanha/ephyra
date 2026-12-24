@@ -119,21 +119,24 @@ fun <T : Any> Page(
     state: UiState<T>,
     tryAgain: () -> Unit,
     signIn: () -> Unit = tryAgain,
+    notice: PaddingValues? = UnderBar,
     loading: @Composable () -> Unit = {},
     content: @Composable (T) -> Unit,
 ) {
     val (value, error) = state
+    val page = remember { FocusRequester() }
 
     when {
-        value != null -> content(value)
+        value != null -> Box(Modifier.focusRequester(page).focusGroup()) { content(value) }
         error != null -> Problem(error, tryAgain, signIn)
         else -> loading()
     }
 
-    if (value != null && error != null) Notice(error, tryAgain, signIn)
+    if (value != null && error != null && notice != null) Notice(error, page, tryAgain, signIn, Modifier.padding(notice))
 }
 ```
 
+- **The remote has to be able to reach the notice, and to leave it.** `Notice` leads Down to the page it is on, and gives the remote back to it when the button is pressed. A page whose own header is in that corner passes `notice = null` and shows the `Notice` itself. On the pages of posters it takes the place of the order.
 - **`Unauthorized` offers "Sign in" instead of "Try again",** since nothing else helps. Pages before sign-in leave `signIn` out.
 
 ### A page that leaves by itself
@@ -310,6 +313,7 @@ PosterGrid(grid, movies, Sort.NAME, more = list::more, open = open, modifier = M
 | `PosterLine` | One line. Each of its posters is a layer of its own, drawn by `drawCard` |
 | `GridState` | Connects them, and [keeps the remote's place](#focus) |
 
+- **`leave` gets the arrow key that has no poster to go to,** and says whether the remote left. Up leads to the header, and Right to a notice when there is one.
 - **It asks for [`more`](../android-shared/structure.md#big-lists)** when the remote is past the middle of what is loaded.
 - **It describes the selected poster** to screen readers, since the posters are not elements.
 - **`grid.scrolled` moves what is above it,** such as the header. Read it only while drawing.
@@ -384,6 +388,7 @@ class Place(key: String = "", index: Int = 0) {
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
 - **Do not ask for the focus where it already is.** For a group that holds it, `requestFocus()` skips `onEnter` and moves the focus to the nearest thing inside. `startFocus` checks this, since Android may have brought the remote there before.
 - **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page, and says where the remote enters. See [below](#the-remote-is-always-somewhere).
+- **What is saved needs a key that stays the same.** `key(…)` around something with `rememberSaveable` takes texts and numbers. A class with an enum in it has another hash each time the app starts, so what it saved is not found again.
 - **Never take the focus from somewhere else.** A list that changes only moves its own place, so a user who is on a button stays there.
 
 ### The remote is always somewhere
@@ -401,11 +406,12 @@ When what has the remote goes away, such as a page the user leaves, Android give
 Menus, and the lists in the player, are a `FadingPopup`: a window of its own, which has the remote until Back closes it. After that the remote is on the button that opened it, without any code for it.
 
 - **It is always on the page, with `open`,** and not inside an `if`. Otherwise it would be gone before it can fade out.
+- **Keys that play and pause go on to the page,** since a window of its own would keep them from the player. `FadingPopup` does this for all of them.
 - **It lets go of the remote as soon as it closes,** not when it has faded. So a key pressed meanwhile reaches the page.
 
 ### Text fields
 
-**OK opens the keyboard, not the focus,** so the remote can pass over a field. Compose does not do this by itself. With `showKeyboardOnFocus = false`, OK does nothing at all, so the field turns it on when OK is pressed, and off when the focus leaves:
+**OK opens the keyboard, not the focus,** so the remote can pass over a field. Compose does not do this by itself. With `showKeyboardOnFocus = false`, OK does nothing at all, and some remotes send Enter for OK, which would send the empty field. So the field turns it on when OK is pressed, and off when the focus leaves:
 
 ```kotlin
 var typing by remember { mutableStateOf(false) }
@@ -414,14 +420,15 @@ BasicTextField(
     text,
     modifier
         .onFocusChanged { if (!it.isFocused) typing = false }
-        .onPreviewKeyEvent {
-            if (it.key == Key.DirectionCenter) typing = true
-            false
+        .onOk(unless = { keyboardIsOpen }) {
+            typing = true
+            onScreen?.show()
         },
     keyboardOptions = keyboard.copy(showKeyboardOnFocus = typing),
 )
 ```
 
+- **Ask `isOk` whether a key is OK,** in `ui/Keys.kt`, and never compare with one key. `onOk` acts when the key is let go, as a button does, because otherwise the keyboard gets the rest of the press.
 - **The keyboard covers the lower half of the screen,** and tells Android that it has no height, so Android moves nothing. A form that reaches that far uses `aboveKeyboard()`, which moves it up while the keyboard is open. Its activity has to call `enableEdgeToEdge()`, or Android 14 and older do not tell the page about the keyboard.
 - **A password uses `BasicSecureTextField`,** and `remember`, not `rememberTextFieldState`, which would give Android a copy to save.
 - **The keyboard's own Enter closes it,** then does what the page's main button does.

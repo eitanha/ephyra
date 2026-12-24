@@ -7,7 +7,7 @@ use tokio::{
 };
 use tokio_util::sync::{CancellationToken, DropGuard};
 
-use super::{PlayerBackend, Tracks, playing::Playing, reporter::Reporter};
+use super::{PlayerBackend, Selection, playing::Playing, reporter::Reporter};
 use crate::{Error, runtime::Runtime};
 
 type Outcome = Option<Result<(), Error>>;
@@ -15,7 +15,7 @@ type Outcome = Option<Result<(), Error>>;
 /// One playback. It stops when it is dropped, and the server is still told
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "PlaybackSession"))]
 pub struct Session {
-    selected: mpsc::UnboundedSender<Tracks>,
+    selected: mpsc::UnboundedSender<Selection>,
     stop: CancellationToken,
     _stop_when_dropped: DropGuard,
     finished: watch::Receiver<Outcome>,
@@ -23,11 +23,11 @@ pub struct Session {
 }
 
 impl Session {
-    /// Takes the calls and the events one at a time, a stop before everything else
+    /// Returns at once, so that whoever asked for it always has the session to stop. What goes wrong while it is `starting`
+    /// comes out of `finished`. From then on it takes the calls and the events one at a time, a stop before everything else
     pub(super) fn start(
-        mut playing: Playing,
+        starting: impl Future<Output = Result<(Playing, Reporter), Error>> + Send + 'static,
         player: Arc<dyn PlayerBackend>,
-        reporter: Reporter,
         runtime: &Runtime,
     ) -> Arc<Self> {
         let (selected, mut selections) = mpsc::unbounded_channel();
@@ -37,6 +37,20 @@ impl Session {
         let stopped = stop.clone();
 
         runtime.spawn(async move {
+            let started = select! {
+                biased;
+                () = stopped.cancelled() => Ok(None),
+                started = starting => started.map(Some),
+            };
+            let (mut playing, reporter) = match started {
+                Ok(Some(started)) => started,
+                // The server never heard of it, so there is nothing to report
+                nothing => {
+                    finish.send_replace(Some(nothing.map(drop)));
+                    report.send_replace(Some(Ok(())));
+                    return;
+                }
+            };
             let latest = playing.report();
             let play = async move {
                 let end = select! {
@@ -58,11 +72,11 @@ impl Session {
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "PlaybackSession"))]
 impl Session {
     /// Changes to other tracks as soon as it can. The player says when it has
-    pub fn select(&self, tracks: Tracks) {
-        let _ = self.selected.send(tracks);
+    pub fn select(&self, selection: Selection) {
+        let _ = self.selected.send(selection);
     }
 
-    /// Waits for the end of the video, or for what went wrong
+    /// Waits for the end of the video, or for what went wrong. `Unplayable` when neither the player nor the server can
     pub async fn finished(&self) -> Result<(), Error> {
         outcome(&self.finished).await
     }

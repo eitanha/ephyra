@@ -2,6 +2,7 @@ package ephyra.tv.player
 
 import android.content.res.Resources
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -51,7 +52,9 @@ fun EpisodesList(
     var inSeasons by remember { mutableStateOf(false) }
 
     SheetHeader(stringResource(R.string.details_episodes), plays.series.orEmpty()) {
-        SeasonChips(episodes ?: Episodes.None, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })
+        // Not before the seasons are here, since they open at the one that plays
+        if (episodes == null) Spacer(Modifier.weight(1f))
+        else SeasonChips(episodes, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })
     }
     Box(Modifier.fillMaxWidth().height(SheetCard.height(LocalDensity.current))) {
         if (items.isNotEmpty()) key(items.first().seasonId) { // Another season starts at its own first card

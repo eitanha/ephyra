@@ -23,8 +23,12 @@ class CapabilityProbe(private val context: Context) {
     /** Never changes while the app runs */
     private val decoders by lazy(::Decoders)
 
+    /**
+     * Not MPEG-TS, although ExoPlayer plays most of it. It cannot open the kind that Blu-rays and camcorders write, and the server
+     * has one name for both. So the server puts all of it in another container, without encoding it again
+     */
     fun capabilities() = PlayerCapabilities(
-        containers = MediaContainer.entries,
+        containers = MediaContainer.entries - MediaContainer.MPEG_TS,
         video = decoders.video,
         audio = audio(),
         ranges = ranges(),

@@ -9,11 +9,20 @@ use super::{Capabilities, SubtitleFormat};
 pub trait PlayerBackend: Send + Sync {
     /// Asked before each playback, since the user can plug in something else
     fn capabilities(&self) -> Capabilities;
-    /// Opens a stream and starts to play, instead of the one before
-    fn load(&self, stream: Stream, start_ms: u64, events: Arc<EventSender>);
+    /// Opens a stream instead of the one before
+    fn load(&self, stream: Stream, start: Start, events: Arc<EventSender>);
     /// Changes to tracks that the open stream has
     fn select(&self, tracks: Tracks);
     fn stop(&self);
+}
+
+/// How a stream begins
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "PlaybackStart"))]
+pub struct Start {
+    pub position_ms: u64,
+    /// Otherwise it plays as soon as it can
+    pub paused: bool,
 }
 
 /// Everything a player needs to open a video
@@ -67,6 +76,24 @@ pub struct Tracks {
     pub audio: Option<u32>,
     /// None means off
     pub subtitles: Option<u32>,
+}
+
+impl Tracks {
+    pub fn with(self, selection: Selection) -> Self {
+        match selection {
+            Selection::Audio(audio) => Self { audio: Some(audio), ..self },
+            Selection::Subtitles(subtitles) => Self { subtitles, ..self },
+        }
+    }
+}
+
+/// One thing that the user changes about the tracks. The other stays as they chose it last
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Enum), uniffi(name = "PlaybackSelection"))]
+pub enum Selection {
+    Audio(u32),
+    /// None turns them off
+    Subtitles(Option<u32>),
 }
 
 /// What a player tells about its stream

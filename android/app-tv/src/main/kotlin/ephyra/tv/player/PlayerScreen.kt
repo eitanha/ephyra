@@ -24,6 +24,7 @@ import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
 import ephyra.core.Intro
 import ephyra.core.ItemId
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.core.UiState
 import ephyra.shared.player.NowPlaying
@@ -72,7 +73,7 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
 
 /** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
 class PlayerActions(
-    val select: (PlaybackTracks) -> Unit,
+    val select: (PlaybackSelection) -> Unit,
     val seekingTo: (Long?) -> Unit,
     val playNext: (ItemId) -> Unit,
     val leave: () -> Unit,
@@ -91,8 +92,7 @@ fun PlayerContent(
     list: @Composable (ControlsState) -> Unit,
 ) {
     val length = status.lengthMs ?: now.item.lengthMs?.toLong()
-    val opened = tracks != null // Until then the player is at 0, and not where the film starts
-    val controls = rememberControls(player, status, length, intro.takeIf { opened }, actions.seekingTo)
+    val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }
 
     BackHandler(controls.backStays, controls::back)

@@ -3,14 +3,19 @@ package ephyra.shared.pictures
 import android.content.Context
 import coil3.EventListener
 import coil3.ImageLoader
+import coil3.disk.DiskCache
+import coil3.disk.directory
 import coil3.fetch.Fetcher
 import coil3.key.Keyer
 import coil3.memory.MemoryCache
 import coil3.network.CacheStrategy
+import coil3.network.CacheStrategy.WriteResult
 import coil3.network.ConcurrentRequestStrategy
 import coil3.network.ConnectivityChecker
 import coil3.network.NetworkClient
 import coil3.network.NetworkFetcher
+import coil3.network.NetworkRequest
+import coil3.network.NetworkResponse
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
 import coil3.request.Options
@@ -34,6 +39,7 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
             })
             add(Fetcher.Factory<SheetPicture> { sheet, options, loader -> downloads.fetcher(sheet.key, options, loader, sheet.where) })
         }
+        .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).build() }
         .memoryCache { MemoryCache.Builder().maxSizeBytes(IN_MEMORY).build() }
         .coroutineContext(Background)
         .eventListener(LogProblems)
@@ -46,10 +52,20 @@ private class Downloads(private val http: Lazy<NetworkClient>) {
         options = options.copy(diskCacheKey = key),
         networkClient = lazy { ImageClient(http.value, where) },
         diskCache = lazy { loader.diskCache },
-        cacheStrategy = lazyOf(CacheStrategy.DEFAULT),
+        cacheStrategy = lazyOf(OnlyPictures),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
         concurrentRequestStrategy = lazyOf(ConcurrentRequestStrategy.UNCOORDINATED),
     )
+}
+
+/** Coil also stores that a picture was not there, and then never asks for it again */
+private object OnlyPictures : CacheStrategy by CacheStrategy.DEFAULT {
+    override suspend fun write(
+        cacheResponse: NetworkResponse?,
+        networkRequest: NetworkRequest,
+        networkResponse: NetworkResponse,
+        options: Options,
+    ) = if (networkResponse.code in 200..299) WriteResult(networkResponse) else WriteResult.DISABLED
 }
 
 private object LogProblems : EventListener() {

@@ -5,6 +5,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.platform.LocalResources
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.ItemId
@@ -34,10 +36,25 @@ fun SeeAllScreen(
     val sort = remember(row) { row.filter().sort }
     val grid = rememberGrid(texts)
 
+    val list = viewModel.list
+    val error = items.error
+    val (posters, notice) = remember { FocusRequester.createRefs() }
+
+    fun leave(by: Key) = error != null && (by == Key.DirectionUp || by == Key.DirectionRight) && notice.requestFocus()
+
     BarPage(bar) { inBar ->
-        Page(items, viewModel.list::tryAgain, signIn, loading = { PosterShapes() }) { shown ->
-            PosterGrid(grid, shown, sort, viewModel.list::more, open, Modifier.startFocus(inBar))
+        Page(items, list::tryAgain, signIn, notice = null, loading = { PosterShapes() }) { shown ->
+            val start = Modifier.startFocus(inBar)
+            when {
+                shown.isEmpty() -> Nothing(texts.nothing, list::tryAgain, start)
+                else -> PosterGrid(grid, shown, sort, list::more, open, start.focusRequester(posters), ::leave)
+            }
         }
-        SeeAllHeader(title, count.value?.let(texts::count), texts.sort(sort), Modifier.header(grid::scrolled))
+        SeeAllHeader(title, count.value?.let(texts::count), grid::scrolled) {
+            when {
+                error == null -> SortLabel(texts.sort(sort), Modifier.scrollsAway(grid::scrolled))
+                items.value != null -> HeaderNotice(error, posters, list::tryAgain, signIn, Modifier.focusRequester(notice))
+            }
+        }
     }
 }

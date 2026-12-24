@@ -25,6 +25,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.MediaVersion
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
@@ -63,7 +64,7 @@ fun PlayButton(plays: Boolean, press: () -> Unit, modifier: Modifier) {
 }
 
 @Composable
-fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackTracks) -> Unit, inMenu: (Boolean) -> Unit) {
+fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit, inMenu: (Boolean) -> Unit) {
     val texts = trackTexts()
     val audio = version.audio.find { it.index == tracks.audio }
     val subtitles = version.subtitles.find { it.index == tracks.subtitles }

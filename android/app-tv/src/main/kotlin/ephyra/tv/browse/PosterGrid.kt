@@ -85,16 +85,16 @@ class GridState(
         remember()
     }
 
-    /** False when the remote leaves the grid, at its top */
+    /** False when there is no poster in this direction */
     fun move(key: Key): Boolean {
-        when (key) {
+        val moved = when (key) {
             Key.DirectionLeft -> motion.step(-1)
             Key.DirectionRight -> motion.step(1)
             Key.DirectionDown -> motion.change(1)
-            else -> if (!motion.change(-1)) return false
+            else -> motion.change(-1)
         }
         remember()
-        return true
+        return moved
     }
 
     /** What the user reads about the poster with the remote, for screen readers */
@@ -153,7 +153,10 @@ fun rememberGrid(texts: BrowseTexts): GridState {
  * each poster, a line took the TV about twice the time that a held key has for it.
  *
  * The layers take turns showing the lines, so going down builds nothing. A [poster][PosterLine] only draws again when it is another
- * one, or when something changes on it. [up] is for the first line, and says whether the remote could leave.
+ * one, or when something changes on it.
+ *
+ * [leave] gets the arrow key that has no poster to go to, and says whether the remote left. When it did not, Up leads to what is
+ * over the grid.
  */
 @Composable
 fun PosterGrid(
@@ -163,7 +166,7 @@ fun PosterGrid(
     more: () -> Unit,
     open: (ItemId) -> Unit,
     modifier: Modifier = Modifier,
-    up: () -> Boolean = { false },
+    leave: (Key) -> Boolean = { false },
 ) {
     val latest by rememberUpdatedState(more)
 
@@ -180,7 +183,7 @@ fun PosterGrid(
                 .fillMaxSize()
                 .onFocusChanged { if (it.isFocused) state.motion.enter() else state.motion.leave() }
                 .onPreviewKeyEvent(state.remote::watch)
-                .onKeyEvent { moves(it, state, up) }
+                .onKeyEvent { moves(it, state, leave) }
                 .semantics { contentDescription = state.describe() }
                 .clickable(null, indication = null) { state.selected?.let { open(it.id) } },
         )
@@ -192,10 +195,10 @@ private val LowerShade = Brush.verticalGradient(listOf(Colors.Ground.copy(alpha 
 
 private val Arrows = setOf(Key.DirectionLeft, Key.DirectionRight, Key.DirectionUp, Key.DirectionDown)
 
-private fun moves(event: KeyEvent, state: GridState, up: () -> Boolean) = when {
+private fun moves(event: KeyEvent, state: GridState, leave: (Key) -> Boolean) = when {
     event.key !in Arrows -> false
     event.type != KeyEventType.KeyDown -> true
-    else -> state.move(event.key) || up()
+    else -> state.move(event.key) || leave(event.key) || event.key != Key.DirectionUp
 }
 
 @Composable

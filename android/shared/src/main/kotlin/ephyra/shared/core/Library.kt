@@ -42,6 +42,9 @@ class Library(
     @Throws(CoreException::class)
     suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }
 
+    /** Only the server's answers, for what must not be old, such as which episode to play */
+    fun fresh() = Library(NothingStored(core), background)
+
     private fun <T : Any> answers(stored: suspend () -> T?, ask: suspend () -> T): Flow<T> = flow {
         while (true) {
             val version = core.version()
@@ -52,4 +55,11 @@ class Library(
             core.waitForChange(since = version)
         }
     }.distinctUntilChanged().flowOn(background)
+}
+
+private class NothingStored(private val core: CoreLibraryInterface) : CoreLibraryInterface by core {
+    override suspend fun cached(query: Query, limit: UInt) = null
+    override suspend fun cachedCount(filter: Filter) = null
+    override suspend fun cachedGenres(kind: Kind) = null
+    override suspend fun cachedDetails(id: ItemId) = null
 }

@@ -5,6 +5,7 @@ import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
+import ephyra.shared.core.Retry
 import ephyra.shared.core.item
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -51,7 +52,7 @@ class GrowingListTest {
 
     private fun TestScope.open(): GrowingList {
         val movies = Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME)
-        return GrowingList(Library(core, main), movies, backgroundScope).also {
+        return GrowingList(Library(core, main), movies, backgroundScope, Retry()).also {
             backgroundScope.launch { it.items.collect() }
             backgroundScope.launch { it.count.collect() }
         }

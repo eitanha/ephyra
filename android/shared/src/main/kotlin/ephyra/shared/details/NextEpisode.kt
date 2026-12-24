@@ -7,20 +7,23 @@ import ephyra.core.Kind
 import ephyra.core.Query
 import ephyra.core.Sort
 import ephyra.shared.core.Library
-import kotlinx.coroutines.ExperimentalCoroutinesApi
+import ephyra.shared.core.UiState
+import ephyra.shared.core.orError
+import ephyra.shared.core.withParts
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 
-/** The episode to go on with in a series. When it is watched to its end, the first one. Null when it has none */
-@OptIn(ExperimentalCoroutinesApi::class)
-fun Library.nextEpisode(series: ItemId): Flow<Item?> = find(Query.NextUp(series), 1).flatMapLatest { next ->
-    if (next.isEmpty()) firstEpisode(series) else flowOf(next.first())
+/** The [item] is null when the series has no episodes */
+data class NextEpisode(val item: Item?)
+
+/** The episode to go on with in a series. When it is watched to its end, the first one */
+fun Library.nextEpisode(series: ItemId): Flow<UiState<NextEpisode>> = find(Query.NextUp(series), 1).orError().withParts { next ->
+    if (next.isEmpty()) firstEpisode(series).orError() else flowOf(UiState(NextEpisode(next.first())))
 }
 
 /** The specials come before the first season, so they are passed over */
-private fun Library.firstEpisode(series: ItemId): Flow<Item?> {
+private fun Library.firstEpisode(series: ItemId): Flow<NextEpisode> {
     val episodes = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parent = series, sort = Sort.NAME))
-    return find(episodes).map { found -> found.find { it.season != 0u } ?: found.firstOrNull() }
+    return find(episodes).map { found -> NextEpisode(found.find { it.season != 0u } ?: found.firstOrNull()) }
 }

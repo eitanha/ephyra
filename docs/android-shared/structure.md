@@ -69,22 +69,17 @@ class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
-/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
-@OptIn(ExperimentalCoroutinesApi::class)
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> {
-    var last: T? = null
+/** Never fails: what went wrong comes with the last value. So one part of a page can fail, and the others go on */
+fun <T> Flow<T>.orError(): Flow<UiState<T>>
 
-    val loading = onEach { last = it }
-        .map { UiState(value = it) }
-        .onStart { emit(UiState(last)) }
-        .catch { error ->
-            if (error !is CoreException) throw error
-            emit(UiState(last, error))
-        }
-    return again.onStart { emit(Unit) }
-        .flatMapLatest { loading }
-        .stateIn(scope, SharingStarted.WhileSubscribed(), UiState())
-}
+/** Adds the parts that belong to a value. They start again only for another value */
+fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
+
+/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+
+/** The same for a page of parts that already say what went wrong */
+fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
@@ -92,6 +87,9 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
+- **"Try again" is for everything on the screen.** The session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is pressed. The parts ask the same server, so they have usually failed together.
+- **A page of several parts turns each part's error into a value** with `orError`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
+- **`fresh()` gives only the server's answers,** for the few things that must not be old, such as which episode of a series to play.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
@@ -105,16 +103,15 @@ A list that can be longer than 100 items uses a `GrowingList`, which [asks for a
 ```kotlin
 /** A list that gets longer as the user scrolls */
 @OptIn(ExperimentalCoroutinesApi::class)
-class GrowingList(library: Library, filter: Filter, scope: CoroutineScope) {
+class GrowingList(library: Library, filter: Filter, scope: CoroutineScope, private val retry: Retry) {
     private val limit = MutableStateFlow(100)
-    private val again = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.find(Query.Items(filter), it) }
-        .asUiState(scope, again)
+        .asUiState(scope, retry.pressed)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
-    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, again)
+    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.pressed)
 
     /** Called when the user nears the end */
     fun more() {
@@ -122,9 +119,7 @@ class GrowingList(library: Library, filter: Filter, scope: CoroutineScope) {
         if (isFull) limit.value *= 2
     }
 
-    fun tryAgain() {
-        again.tryEmit(Unit)
-    }
+    fun tryAgain() = retry.press()
 }
 ```
 
@@ -184,6 +179,7 @@ data class Featured(val about: Item, val play: Item)
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
 - **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
+- **A part that fails leaves the others as they are.** Without the server the page shows everything about it that is stored, and after a season that failed another can be chosen.
 - **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.
 
 ## Session
@@ -201,7 +197,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
     val viewer = flow {
         val everyone = accounts.remembered().map { it.id }
         emitAll(session.account().map { Viewer(it, maxOf(0, everyone.indexOf(it.id))) })
-    }.asUiState(viewModelScope)
+    }.asUiState(viewModelScope, session.retry.pressed)
 
     override fun onCleared() = core.close()
 }
@@ -221,6 +217,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
 | `SeekPreviews` | Finds the picture of the place the user seeks to |
+| `Place` | Where the user left a film, kept while Android has the app closed |
 | `PlayerViewModel` | Plays one item for the player page, and knows what the page shows |
 
 ```kotlin
@@ -235,14 +232,14 @@ class ExoPlayerBackend(
 
     override fun capabilities() = probe.capabilities()
 
-    override fun load(stream: PlaybackStream, startMs: ULong, events: PlayerEventSender) = onMain {
+    override fun load(stream: PlaybackStream, start: PlaybackStart, events: PlayerEventSender) = onMain {
         reporter?.close()
 
-        player.setMediaSource(source(stream), startMs.toLong())
+        player.setMediaSource(source(stream), start.positionMs.toLong())
+        player.playWhenReady = !start.paused
         reporter = PlayerReporter(player, events)
 
         player.prepare()
-        player.play()
     }
 
     // select and stop also go through onMain
@@ -264,10 +261,11 @@ class ExoPlayerBackend(
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
 - **Where the intro is** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
+- **The page follows the item's details while it plays.** It opens with what is stored, which can be from before the server got another file, made the previews, or had a next episode. For a series, the server says which episode to play before anything opens.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.
-- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position.
+- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `Place` is in `SavedStateHandle`, read from the player when Android asks for it.
 - **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
 
@@ -281,7 +279,6 @@ The page tells the view model where the mark is, with `seekingTo(ms)`, and shows
 | A `Preview` without a picture | The first one still loads |
 | A `Preview` with a picture | The picture of that place |
 
-- **It also takes a newer answer.** Playing starts with what is stored, which can be from before the server made the pictures. So `newest` gives what the server says about the file after that.
 - **All sheets are stored on the device before the user seeks.** While a key is held, the mark needs another one about every second, which is faster than some servers send them. So they are downloaded as soon as the film plays, the closest ones first. For two hours that is about 4 MB.
 - **Only the one picture is decoded, never the whole sheet.** Measured on the TV with 10 × 10 pictures, 320 pixels wide:
 
@@ -296,6 +293,8 @@ The page tells the view model where the mark is, with `seekingTo(ms)`, and shows
 - **Coil downloads the sheets,** so it also stores them, like [other pictures](#images).
 
 ### Capabilities
+
+**MPEG-TS is left out,** although ExoPlayer plays most of it. Blu-rays and camcorders write packets of 192 bytes (`.m2ts`), which it cannot open, and Jellyfin has one name for both. So the server puts all of it in another container, which costs it little, since it does not encode anything again.
 
 | Part of the answer | Read |
 | --- | --- |
@@ -339,6 +338,7 @@ class ImageClient(
 }
 ```
 
+- **Only pictures are stored.** Coil would also store a 404, and never ask again, so a picture that was missing for a minute would be missing for good. `OnlyPictures` leaves those out.
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
 - **It does not ask Android whether there is internet,** since a home server also answers without it.
@@ -355,7 +355,7 @@ class ImageClient(
 
 ## Storage
 
-- **Access tokens:** one small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data. If the file cannot be opened any more, it counts as empty and the users sign in again.
+- **Access tokens:** one small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data. If the file can never be opened again, because it is broken or its key is lost, it counts as empty, the key is made anew, and the users sign in again. Any other problem of the Keystore can pass, so then the call fails and nothing is written. Otherwise one bad moment would sign out everyone on the TV.
 - **Not in Android's backups:** the token file and the core's databases are in `noBackupFilesDir`. The Keystore's key is never backed up, so a restored token could not be read.
 - **[Device id](../core/servers.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - App settings, such as TV refresh-rate switching: DataStore.

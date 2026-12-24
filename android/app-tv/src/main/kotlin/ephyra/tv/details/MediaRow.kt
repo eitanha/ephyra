@@ -59,13 +59,13 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
             if (version.audio.isNotEmpty()) {
                 val value = audio?.let(texts::short) ?: stringResource(R.string.track_unknown)
                 Opens(stringResource(R.string.track_audio), value, Modifier.part(1)) { open, close ->
-                    AudioMenu(open, version, tracks, choose.tracks, close)
+                    AudioMenu(open, version, tracks, choose.select, close)
                 }
             }
             if (version.subtitles.isNotEmpty()) {
                 val value = subtitles?.let { texts.language(it.language) } ?: stringResource(R.string.track_off)
                 Opens(stringResource(R.string.track_subtitles), value, Modifier.part(2)) { open, close ->
-                    SubtitlesMenu(open, version, tracks, choose.tracks, close)
+                    SubtitlesMenu(open, version, tracks, choose.select, close)
                 }
             }
         }

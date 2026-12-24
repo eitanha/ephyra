@@ -15,6 +15,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.core.net.toUri
+import ephyra.core.PlaybackStart
 import ephyra.core.PlaybackStream
 import ephyra.core.PlaybackTracks
 import ephyra.core.PlayerEventSender
@@ -43,15 +44,15 @@ class ExoPlayerBackend(
 
     override fun capabilities() = probe.capabilities()
 
-    override fun load(stream: PlaybackStream, startMs: ULong, events: PlayerEventSender) = onMain {
+    override fun load(stream: PlaybackStream, start: PlaybackStart, events: PlayerEventSender) = onMain {
         close()
-        player.setMediaSource(source(stream), startMs.toLong())
+        player.setMediaSource(source(stream), start.positionMs.toLong())
+        player.playWhenReady = !start.paused
         reporter = PlayerReporter(player, events)
         this.stream = StreamTracks(player, stream)
         playing.value = stream.tracks
 
         player.prepare()
-        player.play()
     }
 
     override fun select(tracks: PlaybackTracks) = onMain {

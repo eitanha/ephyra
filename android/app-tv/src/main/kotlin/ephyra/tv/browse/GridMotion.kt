@@ -55,13 +55,14 @@ class GridMotion(
         moved()
     }
 
-    /** To the poster beside it. The ends of a line are ends */
-    fun step(by: Int) {
-        val line = plan.lines[line]
-        if (selected + by !in line.first..line.first + line.items.lastIndex) return
+    /** To the poster beside it. False when there is none, since the ends of a line are ends */
+    fun step(by: Int): Boolean {
+        val line = plan.lines.getOrNull(line) ?: return false
+        if (selected + by !in line.first..line.first + line.items.lastIndex) return false
 
         column = selected + by - line.first
         select(selected + by)
+        return true
     }
 
     /** One line up or down. False when there is none */

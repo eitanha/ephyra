@@ -6,13 +6,14 @@ import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ephyra.core.MediaVersion
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.tv.R
 import kotlinx.coroutines.flow.map
 
 /** Chooses the audio at a button. [short] leaves out what only matters before the film. It is for the player, where the button is at the right */
 @Composable
-fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
+fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit, close: () -> Unit, short: Boolean = false) {
     val texts = trackTexts()
     val audio = version.audio
 
@@ -22,7 +23,7 @@ fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choo
         pluralStringResource(R.plurals.track_count, audio.size, audio.size),
         audio.map { if (short) MenuLine(texts.line(it)) else MenuLine(texts.language(it.language), texts.detail(it)) },
         selected = audio.indexOfFirst { it.index == tracks.audio },
-        choose = { choose(tracks.copy(audio = audio[it].index)) },
+        choose = { select(PlaybackSelection.Audio(audio[it].index)) },
         close,
         atRight = short,
     )
@@ -30,7 +31,7 @@ fun AudioMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choo
 
 /** The same for subtitles, which can also be off */
 @Composable
-fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, choose: (PlaybackTracks) -> Unit, close: () -> Unit, short: Boolean = false) {
+fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit, close: () -> Unit, short: Boolean = false) {
     val texts = trackTexts()
     val subtitles = version.subtitles
     val off = MenuLine(stringResource(R.string.track_off))
@@ -41,7 +42,7 @@ fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, 
         pluralStringResource(R.plurals.track_count, subtitles.size, subtitles.size),
         listOf(off) + subtitles.map { if (short) MenuLine(texts.line(it)) else MenuLine(texts.language(it.language), texts.detail(it)) },
         selected = 1 + subtitles.indexOfFirst { it.index == tracks.subtitles },
-        choose = { choose(tracks.copy(subtitles = subtitles.getOrNull(it - 1)?.index)) },
+        choose = { select(PlaybackSelection.Subtitles(subtitles.getOrNull(it - 1)?.index)) },
         close,
         atRight = short,
     )
