@@ -2,54 +2,73 @@ package ephyra.tv.ui
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSerializable
+import androidx.navigation3.runtime.NavBackStack
 import androidx.navigation3.runtime.NavKey
-import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.runtime.serialization.NavBackStackSerializer
+import androidx.navigation3.runtime.serialization.NavKeySerializer
+import kotlinx.serialization.Serializable
+
+/** One time that a screen was opened. What the screen remembers belongs to its [number], so it ends with the visit */
+@Serializable
+data class Visit(val number: Int, @Serializable(AnyScreen::class) val screen: NavKey) : NavKey
+
+/** Any of the app's destinations */
+internal object AnyScreen : NavKeySerializer<NavKey>()
 
 /**
- * The open screens, the one the user sees last, and the only way to change them. Two rules hold whatever a screen does:
+ * The open screens, the one the user sees last, and the only way to change them. Three rules hold whatever a screen does:
  *
- * - Only the screen that the user sees changes something, so each change says which one it comes [from][change]. One that was left
- *   already can still get a second press, or be done with its work.
- * - No screen is open twice. Two that are equal share one state, so going from one to the other would show nothing.
+ * - A screen that is opened starts from its beginning, also when it was open before. Only Back returns to where the user was.
+ * - Only the screen that the user sees changes something, so each change says which one it comes from. One that was left already
+ *   can still get a second press, or be done with its work.
+ * - Opening the screen that the user sees does nothing.
  */
-class OpenScreens(internal val list: MutableList<NavKey>) {
-    val last get() = list.last()
+class OpenScreens(internal val list: MutableList<Visit>) {
+    private var visits = list.maxOf { it.number }
 
-    fun isOnly(screen: NavKey) = list.singleOrNull() == screen
+    val last get() = list.last().screen
 
-    /** Back leads to [from] again. A screen that is open already comes back instead */
-    fun open(from: NavKey, to: NavKey) = change(from) {
-        if (to in this) goBackTo(to) else add(to)
+    fun isOnly(screen: NavKey) = list.singleOrNull()?.screen == screen
+
+    /** Back leads to [from], where the user was in it, or to its beginning when it [startsAgain] */
+    fun open(from: NavKey, to: NavKey, startsAgain: Boolean = false) = change(from, to) {
+        if (startsAgain) this[lastIndex] = visit(from)
+        add(visit(to))
     }
 
     /** Back leads to where it would have from [from]. This closes others too that go [with] it */
-    fun replace(from: NavKey, by: NavKey, with: (NavKey) -> Boolean = { false }) = change(from) {
+    fun replace(from: NavKey, by: NavKey, with: (NavKey) -> Boolean = { false }) = change(from, by) {
         removeAt(lastIndex)
-        removeAll(with)
-        if (by in this) goBackTo(by) else add(by)
+        removeAll { with(it.screen) }
+        add(visit(by))
+    }
+
+    /** Back leads to the first one. [to] can also be that one itself */
+    fun openOnFirst(from: NavKey, to: NavKey) = change(from, to) {
+        val first = if (to == first().screen) visit(to) else first()
+        clear()
+        add(first)
+        if (to != first.screen) add(visit(to))
     }
 
     /** The first one never closes */
-    fun close(from: NavKey) = change(from) { if (size > 1) removeAt(lastIndex) }
-
-    /** Closes all but the first one, and opens [to] on it */
-    fun goToFirst(from: NavKey, to: NavKey?) = change(from) {
-        goBackTo(first())
-        if (to != null) add(to)
+    fun close(from: NavKey) {
+        if (from == last && list.size > 1) list.removeAt(list.lastIndex)
     }
 
-    private fun change(from: NavKey, change: MutableList<NavKey>.() -> Unit) {
-        if (from == last) list.change()
+    private fun change(from: NavKey, to: NavKey, change: MutableList<Visit>.() -> Unit) {
+        if (from == last && to != from) list.change()
     }
 
-    private fun MutableList<NavKey>.goBackTo(screen: NavKey) {
-        while (last() != screen) removeAt(lastIndex)
-    }
+    private fun visit(screen: NavKey) = Visit(++visits, screen)
 }
 
 /** They stay open when Android stops the app. At first it is [start] */
 @Composable
 fun rememberOpenScreens(vararg start: NavKey): OpenScreens {
-    val list = rememberNavBackStack(*start)
+    val list = rememberSerializable(serializer = NavBackStackSerializer(Visit.serializer())) { NavBackStack(*firstVisits(*start)) }
     return remember(list) { OpenScreens(list) }
 }
+
+internal fun firstVisits(vararg screens: NavKey) = Array(screens.size) { Visit(it, screens[it]) }

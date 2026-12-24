@@ -148,13 +148,13 @@ The page has to be closed when it leaves. Otherwise it still has its result when
 
 ## Moving between screens
 
-Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list, and Back closes the last. A page remembers its place under its `Destination`, so one that should start again gets a new one: that is what `visit` is for.
+Screens do not know each other. A screen calls a function it was given, and `Screens` decides what opens. The library is Navigation 3, where the open screens are a list, and Back closes the last.
 
 ```kotlin
 @Serializable
 sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
-    @Serializable data class Details(val item: String, val visit: Int) : Destination
+    @Serializable data class Details(val item: String) : Destination
     @Serializable data class Player(val item: String) : Destination
 }
 ```
@@ -191,19 +191,22 @@ open.replace(page, by = to)  // Back leads to where it would have from this page
 open.close(page)
 ```
 
-- **Never change the list itself.** It is not reachable from a screen, so that these two rules hold for every page, also a new one:
+- **Never change the list itself.** It is not reachable from a screen, so that these rules hold for every page, also a new one:
+  - **A page that is opened starts from its beginning,** also when it was open before. Only Back returns to where the user was.
   - **Only the page that the user sees changes something.** A quick second press still reaches the page that was just left, and would open a second one.
-  - **No page is open twice.** Two equal ones share one state, so Back between them would seem to do nothing.
+  - **Opening the page that the user sees does nothing.** Otherwise Back would lead to the same page again.
+- **What a page remembers belongs to a `Visit`,** and not to its `Destination`. Every opening is a new `Visit` with its own number, so nothing passes from one to the next: neither the place, nor the view model, nor the focus.
 - **What a move means is in `Destinations.kt`,** such as a series and its episodes being one page for Back. A screen only says what the user chose.
 - **Every new rule about Back gets a test,** in `DestinationsTest`. It needs no device.
 
 Both activities show their list with `Pages`, so it is set up once:
 
 ```kotlin
-/** Shows the last of the open screens. Each keeps its state and its view model until it is closed */
+/** Shows the last of the open screens. Each visit has its own state and view model, and keeps them until it is closed */
 @Composable
 fun Pages(open: OpenScreens, screens: EntryProviderScope<NavKey>.() -> Unit) {
     val still = EnterTransition.None togetherWith ExitTransition.None
+    val screenOf = entryProvider(builder = screens)
 
     NavDisplay(
         backStack = open.list,
@@ -215,7 +218,10 @@ fun Pages(open: OpenScreens, screens: EntryProviderScope<NavKey>.() -> Unit) {
         transitionSpec = { still },
         popTransitionSpec = { still },
         predictivePopTransitionSpec = { still },
-        entryProvider = entryProvider(builder = screens),
+        entryProvider = { visit ->
+            val screen = screenOf(visit.screen)
+            NavEntry(visit, contentKey = visit.number) { screen.Content() }
+        },
     )
 }
 ```
@@ -375,6 +381,7 @@ class Place(key: String = "", index: Int = 0) {
 - **`Places` holds a `Place` for each list of a page,** by the list's name. Home has one for its rows and one for the cards of each row.
 - **A page asks for the focus once,** when its content first arrives, with `Modifier.startFocus()`. A Details page puts it on Play or Resume.
 - **One frame later, not at once.** Before that the cards do not exist, and the focus goes to the first button on the page.
+- **Do not ask for the focus where it already is.** For a group that holds it, `requestFocus()` skips `onEnter` and moves the focus to the nearest thing inside. `startFocus` checks this, since Android may have brought the remote there before.
 - **A page with the bar is a `BarPage`.** It leads the remote between the bar and the page, and says where the remote enters. See [below](#the-remote-is-always-somewhere).
 - **Never take the focus from somewhere else.** A list that changes only moves its own place, so a user who is on a button stays there.
 
@@ -382,7 +389,8 @@ class Place(key: String = "", index: Int = 0) {
 
 When what has the remote goes away, such as a page the user leaves, Android gives it to the first thing on the screen that can have it, in the same frame. A new page is not laid out by then, or still loads, so that was the bar: its tab lit up for a moment, each time a page opened.
 
-- **Every page says where the remote enters,** with `onEnter`. `BarPage` leads it to the content, or to the bar when the user left it there. `Parts` does the same for a group of buttons.
+- **Every page says where the remote enters,** with `onEnter`. `BarPage` leads it to the content, and never to the bar when a page opens or Back returns to it. `Parts` leads to the button used last.
+- **The bar is entered at the tab of the page,** with `Modifier.entersAt`. It remembers nothing.
 - **`BarPage` has a place where the remote waits,** which nobody sees. It gets the remote when the content cannot have it yet. The content takes it from there with `startFocus`.
 - **Never correct it afterwards.** Moving the focus from a wrong place to the right one is what the user sees as a flash.
 

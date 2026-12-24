@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -19,7 +20,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.tv.R
-import ephyra.tv.ui.rememberParts
+import ephyra.tv.ui.Parts
 
 private const val CONTENT = 0
 private const val BAR = 1
@@ -29,8 +30,8 @@ private const val BAR = 1
  * does not take the remote away from there when it arrives.
  *
  * Android gives the remote to a page as soon as the one before it is gone, and takes the first thing that can have it. Before the
- * content is there, that would be the bar. So the page says where the remote enters: in the bar only when the user left it there,
- * and otherwise in the content, or in the [Waiting] place until that can have it.
+ * content is there, that would be the bar. So the page says where the remote enters: in the content, or in the [Waiting] place until
+ * that can have it. Whether the user is in the bar is only known while the page shows, so coming back never ends in the bar.
  */
 @Composable
 fun BarPage(
@@ -38,7 +39,7 @@ fun BarPage(
     modifier: Modifier = Modifier,
     content: @Composable (inBar: () -> Boolean) -> Unit,
 ) {
-    val parts = rememberParts(first = CONTENT)
+    val parts = remember { Parts(mutableIntStateOf(CONTENT)) }
     val page = remember { FocusRequester() }
     val top = remember { FocusRequester() }
     val waiting = remember { Waiting() }

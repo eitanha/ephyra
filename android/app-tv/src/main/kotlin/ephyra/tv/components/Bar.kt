@@ -21,6 +21,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -46,7 +47,7 @@ import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
-import ephyra.tv.ui.rememberParts
+import ephyra.tv.ui.entersAt
 
 /** The pages that the bar leads to */
 enum class Tab(@StringRes val title: Int) {
@@ -58,7 +59,10 @@ enum class Tab(@StringRes val title: Int) {
 /** The page of the bar that items of this kind belong to */
 fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
-/** The top of every main page: who is watching, the pages, and the server. [down] is what is under it. [current] is null until the page knows it */
+/**
+ * The top of every main page: who is watching, the pages, and the server. The remote always comes in at the [current] page, which is
+ * null until it is known. [down] is what is under it.
+ */
 @Composable
 fun Bar(
     viewer: UiState<Viewer>,
@@ -68,20 +72,19 @@ fun Bar(
     down: FocusRequester,
     modifier: Modifier = Modifier,
 ) {
-    val parts = rememberParts(first = 1 + (current ?: Tab.Home).ordinal)
+    val here = remember { FocusRequester() }
 
     Row(
         modifier.padding(horizontal = 48.dp).padding(top = 24.dp).fillMaxWidth().height(28.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        with(parts) {
-            Row(Modifier.parts(), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
-                Box(Modifier.width(30.dp)) { // Always there, so that nothing moves when the user is known
-                    viewer.value?.let { User(it, switchUser, Modifier.part(0).focusProperties { this.down = down }) }
-                }
-                Tab.entries.forEach { tab ->
-                    BarTab(tab, tab == current, { goTo(tab) }, Modifier.part(1 + tab.ordinal).focusProperties { this.down = down })
-                }
+        Row(Modifier.entersAt(here), Arrangement.spacedBy(2.dp), Alignment.CenterVertically) {
+            Box(Modifier.width(30.dp)) { // Always there, so that nothing moves when the user is known
+                viewer.value?.let { User(it, switchUser, Modifier.focusProperties { this.down = down }) }
+            }
+            Tab.entries.forEach { tab ->
+                val start = if (tab == (current ?: Tab.Home)) Modifier.focusRequester(here) else Modifier
+                BarTab(tab, tab == current, { goTo(tab) }, start.focusProperties { this.down = down })
             }
         }
         Spacer(Modifier.weight(1f))

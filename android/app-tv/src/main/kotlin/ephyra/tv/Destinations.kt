@@ -16,8 +16,7 @@ import kotlinx.serialization.Serializable
 sealed interface Destination : NavKey {
     @Serializable data object Home : Destination
 
-    /** Each [visit] has its own number, so a page opened again does not remember where the user was in it before */
-    @Serializable data class Details(val item: String, val visit: Int) : Destination
+    @Serializable data class Details(val item: String) : Destination
 
     @Serializable data class Player(
         val item: String,
@@ -37,35 +36,24 @@ sealed interface Destination : NavKey {
 @Serializable
 data class Tracks(val audio: Int?, val subtitles: Int?)
 
-/** Another title, such as one that is similar. A Details page that opens one starts again, so Back shows it from its top */
-fun OpenScreens.details(from: Destination, item: ItemId) {
-    if (from is Destination.Details && from.item == item) return
-
-    val start = if (from is Destination.Details) visit(from.item) else from
-    if (start != from) replace(from, by = start)
-    open(start, visit(item))
-}
+/** Another title, such as one that is similar. Back then shows a title from its top again, and other pages where the user was */
+fun OpenScreens.details(from: Destination, item: ItemId) =
+    open(from, Destination.Details(item), startsAgain = from is Destination.Details)
 
 /** A series and its episodes take each other's place, so Back leaves them all at once */
-fun OpenScreens.inSeries(from: Destination.Details, item: ItemId) {
-    if (from.item != item) replace(from, by = visit(item))
-}
+fun OpenScreens.inSeries(from: Destination.Details, item: ItemId) = replace(from, by = Destination.Details(item))
 
 fun OpenScreens.play(from: Destination, choice: Choice) = open(from, choice.destination())
 
 /** The pages of the bar all lie on Home, so Back always ends there */
-fun OpenScreens.goTo(from: Destination, tab: Tab) = goToFirst(
+fun OpenScreens.goTo(from: Destination, tab: Tab) = openOnFirst(
     from,
     when (tab) {
-        Tab.Home -> null
+        Tab.Home -> Destination.Home
         Tab.Movies -> Destination.Browse(Kind.MOVIE)
         Tab.Shows -> Destination.Browse(Kind.SERIES)
     },
 )
-
-/** With a number that no other open page has */
-private fun OpenScreens.visit(item: ItemId) =
-    Destination.Details(item, visit = 1 + (list.filterIsInstance<Destination.Details>().maxOfOrNull { it.visit } ?: 0))
 
 fun RowTitle.OfKind.destination() = Destination.SeeAll(kind, (this as? RowTitle.Genre)?.name)
 

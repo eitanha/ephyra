@@ -4,12 +4,13 @@ import ephyra.core.Kind
 import ephyra.shared.player.Choice
 import ephyra.tv.components.Tab
 import ephyra.tv.ui.OpenScreens
+import ephyra.tv.ui.firstVisits
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
 class DestinationsTest {
-    private val open = OpenScreens(mutableListOf(Destination.Home))
+    private val open = OpenScreens(mutableListOf(*firstVisits(Destination.Home)))
     private val page get() = open.last as Destination.Details
 
     @Test
@@ -17,10 +18,10 @@ class DestinationsTest {
         open.details(Destination.Home, "series")
         open.inSeries(page, "one")
         open.inSeries(page, "two")
-        assertEquals(listOf("two"), items())
+        assertOpen(Destination.Home, Destination.Details("two"))
 
         open.close(page)
-        assertEquals(listOf(Destination.Home), open.list)
+        assertOpen(Destination.Home)
     }
 
     @Test
@@ -37,19 +38,34 @@ class DestinationsTest {
     }
 
     @Test
-    fun `a title that is opened again, or returned to, starts again`() {
-        open.details(Destination.Home, "a")
-        val first = page
-        open.details(first, "b")
-        open.details(page, "a")
+    fun `Back shows a title from its top, and the page it was chosen on where the user was`() {
+        open.goTo(Destination.Home, Tab.Movies)
+        val movies = visit()
+        open.details(open.last as Destination, "a")
+        val a = visit()
+        open.details(page, "b")
 
-        assertEquals(listOf("a", "b", "a"), items())
-        assertEquals("none share their state", 4, (open.list + first).filterIsInstance<Destination.Details>().toSet().size)
-
-        open.close(page)
         open.close(page)
         assertEquals("a", page.item)
-        assertNotEquals(first, page)
+        assertNotEquals(a, visit())
+
+        open.close(page)
+        assertEquals(movies, visit())
+    }
+
+    @Test
+    fun `a page of the bar starts from its beginning, however often it was open`() {
+        val home = visit()
+        open.goTo(Destination.Home, Tab.Movies)
+        val movies = visit()
+        open.details(open.last as Destination, "a")
+        open.goTo(page, Tab.Movies)
+        assertOpen(Destination.Home, Destination.Browse(Kind.MOVIE))
+        assertNotEquals(movies, visit())
+
+        open.goTo(open.last as Destination, Tab.Home)
+        assertOpen(Destination.Home)
+        assertNotEquals(home, visit())
     }
 
     @Test
@@ -61,18 +77,9 @@ class DestinationsTest {
         open.play(movie, Choice("a"))
         open.details(movie, "b")
 
-        assertEquals(listOf(Destination.Home, movie, Destination.Player("a")), open.list)
+        assertOpen(Destination.Home, movie, Destination.Player("a"))
     }
 
-    @Test
-    fun `the pages of the bar lie on Home`() {
-        open.details(Destination.Home, "a")
-        val left = page
-        open.goTo(left, Tab.Movies)
-        open.goTo(left, Tab.Shows)
-
-        assertEquals(listOf(Destination.Home, Destination.Browse(Kind.MOVIE)), open.list)
-    }
-
-    private fun items() = open.list.filterIsInstance<Destination.Details>().map { it.item }
+    private fun visit() = open.list.last().number
+    private fun assertOpen(vararg screens: Destination) = assertEquals(screens.toList(), open.list.map { it.screen })
 }

@@ -14,7 +14,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 
 /**
- * Which of the parts of a page the remote was in last, also while the page is closed. Coming back to them goes to that one.
+ * Which of the parts of a page the remote was in last, also while another page covers it. Coming back to them goes to that one.
  * For things that are always there, such as buttons. A list whose items change uses [Place].
  *
  * Not Compose's `focusRestorer`: that has a memory of its own, and after the focus was lost it went back to an older part.
@@ -32,6 +32,9 @@ class Parts(private val saved: MutableIntState) {
     fun Modifier.part(index: Int) = focusRequester(requesters.getOrPut(index, ::FocusRequester))
         .onFocusChanged { if (it.hasFocus) saved.intValue = index }
 }
+
+/** The remote always comes in at [start], and not at the nearest one or at the last */
+fun Modifier.entersAt(start: FocusRequester) = focusProperties { onEnter = { start.requestFocus() } }.focusGroup()
 
 /** Left and Right end at the ends of a row. Otherwise they would go on to whatever is there in another row */
 fun Modifier.staysInRow() = focusProperties {

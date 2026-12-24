@@ -27,6 +27,8 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 | `SignInActivity`, where the app starts | Who's watching, Manage, Add a server, Sign in | When a user is picked or signs in, with the account's id |
 | `MainActivity` | Home, and every page after it | To switch user, or at Sign in for the user's server when their sign-in has ended |
 
+- **A page that is opened starts from its beginning,** also when it was open before, and also when it is opened from the bar. Only Back returns to where the user was in a page.
+- **Up to the bar leads to the tab of the page,** whatever was used there before.
 - **Who's watching is always first.** Without any server it is replaced by Add a server.
 - **"Add user" signs in to the server that was added last.** "Change server" there adds another one.
 - **Adding a server leads to Sign in,** and Back from there does not return to the address.
