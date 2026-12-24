@@ -263,7 +263,7 @@ class ExoPlayerBackend(
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
-- **Where the intro is** is asked once for each file, while it starts to play. Without an answer the page has no button for it.
+- **Where the intro is** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.

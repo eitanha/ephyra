@@ -89,9 +89,9 @@ class PlayerViewModel(
         .flatMapLatest { merge(previews.of(it, mark), preparing(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
-    /** Null as well when the server has not marked it */
+    /** Only an episode has one. Null as well when the server has not marked it */
     @OptIn(ExperimentalCoroutinesApi::class)
-    val intro = now.mapNotNull { it.value?.version?.id }
+    val intro = now.mapNotNull { state -> state.value?.takeIf { it.item.kind == Kind.EPISODE }?.version?.id }
         .distinctUntilChanged()
         .mapLatest(::intro)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
