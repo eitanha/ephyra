@@ -7,7 +7,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextLayoutResult
@@ -18,14 +17,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.roundToIntSize
-import coil3.imageLoader
-import coil3.request.SuccessResult
 import coil3.request.transformations
 import coil3.size.Scale
-import coil3.toBitmap
 import ephyra.core.Image
 import ephyra.shared.pictures.Background
 import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.load
 import ephyra.tv.ui.request
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -69,8 +66,7 @@ class CardStudio(private val context: Context, private val density: Density, pri
 
     private suspend fun load(image: Image, look: CardLook): ImageBitmap? {
         val pixels = with(density) { look.picture.toSize().roundToIntSize() }
-        val request = context.request(image, pixels).scale(Scale.FILL).transformations(look.change).build()
-        return (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+        return context.request(image, pixels).scale(Scale.FILL).transformations(look.change).build().load()
     }
 
     private fun measure(text: String, style: TextStyle, look: CardLook? = null, lines: Int = 1): TextLayoutResult {

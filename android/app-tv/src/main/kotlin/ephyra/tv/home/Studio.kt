@@ -4,7 +4,6 @@ import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -19,10 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.imageLoader
-import coil3.request.SuccessResult
 import coil3.request.transformations
-import coil3.toBitmap
 import coil3.transform.Transformation
 import ephyra.core.Image
 import ephyra.core.Item
@@ -33,6 +29,7 @@ import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
+import ephyra.tv.ui.load
 import ephyra.tv.ui.request
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope
@@ -103,8 +100,7 @@ class Studio(
         val pixels = with(density) {
             IntSize((size.width.toPx() * CurrentScale).roundToInt(), (size.height.toPx() * CurrentScale).roundToInt())
         }
-        val request = context.request(image, pixels).transformations(*changes).build()
-        return (context.imageLoader.execute(request) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()
+        return context.request(image, pixels).transformations(*changes).build().load()
     }
 
     private fun progress(item: Item) =

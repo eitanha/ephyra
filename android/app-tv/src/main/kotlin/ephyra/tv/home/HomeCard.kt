@@ -8,7 +8,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.graphics.drawscope.translate
@@ -18,6 +17,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
+import ephyra.tv.components.drawProgressLine
+import ephyra.tv.components.drawRing
 import ephyra.tv.ui.Colors
 import kotlin.math.roundToInt
 
@@ -49,7 +50,7 @@ private fun DrawScope.drawCard(parts: HomeCardParts?, scale: Float, width: Float
     val corner = 6.dp.toPx() / scale
     val outline = Path().apply { addRoundRect(RoundRect(0f, 0f, shown.width, shown.height, CornerRadius(corner))) }
 
-    if (ring > 0f) drawRing(shown, corner, 2.dp.toPx() / scale * ring, alpha = ring)
+    if (ring > 0f) drawRing(shown, corner, 2.dp.toPx() / scale * ring, Colors.Focus, alpha = ring)
     clipPath(outline) { drawGround(parts, scale, shown, open) }
     if (parts == null) return
 
@@ -59,15 +60,6 @@ private fun DrawScope.drawCard(parts: HomeCardParts?, scale: Float, width: Float
     if (watched != null) drawWatched(watched, open, shown.width)
     if (open > 0f) parts.progress?.text?.let { drawText(it, Colors.CardDetail, beside(it, shown.width, up), alpha = open) }
 }
-
-private fun DrawScope.drawRing(card: Size, corner: Float, line: Float, alpha: Float) = drawRoundRect(
-    Colors.Focus,
-    Offset(-line / 2, -line / 2),
-    Size(card.width + line, card.height + line),
-    CornerRadius(corner + line / 2),
-    Stroke(line),
-    alpha,
-)
 
 private fun DrawScope.drawGround(parts: HomeCardParts?, scale: Float, shown: Size, open: Float) {
     val picture = parts?.picture ?: return drawRect(Colors.Shape, size = shown)
@@ -164,10 +156,7 @@ private fun DrawScope.drawWatched(watched: Float, open: Float, width: Float) {
     val inset = lerp(8f, 12f, open).dp.toPx()
     val bar = Size(width - 2 * inset, 2.5.dp.toPx())
     val at = Offset(inset, CardHeight.toPx() - 10.dp.toPx() - bar.height)
-    val corner = CornerRadius(bar.height / 2)
-
-    drawRoundRect(Colors.ProgressLine, at, bar, corner)
-    drawRoundRect(Colors.Progress, at, bar.copy(width = bar.width * watched), corner)
+    drawProgressLine(watched, at, bar)
 }
 
 /** At the right, across from the logo. [up] is how far both are from the bottom */

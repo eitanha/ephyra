@@ -36,6 +36,7 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import ephyra.shared.player.Preview
 import ephyra.tv.R
+import ephyra.tv.components.drawProgressLine
 import ephyra.tv.ui.Colors
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
@@ -107,11 +108,9 @@ private fun Time(time: String, mark: Float) = Label(
 private fun DrawScope.bar(mark: Float, old: Float?, focused: Boolean) {
     val height = if (focused) 5.dp.toPx() else 3.dp.toPx()
     val top = center.y - height / 2
-    val corner = CornerRadius(height / 2)
     val at = size.width * mark.coerceIn(0f, 1f)
 
-    drawRoundRect(Colors.ProgressLine, Offset(0f, top), Size(size.width, height), corner)
-    drawRoundRect(Colors.Progress, Offset(0f, top), Size(at, height), corner)
+    drawProgressLine(mark, Offset(0f, top), Size(size.width, height))
     if (old != null) {
         val tick = Size(2.dp.toPx(), 11.dp.toPx())
         drawRoundRect(Colors.Text.copy(alpha = .7f), Offset(size.width * old - tick.width / 2, center.y - tick.height / 2), tick, CornerRadius(1.dp.toPx()))

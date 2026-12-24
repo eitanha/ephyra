@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.drawText
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
@@ -42,7 +41,7 @@ fun DrawScope.drawCard(parts: CardParts?, look: CardLook, focused: Float, icons:
         scale(lerp(1f, GROWN, focused), Offset(picture.width / 2, picture.height / 2)) {
             drawPicture(parts, look, picture)
             if (parts != null) drawMarks(parts, picture, icons)
-            if (focused > 0f) drawRing(picture, look.corner, 2.dp, Colors.Focus, alpha = focused)
+            if (focused > 0f) drawRing(picture, look.corner.toPx(), 2.dp.toPx(), Colors.Focus, alpha = focused)
         }
     }
     val texts = parts?.texts ?: return
@@ -73,7 +72,7 @@ private fun DrawScope.drawPicture(parts: CardParts?, look: CardLook, size: Size)
 private fun DrawScope.drawMarks(parts: CardParts, picture: Size, icons: CardIcons?) {
     val card = parts.card
     if (card.progress > 0f) drawProgress(card.progress, picture)
-    if (card.current) drawRing(picture, 6.dp, 1.dp, Colors.Eyebrow, gap = 1.dp)
+    if (card.current) drawRing(picture, 6.dp.toPx(), 1.dp.toPx(), Colors.Eyebrow, gap = 1.dp.toPx())
     parts.texts?.unwatched?.let { drawUnwatched(it, picture) }
     if (icons == null) return
     if (card.watched) drawWatched(icons.check, picture)
@@ -117,19 +116,18 @@ private fun DrawScope.drawProgress(watched: Float, picture: Size) {
 
     val line = Size(picture.width - 12.dp.toPx(), 2.5.dp.toPx())
     val at = Offset(6.dp.toPx(), picture.height - 6.dp.toPx() - line.height)
-    drawRoundRect(Colors.ProgressLine, at, line, CornerRadius(line.height / 2))
-    drawRoundRect(Colors.Progress, at, Size(line.width * watched, line.height), CornerRadius(line.height / 2))
+    drawProgressLine(watched, at, line)
 }
 
 /** Around the picture and not over it, with a [gap] to it */
-private fun DrawScope.drawRing(picture: Size, corner: Dp, width: Dp, color: Color, gap: Dp = 0.dp, alpha: Float = 1f) {
-    val out = (gap + width / 2).toPx()
+fun DrawScope.drawRing(picture: Size, corner: Float, width: Float, color: Color, gap: Float = 0f, alpha: Float = 1f) {
+    val out = gap + width / 2
     drawRoundRect(
         color,
         Offset(-out, -out),
         Size(picture.width + 2 * out, picture.height + 2 * out),
-        CornerRadius(corner.toPx() + out),
-        Stroke(width.toPx()),
+        CornerRadius(corner + out),
+        Stroke(width),
         alpha,
     )
 }
