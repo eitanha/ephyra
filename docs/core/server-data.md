@@ -1,10 +1,29 @@
 # Rust core: server data
 
 **Read when:** changing `media` or `jellyfin`, or showing items on a page.
-**Covers:** how a page asks for items, what an item holds, big lists, the requests to Jellyfin, and marking items as watched or favorite.
+**Covers:** the `Library` trait and how it is implemented for Jellyfin, how a page asks for items, what an item holds, big lists, and marking items as watched or favorite.
 **The core as a whole:** [structure.md](structure.md).
 
 The server is the source of truth.
+
+## Library
+
+Everything the app reads or marks goes through one trait, `Library`. It is defined in `media`, and knows nothing about HTTP:
+
+```rust
+/// Finds and marks items
+#[async_trait]
+pub trait Library: Send + Sync {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
+    async fn details(&self, id: ItemId) -> Result<Details, Error>;
+    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error>;
+}
+```
+
+| Implementation | What it does |
+| --- | --- |
+| [`ServerLibrary`](#asking-jellyfin), in `jellyfin` | Asks the server, and stores nothing |
+| [`Cached`](caching.md) | Takes any `Library` and remembers its answers. This is what pages use |
 
 ## Asking for items
 
@@ -79,9 +98,41 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 - **Not in separate parts.** If something is marked between loading items 1 to 100 and 101 to 200, everything after it moves by one place, so an item goes missing or shows twice.
 - **A list as long as its `limit` may have more.** A shorter one is complete.
 
-### Requests
+## Asking Jellyfin
 
-`jellyfin` implements `Library` by turning each call into one request, and the JSON it gets back into the core's own types. It stores nothing.
+`ServerLibrary` turns each call into one request, and the JSON it gets back into the core's own types:
+
+```rust
+/// The library as the server has it
+pub struct ServerLibrary {
+    http: Arc<Http>,
+}
+
+#[async_trait]
+impl Library for ServerLibrary {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        let (path, params) = request(query, limit);
+        let list: ListJson = self.http.get(path, &params).await?;
+        Ok(list.items.into_iter().map(Item::from).collect())
+    }
+
+    async fn details(&self, id: ItemId) -> Result<Details, Error> {
+        let details: DetailsJson = self.http.get(&format!("/Items/{id}"), &Params::default()).await?;
+        Ok(details.into())
+    }
+
+    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
+        let (path, on) = match mark {
+            Mark::Watched(on) => ("/UserPlayedItems", on),
+            Mark::Favorite(on) => ("/UserFavoriteItems", on),
+        };
+        let method = if on { Method::POST } else { Method::DELETE };
+
+        self.http.send(method, &format!("{path}/{id}"), &Params::default()).await?;
+        Ok(())
+    }
+}
+```
 
 | Call | Request |
 | --- | --- |
@@ -91,6 +142,8 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 | `details(id)` | `GET /Items/{id}` |
 | `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
 | `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
+
+`request` says where each list comes from:
 
 ```rust
 fn request(query: &Query, limit: u32) -> (&'static str, Params) {
@@ -108,6 +161,8 @@ fn request(query: &Query, limit: u32) -> (&'static str, Params) {
 }
 ```
 
+- **`Http` sends the requests of everything in `jellyfin`.** It adds the server's address and the token, turns a failed answer into an [`Error`](errors.md), and [repeats a request](errors.md#retries) that could not connect.
+- **`ListJson` and `DetailsJson` are Jellyfin's shapes,** private to `jellyfin`. `Item::from` and `Details::from` turn them into ours.
 - **`Params` is private to `jellyfin`.** It holds Jellyfin's names for the filters. `reqwest` writes it into the address and leaves out what is not set.
 - **A new page is usually a new `Filter`.** A list that Jellyfin serves from another address is a new `Query` variant and one line in `request`.
 - **The order is always sent.** Without one, Jellyfin 10.10 returns items in no clear order.

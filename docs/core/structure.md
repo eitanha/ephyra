@@ -47,8 +47,8 @@ One crate, one folder in `src/` per module.
 
 | Interface | What it is for | Methods | Defined in | Implemented by |
 | --- | --- | --- | --- | --- |
-| `Library` | Finding and marking items | `find`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
-| `CachedLibrary`, which extends `Library` | What pages use | `cached`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
+| `Library` | [Finding and marking items](server-data.md#library) | `find`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
+| `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
 | `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `store`, over SQLite |
 | `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
 | `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |

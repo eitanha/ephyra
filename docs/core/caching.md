@@ -8,20 +8,12 @@ The core stores every answer the server gives, so a page can show the stored one
 
 ```text
 pages  →  Cached  →  Cache       stores, and never asks the server
-                  →  Library     asks the server, and never stores (jellyfin)
+                  →  Library     asks the server, and never stores (ServerLibrary)
 ```
 
-There are two traits. A server can answer the first; the second needs a cache. Pages use the second, which has all seven methods:
+A server cannot say what is stored, so [`Library`](server-data.md#library) stays as it is, and a second trait adds what needs a cache. Pages use this one, which has the methods of both:
 
 ```rust
-/// Finds and marks items
-#[async_trait]
-pub trait Library: Send + Sync {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
-    async fn details(&self, id: ItemId) -> Result<Details, Error>;
-    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error>;
-}
-
 /// A library that also remembers its answers, and knows when they changed
 #[async_trait]
 pub trait CachedLibrary: Library {
