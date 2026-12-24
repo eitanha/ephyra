@@ -1,12 +1,18 @@
 //! Talks to a Jellyfin server: HTTP, and its JSON. Private to the core.
 
+mod auth;
+mod exchange;
 mod finder;
+mod identity;
 mod problem;
 mod tls;
 
 use std::time::Duration;
 
+pub use auth::ServerAuth;
+pub use exchange::{Call, Exchange, Http, Logged};
 pub use finder::ServerFinder;
+pub use identity::{Device, Identity};
 
 use crate::Error;
 

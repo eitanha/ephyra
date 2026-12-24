@@ -2,26 +2,40 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, stream::FuturesOrdered};
 
-use super::{Address, Finder, Info, Server, Version};
+use super::{Address, Finder, Info, Known, Server, Version};
 use crate::Error;
 
 /// The servers this device knows
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreServers"))]
 pub struct Servers {
     finder: Arc<dyn Finder>,
+    known: Arc<dyn Known>,
 }
 
 impl Servers {
-    pub(crate) fn new(finder: Arc<dyn Finder>) -> Self {
-        Self { finder }
+    pub(crate) fn new(finder: Arc<dyn Finder>, known: Arc<dyn Known>) -> Self {
+        Self { finder, known }
     }
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreServers"))]
 impl Servers {
-    /// Finds the server at an address as a person types it: the scheme and the port can be missing
+    /// The servers that were added on this device, the first one first
+    pub async fn remembered(&self) -> Result<Vec<Server>, Error> {
+        self.known.all().await
+    }
+
+    /// Finds the server at an address as a person types it, and remembers it. The scheme and the port can be missing
     pub async fn add(&self, address: String) -> Result<Server, Error> {
-        let meant = Address::meant_by(&address);
+        let server = self.find(&address).await?;
+        self.known.save(&server).await?;
+        Ok(server)
+    }
+}
+
+impl Servers {
+    async fn find(&self, address: &str) -> Result<Server, Error> {
+        let meant = Address::meant_by(address);
         let mut problems = Vec::new();
 
         // All are asked at once, but the answers are read in order, so HTTPS wins if both work
@@ -59,7 +73,7 @@ fn clarity(problem: &Error) -> u8 {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::HashMap;
+    use std::{collections::HashMap, sync::Mutex};
 
     use async_trait::async_trait;
 
@@ -76,6 +90,22 @@ mod tests {
         }
     }
 
+    /// The servers that were saved
+    #[derive(Default)]
+    struct Memory(Mutex<Vec<Server>>);
+
+    #[async_trait]
+    impl Known for Memory {
+        async fn all(&self) -> Result<Vec<Server>, Error> {
+            Ok(self.0.lock().unwrap().clone())
+        }
+
+        async fn save(&self, server: &Server) -> Result<(), Error> {
+            self.0.lock().unwrap().push(server.clone());
+            Ok(())
+        }
+    }
+
     fn info(address: &str, version: &str) -> Result<Info, Error> {
         Ok(Info {
             id: "1".into(),
@@ -89,7 +119,12 @@ mod tests {
         typed: &str,
         answers: impl IntoIterator<Item = (&'static str, Result<Info, Error>)>,
     ) -> Result<Server, Error> {
-        Servers::new(Arc::new(Fake(HashMap::from_iter(answers)))).add(typed.into()).await
+        let servers = Servers::new(Arc::new(Fake(HashMap::from_iter(answers))), Arc::new(Memory::default()));
+        let added = servers.add(typed.into()).await;
+
+        let expected = added.clone().ok().into_iter().collect::<Vec<_>>();
+        assert_eq!(servers.remembered().await, Ok(expected), "remembers a server, and never a failure");
+        added
     }
 
     #[tokio::test]

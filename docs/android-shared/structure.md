@@ -69,16 +69,20 @@ class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
-/** Keeps the last value on the page when something goes wrong */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
+/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
+@OptIn(ExperimentalCoroutinesApi::class)
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> {
     var last: T? = null
 
-    return onEach { last = it }
+    val loading = onEach { last = it }
         .map { UiState(value = it) }
+        .onStart { emit(UiState(last)) }
         .catch { error ->
             if (error !is CoreException) throw error
             emit(UiState(last, error))
         }
+    return again.onStart { emit(Unit) }
+        .flatMapLatest { loading }
         .stateIn(scope, SharingStarted.WhileSubscribed(), UiState())
 }
 ```
@@ -87,7 +91,7 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope): StateFlow<UiState<T>> {
 - **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
-- **After an error the page keeps what it shows,** and asks again the next time it is shown.
+- **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
@@ -133,12 +137,12 @@ One view model holds the open account. Every signed-in page belongs to the same 
 
 ```kotlin
 /** The open account. Its session closes when the signed-in screens are gone */
-class SessionViewModel(client: Client, state: SavedStateHandle) : ViewModel() {
-    private val session = client.open(state["account"]!!)
+class SessionViewModel(client: ClientInterface, state: SavedStateHandle) : ViewModel() {
+    private val core = client.open(checkNotNull(state[ACCOUNT]) { "no account to open" })
 
-    val library = Library(session.library())
+    val session = Session(core)
 
-    override fun onCleared() = session.close()
+    override fun onCleared() = core.close()
 }
 ```
 
@@ -250,7 +254,7 @@ class ImageClient(
 
 ## Storage
 
-- **Access token:** a small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data.
+- **Access tokens:** one small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data. If the file cannot be opened any more, it counts as empty and the users sign in again.
 - **Not in Android's backups:** the token file and the core's databases are in `noBackupFilesDir`. The Keystore's key is never backed up, so a restored token could not be read.
 - **[Device id](../core/servers.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - App settings, such as TV refresh-rate switching: DataStore.

@@ -4,6 +4,7 @@
     <string name="problem_untrusted_certificate">The server\'s certificate is not trusted.</string>
     <string name="problem_not_found">This is no longer available.</string>
     <string name="problem_no_server">There is no Jellyfin server at this address.</string>
+    <string name="problem_wrong_password">Wrong username or password. Try again.</string>
     <string name="problem_unplayable">This video can\'t be played.</string>
     <string name="problem_outdated_server">This server is too old. Update it to Jellyfin 10.10 or newer.</string>
     <string name="problem_forbidden">The server does not allow this.</string>

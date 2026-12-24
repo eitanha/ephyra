@@ -82,10 +82,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 **Done when:** you can sign in with Quick Connect and with a password, close the app, open it, and pick your user without signing in again. Killing the app in the background and returning to it works too.
 
-**To settle:**
-
-- When a Quick Connect code expires. The design shows a countdown.
-- What a server's row shows when it cannot be reached.
+**Settled:** [when a Quick Connect code expires](core/servers.md#signing-in), that Who's watching does not check the servers, and [how the screens connect](android-tv/structure.md#screens). Until step 3, Home only shows who is signed in.
 
 ### 3. Home
 
@@ -111,7 +108,6 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | What does a card show without a backdrop? | Its poster while narrow, and a dark card with the poster on it when selected |
 | Do the details under the selected card show while a key is held? | No, they come back when the key is let go, as in the test |
 | When do the rows appear? | Together, once each has an answer, so a slow row does not push the others down |
-| How does "Try again" ask again? | Today a page only asks again when it is reopened |
 
 ### 4. Watch
 
@@ -163,6 +159,7 @@ Then replace the numbers the docs call provisional.
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
 - **Player:** Up next, pictures while seeking, quality, speed, subtitle style and offset, and the info overlay.
+- **Sign-in:** the pictures of the users, which come with the other pictures in step 3, and picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 
 Leaving something out means not writing it yet. The interfaces stay as the docs describe them.

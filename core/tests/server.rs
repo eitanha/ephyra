@@ -1,8 +1,11 @@
 //! Adding a server, over real connections to a stand-in for Jellyfin.
 
+mod common;
+
 use std::sync::Arc;
 
-use ephyra_core::{Error, client::Client, server::Server};
+use common::{INFO, Tv, json};
+use ephyra_core::{Error, server::Server};
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
     net::TcpListener,
@@ -13,12 +16,10 @@ use tokio_rustls::{
 };
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::path};
 
-/// As Jellyfin 12.4 sends it
-const INFO: &str = r#"{"LocalAddress":"http://172.17.0.2:8096","ServerName":"Home","Version":"12.4.0","ProductName":"Jellyfin Server","OperatingSystem":"","Id":"f0b3381645f04afb9a0e392e74b6a1b0","StartupWizardCompleted":true}"#;
-
 /// The app's own thread waits here, as it does on a phone or a TV: it has no tokio
 fn add(address: String) -> Result<Server, Error> {
-    let client = Client::new().unwrap();
+    let tv = Tv::new();
+    let client = tv.start();
     client.runtime().block_on(client.servers().add(address))
 }
 
@@ -32,17 +33,14 @@ async fn serve(at: &str, answer: ResponseTemplate) -> MockServer {
     server
 }
 
-fn json(body: &str) -> ResponseTemplate {
-    ResponseTemplate::new(200).set_body_raw(body, "application/json")
-}
-
 /// Android's garbage collector can take the `Client` while a page still uses what it handed out
 #[tokio::test]
 async fn works_after_the_client_is_gone() {
     let jellyfin = serve("/System/Info/Public", json(INFO)).await;
     let address = jellyfin.address().to_string();
 
-    let servers = tokio::task::spawn_blocking(|| Client::new().unwrap().servers()).await.unwrap();
+    let tv = Tv::new();
+    let servers = tv.start().servers();
 
     assert_eq!(servers.add(address).await.unwrap().name, "Home");
 }

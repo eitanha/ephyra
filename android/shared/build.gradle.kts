@@ -20,6 +20,7 @@ android {
 dependencies {
     api(libs.coroutines.android)
     api(libs.lifecycle.viewmodel)
+    api(libs.lifecycle.viewmodel.savedstate)
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(providers.cargoVersion(workspace.file("Cargo.lock"), "rustls-platform-verifier-android").map { "org.rustls:rustls-platform-verifier:$it" })
 

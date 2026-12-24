@@ -51,3 +51,11 @@ impl Error {
         Self::Internal { detail: cause.to_string() }
     }
 }
+
+/// Kotlin threw something that is not a `CoreException`, which is a bug there
+#[cfg(feature = "uniffi")]
+impl From<uniffi::UnexpectedUniFFICallbackError> for Error {
+    fn from(error: uniffi::UnexpectedUniFFICallbackError) -> Self {
+        Self::internal(error.reason)
+    }
+}

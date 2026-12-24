@@ -1,0 +1,114 @@
+use async_trait::async_trait;
+
+use super::{Database, servers};
+use crate::{
+    Error,
+    account::{Account, Remembered},
+};
+
+/// The accounts in `ephyra.db`
+pub struct RememberedAccounts(pub Database);
+
+#[async_trait]
+impl Remembered for RememberedAccounts {
+    async fn all(&self) -> Result<Vec<Account>, Error> {
+        self.0
+            .run(|database| {
+                let servers = servers::all(database)?;
+                let mut accounts = database.prepare("SELECT id, name, server FROM account ORDER BY rowid")?;
+                let accounts = accounts.query_map((), |row| {
+                    let (id, name, server): (_, _, String) = row.try_into()?;
+                    // Always there: the database refuses an account without its server
+                    let server = servers.iter().find(|known| known.id == server).cloned();
+                    Ok(server.map(|server| Account { id, name, server }))
+                })?;
+                accounts.filter_map(Result::transpose).collect()
+            })
+            .await
+    }
+
+    async fn save(&self, account: &Account) -> Result<(), Error> {
+        let account = account.clone();
+        self.0
+            .run(move |database| {
+                database.execute(
+                    "INSERT INTO account (id, server, name) VALUES (?1, ?2, ?3) ON CONFLICT (id) DO UPDATE SET name = ?3",
+                    (&account.id, &account.server.id, &account.name),
+                )?;
+                Ok(())
+            })
+            .await
+    }
+
+    async fn delete(&self, id: &str) -> Result<(), Error> {
+        let id = id.to_owned();
+        self.0.run(move |database| database.execute("DELETE FROM account WHERE id = ?", [id])).await?;
+        Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{
+        runtime::Runtime,
+        server::{Known, Server},
+        store::{KnownServers, ephyra},
+    };
+
+    fn server(id: &str, addresses: &[&str]) -> Server {
+        let addresses = addresses.iter().map(|address| address.parse().unwrap()).collect();
+        Server { id: id.into(), name: format!("Server {id}"), addresses }
+    }
+
+    fn account(id: &str, name: &str, server: Server) -> Account {
+        Account { id: id.into(), name: name.into(), server }
+    }
+
+    #[test]
+    fn remembers_servers_and_accounts_after_a_restart() {
+        let folder = tempfile::tempdir().unwrap();
+        let home = server("1", &["http://home.lan:8096"]);
+        let cabin = server("2", &["https://cabin.example.com"]);
+
+        for start in 0..2 {
+            let runtime = Runtime::start().unwrap();
+            let database = ephyra(folder.path(), runtime.clone());
+            let (servers, accounts) = (KnownServers(database.clone()), RememberedAccounts(database));
+
+            runtime.handle().block_on(async {
+                if start == 0 {
+                    servers.save(&cabin).await.unwrap();
+                    servers.save(&home).await.unwrap();
+                    accounts.save(&account("1/b", "bob", home.clone())).await.unwrap();
+                    accounts.save(&account("2/a", "alice", cabin.clone())).await.unwrap();
+                }
+                assert_eq!(servers.all().await.unwrap(), [cabin.clone(), home.clone()]);
+                let expected = [account("1/b", "bob", home.clone()), account("2/a", "alice", cabin.clone())];
+                assert_eq!(accounts.all().await.unwrap(), expected);
+            });
+        }
+    }
+
+    #[test]
+    fn saving_again_adds_the_address_and_changes_the_name() {
+        let folder = tempfile::tempdir().unwrap();
+        let runtime = Runtime::start().unwrap();
+        let database = ephyra(folder.path(), runtime.clone());
+        let (servers, accounts) = (KnownServers(database.clone()), RememberedAccounts(database));
+
+        runtime.handle().block_on(async {
+            servers.save(&server("1", &["http://home.lan:8096"])).await.unwrap();
+            servers.save(&server("1", &["https://example.com"])).await.unwrap();
+            let both = server("1", &["http://home.lan:8096", "https://example.com"]);
+            assert_eq!(servers.all().await.unwrap(), std::slice::from_ref(&both));
+
+            accounts.save(&account("1/a", "alice", both.clone())).await.unwrap();
+            accounts.save(&account("1/a", "Alice", both.clone())).await.unwrap();
+            assert_eq!(accounts.all().await.unwrap(), [account("1/a", "Alice", both)]);
+
+            accounts.delete("1/a").await.unwrap();
+            assert_eq!(accounts.all().await.unwrap(), []);
+        });
+    }
+}

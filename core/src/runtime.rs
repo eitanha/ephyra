@@ -38,6 +38,22 @@ impl Runtime {
         self.handle().spawn(work)
     }
 
+    /// For what holds its thread while it waits
+    pub async fn blocking<T: Send + 'static>(
+        &self,
+        work: impl FnOnce() -> Result<T, Error> + Send + 'static,
+    ) -> Result<T, Error> {
+        self.handle().spawn_blocking(work).await.map_err(Error::internal)?
+    }
+
+    /// For what the user asked for: it finishes, even if the caller stops waiting
+    pub async fn command<T: Send + 'static>(
+        &self,
+        work: impl Future<Output = Result<T, Error>> + Send + 'static,
+    ) -> Result<T, Error> {
+        self.spawn(work).await.map_err(Error::internal)?
+    }
+
     pub fn handle(&self) -> &Handle {
         &self.0.handle
     }

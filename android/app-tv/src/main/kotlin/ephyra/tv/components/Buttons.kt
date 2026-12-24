@@ -1,9 +1,11 @@
 package ephyra.tv.components
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
-import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -23,15 +25,24 @@ import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ephyra.tv.ui.Colors
+import ephyra.tv.ui.Icon
 import ephyra.tv.ui.Label
 import ephyra.tv.ui.TextStyles
+
+/** How big a button is */
+enum class ButtonSize(val height: Dp, val padding: Dp, val glass: TextStyle) {
+    Small(28.dp, 12.dp, TextStyles.SmallButton),
+    Medium(32.dp, 16.dp, TextStyles.MediumButton),
+    Large(36.dp, 18.dp, TextStyles.GlassButton),
+}
 
 /** What the page is for. Already white, so the focus enlarges it and adds a halo */
 @Composable
 fun PrimaryButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) {
-    Pill(text, TextStyles.PrimaryButton, { Colors.OnPrimary }, press, modifier) { focused ->
+    Pill(text, null, ButtonSize.Large, TextStyles.PrimaryButton, { Colors.OnPrimary }, press, modifier) { focused ->
         if (focused) inset(-2.dp.toPx()) { pill(Colors.FocusHalo) }
         pill(Colors.Primary)
     }
@@ -39,10 +50,16 @@ fun PrimaryButton(text: String, press: () -> Unit, modifier: Modifier = Modifier
 
 /** A second choice beside it. Turns white, so the focus is never in doubt */
 @Composable
-fun GlassButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) {
+fun GlassButton(
+    text: String,
+    press: () -> Unit,
+    @DrawableRes icon: Int? = null,
+    size: ButtonSize = ButtonSize.Large,
+    modifier: Modifier = Modifier,
+) {
     val color = { focused: Boolean -> if (focused) Colors.OnPrimary else Colors.OnGlass }
 
-    Pill(text, TextStyles.GlassButton, color, press, modifier) { focused ->
+    Pill(text, icon, size, size.glass, color, press, modifier) { focused ->
         if (focused) return@Pill pill(Colors.Primary)
 
         pill(Colors.Glass)
@@ -53,6 +70,8 @@ fun GlassButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) 
 @Composable
 private fun Pill(
     text: String,
+    @DrawableRes icon: Int?,
+    size: ButtonSize,
     style: TextStyle,
     color: (focused: Boolean) -> Color,
     press: () -> Unit,
@@ -62,18 +81,20 @@ private fun Pill(
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
 
-    Box(
+    Row(
         modifier
             .graphicsLayer {
                 scaleX = if (focused) 1.05f else 1f
                 scaleY = scaleX
             }
-            .height(36.dp)
+            .height(size.height)
             .drawBehind { look(focused) }
             .clickable(remote, indication = null, role = Role.Button, onClick = press)
-            .padding(horizontal = 18.dp),
-        Alignment.Center,
+            .padding(horizontal = size.padding),
+        Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        Alignment.CenterVertically,
     ) {
+        if (icon != null) Icon(icon, color(focused))
         Label(text, style, color(focused))
     }
 }

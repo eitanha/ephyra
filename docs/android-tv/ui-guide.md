@@ -41,7 +41,9 @@ The [rows on Home](#rows-on-home) are the one component that cannot be this simp
 
 ```text
 app-tv/
-├─ MainActivity, Screens     creates the screens and moves between them
+├─ SignInActivity, SignInScreens    create the screens before sign-in, and move between them
+├─ MainActivity, Screens            the same for a signed-in user
+├─ signin/
 ├─ home/                     one folder per screen: the screen and what only it uses
 ├─ details/
 ├─ player/
@@ -57,10 +59,10 @@ A screen is a function that connects a view model to a page:
 
 ```kotlin
 @Composable
-fun DetailsScreen(viewModel: DetailsViewModel, play: (Item) -> Unit) {
+fun DetailsScreen(viewModel: DetailsViewModel, play: (Item) -> Unit, signIn: () -> Unit) {
     val state by viewModel.details.collectAsStateWithLifecycle()
 
-    Page(state, loading = { DetailsShapes() }) { details ->
+    Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { details ->
         DetailsContent(details, play)
     }
 }
@@ -86,18 +88,36 @@ Every page handles all of these. They follow from its [`UiState`](../android-sha
 ```kotlin
 /** What every page shows: its content, a problem, or grey shapes while it loads */
 @Composable
-fun <T : Any> Page(state: UiState<T>, loading: @Composable () -> Unit, content: @Composable (T) -> Unit) {
+fun <T : Any> Page(
+    state: UiState<T>,
+    tryAgain: () -> Unit,
+    signIn: () -> Unit = tryAgain,
+    loading: @Composable () -> Unit = {},
+    content: @Composable (T) -> Unit,
+) {
     val (value, error) = state
 
     when {
         value != null -> content(value)
-        error != null -> Problem(error)
+        error != null -> Problem(error, tryAgain, signIn)
         else -> loading()
     }
 
-    if (value != null && error != null) SavedContentNotice(error)
+    if (value != null && error != null) Notice(error, tryAgain, signIn)
 }
 ```
+
+- **`Unauthorized` offers "Sign in" instead of "Try again",** since nothing else helps. Pages before sign-in leave `signIn` out.
+
+### A page that leaves by itself
+
+Adding a server ends when the server answers, not when a button is pressed. The view model's state says so, and `WhenDone` leaves:
+
+```kotlin
+WhenDone((state as? AddServerState.Added)?.server, added)
+```
+
+The page has to be closed when it leaves. Otherwise it still has its result when the user comes back, and leaves again.
 
 ## Moving between screens
 
@@ -117,6 +137,31 @@ sealed interface Destination : NavKey {
 @Composable
 fun Screens(library: Library) {
     val open = rememberNavBackStack(Destination.Home)
+
+    Pages(open) {
+        entry<Destination.Home> {
+            HomeScreen(
+                viewModel = viewModel { HomeViewModel(library) },
+                open = { item -> open.add(Destination.Details(item.id)) },
+            )
+        }
+        entry<Destination.Details> { details ->
+            DetailsScreen(
+                viewModel = viewModel { DetailsViewModel(library, details.item) },
+                play = { item -> open.add(Destination.Player(item.id)) },
+            )
+        }
+        // ...
+    }
+}
+```
+
+Both activities show their list with `Pages`, so it is set up once:
+
+```kotlin
+/** Shows the last of the open screens. Each keeps its state and its view model until it is closed */
+@Composable
+fun Pages(open: NavBackStack<NavKey>, screens: EntryProviderScope<NavKey>.() -> Unit) {
     val still = EnterTransition.None togetherWith ExitTransition.None
 
     NavDisplay(
@@ -128,21 +173,7 @@ fun Screens(library: Library) {
         transitionSpec = { still },
         popTransitionSpec = { still },
         predictivePopTransitionSpec = { still },
-        entryProvider = entryProvider {
-            entry<Destination.Home> {
-                HomeScreen(
-                    viewModel = viewModel { HomeViewModel(library) },
-                    open = { item -> open.add(Destination.Details(item.id)) },
-                )
-            }
-            entry<Destination.Details> { details ->
-                DetailsScreen(
-                    viewModel = viewModel { DetailsViewModel(library, details.item) },
-                    play = { item -> open.add(Destination.Player(item.id)) },
-                )
-            }
-            // ...
-        },
+        entryProvider = entryProvider(builder = screens),
     )
 }
 ```
@@ -334,6 +365,8 @@ BasicTextField(
 )
 ```
 
+- **The keyboard covers the lower half of the screen,** and tells Android that it has no height, so Android moves nothing. A form that reaches that far uses `aboveKeyboard()`, which moves it up while the keyboard is open. Its activity has to call `enableEdgeToEdge()`, or Android 14 and older do not tell the page about the keyboard.
+- **A password uses `BasicSecureTextField`,** and `remember`, not `rememberTextFieldState`, which would give Android a copy to save.
 - **The keyboard's own Enter closes it,** then does what the page's main button does.
 - **Test with the remote's keys.** `adb shell input text` types without the keyboard, so it works even when the keyboard never opens.
 

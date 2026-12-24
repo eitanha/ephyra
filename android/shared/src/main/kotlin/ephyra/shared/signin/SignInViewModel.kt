@@ -1,0 +1,60 @@
+package ephyra.shared.signin
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import ephyra.core.Account
+import ephyra.core.CoreException
+import ephyra.core.Server
+import ephyra.shared.core.Accounts
+import ephyra.shared.core.Servers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.onStart
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+
+/** What the password half of the sign-in page shows */
+sealed interface PasswordState {
+    data object Waiting : PasswordState
+    data object Checking : PasswordState
+    data class Failed(val problem: CoreException) : PasswordState
+    data class Accepted(val account: Account) : PasswordState
+}
+
+data class SignInState(
+    val server: Server? = null,
+    val quickConnect: QuickConnectState = QuickConnectState.Loading,
+    val password: PasswordState = PasswordState.Waiting,
+) {
+    /** Who signed in, in either way */
+    val account: Account?
+        get() = (quickConnect as? QuickConnectState.Approved)?.account ?: (password as? PasswordState.Accepted)?.account
+}
+
+/** Signs a user in to one server, with a Quick Connect code or a password */
+class SignInViewModel(private val accounts: Accounts, servers: Servers, private val id: String) : ViewModel() {
+    private val server = MutableStateFlow<Server?>(null)
+    private val password = MutableStateFlow<PasswordState>(PasswordState.Waiting)
+
+    val state: StateFlow<SignInState> = combine(
+        server.onStart { server.value = servers.remembered().find { it.id == id } },
+        quickConnect(accounts, id).onStart { emit(QuickConnectState.Loading) },
+        password,
+        ::SignInState,
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SignInState())
+
+    fun signIn(username: String, typed: String) {
+        if (password.value == PasswordState.Checking) return
+        password.value = PasswordState.Checking
+
+        viewModelScope.launch { password.value = check(username, typed) }
+    }
+
+    private suspend fun check(username: String, typed: String) = try {
+        PasswordState.Accepted(accounts.signIn(id, username, typed))
+    } catch (problem: CoreException) {
+        PasswordState.Failed(problem)
+    }
+}

@@ -2,6 +2,7 @@
 
 mod address;
 mod logged;
+mod reachable;
 mod servers;
 mod version;
 
@@ -9,6 +10,7 @@ use async_trait::async_trait;
 
 pub use address::Address;
 pub(crate) use logged::Logged;
+pub(crate) use reachable::Reachable;
 pub use servers::Servers;
 pub use version::Version;
 
@@ -37,4 +39,23 @@ pub struct Info {
 #[async_trait]
 pub trait Finder: Send + Sync {
     async fn info(&self, address: &Address) -> Result<Info, Error>;
+}
+
+/// Remembers servers
+#[async_trait]
+pub trait Known: Send + Sync {
+    async fn all(&self) -> Result<Vec<Server>, Error>;
+
+    /// Adds the server, or its addresses if it is known already
+    async fn save(&self, server: &Server) -> Result<(), Error>;
+}
+
+/// Says where a server is now
+#[async_trait]
+pub trait Addresses: Send + Sync {
+    /// The address that works. Looks for one if there is none yet
+    async fn current(&self, server: &str) -> Result<Address, Error>;
+
+    /// Nothing could connect to this address any more
+    fn lost(&self, server: &str, address: &Address);
 }

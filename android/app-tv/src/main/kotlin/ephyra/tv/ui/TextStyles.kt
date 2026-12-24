@@ -17,11 +17,25 @@ private val Inter = FontFamily(
 /** The design's text styles, by their role. Whoever uses one gives it a color */
 object TextStyles {
     val FormTitle = inter(26.sp, 30.sp, FontWeight.SemiBold).copy(letterSpacing = (-.5).sp)
+    val PageTitle = inter(28.sp, 32.sp, FontWeight.SemiBold).copy(letterSpacing = (-.5).sp)
+    val SectionTitle = inter(14.sp, 17.sp, FontWeight.SemiBold)
+    val Body = inter(11.sp, 16.sp)
+    val Status = inter(10.sp, 12.sp)
+    val Countdown = inter(9.sp, 11.sp).copy(fontFeatureSettings = "'cv11', 'ss01', 'tnum'")
+    val CodeDigit = inter(24.sp, 28.sp, FontWeight.SemiBold)
+
+    val AvatarLetter = inter(34.sp, 34.sp, FontWeight.SemiBold)
+    val UserName = inter(13.sp, 16.sp, FontWeight.Medium)
+    val ServerName = inter(11.sp, 14.sp, FontWeight.Medium)
+    val ServerDetail = inter(11.sp, 14.sp)
+
     val FieldLabel = inter(10.sp, 12.sp, FontWeight.Medium)
     val FieldText = inter(13.sp, 16.sp)
     val FieldHint = inter(10.sp, 13.sp)
     val PrimaryButton = inter(12.sp, 15.sp, FontWeight.SemiBold)
     val GlassButton = inter(12.sp, 15.sp, FontWeight.Medium)
+    val MediumButton = inter(11.sp, 14.sp, FontWeight.Medium)
+    val SmallButton = inter(10.sp, 12.sp, FontWeight.Medium)
 }
 
 private fun inter(size: TextUnit, line: TextUnit, weight: FontWeight = FontWeight.Normal) = TextStyle(
