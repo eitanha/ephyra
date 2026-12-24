@@ -11,7 +11,28 @@ pages  →  Cached  →  Cache       stores, and never asks the server
                   →  Library     asks the server, and never stores (jellyfin)
 ```
 
-`Cached` is a [decorator](../code-guide.md#decorators): it takes any `Library` and adds the cache, which makes it a `CachedLibrary`.
+There are two traits. A server can answer the first; the second needs a cache. Pages use the second, which has all seven methods:
+
+```rust
+/// Finds and marks items
+#[async_trait]
+pub trait Library: Send + Sync {
+    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
+    async fn details(&self, id: ItemId) -> Result<Details, Error>;
+    async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error>;
+}
+
+/// A library that also remembers its answers, and knows when they changed
+#[async_trait]
+pub trait CachedLibrary: Library {
+    async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>>;
+    async fn cached_details(&self, id: ItemId) -> Option<Details>;
+    fn version(&self) -> u64;
+    async fn wait_for_change(&self, since: u64);
+}
+```
+
+`Cached` is a [decorator](../code-guide.md#decorators): it takes any `Library` and adds the cache, which makes it a `CachedLibrary`. Rust wants the methods of each trait in their own block, so it has two. The first asks the server when it has to:
 
 ```rust
 pub struct Cached {
@@ -41,6 +62,29 @@ impl Library for Cached {
     }
 
     // details is written like find, with the id as its key
+}
+```
+
+The second only passes on to the cache:
+
+```rust
+#[async_trait]
+impl CachedLibrary for Cached {
+    async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
+        self.cache.stored(&List { query, limit }).await
+    }
+
+    async fn cached_details(&self, id: ItemId) -> Option<Details> {
+        self.cache.stored(&id).await
+    }
+
+    fn version(&self) -> u64 {
+        self.cache.version()
+    }
+
+    async fn wait_for_change(&self, since: u64) {
+        self.cache.wait_for_change(since).await
+    }
 }
 ```
 
