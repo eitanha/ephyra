@@ -70,8 +70,9 @@ impl Tv {
 pub struct Jellyfin(pub MockServer);
 
 impl Jellyfin {
+    /// A server of its own. `MockServer::start` would take a used one, which still gets the last requests of another test
     pub async fn start() -> Self {
-        let jellyfin = Self(MockServer::start().await);
+        let jellyfin = Self(MockServer::builder().start().await);
         jellyfin.answer("GET", "/System/Info/Public", json(INFO)).await;
         jellyfin.answer("GET", "/QuickConnect/Enabled", json("true")).await;
         jellyfin.answer("GET", "/Users/Me", json(r#"{"Id":"a1","Name":"alice","PrimaryImageTag":"3f"}"#)).await;

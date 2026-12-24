@@ -8,7 +8,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 
 | Issue | Kind | Size |
 | --- | --- | --- |
-| [1. Core tests fail at random](#1-core-tests-fail-at-random) | Broken test setup | One line |
 | [2. No CI](#2-no-ci) | Missing | Medium |
 | [3. The rule for a held key is written five times](#3-the-rule-for-a-held-key-is-written-five-times) | Clean code | Medium |
 | [4. The player's controls have no tests](#4-the-players-controls-have-no-tests) | Missing | Medium |
@@ -18,30 +17,6 @@ Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`
 | [8. An effect in `FeaturedPicture`](#8-an-effect-in-featuredpicture) | Clean code | Small |
 | [9. Small things](#9-small-things) | Clean code | Small |
 | [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
-
-## 1. Core tests fail at random
-
-**Where:** `core/tests/common/mod.rs:74`
-
-Two tests in `core/tests/playback.rs` fail in most runs:
-
-- `sound_that_the_player_cannot_play_is_converted_from_the_same_position`
-- `an_item_that_the_server_cannot_offer_is_unplayable`
-
-`MockServer::start()` takes its server from a pool, so a test can get one that another test just used. Most likely the other test's playback then still reports its stop, and this test counts that report as its own. The app is not at fault.
-
-**Fix:** a new server for each test.
-
-```rust
-let jellyfin = Self(MockServer::builder().start().await);
-```
-
-| Tried on Linux with 4 cores | Runs of `playback.rs` that failed |
-| --- | --- |
-| Now | 37 of 40 |
-| With the fix | 0 of 40 |
-
-It depends on timing, so another computer may rarely show it.
 
 ## 2. No CI
 
