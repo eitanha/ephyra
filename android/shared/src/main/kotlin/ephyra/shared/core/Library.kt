@@ -4,6 +4,7 @@ import ephyra.core.CoreException
 import ephyra.core.CoreLibraryInterface
 import ephyra.core.Details
 import ephyra.core.Filter
+import ephyra.core.Intro
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
@@ -33,6 +34,10 @@ class Library(
     fun genres(kind: Kind): Flow<List<String>> = answers(stored = { core.cachedGenres(kind) }, ask = { core.genres(kind) })
 
     fun details(id: ItemId): Flow<Details> = answers(stored = { core.cachedDetails(id) }, ask = { core.details(id) })
+
+    /** Where the intro of a file is, when the server has marked it. Asked once, since it does not change while the file plays */
+    @Throws(CoreException::class)
+    suspend fun intro(version: String): Intro? = withContext(background) { core.intro(version) }
 
     @Throws(CoreException::class)
     suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }

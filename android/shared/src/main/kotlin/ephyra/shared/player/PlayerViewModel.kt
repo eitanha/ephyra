@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import ephyra.core.Chapter
 import ephyra.core.CoreException
 import ephyra.core.Details
+import ephyra.core.Intro
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
@@ -31,6 +32,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.flow.onStart
@@ -85,6 +87,13 @@ class PlayerViewModel(
         .distinctUntilChanged()
         .flatMapLatest { (item, version) -> library.newest(version, of = item) }
         .flatMapLatest { merge(previews.of(it, mark), preparing(it)) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
+
+    /** Null as well when the server has not marked it */
+    @OptIn(ExperimentalCoroutinesApi::class)
+    val intro = now.mapNotNull { it.value?.version?.id }
+        .distinctUntilChanged()
+        .mapLatest(::intro)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     /** The season the user looks at. Null means the one that plays */
@@ -156,6 +165,13 @@ class PlayerViewModel(
     private fun version(details: Details) = details.versions.find { it.id == choice.version }
         ?: details.versions.firstOrNull()
         ?: throw CoreException.Unplayable("${details.item.id} has no file")
+
+    /** Without an answer there is only no button for it. A server older than Jellyfin 10.10 has none */
+    private suspend fun intro(version: String): Intro? = try {
+        library.intro(version)
+    } catch (_: CoreException) {
+        null
+    }
 
     /** Without an answer there is only no button for it */
     private suspend fun next(item: Item): Item? = try {

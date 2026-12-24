@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use super::{Cache, Key};
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Filter, Item, ItemId, Kind, Library, Mark, Query},
+    media::{CachedLibrary, Details, Filter, Intro, Item, ItemId, Kind, Library, Mark, Query},
 };
 
 /// Any library, with a cache in front of it
@@ -98,6 +98,11 @@ impl Library for Cached {
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         self.answer(id, self.library.details(id)).await
+    }
+
+    /// Not stored: only the player asks for it, which needs the server anyway
+    async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
+        self.library.intro(version).await
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {

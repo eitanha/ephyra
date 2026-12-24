@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Filter, Item, ItemId, Kind, Mark, Query},
+    media::{CachedLibrary, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query},
     runtime::Runtime,
 };
 
@@ -52,6 +52,10 @@ impl Library {
 
     pub async fn details(&self, id: ItemId) -> Result<Details, Error> {
         self.inner.details(&id).await
+    }
+
+    pub async fn intro(&self, version: String) -> Result<Option<Intro>, Error> {
+        self.inner.intro(&version).await
     }
 
     pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {

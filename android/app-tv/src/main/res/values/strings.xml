@@ -180,6 +180,7 @@
     <string name="player_paused">Paused</string>
     <string name="player_position">Position</string>
     <string name="player_playing">Playing</string>
+    <string name="player_skip_intro">Skip intro</string>
     <string name="player_problem">Can’t play this</string>
     <string name="player_problem_movie">Can’t play this movie</string>
     <string name="player_problem_episode">Can’t play this episode</string>

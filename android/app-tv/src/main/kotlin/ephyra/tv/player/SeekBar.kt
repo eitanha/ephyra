@@ -58,7 +58,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                 .height(24.dp)
                 .focusRequester(controls.bar)
                 .focusProperties { // The bar is so wide that the nearest buttons are not the expected ones
-                    up = controls.exitButton
+                    up = if (controls.offersSkip) controls.skipButton else controls.exitButton
                     down = controls.playButton
                 }
                 .onKeyEvent { seeks(it, controls) }

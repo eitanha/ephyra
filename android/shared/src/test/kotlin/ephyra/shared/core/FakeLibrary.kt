@@ -52,6 +52,7 @@ class FakeLibrary : CoreLibraryInterface {
     override suspend fun cachedGenres(kind: Kind) = null
     override suspend fun cachedDetails(id: ItemId) = storedDetails[id]
     override suspend fun details(id: ItemId) = details[id] ?: throw CoreException.Unreachable("no $id")
+    override suspend fun intro(version: String) = null
     override suspend fun mark(id: ItemId, mark: Mark) = Unit
 }
 

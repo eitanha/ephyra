@@ -6,7 +6,7 @@ mod version;
 
 use async_trait::async_trait;
 
-pub use item::{Airing, Chapter, Details, Extra, ExtraKind, Item, ItemId, Job, Kind, Mark, Person};
+pub use item::{Airing, Chapter, Details, Extra, ExtraKind, Intro, Item, ItemId, Job, Kind, Mark, Person};
 pub use query::{Filter, Query, Sort};
 pub use version::{AudioTrack, Previews, Range, SubtitleTrack, Version, VideoTrack};
 
@@ -22,6 +22,8 @@ pub trait Library: Send + Sync {
     /// The genres that items of this kind have, by name
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
     async fn details(&self, id: &ItemId) -> Result<Details, Error>;
+    /// Where the intro of one file is, when the server has marked it. `version` is the file's id
+    async fn intro(&self, version: &str) -> Result<Option<Intro>, Error>;
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 

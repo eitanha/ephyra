@@ -64,7 +64,8 @@ impl Library for Cached {
         Ok(())
     }
 
-    // count, genres and details are written like find, each with its own key
+    // count, genres and details are written like find, each with its own key.
+    // intro only asks the library: the player needs the server anyway
 }
 ```
 

@@ -6,7 +6,7 @@ use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
     image::{self, Image},
-    media::{Filter, Item, ItemId, Kind, Mark, Query, Sort},
+    media::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
 };
 use futures_util::{FutureExt, future::join};
 use wiremock::ResponseTemplate;
@@ -291,6 +291,21 @@ async fn genres_are_those_of_one_kind() {
 
     let request = &jellyfin.requests("/Genres").await[0];
     assert!(request.url.query_pairs().any(|(name, value)| name == "includeItemTypes" && value == "Series"));
+}
+
+#[tokio::test]
+async fn the_intro_is_what_the_server_marked() {
+    let jellyfin = Jellyfin::start().await;
+    let marked = r#"{"Items":[{"Id":"m1","ItemId":"e8","Type":"Intro","StartTicks":601230000,"EndTicks":905000000}],"TotalRecordCount":1,"StartIndex":0}"#;
+    jellyfin.answer("GET", "/MediaSegments/e8", json(marked)).await;
+    jellyfin.answer("GET", "/MediaSegments/e9", json(EMPTY)).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+
+    assert_eq!(library.intro("e8".into()).await.unwrap(), Some(Intro { start_ms: 60_123, end_ms: 90_500 }));
+    assert_eq!(library.intro("e9".into()).await.unwrap(), None);
+
+    let request = &jellyfin.requests("/MediaSegments/e8").await[0];
+    assert!(request.url.query_pairs().any(|(name, value)| name == "includeSegmentTypes" && value == "Intro"));
 }
 
 #[tokio::test]

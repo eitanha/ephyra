@@ -140,6 +140,14 @@ pub struct Chapter {
     pub picture: Option<Image>,
 }
 
+/// The part of a video with the opening titles
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct Intro {
+    pub start_ms: u64,
+    pub end_ms: u64,
+}
+
 /// Something besides the item itself. Its id plays like that of any item
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]

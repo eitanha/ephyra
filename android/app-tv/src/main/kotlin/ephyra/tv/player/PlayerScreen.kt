@@ -22,6 +22,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerView
 import androidx.media3.ui.SubtitleView
+import ephyra.core.Intro
 import ephyra.core.ItemId
 import ephyra.core.PlaybackTracks
 import ephyra.shared.core.UiState
@@ -39,6 +40,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
     val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val intro by viewModel.intro.collectAsStateWithLifecycle()
     val actions = PlayerActions(viewModel::select, viewModel::seekingTo, playNext, leave)
     val (now, error) = state
 
@@ -47,7 +49,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Spinner(Modifier.align(Alignment.Center))
-            else -> PlayerContent(viewModel.player, now, status, tracks, preview, actions) { PlayerList(viewModel, now, it, playNext) }
+            else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, actions) { PlayerList(viewModel, now, it, playNext) }
         }
     }
 }
@@ -84,10 +86,13 @@ fun PlayerContent(
     status: PlayerStatus,
     tracks: PlaybackTracks?,
     preview: Preview?,
+    intro: Intro?,
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val controls = rememberControls(player, status, lengthMs = status.lengthMs ?: now.item.lengthMs?.toLong(), actions.seekingTo)
+    val length = status.lengthMs ?: now.item.lengthMs?.toLong()
+    val opened = tracks != null // Until then the player is at 0, and not where the film starts
+    val controls = rememberControls(player, status, length, intro.takeIf { opened }, actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }
 
     BackHandler(controls.backStays, controls::back)
@@ -98,6 +103,7 @@ fun PlayerContent(
             PausedInfo(now.item)
         }
         Controls(controls, now, status, tracks, preview, actions.select, next, actions.leave)
+        SkipIntro(controls, Modifier.align(Alignment.BottomEnd))
         list(controls)
     }
 }

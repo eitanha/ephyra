@@ -159,7 +159,7 @@ Then replace the numbers the docs call provisional.
 ## Left out for now
 
 - **Screens:** Search, Choose a server, and Settings except switching user and signing out.
-- **Player:** Up next, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
+- **Player:** Up next, skipping recaps and credits, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
 - **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 

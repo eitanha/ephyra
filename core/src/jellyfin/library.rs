@@ -5,13 +5,13 @@ use reqwest::Method;
 
 use super::{
     Call, Exchange,
-    items::{CountJson, DetailsJson, ExtraJson, GenresJson, ListJson},
+    items::{CountJson, DetailsJson, ExtraJson, GenresJson, ListJson, SegmentJson, SegmentsJson},
     read,
 };
 use crate::{
     Error,
     account::Credentials,
-    media::{Details, Filter, Item, ItemId, Kind, Library, Mark, Query, Sort},
+    media::{Details, Filter, Intro, Item, ItemId, Kind, Library, Mark, Query, Sort},
 };
 
 type Params = Vec<(&'static str, String)>;
@@ -79,6 +79,13 @@ impl Library for ServerLibrary {
         let details: DetailsJson = read(&answer)?;
         let extras = self.extras(id, &details).await?;
         Ok(details.on(&server, extras))
+    }
+
+    async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
+        let params = vec![("includeSegmentTypes", "Intro".into())];
+        let answer = self.send(Method::GET, &format!("/MediaSegments/{version}"), params).await?.1;
+        let segments: SegmentsJson = read(&answer)?;
+        Ok(segments.items.first().map(SegmentJson::intro))
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {

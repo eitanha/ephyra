@@ -17,6 +17,7 @@ import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.type
 import androidx.media3.common.Player
+import ephyra.core.Intro
 import ephyra.shared.player.PlayerStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
@@ -35,6 +36,7 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
     val playButton = FocusRequester()
     val bar = FocusRequester()
     val exitButton = FocusRequester()
+    val skipButton = FocusRequester()
 
     var shown by mutableStateOf(false)
         private set
@@ -51,6 +53,13 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
 
     /** The episodes or the chapters are open. They take the place of the controls, which come back after them */
     var inList by mutableStateOf(false)
+
+    /** Skip intro has the remote. When it goes, Play gets it */
+    var onSkip = false
+    private val intro = IntroSkip(player, over = { if (onSkip) playButton.requestFocus() })
+
+    /** Not while the user seeks, since the preview is there */
+    val offersSkip get() = intro.to != null && !seeking && !inList
 
     val seeking get() = seekTo != null
 
@@ -69,6 +78,14 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
 
     fun restart() = goOnFrom(0)
 
+    fun skipIntro() {
+        val to = intro.to ?: return
+        intro.close()
+        goOnFrom(to)
+    }
+
+    suspend fun watchIntro(where: Intro) = intro.watch(where)
+
     /** Closes the list, and plays from there, or on from where the film is */
     fun playFrom(ms: Long?) {
         inList = false
@@ -76,10 +93,14 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
     }
 
     /** Back only leaves the player when there is nothing to close first */
-    val backStays get() = seeking || shown
+    val backStays get() = seeking || shown || offersSkip
 
-    /** Ends seeking where the film was, or closes the controls. A paused film stays paused */
-    fun back() = if (seeking) play() else shown = false
+    /** Ends seeking where the film was, or closes the controls, or then Skip intro. A paused film stays paused */
+    fun back() = when {
+        seeking -> play()
+        shown -> shown = false
+        else -> intro.close()
+    }
 
     /** Every key comes here before what has the focus gets it. Returns whether it ends here */
     fun key(event: KeyEvent, next: (() -> Unit)?): Boolean {
@@ -117,7 +138,7 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
     /** What a key does without the controls. Keys that are not for the player go on to the system */
     private fun firstKey(event: KeyEvent): Boolean {
         when {
-            event.isOk -> playOrPause()
+            event.isOk -> if (offersSkip) skipIntro() else playOrPause()
             event.key == Key.DirectionLeft -> startSeeking(-1)
             event.key == Key.DirectionRight -> startSeeking(1)
             event.key == Key.DirectionUp || event.key == Key.DirectionDown -> show(playButton)
@@ -185,13 +206,14 @@ private val KeyEvent.isOk get() = key == Key.DirectionCenter || key == Key.Enter
 private val KeyEvent.held get() = nativeKeyEvent.repeatCount > 0
 
 @Composable
-fun rememberControls(player: Player, status: PlayerStatus, lengthMs: Long?, seekingTo: (Long?) -> Unit): ControlsState {
+fun rememberControls(player: Player, status: PlayerStatus, lengthMs: Long?, intro: Intro?, seekingTo: (Long?) -> Unit): ControlsState {
     val latest by rememberUpdatedState(seekingTo)
     val length by rememberUpdatedState(lengthMs)
     val runs by rememberUpdatedState(!status.paused && !status.waiting)
     val controls = remember(player) { ControlsState(player) { length } }
 
     LaunchedEffect(controls) { controls.hideLater { runs } }
+    LaunchedEffect(controls, intro) { if (intro != null) controls.watchIntro(intro) }
     LaunchedEffect(controls) { snapshotFlow { controls.seekTo }.collect { latest(it) } }
     LaunchedEffect(controls, controls.shown) { if (controls.shown) controls.watchPosition() }
     return controls

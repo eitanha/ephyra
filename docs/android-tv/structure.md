@@ -117,10 +117,10 @@ Our own controls over Media3's picture and subtitles.
 
 | Key | Without the controls | With them |
 | --- | --- | --- |
-| OK | Pauses, and shows them. While paused: goes on | Presses what has the focus |
+| OK | Pauses, and shows them. While paused: goes on. With Skip intro on the screen: skips | Presses what has the focus |
 | Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
 | Up, Down | Shows them, on Play | Moves the focus |
-| Back | Leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
+| Back | Closes Skip intro, otherwise leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
@@ -129,6 +129,8 @@ Our own controls over Media3's picture and subtitles.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
+- **Skip intro shows by itself while the intro plays,** when [the server has marked it](../core/server-data.md#asking-jellyfin), and goes with it. OK goes on at its end. It stays when the controls go, and is above the bar while they show, where Up from the bar leads to it.
+- **While Skip intro shows without the controls, OK never pauses.** Down and then OK does, or Back first. Once closed, it only comes back when the film goes back into the intro.
 - **Episodes opens a list over the lower part of the film,** in the place of the controls. It has the seasons and the episodes of one of them, and starts at the one that plays. Another one plays at once. OK on the one that plays goes on with it. Back brings the controls again, on Episodes.
 - **A movie has Chapters in its place,** and no Next episode. OK plays from the start of a chapter. Without chapters there is no button.
 - **The film goes on under the list,** unless it was paused.

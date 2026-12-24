@@ -18,6 +18,7 @@ pub trait Library: Send + Sync {
     async fn count(&self, filter: &Filter) -> Result<u32, Error>;
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
     async fn details(&self, id: &ItemId) -> Result<Details, Error>;
+    async fn intro(&self, version: &str) -> Result<Option<Intro>, Error>;
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 ```
@@ -137,6 +138,7 @@ pub struct Version {
 - **Two types, because Jellyfin leaves things out of lists,** such as the cast. With one type, a page could not tell "none" from "not asked for".
 - **A track has the number the server gives it,** which [playback](playback.md#the-player) uses too. Codecs have the names ffmpeg gives them, such as `eac3`. Each platform turns those and the languages into text.
 - **An extra is an item too,** of the kind `Extra`. Lists never have one, and it has no page. Its own `Details` are what the player asks for.
+- **Where the intro is** is a question of its own, `intro(version)`, because it takes a request of its own and only the player needs it. The answer is where it starts and ends, or nothing when the server has not marked it. Each file has its own, since another cut can have another intro.
 - **A field is added when a page needs it,** to `Item` only if lists show it.
 
 ### Big lists
@@ -199,6 +201,7 @@ impl Library for ServerLibrary {
 | `count(filter)` | `GET /Items` with the same filter, `limit=0` and `enableTotalRecordCount=true` |
 | `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |
 | `details(id)` | `GET /Items/{id}`. Then `/Items/{id}/LocalTrailers` and `/Items/{id}/SpecialFeatures`, at the same time, but only when the first answer says there are any |
+| `intro(version)` | `GET /MediaSegments/{version}`, with `includeSegmentTypes=Intro` |
 | `mark(id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{id}` |
 | `mark(id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{id}` |
 
@@ -225,6 +228,7 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
 - **Next up for every series** has only those that the user has started, and does not say when. `History` gives the order.
 - **Next up for one series** is the episode to go on with: the one that was started, or the first one that is not watched. A series that is watched to the end has none.
+- **Jellyfin marks no intros by itself.** A plugin does, such as Chapter Segments Provider or Intro Skipper. Servers older than 10.10 do not know the address, and answer with `NotFound`.
 - **A list does not ask for the total,** which saves the server from counting.
 
 ## User changes

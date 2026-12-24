@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     image::{self, Image},
-    media::{Airing, Chapter, Details, Extra, ExtraKind, Item, ItemId, Job, Kind, Person},
+    media::{Airing, Chapter, Details, Extra, ExtraKind, Intro, Item, ItemId, Job, Kind, Person},
 };
 
 #[derive(Deserialize)]
@@ -33,6 +33,25 @@ pub struct GenresJson {
 #[serde(rename_all = "PascalCase")]
 pub struct GenreJson {
     pub name: String,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct SegmentsJson {
+    pub items: Vec<SegmentJson>,
+}
+
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+pub struct SegmentJson {
+    start_ticks: u64,
+    end_ticks: u64,
+}
+
+impl SegmentJson {
+    pub fn intro(&self) -> Intro {
+        Intro { start_ms: self.start_ticks / TICKS_PER_MS, end_ms: self.end_ticks / TICKS_PER_MS }
+    }
 }
 
 #[derive(Deserialize)]
