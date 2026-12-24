@@ -113,8 +113,10 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
         }
     }
 
-    /** Seeks one step, which gets longer while the key is held. [by] is -1 or 1 */
-    fun seek(by: Int, repeat: Int) {
+    /** Seeks one step on the bar, which gets longer while the key is held. [by] is -1 or 1 */
+    fun seek(by: Int, repeat: Int = 0) {
+        show(bar)
+        bar.requestFocus()
         val length = lengthMs() ?: return
         val step = STEP * (1 + repeat / 8).coerceAtMost(6)
         if (!seeking) stopHere()
@@ -139,8 +141,8 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
     private fun firstKey(event: KeyEvent): Boolean {
         when {
             event.isOk -> if (offersSkip) skipIntro() else playOrPause()
-            event.key == Key.DirectionLeft -> startSeeking(-1)
-            event.key == Key.DirectionRight -> startSeeking(1)
+            event.key == Key.DirectionLeft -> seek(-1)
+            event.key == Key.DirectionRight -> seek(1)
             event.key == Key.DirectionUp || event.key == Key.DirectionDown -> show(playButton)
             else -> return false
         }
@@ -153,19 +155,13 @@ class ControlsState(private val player: Player, val lengthMs: () -> Long?) {
             Key.MediaPlayPause -> { { if (!event.held) playOrPause() } }
             Key.MediaPlay -> { { goOnFrom(seekTo) } }
             Key.MediaPause -> ::pause
-            Key.MediaRewind -> { { startSeeking(-1, event.nativeKeyEvent.repeatCount) } }
-            Key.MediaFastForward -> { { startSeeking(1, event.nativeKeyEvent.repeatCount) } }
+            Key.MediaRewind -> { { seek(-1, event.nativeKeyEvent.repeatCount) } }
+            Key.MediaFastForward -> { { seek(1, event.nativeKeyEvent.repeatCount) } }
             Key.MediaNext -> next ?: return false
             else -> return false
         }
         if (event.type == KeyEventType.KeyDown) press()
         return true
-    }
-
-    private fun startSeeking(by: Int, repeat: Int = 0) {
-        show(bar)
-        bar.requestFocus()
-        seek(by, repeat)
     }
 
     /** Brings the controls, with the remote at [start]. It stays where it is when they are there already */

@@ -61,7 +61,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                     up = if (controls.offersSkip) controls.skipButton else controls.exitButton
                     down = controls.playButton
                 }
-                .onKeyEvent { seeks(it, controls) }
+                .seeks(controls)
                 .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }, focused) }
                 .clickable(remote, indication = null, onClick = controls::playOrPause)
                 .semantics {
@@ -76,7 +76,10 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
     }
 }
 
-private fun seeks(event: KeyEvent, controls: ControlsState): Boolean {
+/** Left and Right seek. From another place than the bar, the first press also takes the remote there */
+fun Modifier.seeks(controls: ControlsState) = onKeyEvent { seek(it, controls) }
+
+private fun seek(event: KeyEvent, controls: ControlsState): Boolean {
     val by = when (event.key) {
         Key.DirectionLeft -> -1
         Key.DirectionRight -> 1

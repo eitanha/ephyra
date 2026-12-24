@@ -72,7 +72,11 @@ fun Controls(
             Arrangement.spacedBy(16.dp),
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
-                PlayButton(plays = !status.paused && !controls.seeking, controls::playOrPause, Modifier.focusRequester(controls.playButton).startFocus())
+                PlayButton(
+                    plays = !status.paused && !controls.seeking,
+                    controls::playOrPause,
+                    Modifier.focusRequester(controls.playButton).startFocus().seeks(controls),
+                )
                 SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
             }
             Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
