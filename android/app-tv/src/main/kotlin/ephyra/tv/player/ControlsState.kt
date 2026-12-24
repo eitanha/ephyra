@@ -29,7 +29,7 @@ private const val TICK = 250L
 
 /**
  * The controls over the film: whether they show, where the film is, and what the keys of the remote do. While the user seeks, only
- * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away, and pausing does not bring them.
+ * [seekTo] moves, and the film waits. Whatever makes the film play also takes the controls away, and pausing brings them.
  */
 class ControlsState(private val player: Player, private val lengthMs: () -> Long?) {
     val playButton = FocusRequester()
@@ -58,7 +58,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         val to = seekTo
         when {
             to != null -> goOnFrom(to)
-            player.playWhenReady -> player.pause()
+            player.playWhenReady -> pause()
             else -> play()
         }
     }
@@ -75,6 +75,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     fun key(event: KeyEvent, next: (() -> Unit)?): Boolean {
         if (event.type == KeyEventType.KeyDown) used++
         return when {
+            event.isOk && event.held -> true // Otherwise Play, which has the focus by then, gets the rest of the press that paused
             mediaKey(event, next) -> true
             event.type != KeyEventType.KeyDown || event.key == Key.Back || shown -> false
             else -> firstKey(event)
@@ -103,13 +104,15 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         shown = false
     }
 
-    /** What a key does without the controls. OK only pauses or plays, and all others bring them back */
+    /** What a key does without the controls. Keys that are not for the player go on to the system */
     private fun firstKey(event: KeyEvent): Boolean {
-        when (event.key) {
-            Key.DirectionCenter, Key.Enter, Key.NumPadEnter -> if (!event.held) playOrPause()
-            Key.DirectionLeft -> startSeeking(-1)
-            Key.DirectionRight -> startSeeking(1)
-            else -> show()
+        when {
+            event.isOk -> playOrPause()
+            event.key == Key.DirectionLeft -> startSeeking(-1)
+            event.key == Key.DirectionRight -> startSeeking(1)
+            event.key == Key.DirectionUp -> show(bar)
+            event.key == Key.DirectionDown -> show(playButton)
+            else -> return false
         }
         return true
     }
@@ -119,7 +122,7 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         val press: () -> Unit = when (event.key) {
             Key.MediaPlayPause -> { { if (!event.held) playOrPause() } }
             Key.MediaPlay -> { { goOnFrom(seekTo) } }
-            Key.MediaPause -> player::pause
+            Key.MediaPause -> ::pause
             Key.MediaRewind -> { { startSeeking(-1, event.nativeKeyEvent.repeatCount) } }
             Key.MediaFastForward -> { { startSeeking(1, event.nativeKeyEvent.repeatCount) } }
             Key.MediaNext -> next ?: return false
@@ -130,16 +133,16 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
     }
 
     private fun startSeeking(by: Int, repeat: Int = 0) {
-        show()
+        show(bar)
         bar.requestFocus()
         seek(by, repeat)
     }
 
-    /** The remote starts at Play each time */
-    private fun show() {
+    /** Brings the controls, with the remote at [start]. It stays where it is when they are there already */
+    private fun show(start: FocusRequester) {
         if (shown) return
         shown = true
-        playButton.requestFocus()
+        start.requestFocus()
     }
 
     private fun goOnFrom(ms: Long?) {
@@ -153,9 +156,17 @@ class ControlsState(private val player: Player, private val lengthMs: () -> Long
         player.play()
         shown = false
     }
+
+    private fun pause() {
+        player.pause()
+        show(playButton)
+    }
 }
 
-/** Sent again while the key is down. Otherwise a long press would pause and play in turns */
+/** All keys that press a button, as Compose sees it. A keyboard has several */
+private val KeyEvent.isOk get() = key == Key.DirectionCenter || key == Key.Enter || key == Key.NumPadEnter || key == Key.Spacebar
+
+/** Sent again while the key is down */
 private val KeyEvent.held get() = nativeKeyEvent.repeatCount > 0
 
 @Composable

@@ -114,17 +114,18 @@ Our own controls over Media3's picture and subtitles.
 
 | Key | Without the controls | With them |
 | --- | --- | --- |
-| OK | Pauses, with nothing over the film. While paused: goes on | Presses what has the focus |
+| OK | Pauses, and shows them. While paused: goes on | Presses what has the focus |
 | Left, Right | Shows them, and starts seeking | Moves the focus. On the bar: seeks |
-| Up, Down | Shows them | Moves the focus |
+| Up | Shows them, on the bar, to seek from there | Moves the focus |
+| Down | Shows them, on Play | Moves the focus. From the bar: to Play |
 | Back | Leaves the player | Ends seeking, otherwise hides them. A paused film stays paused, with nothing over it |
 | Play, pause, rewind, fast forward | The same as on the screen, wherever the focus is | The same |
 
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
-- **Down from the bar goes to Play,** wherever the mark is.
+- **Down from the bar goes to Play,** wherever the mark is, and Up from Play to the bar.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
-- **Pausing never brings the controls,** also not with the pause key of the remote. The arrows do. Paused from the button on the screen, they stay.
+- **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
 - **The controls and the name of what is paused fade in and out together.**
 - **At the end the player closes.** The next episode has a button, and [does not start by itself yet](../prototype-plan.md#left-out-for-now).
 - **"More settings" is left out,** since nothing that belongs in it is built.
