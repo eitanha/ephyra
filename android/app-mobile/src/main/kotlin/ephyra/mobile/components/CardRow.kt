@@ -39,9 +39,15 @@ fun <T> CardRow(
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(sizes().underTitle)) {
         SectionTitle(title, seeAll, Modifier.padding(sideEdges()))
-        LazyRow(Modifier.fillMaxWidth(), state, sideEdges(), horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) {
-            items(items) { card(it) }
-        }
+        CardRow(items, state, card)
+    }
+}
+
+/** The cards alone, for a section with its own title */
+@Composable
+fun <T> CardRow(items: List<T>, state: LazyListState = rememberLazyListState(), card: @Composable (T) -> Unit) {
+    LazyRow(Modifier.fillMaxWidth(), state, sideEdges(), horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) {
+        items(items) { card(it) }
     }
 }
 

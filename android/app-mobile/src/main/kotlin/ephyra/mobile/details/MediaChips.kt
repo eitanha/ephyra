@@ -1,0 +1,111 @@
+package ephyra.mobile.details
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import ephyra.core.MediaVersion
+import ephyra.core.VideoTrack
+import ephyra.mobile.components.Option
+import ephyra.mobile.components.OptionList
+import ephyra.mobile.components.OptionsPanel
+import ephyra.mobile.components.Panel
+import ephyra.mobile.components.ValueChip
+import ephyra.mobile.components.audioOptions
+import ephyra.mobile.components.subtitlesOptions
+import ephyra.mobile.components.trackTexts
+import ephyra.mobile.ui.TextStyles
+import ephyra.shared.R as Shared
+import ephyra.shared.details.ChosenFile
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.texts.AboutTexts
+import ephyra.shared.texts.line
+
+/** What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version */
+@Composable
+fun MediaChips(versions: List<MediaVersion>, file: ChosenFile, actions: DetailsActions, modifier: Modifier = Modifier) {
+    val texts = trackTexts()
+    val (version, tracks) = file
+
+    FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+        Icon(Shared.drawable.ic_info, Colors.Secondary, Modifier.size(18.dp))
+        version.video?.let { video ->
+            Opens(stringResource(Shared.string.track_video), texts.quality(video)) { open, close ->
+                if (versions.size > 1) OptionsPanel(open, versionOptions(versions, version, actions.version), close) else VideoPanel(open, video, close)
+            }
+        }
+        if (version.audio.isNotEmpty()) {
+            val audio = version.audio.find { it.index == tracks.audio }
+            Opens(stringResource(Shared.string.track_audio), audio?.let(texts::short) ?: stringResource(Shared.string.track_unknown)) { open, close ->
+                OptionsPanel(open, audioOptions(version, tracks, actions.select), close)
+            }
+        }
+        if (version.subtitles.isNotEmpty()) {
+            val subtitles = version.subtitles.find { it.index == tracks.subtitles }
+            val value = subtitles?.let { texts.language(it.language) } ?: stringResource(Shared.string.track_off)
+            Opens(stringResource(Shared.string.track_subtitles), value) { open, close ->
+                OptionsPanel(open, subtitlesOptions(version, tracks, actions.select), close)
+            }
+        }
+    }
+}
+
+/** A chip with what opens for it */
+@Composable
+private fun Opens(name: String, value: String, panel: @Composable (open: Boolean, close: () -> Unit) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+
+    Box {
+        ValueChip(name, value, open, { open = true })
+        panel(open) { open = false }
+    }
+}
+
+@Composable
+private fun versionOptions(versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit): OptionList {
+    val resources = LocalResources.current
+    val texts = trackTexts()
+    val about = remember(resources) { AboutTexts(resources) }
+
+    return OptionList(
+        stringResource(Shared.string.track_video),
+        versions.map { Option(it.name, line(it.video?.let(texts::format), about.file(it))) },
+        selected = versions.indexOf(current),
+        choose = { choose(versions[it].id) },
+        pluralStringResource(Shared.plurals.track_versions, versions.size, versions.size),
+    )
+}
+
+/** Only tells */
+@Composable
+private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
+    val resources = LocalResources.current
+    val texts = trackTexts()
+    val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
+
+    Panel(open, stringResource(Shared.string.track_video), texts.format(video), close) {
+        Column(Modifier.padding(top = 4.dp, bottom = 14.dp), Arrangement.spacedBy(10.dp)) {
+            for ((name, value) in facts) Row {
+                Label(name, TextStyles.Fact, Colors.Detail, lines = 1, Modifier.width(128.dp))
+                Label(value, TextStyles.Fact, Colors.Text)
+            }
+        }
+    }
+}

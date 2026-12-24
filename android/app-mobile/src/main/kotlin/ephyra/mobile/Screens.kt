@@ -8,11 +8,13 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ephyra.mobile.browse.BrowseScreen
 import ephyra.mobile.browse.SeeAllScreen
 import ephyra.mobile.components.Bar
+import ephyra.mobile.details.DetailsScreen
 import ephyra.mobile.home.HomeScreen
 import ephyra.mobile.search.SearchScreen
 import ephyra.mobile.ui.Fading
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.SeeAllViewModel
+import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.filter
@@ -26,6 +28,7 @@ import ephyra.shared.session.Tab
 import ephyra.shared.session.destination
 import ephyra.shared.session.details
 import ephyra.shared.session.goTo
+import ephyra.shared.session.inSeries
 import ephyra.shared.session.play
 import ephyra.shared.session.row
 import ephyra.shared.session.tab
@@ -51,6 +54,16 @@ fun Screens(user: SessionViewModel, switchUser: () -> Unit, signIn: () -> Unit) 
                 play = { open.play(page, Choice(it.id)) },
                 open = { open.details(page, it.id) },
                 seeAll = { open.open(page, it.destination()) },
+                signIn,
+            )
+        }
+        entry<Destination.Details> { page ->
+            DetailsScreen(
+                viewModel { DetailsViewModel(library, page.item, retry) },
+                play = { open.play(page, it) },
+                open = { open.details(page, it) },
+                openInSeries = { open.inSeries(page, it) },
+                back = { open.close(page) },
                 signIn,
             )
         }

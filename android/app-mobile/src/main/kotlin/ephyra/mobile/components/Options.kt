@@ -27,26 +27,29 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 
 /** One of several to choose from */
-data class Choice(val text: String, val detail: String? = null)
+data class Option(val text: String, val detail: String? = null)
 
-/** A [Panel] with choices, of which one is [selected]. Choosing closes it */
+/** What the user chooses from. [selected] and what they [choose] are places in the [options] */
+class OptionList(
+    val title: String,
+    val options: List<Option>,
+    val selected: Int,
+    val choose: (Int) -> Unit,
+    val detail: String? = null,
+)
+
+/** A [Panel] to choose in */
 @Composable
-fun Choices(
-    open: Boolean,
-    title: String,
-    choices: List<Choice>,
-    selected: Int,
-    choose: (Int) -> Unit,
-    close: () -> Unit,
-    detail: String? = null,
-) {
-    Panel(open, title, detail, close) {
-        choices.forEachIndexed { index, choice -> ChoiceLine(choice, index == selected) { choose(index); close() } }
-    }
-}
+fun OptionsPanel(open: Boolean, list: OptionList, close: () -> Unit) =
+    Panel(open, list.title, list.detail, close) { OptionLines(list, close) }
+
+/** Choosing also [closes][close] what they are in */
+@Composable
+fun OptionLines(list: OptionList, close: () -> Unit) =
+    list.options.forEachIndexed { index, option -> OptionLine(option, index == list.selected) { list.choose(index); close() } }
 
 @Composable
-fun ChoiceLine(choice: Choice, selected: Boolean, choose: () -> Unit) {
+private fun OptionLine(option: Option, selected: Boolean, choose: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
@@ -59,8 +62,8 @@ fun ChoiceLine(choice: Choice, selected: Boolean, choose: () -> Unit) {
         Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Label(choice.text, TextStyles.PanelLine, Colors.Text)
-            choice.detail?.let { Label(it, TextStyles.PanelDetail, Colors.Detail) }
+            Label(option.text, TextStyles.PanelLine, Colors.Text)
+            option.detail?.let { Label(it, TextStyles.PanelDetail, Colors.Detail) }
         }
         if (selected) Selected()
     }

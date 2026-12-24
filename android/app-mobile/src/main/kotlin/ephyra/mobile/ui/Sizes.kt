@@ -14,7 +14,7 @@ import androidx.compose.ui.unit.dp
 
 /**
  * The sizes of the design that a phone and a tablet do not share. [edge] is the space beside a page, and [section] the one between
- * its sections. A [gridCard] is at least this wide.
+ * its sections. A [wideCard] is on Home, and a [largeCard] on Details. A [gridCard] is at least this wide.
  */
 class Sizes(
     val edge: Dp,
@@ -25,6 +25,9 @@ class Sizes(
     val underPicture: Dp,
     val poster: Dp,
     val wideCard: Dp,
+    val largeCard: Dp,
+    val chapterCard: Dp,
+    val person: Dp,
     val gridCard: Dp,
     val betweenLines: Dp,
     val chip: Dp,
@@ -43,6 +46,9 @@ private val Phone = Sizes(
     underPicture = 8.dp,
     poster = 120.dp,
     wideCard = 240.dp,
+    largeCard = 240.dp,
+    chapterCard = 200.dp,
+    person = 96.dp,
     gridCard = 100.dp,
     betweenLines = 20.dp,
     chip = 36.dp,
@@ -61,6 +67,9 @@ private val Tablet = Sizes(
     underPicture = 10.dp,
     poster = 160.dp,
     wideCard = 276.dp,
+    largeCard = 300.dp,
+    chapterCard = 240.dp,
+    person = 128.dp,
     gridCard = 160.dp,
     betweenLines = 28.dp,
     chip = 44.dp,

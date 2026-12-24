@@ -82,7 +82,7 @@ private fun Row(row: HomeRow, name: String, open: (Item) -> Unit, seeAll: (RowTi
 
     CardRow(name, row.items, if (row.hasMore && title is RowTitle.OfKind) ({ seeAll(title) }) else null) { item ->
         when (title) {
-            RowTitle.ContinueWatching -> WideCard(item.backdrop ?: item.poster, texts.title(item), texts.progress(item), item.progress(), { open(item) })
+            RowTitle.ContinueWatching -> WideCard(item.backdrop ?: item.poster, texts.title(item), texts.progress(item), { open(item) }, watched = item.progress())
             is RowTitle.OfKind -> PosterCard(item.poster, item.name, item.year?.toString(), { open(item) })
         }
     }

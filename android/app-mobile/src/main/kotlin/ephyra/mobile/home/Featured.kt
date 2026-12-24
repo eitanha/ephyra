@@ -20,11 +20,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
@@ -37,6 +34,7 @@ import ephyra.mobile.components.Shape
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
+import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
@@ -121,10 +119,7 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
 
 /** Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text */
 @Composable
-private fun featuredHeight(): Dp {
-    val window = with(LocalDensity.current) { LocalWindowInfo.current.containerSize.height.toDp() }
-    return (window * .71f).coerceIn(420.dp, 600.dp)
-}
+private fun featuredHeight() = (windowSize().height * .71f).coerceIn(420.dp, 600.dp)
 
 /** While Home loads */
 @Composable

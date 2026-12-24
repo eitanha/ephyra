@@ -74,3 +74,13 @@ Finds movies and series by their name. The TV app does not have it yet, so only 
 - **It searches while the user types,** as soon as they pause. What was found before stays until there is a new answer. The keyboard's own button only puts the keyboard away.
 - **It looks at the names in the whole library,** which is what [the core's filter](../core/server-data.md) asks the server for.
 - **The keyboard opens with the page,** and not again when the user comes back to it from a title.
+
+### Details
+
+The page of a movie, a series or an episode. What it shows and chooses [comes from the shared layer](../android-shared/structure.md#details).
+
+- **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
+- **A phone chooses the season from a panel,** and a wide screen has them all in a row.
+- **The chosen version and tracks go with the user to the player,** also from a chapter.
+- **A series and its episodes take each other's place,** so Back leaves them all at once.
+- **People open nothing,** as on the TV. The design's links to IMDb and TMDb are left out, since the core does not have them yet.

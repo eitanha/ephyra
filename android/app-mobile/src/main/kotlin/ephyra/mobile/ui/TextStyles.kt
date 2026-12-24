@@ -1,7 +1,12 @@
 package ephyra.mobile.ui
 
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import ephyra.shared.look.inter
 
@@ -27,6 +32,12 @@ object TextStyles {
     val LargeCardTitle = inter(15.sp, 20.sp, FontWeight.Medium)
     val LargeCardDetail = inter(13.sp, 17.sp)
 
+    val CardAbout = inter(13.sp, 20.sp)
+    val PersonName = inter(13.sp, 17.sp, FontWeight.Medium).copy(textAlign = TextAlign.Center)
+    val PersonRole = CardDetail.copy(textAlign = TextAlign.Center)
+    val Initials = inter(24.sp, 30.sp, FontWeight.SemiBold)
+    val SmallChip = inter(13.sp, 18.sp, FontWeight.Medium)
+
     val PageDetail = inter(13.sp, 18.sp)
     val LargePageTitle = inter(36.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-.9).sp)
     val LargePageDetail = inter(15.sp, 20.sp)
@@ -44,6 +55,10 @@ object TextStyles {
     val Facts = inter(13.sp, 16.sp)
     val LargeFacts = inter(14.sp, 18.sp)
     val Overview = inter(16.sp, 24.sp)
+    val DetailsTitle = inter(40.sp, 44.sp, FontWeight.Bold).copy(letterSpacing = (-1.1).sp)
+    val SeriesName = inter(18.sp, 24.sp, FontWeight.SemiBold)
+    val FactName = inter(12.sp, 16.sp)
+    val Fact = inter(14.sp, 20.sp)
 
     val UserName = inter(16.sp, 21.sp, FontWeight.Medium)
     val UserServer = inter(14.sp, 18.sp)
@@ -61,3 +76,7 @@ object TextStyles {
     val MediumButton = inter(15.sp, 20.sp, FontWeight.Medium)
     val SmallButton = inter(14.sp, 18.sp, FontWeight.Medium)
 }
+
+/** How high these are under each other, however big the user has made the text */
+@Composable
+fun heightOf(vararg lines: TextStyle): Dp = with(LocalDensity.current) { lines.fold(0.dp) { height, line -> height + line.lineHeight.toDp() } }
