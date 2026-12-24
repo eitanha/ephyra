@@ -245,18 +245,7 @@ A library that comes with Compose loads an emoji font shortly after launch, and 
 </provider>
 ```
 
-<<<<<<< HEAD:docs/android-tv/performance.md
 ### Smaller things that were needed
-=======
-### Draw the backdrop as one layer
-
-The picture, two gradients and the fade were four full-screen layers, and a frame took the graphics chip about 32 ms. It takes about 13 ms with one layer:
-
-- **The gradients are drawn into the picture once,** when it loads, by a Coil `Transformation`. This makes the backdrop appear about 0.1 s later.
-- **It fades through `graphicsLayer`** with `CompositingStrategy.ModulateAlpha`. The default fades a copy of the whole screen. The first screen and the rows use the same.
-
-### Also needed
->>>>>>> origin/main:docs/android-tv/compose-test.md
 
 - **Read the scroll position only while drawing,** such as inside `graphicsLayer { }`. Reading it anywhere else rebuilds the page in every frame.
 - **`focusRestorer` with a remembered position** for the page. Without the position, going back from Details lost the place.

@@ -1,7 +1,7 @@
 # Android TV UI guide
 
 **Read when:** writing or changing a TV screen or component.
-**Covers:** how UI code is written with Jetpack Compose: control flow, folders, screens, navigation, components, lists, focus, styling and drawing cost.
+**Covers:** how UI code is written with Jetpack Compose: control flow, folders, screens, navigation, components, lists, focus, sounds, styling and drawing cost.
 **Code in general:** [code guide](../code-guide.md). **What it looks like:** [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p). **Why rows are built as they are:** [making the TV app smooth](performance.md). **Component overview:** [structure.md](structure.md).
 
 ## Keep the control flow simple
@@ -361,6 +361,16 @@ private class FocusRingNode(
 - **The whole card takes the focus,** and passes it to its picture through `remote`. The picture draws the ring and grows.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`.
 - **How much each component grows** is in the design, under "Interaction states: TV".
+
+### No navigation sounds
+
+The app makes no sound when the user moves or presses OK. One setting in the app's theme does this for every screen:
+
+```xml
+<item name="android:soundEffectsEnabled">false</item>
+```
+
+Android plays a sound only when the focus goes to another element. The [rows on Home](#rows-on-home) are one element, so moving inside them was silent even with the sounds on. If the sounds ever come back, the rows have to call `View.playSoundEffect` themselves when the selection moves.
 
 ## Styling
 
