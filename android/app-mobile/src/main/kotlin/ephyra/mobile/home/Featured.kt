@@ -26,6 +26,8 @@ import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
@@ -47,11 +49,11 @@ import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
-import ephyra.shared.look.Name
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
 private val LargeLogoSize = DpSize(320.dp, 124.dp)
+private val Space = 10.dp
 private val LargeSpace = 14.dp
 
 /** What Home opens with: the text at the bottom of a high picture, or at the left of a wide one */
@@ -66,20 +68,25 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
     Frame(about.backdrop, modifier) {
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(LargeSpace)) {
-                LabeledName(about.name, about.logo, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace) {
-                    Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
-                }
+                FeaturedName(about, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace)
                 if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, lines = 1)
                 about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, lines = 3) }
                 WideButtons(playText, { play(featured.play) }, { open(about) })
             }
         } else {
-            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(10.dp)) {
-                Name(about.name, about.logo, LogoSize, TextStyles.ItemTitle)
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(Space)) {
+                FeaturedName(about, LogoSize, TextStyles.ItemTitle, Space)
                 if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
                 PhoneButtons(playText, { play(featured.play) }, { open(about) })
             }
         }
+    }
+}
+
+@Composable
+private fun FeaturedName(about: Item, logo: DpSize, style: TextStyle, space: Dp) {
+    LabeledName(about.name, about.logo, logo, style, space) {
+        Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
     }
 }
 
@@ -99,7 +106,7 @@ private fun PhoneButtons(playText: String, play: () -> Unit, open: () -> Unit) {
     }
 }
 
-private val Phone = Cropped("featured on a phone", Shade(across = false, .48f to 0f, .8f to .85f, 1f to .95f))
+private val Phone = Cropped("featured on a phone", Shade(across = false, .3f to 0f, .57f to .8f, .8f to .88f, 1f to .95f))
 
 /** It keeps more of the picture's upper part, where the faces are */
 private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .94f, .34f to .7f, .66f to 0f), show = .3f)
