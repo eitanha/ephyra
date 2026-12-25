@@ -24,7 +24,7 @@ import kotlinx.coroutines.delay
 private const val HOLD_SPEED = 1.5f
 
 /** How long the page shows what two taps have skipped, in ms. Until then one more tap skips again */
-private const val SHOW_SKIP = 800L
+private const val SHOW_SKIP = 400L
 
 /** A drag from here may be meant for Android, which has its bars there */
 private val AndroidsEdge = 32.dp
