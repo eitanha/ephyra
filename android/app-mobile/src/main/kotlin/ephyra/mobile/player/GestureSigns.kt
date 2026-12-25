@@ -1,5 +1,6 @@
 package ephyra.mobile.player
 
+import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -23,16 +24,22 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Outline
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import ephyra.mobile.R
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.ripple
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
@@ -46,6 +53,8 @@ import kotlin.math.absoluteValue
 fun GestureSigns(gestures: Gestures, skipSeconds: Int) {
     WhileThere(gestures.level) { LevelSign(it) }
     WhileThere(gestures.skipped) { Skipped(it, skipSeconds) }
+    // Always there, or the first tap would have no ripple
+    gestures.skips.forEach { (side, taps) -> Spacer(Modifier.fillMaxSize().ripple(taps, SkipPart(side))) }
     WhileThere(gestures.fastSpeed) { FastSign(it) }
 }
 
@@ -59,9 +68,10 @@ private fun <T : Any> WhileThere(value: T?, content: @Composable BoxScope.(T) ->
     label = "gesture",
 ) { shown -> Box(Modifier.fillMaxSize()) { if (shown != null) content(shown) } }
 
+/** At the side without the finger, which would cover it */
 @Composable
 private fun BoxScope.LevelSign(level: MovedLevel) {
-    val left = level.side == Side.Left
+    val left = level.side == Side.Right
     val dark = listOf(Colors.Film.copy(alpha = .45f), Color.Transparent)
 
     Spacer(
@@ -82,7 +92,7 @@ private fun BoxScope.LevelSign(level: MovedLevel) {
         Arrangement.spacedBy(12.dp),
         Alignment.CenterHorizontally,
     ) {
-        Icon(if (left) R.drawable.ic_brightness else Shared.drawable.ic_audio, Colors.Text, Modifier.size(22.dp))
+        Icon(level.side.icon(), Colors.Text, Modifier.size(22.dp))
         Box(Modifier.size(6.dp, 140.dp).clip(CircleShape).background(Colors.ProgressLine), Alignment.BottomCenter) {
             Spacer(Modifier.fillMaxWidth().fillMaxHeight(level.part).background(Colors.Progress, CircleShape))
         }
@@ -90,21 +100,33 @@ private fun BoxScope.LevelSign(level: MovedLevel) {
     }
 }
 
-/** Over a part of a big circle, whose middle is beyond the edge */
+@DrawableRes
+private fun Side.icon() = when (this) {
+    Side.Left -> R.drawable.ic_brightness
+    Side.Right -> Shared.drawable.ic_audio
+}
+
+/** How much of the film's width shows a skip */
+private const val SKIP_PART = .38f
+
+/** The part of the film that shows a skip at this [side]: of a big circle, whose middle is beyond the edge */
+private data class SkipPart(private val side: Side) : Shape {
+    override fun createOutline(size: Size, layoutDirection: LayoutDirection, density: Density): Outline {
+        val part = size.width * SKIP_PART
+        val circle = Size(part * 1.375f, size.height * 1.2f)
+        val start = if (side == Side.Left) part - circle.width else size.width - part
+
+        return Outline.Generic(Path().apply { addOval(Rect(Offset(start, -size.height * .1f), circle)) })
+    }
+}
+
 @Composable
 private fun BoxScope.Skipped(seconds: Int, skipSeconds: Int) {
     val back = seconds < 0
 
+    Spacer(Modifier.fillMaxSize().background(Colors.Skipped, SkipPart(if (back) Side.Left else Side.Right)))
     Column(
-        Modifier
-            .align(if (back) Alignment.CenterStart else Alignment.CenterEnd)
-            .fillMaxHeight()
-            .fillMaxWidth(.38f)
-            .drawBehind {
-                val circle = Size(size.width * 1.375f, size.height * 1.2f)
-                val beside = if (back) size.width - circle.width else 0f
-                drawOval(Colors.Skipped, Offset(beside, -size.height * .1f), circle)
-            },
+        Modifier.align(if (back) Alignment.CenterStart else Alignment.CenterEnd).fillMaxHeight().fillMaxWidth(SKIP_PART),
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {

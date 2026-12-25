@@ -4,6 +4,8 @@ import android.media.AudioManager
 import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -41,6 +43,9 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
     var skipped by mutableStateOf<Int?>(null)
         private set
 
+    /** The taps at each side that skipped, for their ripple */
+    val skips = Side.entries.associateWith { MutableInteractionSource() }
+
     /** Set while a finger holds the film */
     var fastSpeed by mutableStateOf<Float?>(null)
         private set
@@ -66,13 +71,17 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
         level = null
     }
 
-    /** More skips in one direction are counted together */
-    fun skip(side: Side, seconds: Int) {
+    /** More skips in one direction are counted together. The tap was [at] this place of the film */
+    fun skip(side: Side, at: Offset, seconds: Int) {
         val by = if (side == Side.Left) -seconds else seconds
         val before = skipped?.takeIf { it > 0 == by > 0 } ?: 0
         controls.hide()
         controls.skip(by)
         skipped = before + by
+
+        val tap = PressInteraction.Press(at)
+        skips.getValue(side).tryEmit(tap)
+        skips.getValue(side).tryEmit(PressInteraction.Release(tap))
     }
 
     fun endSkip() {
@@ -113,7 +122,7 @@ private suspend fun PointerInputScope.drags(gestures: Gestures) = detectVertical
 
 /** After two taps, each further one skips at once and does not wait for a second */
 private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Gestures, skipSeconds: Int) {
-    val skip = { at: Offset -> gestures.skip(side(at), skipSeconds) }
+    val skip = { at: Offset -> gestures.skip(side(at), at, skipSeconds) }
     val skips = gestures.skipped != null
 
     detectTapGestures(

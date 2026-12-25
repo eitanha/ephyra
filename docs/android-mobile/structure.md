@@ -117,9 +117,10 @@ Our own controls over Media3's picture and subtitles, which [both apps share](..
   | --- | --- |
   | Up or down on the left half | The brightness, of this app and until the player closes |
   | Up or down on the right half | The volume of the phone |
-  | Two taps on a half | Skips back or forward. While the sign shows, each further tap skips again |
+  | Two taps on a half | Skips back or forward, with a ripple from the finger. While the sign shows, each further tap skips again |
   | Holding | Plays at 1.5× until the finger is lifted, or at the chosen speed if that is faster |
 
+- **The brightness and the volume show at the other side,** where the finger does not cover them.
 - **The lock is for one playback.** A locked film takes no touches. A tap or Back only shows the button to unlock.
 - **Leaving the app while a film plays puts it in Android's small window,** and so does a button. Android draws that window's buttons, so they are not the design's: back, pause and forward. When the film ends there, its end stays until the user comes back, since the page behind the player does not fit. A next episode starts as usual.
 - **Closing the small window stops the film.** It plays only for as long as it can be seen.
