@@ -59,12 +59,13 @@ fun nextIn(positionMs: Long, lengthMs: Long, speed: Float): Int? {
 fun OverTheEnd(controls: ControlsState, next: Item?, actions: PlayerActions, modifier: Modifier = Modifier) {
     val bottom by animateDpAsState(if (controls.shown) playerSizes().over else playerSizes().edge, tween(MOVE, easing = Move), label = "over the end")
     val seconds by remember(controls) { derivedStateOf { nextIn(controls.positionMs, controls.lengthMs, controls.speed) } }
+    val hasRoom = isBig() || !controls.shown // On a phone the card would cover the buttons in the middle
 
     Box(modifier.offset { IntOffset(0, -bottom.roundToPx()) }.padding(playerEdges())) {
         AnimatedVisibility(controls.offersSkip, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PrimaryButton(stringResource(Shared.string.player_skip_intro), controls::skipIntro, Shared.drawable.ic_skip, ButtonSize.Medium)
         }
-        if (next != null && !controls.seeking) seconds?.let { UpNext(next, it, { actions.play(next.id) }, actions.declineNext) }
+        if (next != null && hasRoom && !controls.seeking) seconds?.let { UpNext(next, it, { actions.play(next.id) }, actions.declineNext) }
     }
 }
 

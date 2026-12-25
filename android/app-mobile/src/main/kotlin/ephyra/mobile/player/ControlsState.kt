@@ -56,7 +56,9 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
 
     val offersSkip get() = intro.to != null && !seeking
 
+    /** Not while a finger is on the bar, which would go away under it */
     fun showOrHide() {
+        if (seeking) return
         used++
         shown = !shown
     }

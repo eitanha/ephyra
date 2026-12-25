@@ -107,6 +107,6 @@ Our own controls over Media3's picture and subtitles, which [both apps share](..
 - **Panels are a part of the page,** and not windows like [on the other pages](ui-guide.md#panels). Android's bars would come back with a window. They are sheets on a phone, and cards over the buttons on a tablet. The episodes and the chapters are a sheet on both.
 - **What counts as a tablet here is the shorter side.** A phone on its side is as wide as a tablet, but too low for its sizes.
 - **Skip intro shows by itself,** by [the same rule as on the TV](../android-tv/structure.md#player).
-- **In the last 15 seconds (provisional) the next episode is announced,** and at the end it starts. "Cancel" is for this one episode, and Settings can turn it off for all. Then the player closes at the end, as after a movie.
+- **In the last 15 seconds (provisional) the next episode is announced,** and at the end it starts. "Cancel" is for this one episode, and Settings can turn it off for all. Then the player closes at the end, as after a movie. A phone has no room for the announcement beside the controls, so it waits until they are gone.
 - **The speed is that of one playback.** The next one is at 1× again.
 - **"More settings" is left out,** as on the TV.
