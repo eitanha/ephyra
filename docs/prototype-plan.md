@@ -118,7 +118,7 @@ The player's buttons, seek bar and menus are our own, as the design shows. Media
 
 **Done when:** a movie and an episode play, pause, jump and switch audio and subtitles; seeking shows a picture of the place, when the server has them; the position is right when you resume in another Jellyfin app; and a file the TV cannot play is converted by the server.
 
-**Settled:** [the queries](core/server-data.md#asking-for-items) for a series' next episode, the episodes after one, and "More like this"; [how `Details` holds the tracks](core/server-data.md#items-and-details); [how the pages connect](android-tv/structure.md#details), and [what the remote does in the player](android-tv/structure.md#player).
+**Settled:** [the queries](core/server-data.md#asking-for-items) for a series' next episode, the episodes around one, and "More like this"; [how `Details` holds the tracks](core/server-data.md#items-and-details); [how the pages connect](android-tv/structure.md#details), and [what the remote does in the player](android-tv/structure.md#player).
 
 ### 5. Browse
 

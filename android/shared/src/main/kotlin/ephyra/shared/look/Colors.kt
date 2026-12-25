@@ -63,6 +63,12 @@ object Colors {
     val Panel = Color(0xFF141416)
     val PanelLine = Color.White.copy(alpha = .1f)
 
+    /** The ground of a card over the film, which shines through */
+    val OverFilm = Panel.copy(alpha = .86f)
+
+    /** Where the film still is while the user seeks */
+    val OldPosition = Color.White.copy(alpha = .7f)
+
     /** Between the lines of a panel, and what one is pulled down by */
     val Divider = Color.White.copy(alpha = .08f)
     val Grabber = Color.White.copy(alpha = .24f)

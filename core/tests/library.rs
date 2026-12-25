@@ -173,7 +173,7 @@ async fn lists_about_one_item_name_it() {
     let (series, episode) = (ItemId("s1".into()), ItemId("e8".into()));
     let lists = [
         ("/Shows/NextUp", "seriesId=s1", Query::NextUp { series: Some(series.clone()) }),
-        ("/Shows/s1/Episodes", "startItemId=e8", Query::EpisodesFrom { series, episode }),
+        ("/Shows/s1/Episodes", "adjacentTo=e8", Query::EpisodesAround { series, episode }),
         ("/Items/m1/Similar", "limit=2", Query::Similar { to: ItemId("m1".into()) }),
     ];
 

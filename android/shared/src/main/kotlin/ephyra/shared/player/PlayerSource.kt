@@ -32,8 +32,8 @@ class PlayerSource(private val library: Library, private val choice: Choice) {
     }
 
     /** What is open, and then each time the library knows more about it */
-    fun follow(open: Details): Flow<NowPlaying> = combine(newest(open), next(open.item)) { details, next ->
-        NowPlaying(details.item, version(details), details.chapters, next)
+    fun follow(open: Details): Flow<NowPlaying> = combine(newest(open), around(open.item)) { details, around ->
+        NowPlaying(details.item, version(details), details.chapters, around.previous, around.next)
     }
 
     /** What is stored can be from before the server made its previews, or got another file. Without an answer it stays as it is */
@@ -45,11 +45,18 @@ class PlayerSource(private val library: Library, private val choice: Choice) {
         ?: details.versions.firstOrNull()
         ?: throw CoreException.Unplayable("${details.item.id} has no file")
 
-    /** Playing does not wait for it. Without an answer there is only no button for it */
-    private fun next(item: Item): Flow<Item?> {
-        val series = item.seriesId ?: return flowOf(null)
-        return library.find(Query.EpisodesFrom(series, item.id), 2).orError()
-            .map { it.value?.getOrNull(1) }
-            .onStart { emit(null) }
+    /** Playing does not wait for them. Without an answer there are only no buttons for them */
+    private fun around(item: Item): Flow<Around> {
+        val series = item.seriesId ?: return flowOf(Around())
+        return library.find(Query.EpisodesAround(series, item.id), 3).orError()
+            .map { it.value.orEmpty().around(item) }
+            .onStart { emit(Around()) }
     }
+
+    private fun List<Item>.around(item: Item): Around {
+        val place = indexOfFirst { it.id == item.id }
+        return if (place < 0) Around() else Around(getOrNull(place - 1), getOrNull(place + 1))
+    }
+
+    private class Around(val previous: Item? = null, val next: Item? = null)
 }

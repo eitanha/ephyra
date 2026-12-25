@@ -1,4 +1,4 @@
-package ephyra.tv.player
+package ephyra.shared.player
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -23,20 +23,18 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import coil3.toBitmap
 import ephyra.shared.look.Colors
-import ephyra.shared.player.Preview
 import kotlin.math.roundToInt
 
-val PreviewSize = DpSize(256.dp, 144.dp)
 private val Shape = RoundedCornerShape(8.dp)
 
-/** The film at the mark. Grey until its picture is there */
+/** The film at the mark, as big as [size]. Grey until its picture is there */
 @Composable
-fun SeekPicture(preview: Preview, modifier: Modifier) {
+fun SeekPicture(preview: Preview, size: DpSize, modifier: Modifier) {
     val picture = remember(preview) { preview.picture?.toBitmap()?.asImageBitmap() }
 
     Spacer(
         modifier
-            .size(PreviewSize)
+            .size(size)
             .clip(Shape)
             .background(Colors.NoPreview)
             .drawBehind { if (picture != null) drawFilling(picture) }

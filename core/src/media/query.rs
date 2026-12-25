@@ -14,8 +14,8 @@ pub enum Query {
         #[cfg_attr(feature = "uniffi", uniffi(default))]
         series: Option<ItemId>,
     },
-    /// This episode and the ones after it, also of the next seasons
-    EpisodesFrom {
+    /// The episode before this one, this one, and the one after it, also of other seasons
+    EpisodesAround {
         series: ItemId,
         episode: ItemId,
     },

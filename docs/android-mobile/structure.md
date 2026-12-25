@@ -93,3 +93,20 @@ The avatar in the bar opens it. The TV app does not have it yet, so only this ap
 - **Playback:** how far a skip goes, and whether the next episode starts by itself. [Both are kept](../android-shared/structure.md#storage) for everyone on the device.
 - **Account:** switching the user, choosing another server, and signing out. Each of them leaves the user's session.
 - **Only what works is shown.** The design also has a maximum quality, preferred languages, passthrough and the look of subtitles, which the core and the player do not have yet.
+
+### Player
+
+Our own controls over Media3's picture and subtitles, which [both apps share](../android-shared/structure.md#what-both-apps-share).
+
+- **The app lies on its side while something plays,** and Android's bars are gone. That belongs to the list of open screens and not to the page, so nothing turns when one episode follows another.
+- **A tap brings the controls and takes them away.** They also go after 5 seconds (provisional), but not while the film is paused or waits, or while a panel is open.
+- **Until the film is open there is only the way back.** The player is at 0 then, so skipping would lose the place where the film goes on.
+- **A finger on the bar moves only its mark.** The film goes on meanwhile, without its subtitles, and jumps once the finger is lifted. A picture of the place shows over the mark.
+- **Skipping goes at once,** as far as [the user has set](#settings), and does not end a pause.
+- **"Previous episode" first starts this one again.** Only in its first 5 seconds does it go to the one before. A movie has neither that button nor the next one. The last episode has an empty place for it, so that Play stays in the middle.
+- **Panels are a part of the page,** and not windows like [on the other pages](ui-guide.md#panels). Android's bars would come back with a window. They are sheets on a phone, and cards over the buttons on a tablet. The episodes and the chapters are a sheet on both.
+- **What counts as a tablet here is the shorter side.** A phone on its side is as wide as a tablet, but too low for its sizes.
+- **Skip intro shows by itself,** by [the same rule as on the TV](../android-tv/structure.md#player).
+- **In the last 15 seconds (provisional) the next episode is announced,** and at the end it starts. "Cancel" is for this one episode, and Settings can turn it off for all. Then the player closes at the end, as after a movie.
+- **The speed is that of one playback.** The next one is at 1× again.
+- **"More settings" is left out,** as on the TV.

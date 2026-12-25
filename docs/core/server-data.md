@@ -42,7 +42,7 @@ pub enum Query {
     ContinueWatching,                                   // movies and episodes that were started, the last one first
     History,                                            // those that were watched or started, the last one first
     NextUp { series: Option<ItemId> },                  // every series that was started, or only this one
-    EpisodesFrom { series: ItemId, episode: ItemId },   // this episode and the ones after it, also of the next seasons
+    EpisodesAround { series: ItemId, episode: ItemId }, // the one before it, itself and the one after it, also of other seasons
     Similar { to: ItemId },                             // "More like this"
 }
 
@@ -197,7 +197,7 @@ impl Library for ServerLibrary {
 | `find(Query::ContinueWatching, limit)` | `GET /UserItems/Resume` |
 | `find(Query::History, limit)` | `GET /Items`, movies and episodes, sorted by `DatePlayed` |
 | `find(Query::NextUp { series }, limit)` | `GET /Shows/NextUp`, for one series with `seriesId` |
-| `find(Query::EpisodesFrom { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `startItemId`, and `isMissing=false` |
+| `find(Query::EpisodesAround { series, episode }, limit)` | `GET /Shows/{series}/Episodes`, with `adjacentTo`, and `isMissing=false` |
 | `find(Query::Similar { to }, limit)` | `GET /Items/{to}/Similar` |
 | `count(filter)` | `GET /Items` with the same filter, `limit=0` and `enableTotalRecordCount=true` |
 | `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |

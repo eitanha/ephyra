@@ -1,0 +1,110 @@
+package ephyra.mobile.player
+
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import ephyra.core.Item
+import ephyra.core.PlaybackTracks
+import ephyra.mobile.components.IconButton
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Label
+import ephyra.shared.look.fade
+import ephyra.shared.player.NowPlaying
+import ephyra.shared.player.PlayerStatus
+import ephyra.shared.player.Preview
+import ephyra.shared.texts.ItemTexts
+import ephyra.shared.texts.line
+
+private val Dark = Colors.Film.copy(alpha = .7f)
+private val Above = Brush.verticalGradient(listOf(Dark, Color.Transparent))
+private val Below = Brush.verticalGradient(listOf(Color.Transparent, Dark))
+
+/** All that lies over the film after a tap. Until it is open, which [tracks] tell, there is only the way back. Seeking hides the middle, where the preview is */
+@Composable
+fun Controls(
+    controls: ControlsState,
+    now: NowPlaying,
+    status: PlayerStatus,
+    tracks: PlaybackTracks?,
+    preview: Preview?,
+    skipSeconds: Int,
+    actions: PlayerActions,
+) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+    Box(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .45f))) {
+        TopBar(now.item, actions.leave)
+        if (tracks == null) return@Box
+
+        if (!controls.seeking) MiddleButtons(controls, now, status, skipSeconds, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
+        Column(
+            Modifier
+                .align(Alignment.BottomCenter)
+                .fillMaxWidth()
+                .background(Below)
+                .padding(playerEdges())
+                .padding(top = 40.dp, bottom = playerSizes().bottom),
+            Arrangement.spacedBy(4.dp),
+        ) {
+            SeekBar(controls, preview)
+            LowButtons(controls, now, tracks)
+        }
+    }
+}
+
+/** What plays, and the way out of the player. Null when that is not known yet */
+@Composable
+fun TopBar(item: Item?, leave: () -> Unit) {
+    val sizes = playerSizes()
+    val side = Modifier.width(sizes.back.button * 2)
+
+    Row(
+        Modifier.fillMaxWidth().background(Above).padding(playerEdges()).padding(top = sizes.top, bottom = 40.dp),
+        Arrangement.spacedBy(16.dp),
+        Alignment.CenterVertically,
+    ) {
+        Box(side) {
+            IconButton(
+                Shared.drawable.ic_back,
+                stringResource(Shared.string.back),
+                leave,
+                Modifier.offset(x = (-10).dp),
+                sizes.back.button,
+                sizes.back.icon,
+            )
+        }
+        Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp), Alignment.CenterHorizontally) { if (item != null) Titles(item) }
+        Box(side)
+    }
+}
+
+@Composable
+private fun Titles(item: Item) {
+    val resources = LocalResources.current
+    val texts = remember(resources) { ItemTexts(resources) }
+    val episode = texts.episode(item)
+    val detail = if (episode == null) item.year?.toString() else line(episode, item.name)
+
+    Label(texts.title(item), playerSizes().title, Colors.Text, lines = 1, Modifier.semantics { heading() })
+    if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, lines = 1)
+}

@@ -49,11 +49,12 @@ data class Choice(
     val startMs: ULong? = null,
 )
 
-/** What plays, and the file of it. [next] is the episode after it */
+/** What plays, the file of it, and the episodes before and after it */
 data class NowPlaying(
     val item: Item,
     val version: MediaVersion,
     val chapters: List<Chapter>,
+    val previous: Item?,
     val next: Item?,
     val ended: Boolean = false,
 )

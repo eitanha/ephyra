@@ -1,0 +1,131 @@
+package ephyra.mobile.player
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.media3.common.Player
+import ephyra.core.Intro
+import ephyra.core.ItemId
+import ephyra.core.PlaybackSelection
+import ephyra.core.PlaybackTracks
+import ephyra.mobile.R
+import ephyra.shared.core.UiState
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Spinner
+import ephyra.shared.navigation.WhenDone
+import ephyra.shared.player.Film
+import ephyra.shared.player.LOW_SUBTITLES
+import ephyra.shared.player.NowPlaying
+import ephyra.shared.player.PlayerStatus
+import ephyra.shared.player.PlayerViewModel
+import ephyra.shared.player.Preview
+import ephyra.shared.settings.Settings
+
+/** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place */
+@Composable
+fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, play: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
+    val state by viewModel.now.collectAsStateWithLifecycle()
+    val status by viewModel.status.collectAsStateWithLifecycle()
+    val tracks by viewModel.tracks.collectAsStateWithLifecycle()
+    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val intro by viewModel.intro.collectAsStateWithLifecycle()
+    var declined by rememberSaveable { mutableStateOf(false) }
+    val playsNext = settings.playNext && !declined
+    val actions = PlayerActions(viewModel::select, viewModel::seekingTo, play, declineNext = { declined = true }, leave)
+    val (now, error) = state
+
+    WhenDone(now?.takeIf { it.ended }) { ended ->
+        val next = ended.next
+        if (next != null && playsNext) play(next.id) else leave()
+    }
+    Box(Modifier.fillMaxSize().background(Colors.Film)) {
+        when {
+            error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
+            now == null -> Loading(leave)
+            else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
+                PlayerList(viewModel, now, controls, play)
+            }
+        }
+    }
+}
+
+@Composable
+private fun Loading(leave: () -> Unit) = Box(Modifier.fillMaxSize()) {
+    Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
+    TopBar(item = null, leave)
+}
+
+/** What the button under the bar opens: the episodes of a series, or the chapters of a movie */
+@Composable
+private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: ControlsState, play: (ItemId) -> Unit) {
+    if (now.item.seriesId == null) {
+        ChaptersList(now, controls)
+    } else {
+        val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
+        EpisodesList(episodes, now.item, controls, viewModel::chooseSeason, play)
+    }
+}
+
+/** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
+class PlayerActions(
+    val select: (PlaybackSelection) -> Unit,
+    val seekingTo: (Long?) -> Unit,
+    val play: (ItemId) -> Unit,
+    val declineNext: () -> Unit,
+    val leave: () -> Unit,
+)
+
+/** The film, and over it the controls when they show, and the panels they open. [tracks] is null until the film is open */
+@Composable
+private fun PlayerContent(
+    player: Player,
+    now: NowPlaying,
+    status: PlayerStatus,
+    tracks: PlaybackTracks?,
+    preview: Preview?,
+    intro: Intro?,
+    skipSeconds: Int,
+    playsNext: Boolean,
+    actions: PlayerActions,
+    list: @Composable (ControlsState) -> Unit,
+) {
+    val length = status.lengthMs ?: now.item.lengthMs?.toLong()
+    val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
+    val name = stringResource(R.string.player_controls)
+
+    BackHandler(controls.panel != null, controls::closePanel)
+    Box(Modifier.fillMaxSize()) {
+        Film(player, playing = !status.paused, under = subtitlesUnder(controls), Modifier.fillMaxSize())
+        Spacer(
+            Modifier
+                .fillMaxSize()
+                .clickable(interactionSource = null, indication = null, onClick = controls::showOrHide)
+                .semantics { contentDescription = name },
+        )
+        if (status.waiting) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
+        Controls(controls, now, status, tracks, preview, skipSeconds, actions)
+        OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
+        if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
+    }
+}
+
+/** Above the controls. While the user seeks, the preview is there, and shows another moment than they do */
+private fun subtitlesUnder(controls: ControlsState) = when {
+    controls.seeking -> null
+    controls.shown -> .32f
+    else -> LOW_SUBTITLES
+}

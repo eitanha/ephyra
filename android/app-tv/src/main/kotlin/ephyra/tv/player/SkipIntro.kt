@@ -35,7 +35,6 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.MOVE
 import ephyra.shared.look.Move
 import ephyra.shared.look.fade
-import ephyra.tv.R
 import ephyra.tv.components.pill
 import ephyra.tv.ui.TextStyles
 
@@ -81,7 +80,7 @@ private fun SkipButton(controls: ControlsState) {
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(R.drawable.ic_skip, Colors.OnPrimary)
+        Icon(Shared.drawable.ic_skip, Colors.OnPrimary)
         Label(stringResource(Shared.string.player_skip_intro), TextStyles.PlayerButton, Colors.OnPrimary, lines = 1)
     }
 }

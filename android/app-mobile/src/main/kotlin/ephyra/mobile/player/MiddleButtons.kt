@@ -1,0 +1,106 @@
+package ephyra.mobile.player
+
+import androidx.annotation.PluralsRes
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.size
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.pluralStringResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
+import ephyra.core.ItemId
+import ephyra.mobile.R
+import ephyra.mobile.components.IconButton
+import ephyra.mobile.ui.PressLook
+import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.press
+import ephyra.shared.R as Shared
+import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.player.NowPlaying
+import ephyra.shared.player.PlayerStatus
+import kotlin.math.absoluteValue
+
+/** Plays and pauses, skips, and goes to the other episodes, which a movie does not have */
+@Composable
+fun MiddleButtons(
+    controls: ControlsState,
+    now: NowPlaying,
+    status: PlayerStatus,
+    skipSeconds: Int,
+    play: (ItemId) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val sizes = playerSizes()
+    val isEpisode = now.item.seriesId != null
+    val before = { if (!controls.startAgain()) now.previous?.let { play(it.id) } }
+
+    Row(modifier, Arrangement.spacedBy(sizes.betweenButtons), Alignment.CenterVertically) {
+        if (isEpisode) PlayerIcon(R.drawable.ic_previous, stringResource(R.string.player_previous), sizes.episode) { before() }
+        SkipButton(-skipSeconds, R.plurals.player_back) { controls.skip(-skipSeconds) }
+        PlayOrPause(status, controls::playOrPause)
+        SkipButton(skipSeconds, R.plurals.player_forward) { controls.skip(skipSeconds) }
+        if (isEpisode) NextButton(now, play)
+    }
+}
+
+/** The last episode has none, but its place stays, so that Play is in the middle */
+@Composable
+private fun NextButton(now: NowPlaying, play: (ItemId) -> Unit) {
+    val size = playerSizes().episode
+    val next = now.next ?: return Spacer(Modifier.size(size.button))
+    PlayerIcon(Shared.drawable.ic_next, stringResource(Shared.string.player_next), size) { play(next.id) }
+}
+
+/** While the film waits for data, the page shows that in its place */
+@Composable
+private fun PlayOrPause(status: PlayerStatus, press: () -> Unit) {
+    val size = playerSizes().play
+    when {
+        status.waiting -> Spacer(Modifier.size(size.button))
+        status.paused -> PlayerIcon(Shared.drawable.ic_player_play, stringResource(Shared.string.play), size, press)
+        else -> PlayerIcon(Shared.drawable.ic_player_pause, stringResource(Shared.string.player_pause), size, press)
+    }
+}
+
+@Composable
+private fun PlayerIcon(icon: Int, says: String, size: IconSize, press: () -> Unit) =
+    IconButton(icon, says, press, side = size.button, iconSide = size.icon)
+
+/** An arrow around the number of seconds, which is less than nothing for back */
+@Composable
+private fun SkipButton(seconds: Int, @PluralsRes says: Int, skip: () -> Unit) {
+    val size = playerSizes().skip
+    val count = seconds.absoluteValue
+    val name = pluralStringResource(says, count, count)
+
+    Box(Modifier.size(size.button).press(skip, PressLook.Glass).semantics { contentDescription = name }, Alignment.Center) {
+        SkipSign(seconds, size.icon)
+    }
+}
+
+/** The number is a part of the picture, so it does not grow with the user's text */
+@Composable
+fun SkipSign(seconds: Int, side: Dp) = Box(contentAlignment = Alignment.Center) {
+    val number = with(LocalDensity.current) { (side * .34f).toSp() }
+
+    Icon(R.drawable.ic_skip_back, Colors.Text, Modifier.size(side).graphicsLayer { scaleX = if (seconds < 0) 1f else -1f })
+    Label(
+        "${seconds.absoluteValue}",
+        TextStyles.SkipNumber.copy(fontSize = number, lineHeight = number),
+        Colors.Text,
+        lines = 1,
+        Modifier.offset(y = side * .03f).clearAndSetSemantics {},
+    )
+}

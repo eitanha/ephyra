@@ -46,6 +46,7 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntRect
 import androidx.compose.ui.unit.IntSize
@@ -91,7 +92,7 @@ private fun PanelTitle(title: String, detail: String?, modifier: Modifier) {
 
 private val SheetShape = RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp)
 
-/** Comes up from the bottom of what it is in. It can be pulled down by its upper part, which does not scroll */
+/** A [SheetFrame] with a title, which scrolls when it does not fit */
 @Composable
 fun Sheet(
     shown: MutableTransitionState<Boolean>,
@@ -99,6 +100,18 @@ fun Sheet(
     title: String,
     detail: String?,
     content: @Composable ColumnScope.() -> Unit,
+) = SheetFrame(shown, close, maxWidth = 560.dp, header = { PanelTitle(title, detail, Modifier.padding(horizontal = 20.dp).padding(bottom = 12.dp)) }) {
+    Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 20.dp), content = content)
+}
+
+/** Comes up from the bottom of what it is in. It can be pulled down by its [header], which does not scroll */
+@Composable
+fun SheetFrame(
+    shown: MutableTransitionState<Boolean>,
+    close: () -> Unit,
+    maxWidth: Dp = Dp.Unspecified,
+    header: @Composable () -> Unit,
+    content: @Composable () -> Unit,
 ) {
     var pulled by remember { mutableFloatStateOf(0f) }
     val enough = with(LocalDensity.current) { 80.dp.toPx() }
@@ -113,13 +126,12 @@ fun Sheet(
             Column(
                 Modifier
                     .graphicsLayer { translationY = pulled }
-                    .widthIn(max = 560.dp)
+                    .widthIn(max = maxWidth)
                     .fillMaxWidth()
                     .background(Colors.Panel, SheetShape)
                     .border(1.dp, Colors.PanelLine, SheetShape)
                     .pointerInput(Unit) {} // A tap on it is not one beside it
                     .windowInsetsPadding(WindowInsets.navigationBars)
-                    .padding(horizontal = 20.dp)
                     .padding(bottom = 10.dp),
             ) {
                 Column(
@@ -127,9 +139,9 @@ fun Sheet(
                     horizontalAlignment = Alignment.CenterHorizontally,
                 ) {
                     Spacer(Modifier.padding(top = 10.dp, bottom = 16.dp).size(36.dp, 4.dp).background(Colors.Grabber, CircleShape))
-                    PanelTitle(title, detail, Modifier.padding(bottom = 12.dp))
+                    header()
                 }
-                Column(Modifier.verticalScroll(rememberScrollState()), content = content)
+                content()
             }
         }
     }
@@ -149,18 +161,25 @@ private fun Popover(
 
     Popup(place, close, PopupProperties(focusable = shown.targetState)) {
         AnimatedVisibility(shown, enter = fadeIn(tween(MOVE)), exit = fadeOut(tween(MOVE))) {
-            Column(
-                Modifier
-                    .width(340.dp)
-                    .heightIn(max = 420.dp)
-                    .background(Colors.Panel, PopoverShape)
-                    .border(1.dp, Colors.PanelLine, PopoverShape)
-                    .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp),
-            ) {
-                PanelTitle(title, detail, Modifier.padding(bottom = 12.dp))
-                Column(Modifier.verticalScroll(rememberScrollState()), content = content)
-            }
+            PopoverCard(title, detail, content)
         }
+    }
+}
+
+/** What a wide screen has in place of a sheet */
+@Composable
+fun PopoverCard(title: String, detail: String?, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier
+            .width(340.dp)
+            .heightIn(max = 420.dp)
+            .background(Colors.Panel, PopoverShape)
+            .border(1.dp, Colors.PanelLine, PopoverShape)
+            .pointerInput(Unit) {} // A tap on it is not one beside it
+            .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp),
+    ) {
+        PanelTitle(title, detail, Modifier.padding(bottom = 12.dp))
+        Column(Modifier.verticalScroll(rememberScrollState()), content = content)
     }
 }
 

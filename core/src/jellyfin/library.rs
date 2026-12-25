@@ -125,9 +125,9 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
         Query::NextUp { series } => {
             ("/Shows/NextUp".into(), series.iter().map(|series| ("seriesId", series.to_string())).collect())
         }
-        Query::EpisodesFrom { series, episode } => (
+        Query::EpisodesAround { series, episode } => (
             format!("/Shows/{series}/Episodes"),
-            vec![("startItemId", episode.to_string()), ("isMissing", "false".into())],
+            vec![("adjacentTo", episode.to_string()), ("isMissing", "false".into())],
         ),
         Query::Similar { to } => (format!("/Items/{to}/Similar"), Vec::new()),
     };

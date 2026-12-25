@@ -192,6 +192,7 @@ The screens differ, but the design is one, and so are the rules for what the use
 | --- | --- |
 | `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
 | `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar`, `ProgressLine`. The icons themselves, the logo and the app's icon are in `res/` |
+| `player/` | Besides [the player itself](#player): `Film`, which is Media3's picture and subtitles, `SeekPicture`, `IntroSkip`, and which chapter plays |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
@@ -282,6 +283,7 @@ class ExoPlayerBackend(
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
 - **Where the intro is** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
 - **The page follows the item's details while it plays.** It opens with what is stored, which can be from before the server got another file, made the previews, or had a next episode. For a series, the server says which episode to play before anything opens.
+- **The episodes before and after the one that plays** come from one request, while it starts to play. Without an answer the page has no buttons for them.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.

@@ -1,7 +1,6 @@
 package ephyra.tv.player
 
 import androidx.activity.compose.BackHandler
-import androidx.annotation.OptIn
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -13,16 +12,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.isInvisible
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.ui.PlayerView
-import androidx.media3.ui.SubtitleView
 import ephyra.core.Intro
 import ephyra.core.ItemId
 import ephyra.core.PlaybackSelection
@@ -32,6 +25,8 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Spinner
 import ephyra.shared.look.fade
 import ephyra.shared.navigation.WhenDone
+import ephyra.shared.player.Film
+import ephyra.shared.player.LOW_SUBTITLES
 import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
@@ -100,7 +95,7 @@ fun PlayerContent(
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.handle(KeyPress(it), open, next) }) {
-        Film(player, playing = !status.paused, under = subtitlesUnder(controls))
+        Film(player, playing = !status.paused, under = subtitlesUnder(controls), Modifier.fillMaxSize())
         if (status.waiting) Spinner(44.dp, Modifier.align(Alignment.Center))
         AnimatedVisibility(status.paused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PausedInfo(now.item)
@@ -111,29 +106,9 @@ fun PlayerContent(
     }
 }
 
-/** Media3's picture and subtitles. [under] is the part of the height that stays free below the subtitles, and null hides them */
-@OptIn(UnstableApi::class)
-@Composable
-private fun Film(player: Player, playing: Boolean, under: Float?) = AndroidView(
-    factory = { context ->
-        PlayerView(context).apply {
-            useController = false
-            this.player = player
-        }
-    },
-    Modifier.fillMaxSize(),
-    onRelease = { it.player = null },
-    update = {
-        it.keepScreenOn = playing // Otherwise the TV starts its screen saver
-        it.subtitleView?.isInvisible = under == null
-        if (under != null) it.subtitleView?.setBottomPaddingFraction(under)
-    },
-)
-
 /** Above the controls. While the user seeks, the preview is there, and shows another moment than they do */
-@OptIn(UnstableApi::class)
 private fun subtitlesUnder(controls: ControlsState) = when {
     controls.seeking -> null
     controls.shown -> .27f
-    else -> SubtitleView.DEFAULT_BOTTOM_PADDING_FRACTION
+    else -> LOW_SUBTITLES
 }

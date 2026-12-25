@@ -1,6 +1,5 @@
 package ephyra.tv.player
 
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -18,12 +17,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.core.Item
-import ephyra.core.Kind
 import ephyra.shared.R as Shared
 import ephyra.shared.core.text
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
+import ephyra.shared.texts.cannotPlay
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -40,7 +39,7 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
         Alignment.CenterHorizontally,
     ) {
         Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.size(32.dp))
-        Label(stringResource(title(item?.kind)), TextStyles.ProblemTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+        Label(stringResource(cannotPlay(item?.kind)), TextStyles.ProblemTitle, Colors.Text, modifier = Modifier.semantics { heading() })
         Label(stringResource(error.text()), TextStyles.ProblemText, Colors.Secondary, modifier = Modifier.widthIn(max = 450.dp))
         Row(Modifier.padding(top = 7.dp), Arrangement.spacedBy(13.dp)) {
             PrimaryButton(
@@ -51,11 +50,4 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
             GlassButton(stringResource(Shared.string.back), leave)
         }
     }
-}
-
-@StringRes
-private fun title(kind: Kind?) = when (kind) {
-    Kind.MOVIE -> Shared.string.player_problem_movie
-    Kind.EPISODE -> Shared.string.player_problem_episode
-    else -> Shared.string.player_problem
 }

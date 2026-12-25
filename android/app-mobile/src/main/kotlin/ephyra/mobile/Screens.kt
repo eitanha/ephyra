@@ -2,6 +2,7 @@ package ephyra.mobile
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -10,9 +11,12 @@ import ephyra.mobile.browse.SeeAllScreen
 import ephyra.mobile.components.Bar
 import ephyra.mobile.details.DetailsScreen
 import ephyra.mobile.home.HomeScreen
+import ephyra.mobile.player.PlayerScreen
+import ephyra.mobile.player.playerSizes
 import ephyra.mobile.search.SearchScreen
 import ephyra.mobile.settings.SettingsScreen
 import ephyra.mobile.ui.Fading
+import ephyra.mobile.ui.WholeScreen
 import ephyra.shared.Wiring
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.SeeAllViewModel
@@ -23,10 +27,12 @@ import ephyra.shared.home.filter
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
 import ephyra.shared.player.Choice
+import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.search.SearchViewModel
 import ephyra.shared.session.Destination
 import ephyra.shared.session.SessionViewModel
 import ephyra.shared.session.Tab
+import ephyra.shared.session.choice
 import ephyra.shared.session.destination
 import ephyra.shared.session.details
 import ephyra.shared.session.goTo
@@ -34,6 +40,7 @@ import ephyra.shared.session.inSeries
 import ephyra.shared.session.play
 import ephyra.shared.session.row
 import ephyra.shared.session.tab
+import ephyra.shared.settings.Settings as AppSettings
 import ephyra.shared.settings.SettingsViewModel
 import ephyra.shared.signin.ManageViewModel
 
@@ -53,6 +60,9 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         Bar(viewer, current, searching = page == Search, { open.goTo(page, it) }, { open.open(page, Search) }, { open.open(page, Settings) })
     }
 
+    val previewWidth = with(LocalDensity.current) { playerSizes().preview.width.roundToPx() }
+
+    if (open.last is Destination.Player) WholeScreen()
     Pages(open, Fading) {
         entry<Destination.Home> { page ->
             HomeScreen(
@@ -71,6 +81,20 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },
                 back = { open.close(page) },
+                leave.signIn,
+            )
+        }
+        entry<Destination.Player> { page ->
+            val settings by wiring.settings.settings.collectAsStateWithLifecycle(AppSettings())
+
+            PlayerScreen(
+                viewModel {
+                    val previews = wiring.seekPreviews(user.session, previewWidth)
+                    PlayerViewModel(user.session, page.choice(), wiring.videoPlayer(), previews, createSavedStateHandle())
+                },
+                settings,
+                play = { open.replace(page, by = Destination.Player(it)) },
+                leave = { open.close(page) },
                 leave.signIn,
             )
         }

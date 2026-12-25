@@ -33,6 +33,7 @@ dependencies {
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.hls)
     implementation(libs.media3.okhttp)
+    implementation(libs.media3.ui)
     implementation(libs.serialization.core)
     implementation(variantOf(libs.jna) { artifactType("aar") })
     implementation(providers.cargoVersion(workspace.file("Cargo.lock"), "rustls-platform-verifier-android").map { "org.rustls:rustls-platform-verifier:$it" })

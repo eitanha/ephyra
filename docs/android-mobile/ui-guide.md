@@ -45,6 +45,7 @@ Modifier.press(open, PressLook.Card)
 
 ## Panels
 
+- **The player is the exception:** there [a panel is a part of the page](structure.md#player), made with `Sheet` or `PopoverCard`.
 - **What opens for a button is a `Panel`,** or an `OptionsPanel` when one of several is chosen. It comes up from the bottom of a phone, and stands next to its button on a wide screen. So it is written in the same `Box` as the button.
 - **It closes by itself** when something is chosen. Back, a tap beside it, and pulling it down close it too.
 

@@ -53,6 +53,14 @@ object TextStyles {
     val SettingName = inter(16.sp, 21.sp, FontWeight.Medium)
     val SettingValue = inter(15.sp, 20.sp)
 
+    val PlayerTitle = inter(18.sp, 22.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp)
+    val LargePlayerTitle = inter(22.sp, 28.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp)
+    val PlayerDetail = inter(13.sp, 16.sp, FontWeight.Medium, time = true)
+    val LargePlayerDetail = inter(15.sp, 20.sp, FontWeight.Medium, time = true)
+    val PlayerTime = inter(14.sp, 18.sp, FontWeight.Medium, time = true)
+    val SeekTime = inter(13.sp, 17.sp, FontWeight.SemiBold, time = true)
+    val SkipNumber = inter(12.sp, 12.sp, FontWeight.Bold)
+
     val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
     val ItemTitle = inter(38.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
     val LargeItemTitle = inter(52.sp, 56.sp, FontWeight.Bold).copy(letterSpacing = (-1.4).sp)

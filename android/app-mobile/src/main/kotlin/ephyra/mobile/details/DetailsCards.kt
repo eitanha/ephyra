@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -16,19 +15,13 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.Person
+import ephyra.mobile.components.WatchedSign
 import ephyra.mobile.components.WideCard
+import ephyra.mobile.components.lineAroundPicture
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
@@ -56,28 +49,6 @@ fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsTexts, open: ()
     modifier = if (isCurrent) Modifier.lineAroundPicture() else Modifier,
 ) {
     if (episode.watched) WatchedSign()
-}
-
-/** Outside of the picture, with a gap */
-private fun Modifier.lineAroundPicture() = drawBehind {
-    val out = 3.dp.toPx()
-    drawRoundRect(
-        Colors.Eyebrow,
-        Offset(-out, -out),
-        Size(size.width + 2 * out, size.width * 9 / 16 + 2 * out),
-        CornerRadius(11.dp.toPx()),
-        Stroke(2.dp.toPx()),
-    )
-}
-
-@Composable
-private fun BoxScope.WatchedSign() {
-    val says = stringResource(Shared.string.details_watched)
-
-    Box(
-        Modifier.align(Alignment.TopEnd).padding(6.dp).size(20.dp).background(Colors.Primary, CircleShape).semantics { contentDescription = says },
-        Alignment.Center,
-    ) { Icon(Shared.drawable.ic_check, Colors.OnPrimary, Modifier.size(12.dp)) }
 }
 
 /** On something that plays at once */
