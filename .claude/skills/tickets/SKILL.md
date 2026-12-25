@@ -13,7 +13,7 @@ A ticket gets its **plan** when it leaves Backlog, because the user moves it to 
 
 The title is what the user gets, or what is wrong. The description has these parts, in this order:
 
-```markdown
+````markdown
 How it is now, what should be different, and the doc that describes it: "Section" in `docs/…`.
 
 **Design:** [Home, loading, TV](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p#artboard-Home-Loading-TV), …
@@ -27,9 +27,12 @@ How it is now, what should be different, and the doc that describes it: "Section
 1. **Docs:** …
 2. **Core:** …
 3. **Android shared:** …
+   ```kotlin
+   …
+   ```
 4. **TV:** …
 5. **Check:** …
-```
+````
 
 Every ticket has the first part. A ticket that changes the UI has "Design", in any status: a link to each artboard in the UI design that shows the change, for every device it is for. The link ends in `#artboard-` and the artboard's file name without `.dc.html`. When no artboard shows the change yet, "Design" says so. "Needs first" and "To decide" are there when they have something to say, in any status. Work that is only measuring or trying also has a checklist, with one box for each result.
 
@@ -48,12 +51,16 @@ Write for someone who knows Ephyra but not the conversation the ticket came from
 
 ## Write its plan
 
-1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code that will change.
+1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code: every file that will change, and what calls it. For a change in the UI, also open the source of each artboard under "Design", which has its layout, sizes, colors, texts and states.
 2. Write one step for each component, in the order they can be built: the docs, the core, the shared layer, the apps. A step says in words what changes, and in which file or type.
-3. Put every point that no doc answers under "To decide", with your recommendation.
-4. End with **Check**: the tests to add, and what to try where, so that anyone can tell whether the work is done.
+3. Add a short code snippet to each step where code settles something words leave open: the signature of a new type or function, the shape of new data, a call that changes, or the few lines that are easy to get wrong. The rest of the step stays in words.
 
-Done when every file, type, doc section and artboard in the ticket exists or is named as new, and every point the steps depend on is either in the docs or under "To decide".
+   A snippet shows the code as it will be after the work, so much of it can be new. It is based on the code of today: it fits where it will go, follows the guide for that code, and builds on the types, functions and components that are there. What it uses and does not add is real, with the name and parameters it has in the repo, or in the version of the library the repo uses. Layout and values are those of the artboard. The step names what is new. What you could not find out, it says in words.
+4. Put every point that no doc answers under "To decide", with your recommendation.
+5. End with **Check**: the tests to add, and what to try where, so that anyone can tell whether the work is done.
+6. Hold every snippet against what it builds on: find each name the work does not add in the repo or the library, compare each call to it with its definition, and compare layout and values with the artboard. Correct what differs.
+
+Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet fits the code and the artboards it builds on, and every point the steps depend on is either in the docs or under "To decide".
 
 ## Start the work of one
 
