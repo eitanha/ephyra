@@ -15,6 +15,8 @@ options = options.parse_args()
 
 KINDS = dict(mkv="video/x-matroska", mp4="video/mp4", ts="video/mp2t", m3u8="application/vnd.apple.mpegurl", jpg="image/jpeg", ttf="font/ttf", ass="text/x-ssa", vtt="text/vtt", srt="application/x-subrip")
 
+FLAT_LOGOS = ["s0", "s4", "s8", "s12"]  # Every second show that has a logo
+
 library, lock = Library(), threading.Lock()
 
 def playback(id):
@@ -138,7 +140,7 @@ class Handler(BaseHTTPRequestHandler):
         time.sleep(options.slow)
         wide = kind in ("Backdrop", "Chapter") or re.search(r"e\d+$|^x", id)
         width = min(int(self.asked("maxwidth", 400)), 900 if wide else 500)
-        if kind == "Logo": return self.answer(pictures.logo(width, int(width * .42)), "image/png")
+        if kind == "Logo": return self.answer(pictures.logo(width, int(width * (.15 if id in FLAT_LOGOS else .42))), "image/png")
         self.answer(pictures.scene(f"{id}{kind}{number or None}", width, int(width * 9 / 16 if wide else width * 1.5)), "image/png")
 
     def set_mark(self, mark, id):

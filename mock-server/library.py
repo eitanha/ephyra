@@ -21,6 +21,7 @@ def subtitle(index, codec, language="eng", title=None, **more):
 USUAL = [VIDEO, audio(1, "eng"), audio(2, "spa"), subtitle(3, "subrip", IsExternal=True), subtitle(4, "subrip", "nld", IsExternal=True)]
 STYLED = [VIDEO, audio(1, "jpn"), subtitle(2, "ass", title="Styled"), subtitle(3, "subrip", title="Plain")]
 SHAPES = [dict(VIDEO, Height=800, AspectRatio="12:5"), audio(1, "eng"), subtitle(2, "subrip", title="Text"), subtitle(3, "pgssub", title="Pictures")]
+COMPRESSED = [*STYLED, subtitle(4, "pgssub", title="Pictures")]
 
 # Their names start with a digit, so they are the first ones in Movies. measure/play.py counts on their order
 SUBTITLE_FILMS = [
@@ -29,6 +30,7 @@ SUBTITLE_FILMS = [
     dict(Id="t3", Name="3 No subtitles", file="styled.mkv", streams=STYLED, subtitles=-1),
     dict(Id="t4", Name="4 Styled subtitles, converted", file=None, streams=STYLED, subtitles=2),
     dict(Id="t5", Name="5 Subtitles of every shape", file="shapes.mkv", streams=SHAPES, subtitles=2),
+    dict(Id="t6", Name="6 Compressed subtitles", file="compressed.mkv", streams=COMPRESSED, subtitles=2),
 ]
 NOT_PLAYABLE = "m7"
 
