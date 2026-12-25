@@ -1,6 +1,7 @@
 """The films the mock server plays, made with ffmpeg the first time. They stay in target/, which git ignores"""
 import os, struct, subprocess, sys
 from concurrent.futures import ThreadPoolExecutor
+from compress import compress
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 FOLDER = os.path.join(HERE, "..", "target", "mock-server")
@@ -112,13 +113,26 @@ def long_film():
     ffmpeg("film.mp4", *picture("testsrc2=s=1280x720", 600), *sound(220, 600), *sound(330, 600), "-map", "0", "-map", "1", "-map", "2", *H264, "-movflags", "+faststart")
     ffmpeg("sheet.jpg", "-skip_frame", "nokey", "-i", path("film.mp4"), "-vf", "fps=1/10,scale=320:180,tile=10x6", "-frames:v", "1", "-update", "1")
 
+def with_subtitles(name, *subtitles):
+    """The same film every time, with its fonts and with these subtitles"""
+    files = [a for file in ("video.mp4", *subtitles) for a in ("-i", path(file))]
+    maps = [a for n in range(1 + len(subtitles)) for a in ("-map", f"{n}")]
+    fonts = [a for n, font in enumerate(FONTS) for a in ("-attach", font, f"-metadata:s:t:{n}", "mimetype=font/ttf")]
+    ffmpeg(name, *files, *maps, "-c", "copy", *fonts)
+
 def styled_film():
     ffmpeg("video.mp4", *picture("testsrc2=s=1920x1080", SECONDS), *sound(220, SECONDS), *H264, "-b:v", "4M")
-    fonts = [a for n, font in enumerate(FONTS) for a in ("-attach", font, f"-metadata:s:t:{n}", "mimetype=font/ttf")]
-    ffmpeg("styled.mkv", "-i", path("video.mp4"), "-i", path("styled.ass"), "-i", path("plain.srt"), "-map", "0", "-map", "1", "-map", "2", "-c", "copy", *fonts)
+    with_subtitles("styled.mkv", "styled.ass", "plain.srt")
+    compressed_film()
     if os.path.exists(path("converted.m3u8")): return
     pieces = ["-hls_time", "6", "-hls_playlist_type", "vod", "-hls_segment_filename", path("converted%d.ts")]
     subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", path("video.mp4"), "-c", "copy", "-f", "hls", *pieces, path("converted.m3u8")], check=True)
+
+def compressed_film():
+    if os.path.exists(path("compressed.mkv")): return
+    with_subtitles("uncompressed.mkv", "styled.ass", "plain.srt", "pictures-1080.sup")
+    with open(path("uncompressed.mkv"), "rb") as file: write("compressed.mkv", compress(file.read()))
+    os.remove(path("uncompressed.mkv"))
 
 def shapes_film():
     slope = "gradients=s=1920x800:c0=white:c1=0x202428:x0=0:y0=0:x1=1920:y1=0:speed=0.00001"
@@ -127,7 +141,7 @@ def shapes_film():
 
 def make():
     os.makedirs(FOLDER, exist_ok=True)
-    for name, content in {"styled.ass": styled(), "plain.srt": srt(PLAIN), "plain.vtt": webvtt(PLAIN), "shapes.srt": srt(SHAPES), "pictures.sup": pictures()}.items(): write(name, content)
+    for name, content in {"styled.ass": styled(), "plain.srt": srt(PLAIN), "plain.vtt": webvtt(PLAIN), "shapes.srt": srt(SHAPES), "pictures.sup": pictures(), "pictures-1080.sup": pictures(film_height=1080)}.items(): write(name, content)
     with ThreadPoolExecutor() as pool:
         for film in [pool.submit(f) for f in (long_film, styled_film, shapes_film)]: film.result()
 
