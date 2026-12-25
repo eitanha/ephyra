@@ -44,10 +44,10 @@ private val TabletAvatar = AvatarSize(36.dp, TextStyles.LargeBarLetter)
 
 /**
  * The top of every main page: the server, the pages, Search and who is watching. In one line where there is room. [current] is null on
- * Search.
+ * a page that no tab leads to.
  */
 @Composable
-fun Bar(viewer: UiState<Viewer>, current: Tab?, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
+fun Bar(viewer: UiState<Viewer>, current: Tab?, searching: Boolean, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
     when {
         isWide() -> Row(
             Modifier.fillMaxWidth().fillMaxHeight(),
@@ -56,13 +56,13 @@ fun Bar(viewer: UiState<Viewer>, current: Tab?, goTo: (Tab) -> Unit, search: () 
         ) {
             ServerName(viewer, Modifier.widthIn(max = 200.dp))
             Tabs(current, goTo, Modifier.weight(1f))
-            Buttons(viewer, searching = current == null, search, user)
+            Buttons(viewer, searching, search, user)
         }
 
         else -> Column(Modifier.fillMaxWidth().padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
             Row(Modifier.height(48.dp), verticalAlignment = Alignment.CenterVertically) {
                 ServerName(viewer, Modifier.weight(1f))
-                Buttons(viewer, searching = current == null, search, user)
+                Buttons(viewer, searching, search, user)
             }
             Tabs(current, goTo)
         }

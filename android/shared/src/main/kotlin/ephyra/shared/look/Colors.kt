@@ -56,6 +56,10 @@ object Colors {
     val OnLine = Accent.copy(alpha = .6f)
     val OnText = Color(0xFFF3E2FA)
 
+    /** The ground of a switch that is off, and what moves on one that is on */
+    val SwitchOff = Color.White.copy(alpha = .16f)
+    val OnSwitch = Color.White
+
     val Panel = Color(0xFF141416)
     val PanelLine = Color.White.copy(alpha = .1f)
 

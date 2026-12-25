@@ -2,6 +2,10 @@ package ephyra.shared
 
 import android.content.Context
 import androidx.annotation.OptIn
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.preferencesDataStoreFile
 import androidx.media3.common.util.UnstableApi
 import coil3.network.okhttp.asNetworkClient
 import ephyra.core.Client
@@ -20,6 +24,7 @@ import ephyra.shared.player.ExoPlayerBackend
 import ephyra.shared.player.PlayerLog
 import ephyra.shared.player.SeekPreviews
 import ephyra.shared.player.VideoPlayer
+import ephyra.shared.settings.SettingsStore
 import ephyra.shared.storage.KeystoreKey
 import ephyra.shared.storage.TokenStore
 import ephyra.shared.storage.thisDevice
@@ -48,6 +53,11 @@ class Wiring(private val context: Context, development: Boolean) {
     )
     val servers = Servers(client.servers())
     val accounts = Accounts(client.accounts())
+    val settings by lazy {
+        SettingsStore(
+            PreferenceDataStoreFactory.create(ReplaceFileCorruptionHandler { emptyPreferences() }) { context.preferencesDataStoreFile("settings") },
+        )
+    }
     val pictures = pictureLoader(context, client.images()) { http.asNetworkClient() }
     private val probe = CapabilityProbe(context)
 

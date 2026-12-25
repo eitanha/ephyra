@@ -49,6 +49,10 @@ object TextStyles {
     val PanelDetail = inter(13.sp, 18.sp)
     val Selected = inter(11.sp, 16.sp, FontWeight.SemiBold)
 
+    val GroupTitle = inter(13.sp, 18.sp, FontWeight.SemiBold)
+    val SettingName = inter(16.sp, 21.sp, FontWeight.Medium)
+    val SettingValue = inter(15.sp, 20.sp)
+
     val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
     val ItemTitle = inter(38.sp, 42.sp, FontWeight.Bold).copy(letterSpacing = (-1).sp)
     val LargeItemTitle = inter(52.sp, 56.sp, FontWeight.Bold).copy(letterSpacing = (-1.4).sp)

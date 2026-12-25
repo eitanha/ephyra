@@ -17,7 +17,10 @@ data class Viewer(val account: Account, val place: Int)
 
 /** The open account. Its session closes when the signed-in screens are gone */
 class SessionViewModel(client: ClientInterface, accounts: Accounts, state: SavedStateHandle) : ViewModel() {
-    private val core = client.open(checkNotNull(state[ACCOUNT]) { "no account to open" })
+    /** Its id */
+    val account: String = checkNotNull(state[ACCOUNT]) { "no account to open" }
+
+    private val core = client.open(account)
 
     val session = Session(core)
 

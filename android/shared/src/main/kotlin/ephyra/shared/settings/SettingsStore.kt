@@ -1,0 +1,49 @@
+package ephyra.shared.settings
+
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
+import androidx.datastore.preferences.core.intPreferencesKey
+import ephyra.shared.core.Log
+import java.io.IOException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.map
+
+/** What the user can set about the app, on this device and for everyone who uses it */
+data class Settings(
+    /** How far one skip goes in the player, back and forward */
+    val skipSeconds: Int = 10,
+    /** Whether the next episode starts by itself when one ends */
+    val playNext: Boolean = true,
+)
+
+/** Keeps the [Settings] when the app closes. Without its [file] they are those of a new app */
+class SettingsStore(private val file: DataStore<Preferences>) {
+    val settings: Flow<Settings> = file.data
+        .catch { problem ->
+            if (problem !is IOException) throw problem
+            Log.warn("settings", "cannot be read: $problem")
+            emit(emptyPreferences())
+        }
+        .map { it.settings() }
+
+    @Throws(IOException::class)
+    suspend fun change(change: (Settings) -> Settings) {
+        file.edit { saved ->
+            val new = change(saved.settings())
+            saved[SkipSeconds] = new.skipSeconds
+            saved[PlayNext] = new.playNext
+        }
+    }
+}
+
+private val SkipSeconds = intPreferencesKey("skip seconds")
+private val PlayNext = booleanPreferencesKey("play next")
+
+private fun Preferences.settings(): Settings {
+    val new = Settings()
+    return Settings(this[SkipSeconds] ?: new.skipSeconds, this[PlayNext] ?: new.playNext)
+}

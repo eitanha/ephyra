@@ -28,7 +28,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 | Activity | Screens | Opens the other |
 | --- | --- | --- |
 | `SignInActivity`, where the app starts | Who's watching, Manage, Choose a server, Add a server, Sign in | When a user is picked or signs in, with the account's id |
-| `MainActivity` | Every page of a signed-in user | To switch user, or at Sign in for the user's server when their sign-in has ended |
+| `MainActivity` | Every page of a signed-in user | To switch user, to choose another server, when the user signs out, or at Sign in for their server when their sign-in has ended |
 
 ### Before sign-in
 
@@ -84,3 +84,12 @@ The page of a movie, a series or an episode. What it shows and chooses [comes fr
 - **The chosen version and tracks go with the user to the player,** also from a chapter.
 - **A series and its episodes take each other's place,** so Back leaves them all at once.
 - **People open nothing,** as on the TV. The design's links to IMDb and TMDb are left out, since the core does not have them yet.
+
+### Settings
+
+The avatar in the bar opens it. The TV app does not have it yet, so only this app has a `Settings` destination.
+
+- **A phone has everything in one list.** A wide screen has the groups at the left, and the lines of one of them beside it.
+- **Playback:** how far a skip goes, and whether the next episode starts by itself. [Both are kept](../android-shared/structure.md#storage) for everyone on the device.
+- **Account:** switching the user, choosing another server, and signing out. Each of them leaves the user's session.
+- **Only what works is shown.** The design also has a maximum quality, preferred languages, passthrough and the look of subtitles, which the core and the player do not have yet.

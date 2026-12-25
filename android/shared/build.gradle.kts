@@ -29,6 +29,7 @@ dependencies {
     api(libs.media3.exoplayer)
     api(libs.navigation3.ui)
     implementation(libs.coil.network.okhttp)
+    implementation(libs.datastore.preferences)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.hls)
     implementation(libs.media3.okhttp)

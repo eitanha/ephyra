@@ -25,11 +25,16 @@ class MainActivity : ComponentActivity() {
         drawBehindBars()
 
         val server = intent.getStringExtra(SERVER)
-        setContent { Screens(user, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
+        val leave = Leave(
+            switchUser = { leaveTo(SignInActivity.users(this)) },
+            changeServer = { leaveTo(SignInActivity.chooseServer(this)) },
+            signIn = { leaveTo(SignInActivity.signIn(this, server)) },
+        )
+        setContent { Screens(user, wiring, leave) }
     }
 
-    private fun leaveTo(server: String?) {
-        startActivity(SignInActivity.intent(this, server))
+    private fun leaveTo(signIn: Intent) {
+        startActivity(signIn)
         finish()
     }
 

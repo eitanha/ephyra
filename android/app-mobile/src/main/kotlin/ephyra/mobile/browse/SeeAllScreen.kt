@@ -1,19 +1,13 @@
 package ephyra.mobile.browse
 
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
-import androidx.compose.ui.semantics.heading
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.ItemId
@@ -23,6 +17,8 @@ import ephyra.mobile.components.Nothing
 import ephyra.mobile.components.Page
 import ephyra.mobile.components.PosterGrid
 import ephyra.mobile.components.PosterShapes
+import ephyra.mobile.components.TITLE_BAR
+import ephyra.mobile.components.TitleBar
 import ephyra.mobile.components.UnderHeader
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
@@ -35,8 +31,6 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.texts.BrowseTexts
 import ephyra.shared.texts.RowTexts
-
-private val TitleBar = 60.dp
 
 /** All of what a row of Home shows the start of. A phone has the name of the row in place of the [bar] */
 @Composable
@@ -59,27 +53,19 @@ fun SeeAllScreen(
     val detail = texts.sorted(sort, count.value)
 
     val wide = isWide()
-    val top = if (wide) sizes().bar else TitleBar
+    val top = if (wide) sizes().bar else TITLE_BAR
     val edges = pageEdges(top)
     val header = @Composable {
         if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, lines = 1)
     }
 
-    BarPage(if (wide) bar else ({ PhoneTitle(title, back) }), top) {
+    BarPage(if (wide) bar else ({ TitleBar(title, back) }), top) {
         Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
             when {
                 shown.isEmpty() -> Nothing(texts.nothing, list::tryAgain)
                 else -> PosterGrid(shown, texts.grid(sort), list::more, open, edges, header = header)
             }
         }
-    }
-}
-
-@Composable
-private fun PhoneTitle(title: String, back: () -> Unit) {
-    Row(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
-        BackButton(back)
-        Label(title, TextStyles.SectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
     }
 }
 
