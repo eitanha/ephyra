@@ -2,48 +2,28 @@ package ephyra.shared.details
 
 import ephyra.core.Chapter
 import ephyra.core.Extra
-import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.Person
 
-/** What is below the top of a page, with what its cards show */
+/** What is below the top of a page */
 sealed interface DetailsSection {
-    /** Those on its cards. Null until they are known */
-    val pictures: List<Image?>?
+    /** The seasons of a series, and the episodes of one of them. The row opens at the card [opensAt] */
+    data class Seasons(val episodes: Episodes, val opensAt: Int) : DetailsSection
 
-    /** The card at which its row opens */
-    val opensAt: Int get() = 0
+    data class Similar(val items: List<Item>) : DetailsSection
 
-    /** The seasons of a series, and the episodes of one of them */
-    data class Seasons(val episodes: Episodes, override val opensAt: Int) : DetailsSection {
-        override val pictures get() = episodes.items?.map { it.backdrop }
-    }
+    data class Chapters(val chapters: List<Chapter>) : DetailsSection
 
-    data class Similar(val items: List<Item>) : DetailsSection {
-        override val pictures get() = items.map { it.poster }
-    }
+    data class Cast(val people: List<Person>) : DetailsSection
 
-    data class Chapters(val chapters: List<Chapter>) : DetailsSection {
-        override val pictures get() = chapters.map { it.picture }
-    }
+    data class Extras(val extras: List<Extra>) : DetailsSection
 
-    data class Cast(val people: List<Person>) : DetailsSection {
-        override val pictures get() = people.map { it.picture }
-    }
-
-    data class Extras(val extras: List<Extra>) : DetailsSection {
-        override val pictures get() = extras.map { it.picture }
-    }
-
-    /** A text, without cards */
-    data object About : DetailsSection {
-        override val pictures get() = emptyList<Image?>()
-    }
+    data object About : DetailsSection
 }
 
 /**
  * Those the page has something for, in their order. None comes after one that is not here yet, so nothing moves away when it comes.
- * [DetailsSection.About] is always the last, so without it a part of the page is still missing.
+ * [DetailsSection.About] is always the last
  */
 fun DetailsPage.sections(): List<DetailsSection> = buildList {
     val episodes = episodes ?: return@buildList

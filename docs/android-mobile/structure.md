@@ -53,7 +53,7 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 
 [What it shows](../android-shared/structure.md#home) comes from the shared layer.
 
-- **It shows once [its first screen has loaded](../android-shared/structure.md#the-first-screen):** Featured, and the rows below it whose pictures the window has room for. A tablet upright has two, and a phone on its side has none. The other pages do the same.
+- **It shows once [its first screen has loaded](../android-shared/structure.md#the-first-screen):** Featured, and the rows below it whose pictures the window has room for. A tablet upright has two, and a phone on its side has none. The pages of posters do the same.
 - **Featured asks for its picture at the height it has with normal text.** Large text makes it higher, and the picture then covers all of it. So the page always finds the one that was loaded ahead.
 - **Featured is high on a phone and wide on a tablet,** with the word "Featured", the logo, facts and buttons at its bottom. It takes 71% of the screen's height, so that the first row looks in below it. Only a tablet has room for the overview.
 - **"Featured" is right above the logo, whatever its shape,** and appears with it, [as on the TV](../android-tv/structure.md#home).
@@ -85,7 +85,7 @@ Finds movies and series by their name. The TV app does not have it yet, so only 
 
 The page of a movie, a series or an episode. What it shows and chooses [comes from the shared layer](../android-shared/structure.md#details).
 
-- **It shows once its picture, its logo and its first section [have loaded](../android-shared/structure.md#the-first-screen).** Back is there from the start.
+- **It shows once its picture and its logo [have loaded](../android-shared/structure.md#details).** The sections come when they are there. Back is there from the start.
 - **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
 - **A phone chooses the season from a panel,** and a wide screen has them all in a row.
 - **The chosen version and tracks go with the user to the player,** also from a chapter.

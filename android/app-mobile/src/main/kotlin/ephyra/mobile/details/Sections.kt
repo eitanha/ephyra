@@ -10,21 +10,9 @@ import ephyra.core.Person
 import ephyra.mobile.components.CardRow
 import ephyra.mobile.components.PosterCard
 import ephyra.mobile.components.WideCard
-import ephyra.mobile.ui.Sizes
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsSection
 import ephyra.shared.texts.DetailsTexts
-
-/** How the cards of a section look. Null when it has none */
-fun Sizes.look(section: DetailsSection) = when (section) {
-    is DetailsSection.Seasons -> episode
-    is DetailsSection.Similar -> poster
-    is DetailsSection.Chapters -> chapter
-    is DetailsSection.Cast -> person
-    is DetailsSection.Extras -> extra
-    DetailsSection.About -> null
-}
 
 @Composable
 fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =

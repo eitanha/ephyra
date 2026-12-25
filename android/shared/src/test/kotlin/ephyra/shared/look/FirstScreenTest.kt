@@ -3,6 +3,7 @@ package ephyra.shared.look
 import android.content.ContextWrapper
 import coil3.request.ImageRequest
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
@@ -19,7 +20,7 @@ class FirstScreenTest {
 
     @Test
     fun `a picture that a newer page still has goes on loading`() = runTest {
-        val pages = flow { emit(screen("backdrop", all = false)); delay(300); emit(screen("backdrop", "card")) }
+        val pages = flow { emit(screen("backdrop")); delay(300); emit(screen("backdrop", "card")) }
 
         assertEquals(800L, timeOf(pages))
         assertEquals(listOf("backdrop", "card"), asked)
@@ -28,15 +29,15 @@ class FirstScreenTest {
 
     @Test
     fun `it does not wait for a picture that only an older page had`() = runTest {
-        val pages = flow { emit(screen("slow", all = false)); delay(100); emit(screen("card")) }
+        val pages = flow { emit(screen("slow")); delay(100); emit(screen("card")) }
 
         assertEquals(600L, timeOf(pages))
         assertEquals(listOf("card"), loaded)
     }
 
     @Test
-    fun `when nothing more comes, it loads what there is`() = runTest {
-        assertEquals(500L, timeOf(flow { emit(screen("backdrop", all = false)) }))
+    fun `it does not wait for a newer page once everything is loaded`() = runTest {
+        assertEquals(500L, timeOf(flow { emit(screen("backdrop")); awaitCancellation() }))
         assertEquals(listOf("backdrop"), loaded)
     }
 
@@ -50,8 +51,8 @@ class FirstScreenTest {
     }
 
     /** Each has new requests, as the apps make them */
-    private fun screen(vararg pictures: String, all: Boolean = true) =
-        FirstScreen(pictures.map { ImageRequest.Builder(context).data(it).size(100, 150).build() }, all)
+    private fun screen(vararg pictures: String) =
+        FirstScreen(pictures.map { ImageRequest.Builder(context).data(it).size(100, 150).build() })
 
     private val context = ContextWrapper(null)
 }
