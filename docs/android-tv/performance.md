@@ -229,6 +229,7 @@ Opening still has a freeze of about 0.07 s, while nothing on the screen moves. I
 A Baseline Profile holds what ran while it was recorded. The first one was recorded on Home only, so Movies and Details ran uncompiled the first time.
 
 - **`profile.sh` goes to every page.** At its end it says how much it has of each, which has to be hundreds.
+- **An emulator is good enough to record on.** The profile only says what runs, not how fast. Look at the screen while it records: when a page changes, the keys in the script have to change too. It stops by itself when it is no longer in the app.
 - **It saves after every page.** Android only stores what ran shortly before, so with one save at the end, all of Movies was missing.
 
 ## The widening card

@@ -4,20 +4,22 @@
 **Covers:** what the review of `f3d0dc6` found and nobody has fixed yet, in the order to do it.
 **How the code should look:** [code guide](code-guide.md), and [UI guide](android-tv/ui-guide.md) for the screens.
 
-Delete an issue in the commit that fixes it. Line numbers are those of `f3d0dc6`.
+Delete an issue in the commit that fixes it.
 
 | Issue | Kind | Size |
 | --- | --- | --- |
-| [10. The Baseline Profile is old](#10-the-baseline-profile-is-old) | Performance | Small, needs the TV |
+| [10. Smoothness was not measured after the last changes](#10-smoothness-was-not-measured-after-the-last-changes) | Performance | Small, needs the TV |
 
-## 10. The Baseline Profile is old
+## 10. Smoothness was not measured after the last changes
 
-**Where:** `app-tv/src/main/baseline-prof.txt`
+**Where:** [How smooth it is now](android-tv/performance.md#how-smooth-it-is-now)
 
-It was recorded before Home changed (`c26cca9`, `09e100d`). It still lists `FirstRow` and `CardStyle`, which are gone, and does not have `FeaturedPicture`, which Home now opens with. Code that is not in it [runs uncompiled the first time](android-tv/performance.md#the-profile-must-cover-every-page).
+Its numbers are from before three changes:
 
-**Fix:** run `android/app-tv/measure/profile.sh`, then measure Home again: the numbers in [How smooth it is now](android-tv/performance.md#how-smooth-it-is-now) are from the old Home too. Do it after issues 3 and 6, since they rename and move what the profile lists.
+- Home opens with a card that scrolls away (`c26cca9`, `09e100d`).
+- One rule in `Motion` decides how everything moves. On Home, a key that comes on the way now keeps the speed. Before, it started from rest again.
+- The Baseline Profile was recorded again, for the pages as they are now.
 
-## Not checked
+In an emulator everything moves as it should, but [an emulator hides stutters](android-tv/performance.md#one-change-drew-everything-again).
 
-The review ran the Rust tests, clippy and the 69 Kotlin tests, which all pass apart from issue 1. It did not try the release build or anything on a TV.
+**Fix:** run `install.sh` and then `smooth.py` from `android/app-tv/measure` on the TV, and put the new numbers in. Nothing may be worse than before.

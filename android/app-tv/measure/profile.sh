@@ -10,11 +10,12 @@ back() { adb shell input keyevent KEYCODE_BACK; sleep 1; }
 
 # After every page: Android only stores what ran shortly before
 save() {
+  adb shell dumpsys activity activities | grep -q "topResumedActivity.*$app/" || { echo "$app is not in front: do the keys below still fit its pages?"; exit 1; }
   adb shell am broadcast -a androidx.profileinstaller.action.SAVE_PROFILE $app/androidx.profileinstaller.ProfileInstallReceiver >/dev/null
   sleep 2
 }
 
-# Opens the selected poster, and goes down the page and along its rows
+# Opens the selected poster, goes down the page and along its rows, and back up to Play
 details() {
   keys press:OK wait:1800 press:DOWN wait:300 hold:RIGHT:1200 press:DOWN hold:RIGHT:900 press:DOWN press:DOWN press:DOWN press:UP hold:UP:900
   save
@@ -35,9 +36,10 @@ keys press:DOWN press:RIGHT press:DOWN hold:DOWN:2000 hold:UP:600
 save
 details
 
-keys press:DOWN press:OK wait:3500 press:RIGHT press:RIGHT hold:RIGHT:800 press:OK wait:600 press:DOWN wait:300 press:DOWN press:RIGHT # The film
+# The film: seeks, goes on from there, and opens the chapters
+keys press:OK wait:3500 press:RIGHT press:RIGHT hold:RIGHT:800 press:OK wait:600 press:DOWN wait:300 press:DOWN press:RIGHT press:OK wait:800 press:RIGHT
 save
-back; back; back
+back; back; back; back; back # From the chapters, the controls, the film, its page and Movies, to Home
 
 tab 3 # TV Shows
 keys press:DOWN hold:DOWN:800
