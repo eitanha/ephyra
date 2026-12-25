@@ -45,6 +45,10 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
     var fastSpeed by mutableStateOf<Float?>(null)
         private set
 
+    /** Whether a finger is on the film, other than to move a level */
+    var touched by mutableStateOf(false)
+        private set
+
     fun startLevel(side: Side) {
         controls.hide()
         level = MovedLevel(side, levels.getValue(side).part)
@@ -75,6 +79,10 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
         skipped = null
     }
 
+    fun touch() {
+        touched = true
+    }
+
     /** Never slower than the user has chosen */
     fun hold() {
         if (!player.isPlaying) return
@@ -82,7 +90,9 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
         fastSpeed = maxOf(HOLD_SPEED, controls.speed).also(player::setPlaybackSpeed)
     }
 
+    /** The finger is gone, and with it what holding did */
     fun release() {
+        touched = false
         if (fastSpeed == null) return
         fastSpeed = null
         player.setPlaybackSpeed(controls.speed)
@@ -110,6 +120,7 @@ private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Ge
         onDoubleTap = skip.takeUnless { skips },
         onLongPress = { gestures.hold() },
         onPress = {
+            gestures.touch()
             try {
                 awaitRelease()
             } finally {
@@ -133,8 +144,8 @@ fun rememberGestures(player: Player, controls: ControlsState): Gestures {
         Gestures(player, controls, levels)
     }
 
-    LaunchedEffect(gestures, gestures.skipped) {
-        if (gestures.skipped == null) return@LaunchedEffect
+    LaunchedEffect(gestures, gestures.skipped, gestures.touched) {
+        if (gestures.skipped == null || gestures.touched) return@LaunchedEffect // The taps start anew then, and would forget the finger
         delay(SHOW_SKIP)
         gestures.endSkip()
     }

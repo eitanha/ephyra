@@ -127,7 +127,7 @@ private fun PlayerContent(
                     onClick { controls.showOrHide(); true }
                 },
         )
-        if (status.waiting) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
+        if (status.waiting && !now.ended) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
         if (isInSmallWindow()) return@Box
 
         GestureSigns(gestures, skipSeconds)
