@@ -12,11 +12,9 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.roundToIntSize
 import coil3.compose.AsyncImage
 import coil3.request.ImageRequest
-import coil3.request.transformations
 import ephyra.core.Image
 import ephyra.mobile.ui.Cropped
 import ephyra.shared.look.request
-import ephyra.shared.pictures.Picture
 
 /**
  * A wide picture behind the text of a page, cut and darkened by its [shades]. Its place, as big as [size], can be higher than wide. So
@@ -34,5 +32,5 @@ fun Backdrop(image: Image, size: DpSize, shades: Cropped, modifier: Modifier = M
 /** What asks Coil for it */
 fun Context.backdrop(image: Image, size: DpSize, shades: Cropped, density: Density): ImageRequest {
     val (shown, whole) = with(density) { size.toSize().roundToIntSize() to maxOf(size.width, size.height * 16 / 9).roundToPx() }
-    return request(image, shown).data(Picture(image, whole)).transformations(shades).build()
+    return request(image, shown, change = shades, width = whole)
 }

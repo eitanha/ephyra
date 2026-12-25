@@ -77,7 +77,7 @@ fun <T> Flow<T>.orError(): Flow<UiState<T>>
 fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
 
 /** Holds the first value back until [load] is done with it, for 3 seconds at most. After that everything goes straight on */
-fun <T : Any> Flow<UiState<T>>.waitFor(load: suspend (T) -> Unit): Flow<UiState<T>>
+fun <T : Any> Flow<UiState<T>>.waitFor(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>>
 
 /** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
 fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
@@ -106,14 +106,16 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other.
 
 ```kotlin
-val home = source.home().orError().waitFor(load).keepLast(viewModelScope, retry.pressed)
+val home = source.home().orError().waitFor { it.map(firstScreen).load() }.keepLast(viewModelScope, retry.pressed)
 ```
 
 - **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
-- **`load` loads the pictures** of what is on the screen when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page. A picture that cannot be loaded does not hold the page up.
+- **`firstScreen` says which pictures are on the screen** when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page. A picture that cannot be loaded does not hold the page up.
 - **3 seconds at most** (provisional), from when the page has its data. Then it shows with what it has, and the rest appears when it is there. One slow picture must not keep the user from playing.
-- **A newer value that comes meanwhile takes the place of the first,** and `load` starts again with it. What it has loaded by then is in Coil's memory.
-- **Only once for each opening.** `keepLast` still has the last value when the user comes back, and shows it at once.
+- **No picture is loaded twice.** What is still loading after the 3 seconds goes on, and so does what a newer value still has. The page then waits for the same download.
+- **A newer value that comes meanwhile takes the place of the first,** and the page waits for its pictures too.
+- **It does not wait for a part that has failed.** The page shows at once with the other parts and what went wrong.
+- **Only until the page has shown something.** When the user comes back or presses "Try again", what is new goes straight to the page.
 
 ### Big lists
 
@@ -127,14 +129,14 @@ class GrowingList(
     filter: Filter,
     scope: CoroutineScope,
     private val retry: Retry,
-    load: suspend (List<Item>) -> Unit = {},
+    firstScreen: (List<Item>) -> FirstScreen = { FirstScreen() },
 ) {
     private val limit = MutableStateFlow(100)
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.find(Query.Items(filter), it) }
         .orError()
-        .waitFor(load)
+        .waitFor { it.map(firstScreen).load() }
         .keepLast(scope, retry.pressed)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
@@ -431,7 +433,7 @@ class ImageClient(
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
 - **It does not ask Android whether there is internet,** since a home server also answers without it.
-- **What the server could not give is not asked for again for a minute.** Otherwise a page would wait for a missing logo twice, once for its first screen and once itself, before the title takes its place.
+- **A picture that the server does not have is not asked for again for a minute.** Otherwise a page would wait for a missing logo twice, once for its first screen and once itself, before the title takes its place.
 - **What is in memory is found on the main thread,** and so it is there in the first frame that asks for it. [`FirstPictures`](#the-first-screen) depends on this. Only a request with the same size, crop and scale finds it again, so what is loaded ahead is asked for by the same function as what is drawn.
 - **It loads and decodes on two threads with a low priority,** so loading pictures does not make the TV stutter. [What was measured](../android-tv/performance.md#loading-pictures-took-the-processor).
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.

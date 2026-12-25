@@ -60,16 +60,25 @@ fun Context.request(
     density: Density,
     scale: ContentScale = ContentScale.Crop,
     change: Transformation? = null,
-): ImageRequest = request(image, with(density) { size.toSize().roundToIntSize() })
+): ImageRequest = request(image, with(density) { size.toSize().roundToIntSize() }, scale, change)
+
+/**
+ * The same in pixels. The server is asked for a picture as wide as [width]. The request gets the app's context, so none of the work
+ * needs the main thread
+ */
+fun Context.request(
+    image: Image,
+    size: IntSize,
+    scale: ContentScale = ContentScale.Crop,
+    change: Transformation? = null,
+    width: Int = size.width,
+): ImageRequest = ImageRequest.Builder(applicationContext)
+    .data(Picture(image, width))
+    .size(size.width, size.height)
     .scale(if (scale == ContentScale.Fit) Scale.FIT else Scale.FILL)
     .precision(Precision.INEXACT) // It is fitted while drawing
     .transformations(listOfNotNull(change))
     .build()
-
-/** What asks Coil for a picture. It gets the app's context, so none of the work needs the main thread */
-fun Context.request(image: Image, size: IntSize): ImageRequest.Builder = ImageRequest.Builder(applicationContext)
-    .data(Picture(image, size.width))
-    .size(size.width, size.height)
 
 /** Null when it cannot be loaded */
 suspend fun ImageRequest.load(): ImageBitmap? = (context.imageLoader.execute(this) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()

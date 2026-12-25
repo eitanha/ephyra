@@ -11,7 +11,6 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
-import coil3.request.ImageRequest
 import coil3.transform.Transformation
 import ephyra.core.Image
 import ephyra.core.Item
@@ -24,21 +23,20 @@ import ephyra.mobile.ui.sizes
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.SectionKind
-import ephyra.shared.details.firstSection
+import ephyra.shared.details.SectionPictures
+import ephyra.shared.details.sectionPictures
 import ephyra.shared.home.Home
+import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
+import ephyra.shared.look.FirstScreen
 import ephyra.shared.look.HeadAndShoulders
 import ephyra.shared.look.cardsOnScreen
-import ephyra.shared.look.load
 import ephyra.shared.look.request
 import kotlin.math.ceil
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.launch
 
 /**
- * Loads the pictures that are on the screen when a page opens, before it is built. It asks for them as the page does, so the page
- * finds them in Coil's memory. Each [load] is done when all are there or could not be loaded. [start] and [end] are free beside a page.
+ * The pictures that are on the screen when a page opens, to load them before it is built. They are asked for as the page does it, so
+ * the page finds them in Coil's memory. [start] and [end] are free beside a page
  */
 class FirstPictures(
     private val context: Context,
@@ -50,48 +48,43 @@ class FirstPictures(
 ) {
     private val space = window.width - start - end
 
-    suspend fun load(page: Home) {
-        val about = page.featured?.about ?: return
-        val first = page.rows.firstOrNull()
-
-        val cards = when (first?.title) {
-            null -> emptyList()
-            RowTitle.ContinueWatching -> row(first.items.map { it.wide }, wide(sizes.wideCard))
-            is RowTitle.OfKind -> row(first.items.map { it.poster }, poster(sizes.poster))
-        }
-        loadAll(context.featuredPictures(about, space, window, density) + cards)
+    fun home(page: Home): FirstScreen {
+        val about = page.featured?.about ?: return FirstScreen()
+        return FirstScreen(context.featuredPictures(about, space, window, density) + page.rows.take(1).flatMap(::cards))
     }
 
-    /** Goes on until a page comes whose first section is known */
-    suspend fun load(page: DetailsPage) = coroutineScope {
-        launch { loadAll(context.topPictures(page.details.item, window, density)) }
+    private fun cards(row: HomeRow) = when (row.title) {
+        RowTitle.ContinueWatching -> row(row.items.map { it.wide }, wide(sizes.wideCard))
+        is RowTitle.OfKind -> row(row.items.map { it.poster }, poster(sizes.poster))
+    }
 
-        val first = page.firstSection() ?: awaitCancellation()
-        val cards = when (first.kind) {
-            SectionKind.Episodes, SectionKind.Extras -> row(first.pictures, wide(sizes.largeCard), first.opensAt)
-            SectionKind.Similar -> row(first.pictures, poster(sizes.poster))
-            SectionKind.Chapters -> row(first.pictures, wide(sizes.chapterCard))
-            SectionKind.Cast -> row(first.pictures, DpSize(sizes.person, sizes.person), change = HeadAndShoulders)
-            SectionKind.About -> emptyList()
-        }
-        loadAll(cards)
+    fun details(page: DetailsPage): FirstScreen {
+        val top = context.topPictures(page.details.item, window, density)
+        val first = page.sectionPictures().firstOrNull() ?: return FirstScreen(top, all = false)
+        return FirstScreen(top + cards(first))
+    }
+
+    private fun cards(section: SectionPictures) = when (section.kind) {
+        SectionKind.Episodes, SectionKind.Extras -> row(section.pictures, wide(sizes.largeCard), section.opensAt)
+        SectionKind.Similar -> row(section.pictures, poster(sizes.poster))
+        SectionKind.Chapters -> row(section.pictures, wide(sizes.chapterCard))
+        SectionKind.Cast -> row(section.pictures, DpSize(sizes.person, sizes.person), change = HeadAndShoulders)
+        SectionKind.About -> emptyList()
     }
 
     /** As many lines as would fit without their texts and the header, so a few more than are on the screen */
-    suspend fun load(posters: List<Item>) {
+    fun posters(items: List<Item>): FirstScreen {
         val columns = sizes.columns(space)
         val card = poster(sizes.gridCard(space, columns))
         val lines = ceil((window.height - sizes.bar) / (card.height + sizes.betweenLines)).toInt()
 
-        loadAll(posters.take(lines * columns).mapNotNull { it.poster }.map { context.request(it, card, density) })
+        return FirstScreen(items.take(lines * columns).mapNotNull { it.poster }.map { context.request(it, card, density) })
     }
 
     private fun row(pictures: List<Image?>, card: DpSize, opensAt: Int = 0, change: Transformation? = null) = pictures
         .slice(cardsOnScreen(pictures.size, card.width, sizes.betweenCards, start, window.width, opensAt))
         .filterNotNull()
         .map { context.request(it, card, density, change = change) }
-
-    private suspend fun loadAll(pictures: List<ImageRequest>) = coroutineScope { for (picture in pictures) launch { picture.load() } }
 }
 
 private fun poster(width: Dp) = DpSize(width, width * 1.5f)

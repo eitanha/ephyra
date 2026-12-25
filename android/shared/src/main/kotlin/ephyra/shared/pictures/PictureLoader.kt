@@ -12,8 +12,8 @@ import coil3.key.Keyer
 import coil3.memory.MemoryCache
 import coil3.network.CacheStrategy
 import coil3.network.CacheStrategy.WriteResult
-import coil3.network.ConcurrentRequestStrategy
 import coil3.network.ConnectivityChecker
+import coil3.network.DeDupeConcurrentRequestStrategy
 import coil3.network.HttpException
 import coil3.network.NetworkClient
 import coil3.network.NetworkFetcher
@@ -26,13 +26,11 @@ import coil3.request.Options
 import coil3.serviceLoaderEnabled
 import ephyra.core.CoreImagesInterface
 import ephyra.shared.core.Log
-import java.util.concurrent.ConcurrentHashMap
-import kotlin.time.Duration.Companion.minutes
-import kotlin.time.TimeMark
-import kotlin.time.TimeSource
 
 /** Does not grow with the library */
 private const val IN_MEMORY = 48L * 1024 * 1024
+
+private const val NOT_FOUND = 404
 
 /** Coil, for every page of both apps, also before sign-in */
 fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> NetworkClient): ImageLoader =
@@ -40,7 +38,7 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
         .serviceLoaderEnabled(false) // It would only find the downloader that is given here
         .components {
             val downloads = Downloads(lazy(http))
-            add(NotThere())
+            add(NotThere)
             add(Keyer<Picture> { picture, _ -> picture.key })
             add(Keyer<SheetPicture> { sheet, _ -> sheet.key })
             add(Fetcher.Factory<Picture> { picture, options, loader ->
@@ -59,6 +57,9 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
 /** Coil's own downloader for each picture, which finds out where the picture is when it has to download it */
 @OptIn(ExperimentalCoilApi::class)
 private class Downloads(private val http: Lazy<NetworkClient>) {
+    /** So a page that asks for what is still loading ahead waits for that, and does not start again */
+    private val together = lazyOf(DeDupeConcurrentRequestStrategy())
+
     fun fetcher(key: String, options: Options, loader: ImageLoader, where: suspend () -> Download): Fetcher = NetworkFetcher(
         url = key,
         options = options.copy(diskCacheKey = key),
@@ -66,7 +67,7 @@ private class Downloads(private val http: Lazy<NetworkClient>) {
         diskCache = lazy { loader.diskCache },
         cacheStrategy = lazyOf(OnlyPictures),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
-        concurrentRequestStrategy = lazyOf(ConcurrentRequestStrategy.UNCOORDINATED),
+        concurrentRequestStrategy = together,
     )
 }
 
@@ -82,18 +83,19 @@ private object OnlyPictures : CacheStrategy by CacheStrategy.DEFAULT {
 }
 
 /**
- * Remembers for a minute what the server could not give. The page asks for the same picture right after its first screen has loaded,
- * and so it fails at once, and a title takes the place of a logo without waiting for the server again.
+ * Does not ask again for what the server just said it does not have. The page asks for the same picture right after its first screen has
+ * loaded, and so a title takes the place of a logo at once
  */
-private class NotThere : Interceptor {
-    private val failed = ConcurrentHashMap<Any, Pair<TimeMark, ErrorResult>>()
+private object NotThere : Interceptor {
+    private val missing = Missing()
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
-        val picture = chain.request.data
-        failed[picture]?.let { (at, result) -> if (at.elapsedNow() < 1.minutes) return result.copy(request = chain.request) }
+        val request = chain.request
+        if (request.data in missing) return ErrorResult(image = null, request, HttpException(NetworkResponse(NOT_FOUND)))
 
         val result = chain.proceed()
-        if (result is ErrorResult && result.throwable is HttpException) failed[picture] = TimeSource.Monotonic.markNow() to result else failed -= picture
+        val problem = (result as? ErrorResult)?.throwable
+        if (problem is HttpException && problem.response.code == NOT_FOUND) missing += request.data
         return result
     }
 }

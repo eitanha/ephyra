@@ -68,7 +68,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
     Pages(open, Fading) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library), retry) { pictures.load(it) } },
+                viewModel { HomeViewModel(HomeSource(library), retry) { pictures.home(it) } },
                 bar = { UserBar(page, Tab.Home) },
                 play = { open.play(page, Choice(it.id)) },
                 open = { open.details(page, it.id) },
@@ -78,7 +78,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item, retry) { pictures.load(it) } },
+                viewModel { DetailsViewModel(library, page.item, retry) { pictures.details(it) } },
                 play = { open.play(page, it) },
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },
@@ -103,7 +103,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.Browse> { page ->
             BrowseScreen(
-                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { pictures.load(it) } },
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { pictures.posters(it) } },
                 page.kind,
                 bar = { UserBar(page, page.kind.tab()) },
                 open = { open.details(page, it) },
@@ -112,7 +112,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { pictures.load(it) } },
+                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { pictures.posters(it) } },
                 page.row(),
                 bar = { UserBar(page, Tab.Home) },
                 open = { open.details(page, it) },

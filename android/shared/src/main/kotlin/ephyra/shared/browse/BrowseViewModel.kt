@@ -10,6 +10,7 @@ import ephyra.core.Sort
 import ephyra.shared.core.Library
 import ephyra.shared.core.Retry
 import ephyra.shared.core.asUiState
+import ephyra.shared.look.FirstScreen
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -24,13 +25,16 @@ data class Browsing(val genre: String? = null, val sort: Sort = Sort.NAME) {
     val name get() = "$sort $genre"
 }
 
-/** Everything of one [kind]. What the user picked is also kept while Android has the app closed. [load] loads the pictures of its first screen */
+/**
+ * Everything of one [kind]. What the user picked is also kept while Android has the app closed. [firstScreen] is what its loading screen
+ * waits for
+ */
 class BrowseViewModel(
     private val library: Library,
     private val kind: Kind,
     private val saved: SavedStateHandle,
     private val retry: Retry,
-    private val load: suspend (List<Item>) -> Unit,
+    private val firstScreen: (List<Item>) -> FirstScreen,
 ) : ViewModel() {
     private val lists = mutableMapOf<Browsing, GrowingList>()
 
@@ -42,7 +46,7 @@ class BrowseViewModel(
 
     /** The same list each time, so going back to a genre shows it at once */
     fun list(of: Browsing) = lists.getOrPut(of) {
-        GrowingList(library, Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort), viewModelScope, retry, load)
+        GrowingList(library, Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort), viewModelScope, retry, firstScreen)
     }
 
     /** Null is all of them */

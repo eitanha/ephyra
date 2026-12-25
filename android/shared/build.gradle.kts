@@ -17,6 +17,7 @@ android {
         consumerProguardFiles("consumer-rules.pro")
     }
     buildFeatures { compose = true }
+    testOptions.unitTests.isReturnDefaultValues = true // Android does nothing in a unit test, such as holding a context
 }
 
 dependencies {

@@ -9,6 +9,8 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
@@ -53,10 +55,41 @@ class UiStateTest {
     }
 
     @Test
-    fun `a newer value takes the place of the one that waits`() = page {
-        val state = shown(flow { emit("a part"); delay(400); emit("all") }) { if (it == "a part") awaitCancellation() else delay(300) }
+    fun `what still loads after 3 seconds goes on`() = page {
+        var done = 0L
+        val state = shown(flow { emit("first"); awaitCancellation() }) { delay(4000); done = currentTime }
+
+        assertEquals(listOf(0L to UiState(), 3000L to UiState("first")), seen(state))
+        assertEquals(4000L, done)
+    }
+
+    @Test
+    fun `newer values that come meanwhile are loaded too, and the newest shows`() = page {
+        val state = shown(flow { emit("a part"); delay(400); emit("all"); awaitCancellation() }) { values ->
+            values.first { it == "all" }
+            delay(300)
+        }
 
         assertEquals(listOf(0L to UiState(), 700L to UiState("all")), seen(state))
+    }
+
+    @Test
+    fun `a page does not wait for a part that has failed`() = page {
+        val problem = CoreException.Unreachable("refused")
+        val state = shown(flow { emit("a part"); delay(200); throw problem }) { values -> values.firstOrNull { it == "all" } }
+
+        assertEquals(listOf(0L to UiState(), 200L to UiState("a part", problem)), seen(state))
+    }
+
+    @Test
+    fun `a page that has shown something does not wait again`() = page {
+        val answers = ArrayDeque(listOf("first", "second", "third"))
+        val again = MutableSharedFlow<Unit>()
+        val state = shown(flow { emit(answers.removeFirst()); awaitCancellation() }, again) { delay(500) }
+        backgroundScope.launch { delay(1000); again.emit(Unit) }
+
+        assertEquals(listOf(0L to UiState(), 500L to UiState("first"), 1000L to UiState("second")), seen(state))
+        assertEquals(listOf(5000L to UiState("second"), 5000L to UiState("third")), seen(state))
     }
 
     @Test
@@ -81,7 +114,7 @@ class UiStateTest {
 
     private fun page(test: suspend TestScope.() -> Unit) = runTest(UnconfinedTestDispatcher(), testBody = test)
 
-    private fun TestScope.shown(source: Flow<String>, again: Flow<Unit> = emptyFlow(), load: suspend (String) -> Unit) =
+    private fun TestScope.shown(source: Flow<String>, again: Flow<Unit> = emptyFlow(), load: suspend (Flow<String>) -> Unit) =
         source.orError().waitFor(load).keepLast(backgroundScope, again)
 
     /** What a page shows that is open for 5 seconds, and when */

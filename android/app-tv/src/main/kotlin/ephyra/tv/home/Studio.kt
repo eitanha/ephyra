@@ -3,7 +3,7 @@ package ephyra.tv.home
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.request.transformations
+import coil3.request.ImageRequest
 import coil3.transform.Transformation
 import ephyra.core.Image
 import ephyra.core.Item
@@ -75,13 +75,13 @@ class Studio(
         parts.about = about(card.about)
         coroutineScope {
             launch { brand(parts, card.item) }
-            launch { parts.picture = picture(card.item) }
+            launch { parts.picture = picture(card.item)?.load() }
         }
     }
 
     /** Its logo. Without one, its title */
     private suspend fun brand(parts: HomeCardParts, item: Item) {
-        parts.logo = item.logo?.let { load(it, OpenLogoBox) }
+        parts.logo = item.logo?.let { request(it, OpenLogoBox, ContentScale.Fit).load() }
         if (parts.logo == null) parts.title = title(texts.title(item))
     }
 
@@ -90,18 +90,18 @@ class Studio(
         open = title(text, TextStyles.OpenCardTitle, 140.dp),
     )
 
-    /** What is behind the logo or the title. Null when there is nothing, or when it cannot be loaded */
-    suspend fun picture(item: Item) = when (item.ground) {
-        Ground.Backdrop -> item.backdrop?.let { load(it, OpenCard, UnderLogo) }
-        Ground.Poster -> item.poster?.let { load(it, DpSize(CardWidth, CardHeight), Poster) }
+    /** What asks Coil for the picture behind the logo or the title. Null when there is none */
+    fun picture(item: Item) = when (item.ground) {
+        Ground.Backdrop -> item.backdrop?.let { request(it, OpenCard, change = UnderLogo) }
+        Ground.Poster -> item.poster?.let { request(it, DpSize(CardWidth, CardHeight), change = Poster) }
         Ground.Plain -> null
     }
 
-    private suspend fun load(image: Image, size: DpSize, vararg changes: Transformation): ImageBitmap? {
+    private fun request(image: Image, size: DpSize, scale: ContentScale = ContentScale.Crop, change: Transformation? = null): ImageRequest {
         val pixels = with(density) {
             IntSize((size.width.toPx() * CurrentScale).roundToInt(), (size.height.toPx() * CurrentScale).roundToInt())
         }
-        return context.request(image, pixels).transformations(*changes).build().load()
+        return context.request(image, pixels, scale, change)
     }
 
     private fun progress(item: Item) =

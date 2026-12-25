@@ -16,9 +16,6 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
-import androidx.compose.ui.unit.roundToIntSize
-import coil3.request.transformations
-import coil3.size.Scale
 import ephyra.core.Image
 import ephyra.shared.look.load
 import ephyra.shared.look.request
@@ -49,7 +46,7 @@ class CardStudio(private val context: Context, private val density: Density, pri
     suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(Background) {
         for (parts in cards) parts.texts = write(parts.card, look)
         coroutineScope {
-            for (parts in cards) launch { parts.picture = parts.card.picture?.let { load(it, look) } }
+            for (parts in cards) launch { parts.picture = parts.card.picture?.let { picture(it, look).load() } }
         }
     }
 
@@ -64,11 +61,8 @@ class CardStudio(private val context: Context, private val density: Density, pri
         unwatched = card.unwatched.takeIf { it > 0 }?.let { measure("$it", TextStyles.Badge) },
     )
 
-    /** Null when it cannot be loaded */
-    suspend fun load(image: Image, look: CardLook): ImageBitmap? {
-        val pixels = with(density) { look.picture.toSize().roundToIntSize() }
-        return context.request(image, pixels).scale(Scale.FILL).transformations(look.change).build().load()
-    }
+    /** What asks Coil for the picture on a card */
+    fun picture(image: Image, look: CardLook) = context.request(image, look.picture, density, change = look.change)
 
     private fun measure(text: String, style: TextStyle, look: CardLook? = null, lines: Int = 1): TextLayoutResult {
         val space = if (look == null) Constraints() else Constraints.fixedWidth(with(density) { look.width.roundToPx() })

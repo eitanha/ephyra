@@ -10,29 +10,32 @@ import ephyra.shared.core.asUiState
 import ephyra.shared.core.keepLast
 import ephyra.shared.core.orError
 import ephyra.shared.core.waitFor
+import ephyra.shared.look.FirstScreen
+import ephyra.shared.look.load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
 
 private const val START = 100
 
-/** A list that gets longer as the user scrolls. [load] loads the pictures of its first screen */
+/** A list that gets longer as the user scrolls. [firstScreen] is what its loading screen waits for */
 @OptIn(ExperimentalCoroutinesApi::class)
 class GrowingList(
     library: Library,
     filter: Filter,
     scope: CoroutineScope,
     private val retry: Retry,
-    load: suspend (List<Item>) -> Unit = {},
+    firstScreen: (List<Item>) -> FirstScreen = { FirstScreen() },
 ) {
     private val limit = MutableStateFlow(START)
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.find(Query.Items(filter), it) }
         .orError()
-        .waitFor(load)
+        .waitFor { it.map(firstScreen).load() }
         .keepLast(scope, retry.pressed)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
