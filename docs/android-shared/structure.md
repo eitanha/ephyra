@@ -241,6 +241,8 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | `PlainSubtitles` | Draws the texts of [plain subtitles](#plain-subtitles) |
 | `SubtitlePlaces` | Finds where each of them goes |
 | `StyledSubtitles` | Draws [styled subtitles](#styled-subtitles) with libass |
+| `CompressedSubtitles` | Opens MKV files with [compressed subtitles](#compressed-subtitles) |
+| `BlockUnpacker` | Unpacks one piece of them after the other |
 | `StreamFonts` | Gets the fonts for them that a converted stream does not have |
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
@@ -330,6 +332,20 @@ ASS and its older form, SSA, say how each line looks and where it is: fonts, out
 | --- | --- | --- |
 | libass through libass-android, not Media3's own drawing | Every style shows as its author meant it, as in mpv, which the desktop player uses | About 3 MB more to download for the two processors; one more library to keep in step with Media3. FriBidi in it is LGPL, which the app has to name once it is published |
 | Its version 0.6.0-rc01, not the stable 0.5.1 | The right colours, and without a crash when the layer appears | A version that is not final. Go on to 0.6.0 when it is out |
+
+### Compressed subtitles
+
+Many MKV files have subtitles that are compressed with zlib. mkvmerge does this to some kinds of them unless it is told not to. Media3 1.11 refuses the whole file then, also while the subtitles are off. So `CompressedSubtitles` unpacks them before Media3's own reader gets them.
+
+- **It is for subtitles of every kind:** plain, styled and pictures. After it, they are read as if they had never been compressed.
+- **Other files do not pay for it.** Only the blocks of compressed subtitles are unpacked, with Android's own `Inflater`, always in the same memory, and on the thread that ExoPlayer loads with.
+- **All compressed tracks of a file are unpacked,** since the reader does not know which one is selected.
+- **A block that is broken, or bigger than 1 MB once unpacked, is skipped** (provisional), and the film plays on.
+- **It goes with the first Media3 that reads these files itself.** That is in Media3's main branch, and not in 1.12. `withAssMkvSupport` of libass-android then takes its place.
+
+| Decision | Buys | Costs |
+| --- | --- | --- |
+| Unpacked in the app, not converted by the server | The film plays directly, in its original quality, and the server has nothing to do | Code that follows how Media3's MKV reader works inside, so it has to be tried again after each update of Media3 |
 
 ### Pictures while seeking
 

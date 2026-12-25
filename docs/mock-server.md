@@ -12,7 +12,7 @@ It answers what the core asks a Jellyfin 12.4 server, with made-up titles that a
 python3 mock-server/server.py
 ```
 
-The first start makes its films with `ffmpeg`, which has to be installed. That takes about 15 seconds and 400 MB in `target/mock-server/`. Delete that folder to have them made again.
+The first start makes its films with `ffmpeg`, which has to be installed. That takes about 15 seconds and 450 MB in `target/mock-server/`. Delete that folder to have them made again.
 
 **Only this computer can reach it.** An Android device does so through adb. Run this again after the device was disconnected:
 
@@ -28,7 +28,7 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 | --- | --- |
 | 47 movies and 14 shows of 3 seasons | Some watched, some begun, some without a logo, one with a very long name |
 | A film of 10 minutes | What every movie and episode plays: two sound tracks, two subtitle files, chapters and pictures for seeking. Episodes have an intro to skip |
-| 5 films for subtitles, the first ones in Movies | 2 minutes each. They keep no place, so they always start at the beginning |
+| 6 films for subtitles, the first ones in Movies | 2 minutes each. They keep no place, so they always start at the beginning |
 | `m7`, "The Distant Letters" | Cannot be played, for the page that says so |
 
 | Film for subtitles | Shows |
@@ -37,6 +37,7 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 | 2 Plain subtitles, 3 No subtitles | The same film with other subtitles selected, to compare with the first |
 | 4 Styled subtitles, converted | The server converts it, so the subtitles and fonts are downloaded apart from the film |
 | 5 Subtitles of every shape | Long lines, two at once, one at the top, italics, a colour, and subtitles that are pictures |
+| 6 Compressed subtitles | The film of the first one, with styled, plain and picture subtitles that are [compressed](android-shared/structure.md#compressed-subtitles) |
 
 The fonts are two that only a Mac has, and no phone or TV. Made on another computer, the styled films have no fonts of their own.
 
