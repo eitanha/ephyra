@@ -40,7 +40,7 @@ fun Picture(
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val request = remember(image, size, density) { context.request(image, size, density, scale, change) }
+    val request = remember(image, size, density, scale, change) { context.request(image, size, density, scale, change) }
 
     AsyncImage(
         request,

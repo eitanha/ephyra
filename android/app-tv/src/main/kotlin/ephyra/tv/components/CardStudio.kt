@@ -46,7 +46,7 @@ class CardStudio(private val context: Context, private val density: Density, pri
     suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(Background) {
         for (parts in cards) parts.texts = write(parts.card, look)
         coroutineScope {
-            for (parts in cards) launch { parts.picture = parts.card.picture?.let { picture(it, look).load() } }
+            for (parts in cards) launch { parts.picture = parts.card.picture?.let { context.cardPicture(it, look, density).load() } }
         }
     }
 
@@ -61,14 +61,14 @@ class CardStudio(private val context: Context, private val density: Density, pri
         unwatched = card.unwatched.takeIf { it > 0 }?.let { measure("$it", TextStyles.Badge) },
     )
 
-    /** What asks Coil for the picture on a card */
-    fun picture(image: Image, look: CardLook) = context.request(image, look.picture, density, change = look.change)
-
     private fun measure(text: String, style: TextStyle, look: CardLook? = null, lines: Int = 1): TextLayoutResult {
         val space = if (look == null) Constraints() else Constraints.fixedWidth(with(density) { look.width.roundToPx() })
         return measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = lines, constraints = space)
     }
 }
+
+/** What asks Coil for the picture on a card */
+fun Context.cardPicture(image: Image, look: CardLook, density: Density) = request(image, look.picture, density, change = look.change)
 
 @Composable
 fun rememberCardStudio(): CardStudio {

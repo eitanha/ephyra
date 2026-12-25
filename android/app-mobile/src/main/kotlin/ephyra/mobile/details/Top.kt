@@ -3,7 +3,6 @@ package ephyra.mobile.details
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
@@ -28,7 +27,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.request.ImageRequest
-import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Mark
@@ -109,11 +107,10 @@ private fun Item.behind(window: DpSize): Pair<Cropped, DpSize> {
 /** What it shows of the server's pictures, to load ahead */
 fun Context.topPictures(item: Item, window: DpSize, density: Density): List<ImageRequest> {
     val (shades, size) = item.behind(window)
-    val logo = if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize
 
     return listOfNotNull(
         item.backdrop?.let { backdrop(it, size, shades, density) },
-        item.logo?.let { request(it, logo.of(window.isWide), density, ContentScale.Fit) },
+        item.logo?.let { request(it, logoSize(window.isWide, ofSeries = item.kind == Kind.EPISODE), density, ContentScale.Fit) },
     )
 }
 
@@ -127,18 +124,17 @@ private fun Names(item: Item) {
     val wide = isWide()
     val title = if (wide) TextStyles.LargeItemTitle else TextStyles.DetailsTitle
 
-    if (item.kind != Kind.EPISODE) return Name(item.name, item.logo, LogoSize.of(wide), title)
+    if (item.kind != Kind.EPISODE) return Name(item.name, item.logo, logoSize(wide), title)
 
-    item.series?.let { Name(it, item.logo, SeriesLogoSize.of(wide), TextStyles.SeriesName, color = Colors.Description) }
+    item.series?.let { Name(it, item.logo, logoSize(wide, ofSeries = true), TextStyles.SeriesName, color = Colors.Description) }
     Label(item.name, title, Colors.Text, lines = 3, Modifier.semantics { heading() })
 }
 
-class ForScreens(val phone: DpSize, val wide: DpSize) {
-    fun of(isWide: Boolean) = if (isWide) wide else phone
+/** The room for a logo. Over the name of an episode is the smaller one [of its series][ofSeries] */
+fun logoSize(isWide: Boolean, ofSeries: Boolean = false) = when {
+    ofSeries -> if (isWide) DpSize(200.dp, 78.dp) else DpSize(170.dp, 66.dp)
+    else -> if (isWide) DpSize(400.dp, 155.dp) else DpSize(310.dp, 120.dp)
 }
-
-val LogoSize = ForScreens(DpSize(310.dp, 120.dp), DpSize(400.dp, 155.dp))
-private val SeriesLogoSize = ForScreens(DpSize(170.dp, 66.dp), DpSize(200.dp, 78.dp))
 
 @Composable
 private fun Facts(facts: String, score: String?) {

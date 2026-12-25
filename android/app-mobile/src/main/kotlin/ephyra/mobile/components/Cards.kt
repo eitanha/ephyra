@@ -19,11 +19,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.text.TextStyle
-import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
+import ephyra.mobile.ui.CardLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.press
@@ -43,9 +41,9 @@ fun PosterCard(
     title: String,
     detail: String?,
     open: () -> Unit,
-    width: Dp = sizes().poster,
+    look: CardLook = sizes().poster,
     onPicture: @Composable BoxScope.() -> Unit = {},
-) = Card(poster, DpSize(width, width * 1.5f), title, sizes().posterTitle, detail, open, onPicture = onPicture)
+) = Card(poster, look, title, detail, open, onPicture = onPicture)
 
 /** Something to play, with a picture of it. [watched] is how much of it was, from 0 to 1, and [about] is more text under it */
 @Composable
@@ -54,12 +52,12 @@ fun WideCard(
     title: String,
     detail: String?,
     open: () -> Unit,
-    width: Dp = sizes().wideCard,
+    look: CardLook = sizes().wideCard,
     watched: Float = 0f,
     about: String? = null,
     modifier: Modifier = Modifier,
     onPicture: @Composable BoxScope.() -> Unit = {},
-) = Card(picture, DpSize(width, width * 9 / 16), title, sizes().cardTitle, detail, open, about, modifier) {
+) = Card(picture, look, title, detail, open, about, modifier) {
     if (watched > 0f) Watched(watched)
     onPicture()
 }
@@ -76,9 +74,8 @@ private val UnderLine = Brush.verticalGradient(listOf(Colors.Ground.copy(alpha =
 @Composable
 private fun Card(
     picture: Image?,
-    size: DpSize,
+    look: CardLook,
     title: String,
-    titleStyle: TextStyle,
     detail: String?,
     open: () -> Unit,
     about: String? = null,
@@ -87,13 +84,13 @@ private fun Card(
 ) {
     val touch = remember { MutableInteractionSource() }
 
-    Column(modifier.width(size.width).press(open, touch), Arrangement.spacedBy(sizes().underPicture)) {
-        Box(Modifier.size(size).ripple(touch, Corner).background(Colors.Shape)) {
-            if (picture != null) Picture(picture, size, Modifier.fillMaxSize())
+    Column(modifier.width(look.picture.width).press(open, touch), Arrangement.spacedBy(sizes().underPicture)) {
+        Box(Modifier.size(look.picture).ripple(touch, Corner).background(Colors.Shape)) {
+            if (picture != null) Picture(picture, look.picture, Modifier.fillMaxSize(), change = look.change)
             onPicture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Label(title, titleStyle, Colors.Text, lines = 1)
+            Label(title, look.title, Colors.Text, lines = 1)
             if (!detail.isNullOrEmpty()) Label(detail, sizes().cardDetail, Colors.Detail, lines = 1)
         }
         if (about != null) About(about)

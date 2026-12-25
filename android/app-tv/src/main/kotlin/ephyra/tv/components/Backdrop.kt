@@ -20,7 +20,7 @@ import ephyra.tv.ui.leaves
 fun Backdrop(image: Image, shades: Cropped, gone: () -> Float, loaded: () -> Unit = {}) {
     val context = LocalContext.current
     val size = LocalWindowInfo.current.containerSize
-    val request = remember(image, size) { context.backdrop(image, size, shades) }
+    val request = remember(image, size, shades) { context.backdrop(image, size, shades) }
 
     AsyncImage(
         request,

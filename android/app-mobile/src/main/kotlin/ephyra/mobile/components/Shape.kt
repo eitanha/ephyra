@@ -23,49 +23,48 @@ import androidx.compose.ui.layout.positionInWindow
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ephyra.mobile.ui.CardLook
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.look.Colors
-import ephyra.shared.look.rememberWave
+import ephyra.shared.look.Wave
 
-/** Grey, where something will be once the page has loaded. The wave of light goes over it */
+/** Grey, as big as its [modifier] says, where something will be once the page has loaded. All shapes of a page have the same [wave] of light */
 @Composable
-fun Shape(width: Dp, height: Dp, modifier: Modifier = Modifier, color: Color = Colors.Loading, corner: Dp = 5.dp) {
-    val wave = rememberWave()
+fun Shape(wave: Wave, modifier: Modifier, color: Color = Colors.Loading, corner: Dp = 5.dp) {
     val window = LocalWindowInfo.current.containerSize
     var place by remember { mutableStateOf(Offset.Zero) }
 
     Spacer(
-        modifier.size(width, height).onPlaced { place = it.positionInWindow() }.drawBehind {
+        modifier.onPlaced { place = it.positionInWindow() }.drawBehind {
             val alpha = wave.alpha(place.x / window.width, place.y / window.height)
-            drawRoundRect(color, cornerRadius = CornerRadius(corner.toPx()), alpha = alpha)
+            drawRoundRect(color, cornerRadius = CornerRadius(minOf(corner.toPx(), size.minDimension / 2)), alpha = alpha)
         },
     )
 }
 
-/** Where a button will be */
+/** Where a button will be. Its ends are round */
 @Composable
-fun ButtonShape(width: Dp, height: Dp, modifier: Modifier = Modifier, color: Color = Colors.Loading) =
-    Shape(width, height, modifier, color, corner = height / 2)
+fun ButtonShape(wave: Wave, modifier: Modifier, color: Color = Colors.Loading) = Shape(wave, modifier, color, corner = Dp.Infinity)
 
-/** Where a row of cards will be, each [width] wide and with a picture [height] high */
+/** Where a row of cards will be */
 @Composable
-fun RowShapes(width: Dp, height: Dp) {
+fun RowShapes(wave: Wave, look: CardLook) {
     Column(Modifier.padding(sideEdges()), Arrangement.spacedBy(sizes().underTitle + 3.dp)) {
-        Shape(150.dp, 18.dp)
+        Shape(wave, Modifier.size(150.dp, 18.dp))
         // As many as fit on any screen. They are cut off at its side
         Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), Arrangement.spacedBy(sizes().betweenCards)) {
-            repeat(8) { CardShape(width, height) }
+            repeat(8) { CardShape(wave, look) }
         }
     }
 }
 
 /** A picture and the two lines under it */
 @Composable
-fun CardShape(width: Dp, height: Dp) {
+fun CardShape(wave: Wave, look: CardLook) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Shape(width, height, corner = 8.dp)
-        Shape(width * .6f, 13.dp)
-        Shape(width * .4f, 11.dp)
+        Shape(wave, Modifier.size(look.picture), corner = 8.dp)
+        Shape(wave, Modifier.size(look.picture.width * .6f, 13.dp))
+        Shape(wave, Modifier.size(look.picture.width * .4f, 11.dp))
     }
 }

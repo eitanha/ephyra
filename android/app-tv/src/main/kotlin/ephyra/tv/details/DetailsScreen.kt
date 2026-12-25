@@ -13,7 +13,9 @@ import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.details.DetailsPage
+import ephyra.shared.details.DetailsSection
 import ephyra.shared.details.DetailsViewModel
+import ephyra.shared.details.sections
 import ephyra.shared.player.Choice
 import ephyra.shared.texts.DetailsTexts
 import ephyra.tv.components.Backdrop
@@ -75,7 +77,6 @@ fun DetailsContent(
     }
 }
 
-/** In their order. Nothing shows below a section that is not here yet, so nothing moves away when it comes */
 private fun sections(
     page: DetailsPage,
     texts: DetailsTexts,
@@ -85,23 +86,18 @@ private fun sections(
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     playFrom: (ULong) -> Unit,
-): List<Section> = buildList {
-    val details = page.details
-    val episodes = page.episodes ?: return@buildList
-    if (episodes.seasons.isNotEmpty()) {
-        add(
-            Section { remote, row, below ->
-                EpisodesSection(episodes, page.play, details.item, texts, cards, remote, choose.season, openInSeries, row, below)
-            },
-        )
+) = page.sections().map { section ->
+    Section { remote, row, below ->
+        when (section) {
+            is DetailsSection.Seasons ->
+                EpisodesSection(section, page.details.item, texts, cards, remote, choose.season, openInSeries, row, below)
+            is DetailsSection.Similar -> SimilarSection(section.items, cards, remote, open, row(0))
+            is DetailsSection.Chapters -> ChaptersSection(section.chapters, cards, remote, playFrom, row(0))
+            is DetailsSection.Cast -> CastSection(section.people, cards, remote, row(0))
+            is DetailsSection.Extras -> ExtrasSection(section.extras, cards, remote, { play(Choice(it.id)) }, row(0))
+            DetailsSection.About -> AboutSection(page.details, page.file?.version)
+        }
     }
-
-    val similar = page.similar ?: return@buildList
-    if (similar.isNotEmpty()) add(Section { remote, row, _ -> SimilarSection(similar, cards, remote, open, row(0)) })
-    if (details.chapters.isNotEmpty()) add(Section { remote, row, _ -> ChaptersSection(details.chapters, cards, remote, playFrom, row(0)) })
-    if (details.people.isNotEmpty()) add(Section { remote, row, _ -> CastSection(details.people, cards, remote, row(0)) })
-    if (details.extras.isNotEmpty()) add(Section { remote, row, _ -> ExtrasSection(details.extras, cards, remote, { play(Choice(it.id)) }, row(0)) })
-    add(Section { _, _, _ -> AboutSection(details, page.file?.version) })
 }
 
 /** Where the first section starts. Episodes show more of themselves than another section does */

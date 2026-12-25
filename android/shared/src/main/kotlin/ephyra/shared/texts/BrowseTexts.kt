@@ -6,6 +6,9 @@ import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.shared.R
 
+/** Whether the cards have headings over them, one for each year */
+val Sort.hasHeadings get() = this == Sort.YEAR
+
 /** What the user reads on the pages with all items of one [kind], in their language */
 class BrowseTexts(private val resources: Resources, private val kind: Kind) {
     private val items = ItemTexts(resources)
@@ -26,9 +29,9 @@ class BrowseTexts(private val resources: Resources, private val kind: Kind) {
         },
     )
 
-    /** Over the cards of one year, when they are sorted by it */
+    /** Over the cards of one year */
     fun heading(item: Item, sort: Sort): String? =
-        if (sort == Sort.YEAR) item.year?.toString() ?: resources.getString(R.string.browse_no_year) else null
+        if (sort.hasHeadings) item.year?.toString() ?: resources.getString(R.string.browse_no_year) else null
 
     val noMatch: String get() = resources.getString(if (isMovies) R.string.browse_no_movies_match else R.string.browse_no_shows_match)
     val nothing: String get() = resources.getString(if (isMovies) R.string.browse_no_movies else R.string.browse_no_shows)

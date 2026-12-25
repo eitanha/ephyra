@@ -34,7 +34,7 @@ class BrowseViewModel(
     private val kind: Kind,
     private val saved: SavedStateHandle,
     private val retry: Retry,
-    private val firstScreen: (List<Item>) -> FirstScreen,
+    private val firstScreen: (List<Item>, Sort) -> FirstScreen,
 ) : ViewModel() {
     private val lists = mutableMapOf<Browsing, GrowingList>()
 
@@ -46,7 +46,8 @@ class BrowseViewModel(
 
     /** The same list each time, so going back to a genre shows it at once */
     fun list(of: Browsing) = lists.getOrPut(of) {
-        GrowingList(library, Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort), viewModelScope, retry, firstScreen)
+        val filter = Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort)
+        GrowingList(library, filter, viewModelScope, retry) { firstScreen(it, of.sort) }
     }
 
     /** Null is all of them */

@@ -38,7 +38,9 @@ import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.details.DetailsPage
+import ephyra.shared.details.DetailsSection
 import ephyra.shared.details.DetailsViewModel
+import ephyra.shared.details.sections
 import ephyra.shared.look.Colors
 import ephyra.shared.player.Choice
 import ephyra.shared.texts.DetailsTexts
@@ -118,18 +120,15 @@ private fun DetailsContent(page: DetailsPage, actions: DetailsActions, scroll: L
     }
 }
 
-/** In their order. Nothing shows below a section that is not here yet, so nothing moves away when it comes */
 private fun LazyListScope.sections(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) {
-    val details = page.details
-    val episodes = page.episodes ?: return
-    if (episodes.seasons.isNotEmpty()) item("episodes") { EpisodesSection(episodes, page.play, details.item, texts, actions) }
-
-    val similar = page.similar ?: return
-    if (similar.isNotEmpty()) item("similar") { SimilarSection(similar, actions.open) }
-    if (details.chapters.isNotEmpty()) item("chapters") { ChaptersSection(details.chapters, texts) { actions.play(page.choice(it)) } }
-    if (details.people.isNotEmpty()) item("cast") { CastSection(details.people, texts) }
-    if (details.extras.isNotEmpty()) item("extras") { ExtrasSection(details.extras, texts) { actions.play(Choice(it)) } }
-    item("about") { AboutSection(details, page.file?.version) }
+    for (section in page.sections()) when (section) {
+        is DetailsSection.Seasons -> item("episodes") { EpisodesSection(section, page.details.item, texts, actions) }
+        is DetailsSection.Similar -> item("similar") { SimilarSection(section.items, actions.open) }
+        is DetailsSection.Chapters -> item("chapters") { ChaptersSection(section.chapters, texts) { actions.play(page.choice(it)) } }
+        is DetailsSection.Cast -> item("cast") { CastSection(section.people, texts) }
+        is DetailsSection.Extras -> item("extras") { ExtrasSection(section.extras, texts) { actions.play(Choice(it)) } }
+        DetailsSection.About -> item("about") { AboutSection(page.details, page.file?.version) }
+    }
 }
 
 /** What the page plays: the item with the chosen tracks, or a series' next episode */

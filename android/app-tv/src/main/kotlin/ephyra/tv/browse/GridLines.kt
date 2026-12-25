@@ -63,6 +63,9 @@ class GridPlan(val lines: List<GridLine>, private val sizes: GridSizes) {
         furthest = (top - (sizes.step - sizes.line) + sizes.bottom - sizes.height).coerceAtLeast(0)
     }
 
+    /** The lines whose posters are on the screen before the remote moves */
+    val atStart = lines.filterIndexed { number, line -> tops[number] + heightOfHeading(line) < sizes.height }
+
     fun top(line: Int) = tops[line]
 
     /** How far the grid has moved up when the remote is on this line */

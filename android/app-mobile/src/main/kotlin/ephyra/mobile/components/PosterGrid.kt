@@ -34,15 +34,18 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.mobile.R
+import ephyra.mobile.ui.CardLook
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.sizes
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
+import ephyra.shared.look.rememberWave
 import kotlinx.coroutines.flow.filterNotNull
 
 /** How many posters before the end the list gets longer */
@@ -62,7 +65,7 @@ fun PosterGrid(
     state: LazyGridState = rememberLazyGridState(),
     header: @Composable () -> Unit,
 ) {
-    Columns(edges) { columns, width ->
+    Columns(edges) { columns, look ->
         LazyVerticalGrid(
             GridCells.Fixed(columns),
             Modifier.fillMaxSize(),
@@ -74,7 +77,7 @@ fun PosterGrid(
             item(span = { GridItemSpan(maxLineSpan) }) { header() }
             for ((heading, group) in items.groupBy(texts.heading)) {
                 if (heading != null) item(heading, span = { GridItemSpan(maxLineSpan) }) { Heading(heading) }
-                items(group.size, key = { group[it].id }) { Poster(group[it], texts.detail(group[it]), width) { open(group[it].id) } }
+                items(group.size, key = { group[it].id }) { Poster(group[it], texts.detail(group[it]), look) { open(group[it].id) } }
             }
         }
     }
@@ -96,36 +99,43 @@ fun UnderHeader(header: @Composable () -> Unit, edges: PaddingValues, content: @
 /** While they load. As many as fill a screen */
 @Composable
 fun PosterShapes() {
-    Columns(PaddingValues()) { columns, width ->
+    val wave = rememberWave()
+
+    Columns(PaddingValues()) { columns, look ->
         Column(verticalArrangement = Arrangement.spacedBy(sizes().betweenLines)) {
             repeat(4) {
-                Row(horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) { repeat(columns) { CardShape(width, width * 1.5f) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) { repeat(columns) { CardShape(wave, look) } }
             }
         }
     }
 }
 
-/** As many cards as fit between the [edges], and how wide each is then */
+/** As many posters as fit between the [edges], and how they look then */
 @Composable
-private fun Columns(edges: PaddingValues, content: @Composable (columns: Int, width: Dp) -> Unit) {
+private fun Columns(edges: PaddingValues, content: @Composable (columns: Int, look: CardLook) -> Unit) {
     val direction = LocalLayoutDirection.current
     val sizes = sizes()
 
     BoxWithConstraints {
         val space = maxWidth - edges.calculateStartPadding(direction) - edges.calculateEndPadding(direction)
         val columns = sizes.columns(space)
-        content(columns, sizes.gridCard(space, columns))
+        content(columns, sizes.gridPoster(space, columns))
     }
 }
 
-@Composable
-private fun Heading(text: String) {
-    Label(text, TextStyles.Heading, Colors.Text, lines = 1, Modifier.padding(top = 8.dp).semantics { heading() })
-}
+private val OverHeading = 8.dp
 
 @Composable
-private fun Poster(item: Item, detail: String, width: Dp, open: () -> Unit) {
-    PosterCard(item.poster, item.name, detail, open, width) {
+private fun Heading(text: String) {
+    Label(text, TextStyles.Heading, Colors.Text, lines = 1, Modifier.padding(top = OverHeading).semantics { heading() })
+}
+
+/** How high it is */
+fun Density.gridHeading() = OverHeading + heightOf(TextStyles.Heading)
+
+@Composable
+private fun Poster(item: Item, detail: String, look: CardLook, open: () -> Unit) {
+    PosterCard(item.poster, item.name, detail, open, look) {
         item.unwatched?.toInt()?.takeIf { it > 0 }?.let { Badge(it) }
     }
 }

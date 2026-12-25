@@ -18,9 +18,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
-import coil3.request.ImageRequest
-import coil3.transform.Transformation
-import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.look.Colors
 import ephyra.shared.look.load
@@ -75,13 +72,13 @@ class Studio(
         parts.about = about(card.about)
         coroutineScope {
             launch { brand(parts, card.item) }
-            launch { parts.picture = picture(card.item)?.load() }
+            launch { parts.picture = context.homeCardPicture(card.item, density)?.load() }
         }
     }
 
     /** Its logo. Without one, its title */
     private suspend fun brand(parts: HomeCardParts, item: Item) {
-        parts.logo = item.logo?.let { request(it, OpenLogoBox, ContentScale.Fit).load() }
+        parts.logo = item.logo?.let { context.request(it, OpenLogoBox.atBiggest(density), ContentScale.Fit).load() }
         if (parts.logo == null) parts.title = title(texts.title(item))
     }
 
@@ -89,20 +86,6 @@ class Studio(
         narrow = title(text, TextStyles.CardTitle, 84.dp),
         open = title(text, TextStyles.OpenCardTitle, 140.dp),
     )
-
-    /** What asks Coil for the picture behind the logo or the title. Null when there is none */
-    fun picture(item: Item) = when (item.ground) {
-        Ground.Backdrop -> item.backdrop?.let { request(it, OpenCard, change = UnderLogo) }
-        Ground.Poster -> item.poster?.let { request(it, DpSize(CardWidth, CardHeight), change = Poster) }
-        Ground.Plain -> null
-    }
-
-    private fun request(image: Image, size: DpSize, scale: ContentScale = ContentScale.Crop, change: Transformation? = null): ImageRequest {
-        val pixels = with(density) {
-            IntSize((size.width.toPx() * CurrentScale).roundToInt(), (size.height.toPx() * CurrentScale).roundToInt())
-        }
-        return context.request(image, pixels, scale, change)
-    }
 
     private fun progress(item: Item) =
         Progress(item.progress().takeIf { it > 0f }, measure(texts.progress(item), TextStyles.CardDetail, lines = 1))
@@ -124,6 +107,17 @@ class Studio(
         return measurer.measure(text, style, TextOverflow.Ellipsis, maxLines = lines, constraints = space)
     }
 }
+
+/** What asks Coil for the picture behind the logo or the title of a card. Null when there is none */
+fun Context.homeCardPicture(item: Item, density: Density) = when (item.ground) {
+    Ground.Backdrop -> item.backdrop?.let { request(it, OpenCard.atBiggest(density), change = UnderLogo) }
+    Ground.Poster -> item.poster?.let { request(it, DpSize(CardWidth, CardHeight).atBiggest(density), change = Poster) }
+    Ground.Plain -> null
+}
+
+/** In pixels, for the current row */
+private fun DpSize.atBiggest(density: Density) =
+    with(density) { IntSize((width.toPx() * CurrentScale).roundToInt(), (height.toPx() * CurrentScale).roundToInt()) }
 
 @Composable
 fun rememberStudio(): Studio {

@@ -30,6 +30,7 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
+import ephyra.shared.details.DetailsSection
 import ephyra.shared.details.Episodes
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
@@ -41,17 +42,17 @@ private val UnderHeader = 16.dp
 fun Density.episodesHeader(isWide: Boolean, sizes: Sizes) =
     sizes.chip + UnderHeader + if (isWide) 0.dp else 8.dp + heightOf(TextStyles.PageDetail)
 
-/** The seasons of a series, and the episodes of one of them. The row opens at [next], the one that will play */
+/** The seasons of a series, and the episodes of one of them. The row opens at the one that will play */
 @Composable
-fun EpisodesSection(episodes: Episodes, next: Item?, page: Item, texts: DetailsTexts, actions: DetailsActions) {
+fun EpisodesSection(section: DetailsSection.Seasons, page: Item, texts: DetailsTexts, actions: DetailsActions) {
+    val episodes = section.episodes
     val items = episodes.items.orEmpty()
     val count = episodes.items?.let(texts::count).orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(UnderHeader)) {
         if (isWide()) WideHeader(episodes, count, actions.season) else PhoneHeader(episodes, count, actions.season)
         key(episodes.shown) { // Another season starts at its own first card
-            val row = rememberLazyListState(items.indexOfFirst { it.id == next?.id }.coerceAtLeast(0))
-            CardRow(items, row) { EpisodeCard(it, isCurrent = it.id == page.id, texts) { actions.openInSeries(it.id) } }
+            CardRow(items, rememberLazyListState(section.opensAt)) { EpisodeCard(it, isCurrent = it.id == page.id, texts) { actions.openInSeries(it.id) } }
         }
     }
 }

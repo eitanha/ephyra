@@ -110,7 +110,7 @@ val home = source.home().orError().waitFor { it.map(firstScreen).load() }.keepLa
 ```
 
 - **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
-- **`firstScreen` says which pictures are on the screen** when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page. A picture that cannot be loaded does not hold the page up.
+- **`firstScreen` says which pictures are on the screen** when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page, and a test in each app compares its requests with the sizes of the design. A picture that cannot be loaded does not hold the page up.
 - **3 seconds at most** (provisional), from when the page has its data. Then it shows with what it has, and the rest appears when it is there. One slow picture must not keep the user from playing.
 - **No picture is loaded twice.** What is still loading after the 3 seconds goes on, and so does what a newer value still has. The page then waits for the same download.
 - **A newer value that comes meanwhile takes the place of the first,** and the page waits for its pictures too.
@@ -209,7 +209,8 @@ data class Featured(val about: Item, val play: Item)
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
 - **The page waits for its [first screen](#the-first-screen),** and the first section is a part of that, since it looks in at the bottom. For a series and an episode those are the episodes, and for a movie "More like this".
-- **Other parts come later.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
+- **`sections()` says what is below the top, and in which order.** Both apps build their page from it, and take from it what the first screen waits for.
+- **Other parts come later.** Seasons and "More like this" are null until they arrive. `sections()` ends before a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
 - **A part that fails leaves the others as they are.** Without the server the page shows everything about it that is stored, and after a season that failed another can be chosen.
 - **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.
 

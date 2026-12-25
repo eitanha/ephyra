@@ -103,7 +103,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.Browse> { page ->
             BrowseScreen(
-                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { pictures.posters(it) } },
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { items, sort -> pictures.browse(items, sort) } },
                 page.kind,
                 bar = { UserBar(page, page.kind.tab()) },
                 open = { open.details(page, it) },
@@ -112,7 +112,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { pictures.posters(it) } },
+                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { items, _ -> pictures.seeAll(items) } },
                 page.row(),
                 bar = { UserBar(page, Tab.Home) },
                 open = { open.details(page, it) },

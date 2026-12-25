@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -48,6 +49,7 @@ import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
+import ephyra.shared.look.Wave
 import ephyra.shared.look.request
 import ephyra.shared.texts.ItemTexts
 
@@ -137,29 +139,29 @@ fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: De
 
 /** While Home loads */
 @Composable
-fun FeaturedShape(modifier: Modifier = Modifier) {
+fun FeaturedShape(wave: Wave, modifier: Modifier = Modifier) {
     val color = Colors.LoadingOnFeatured
 
     Frame(picture = null, modifier) {
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp), Arrangement.spacedBy(14.dp)) {
-                Shape(84.dp, 12.dp, color = color)
-                Shape(LargeLogoSize.width, LargeLogoSize.height, color = color)
-                Shape(270.dp, 14.dp, color = color)
-                Shape(450.dp, 14.dp, color = color)
-                Shape(400.dp, 14.dp, color = color)
+                Shape(wave, Modifier.size(84.dp, 12.dp), color)
+                Shape(wave, Modifier.size(LargeLogoSize), color)
+                Shape(wave, Modifier.size(270.dp, 14.dp), color)
+                Shape(wave, Modifier.size(450.dp, 14.dp), color)
+                Shape(wave, Modifier.size(400.dp, 14.dp), color)
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-                    ButtonShape(188.dp, 52.dp, color = color)
-                    ButtonShape(138.dp, 52.dp, color = color)
+                    ButtonShape(wave, Modifier.size(188.dp, 52.dp), color)
+                    ButtonShape(wave, Modifier.size(138.dp, 52.dp), color)
                 }
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(12.dp)) {
-                Shape(LogoSize.width, LogoSize.height, color = color, corner = 10.dp)
-                Shape(250.dp, 13.dp, color = color)
+                Shape(wave, Modifier.size(LogoSize), color, corner = 10.dp)
+                Shape(wave, Modifier.size(250.dp, 13.dp), color)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                    ButtonShape(0.dp, 48.dp, Modifier.weight(1f), color)
-                    ButtonShape(48.dp, 48.dp, color = color)
+                    ButtonShape(wave, Modifier.weight(1f).height(48.dp), color)
+                    ButtonShape(wave, Modifier.size(48.dp, 48.dp), color)
                 }
             }
         }

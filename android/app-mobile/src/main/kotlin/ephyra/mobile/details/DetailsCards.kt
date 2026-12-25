@@ -15,7 +15,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.Person
@@ -28,7 +27,6 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
-import ephyra.shared.look.HeadAndShoulders
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Picture
@@ -43,7 +41,7 @@ fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsTexts, open: ()
     texts.episodeTitle(episode),
     texts.episodeDetail(episode, isCurrent),
     open,
-    sizes().largeCard,
+    sizes().episode,
     watched = if (episode.positionMs > 0UL) episode.progress() else 0f,
     about = if (isWide()) episode.overview.orEmpty() else null,
     modifier = if (isCurrent) Modifier.lineAroundPicture() else Modifier,
@@ -63,19 +61,19 @@ fun BoxScope.PlaySign() {
 /** The letters of the name are there until the picture is. Nothing opens, since people have no page yet */
 @Composable
 fun PersonCard(person: Person, role: String) {
-    val side = sizes().person
+    val look = sizes().person
 
-    Column(Modifier.width(side), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
-        Box(Modifier.size(side).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
+    Column(Modifier.width(look.picture.width), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
+        Box(Modifier.size(look.picture).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
             Label(initials(person.name), TextStyles.Initials, Colors.Detail, lines = 1)
-            person.picture?.let { Picture(it, DpSize(side, side), Modifier.fillMaxSize(), change = HeadAndShoulders) }
+            person.picture?.let { Picture(it, look.picture, Modifier.fillMaxSize(), change = look.change) }
         }
         Column(
-            Modifier.heightIn(min = heightOf(TextStyles.PersonName, TextStyles.PersonName, TextStyles.PersonRole)),
+            Modifier.heightIn(min = heightOf(look.title, look.title, TextStyles.PersonRole)),
             Arrangement.spacedBy(2.dp),
             Alignment.CenterHorizontally,
         ) {
-            Label(person.name, TextStyles.PersonName, Colors.Text, lines = 2)
+            Label(person.name, look.title, Colors.Text, lines = 2)
             Label(role, TextStyles.PersonRole, Colors.Detail, lines = 1)
         }
     }

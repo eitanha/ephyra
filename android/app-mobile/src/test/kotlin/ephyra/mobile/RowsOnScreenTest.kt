@@ -1,13 +1,14 @@
 package ephyra.mobile
 
-import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.posterLook
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RowsOnScreenTest {
     /** 260 dp high, with its pictures from 40 dp on, and 40 dp under it */
-    private val row = PictureRow(emptyList(), DpSize(120.dp, 180.dp), title = 40.dp, texts = 40.dp)
+    private val row = PictureRow(emptyList(), posterLook(120.dp, TextStyles.PosterTitle), title = 40.dp, texts = 40.dp)
 
     @Test
     fun `a high window has the pictures of two rows`() = assertEquals(2 to true, shown(rows = 3, top = 720, window = 1280))

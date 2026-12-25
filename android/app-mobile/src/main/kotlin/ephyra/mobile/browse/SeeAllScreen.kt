@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.ItemId
@@ -20,7 +21,9 @@ import ephyra.mobile.components.PosterShapes
 import ephyra.mobile.components.TITLE_BAR
 import ephyra.mobile.components.TitleBar
 import ephyra.mobile.components.UnderHeader
+import ephyra.mobile.ui.Sizes
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
@@ -53,7 +56,7 @@ fun SeeAllScreen(
     val detail = texts.sorted(sort, count.value)
 
     val wide = isWide()
-    val top = if (wide) sizes().bar else TITLE_BAR
+    val top = sizes().seeAllTop(wide)
     val edges = pageEdges(top)
     val header = @Composable {
         if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, lines = 1)
@@ -68,6 +71,12 @@ fun SeeAllScreen(
         }
     }
 }
+
+/** What is above the page, without Android's bar */
+fun Sizes.seeAllTop(isWide: Boolean) = if (isWide) bar else TITLE_BAR
+
+/** How high its header is */
+fun Density.seeAllHeader(isWide: Boolean) = if (isWide) 12.dp + 44.dp + pageTitle() else heightOf(TextStyles.PageDetail)
 
 @Composable
 private fun WideTitle(title: String, detail: String, back: () -> Unit) {

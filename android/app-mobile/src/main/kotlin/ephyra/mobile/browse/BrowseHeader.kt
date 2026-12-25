@@ -14,6 +14,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ephyra.core.Kind
 import ephyra.core.Sort
@@ -22,8 +23,10 @@ import ephyra.mobile.components.Chip
 import ephyra.mobile.components.DropButton
 import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionList
+import ephyra.mobile.ui.Sizes
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.beyondEdges
+import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.shared.R as Shared
@@ -60,6 +63,10 @@ fun BrowseHeader(
     }
 }
 
+/** How high it is at least */
+fun Density.browseHeader(isWide: Boolean, sizes: Sizes) =
+    if (isWide) 20.dp + pageTitle() + 20.dp + sizes.chip else 4.dp + sizes.chip + 12.dp + sizes.chip
+
 /** On a tablet. The [detail] keeps its line while it is not known, so that nothing moves then */
 @Composable
 fun PageTitle(title: String, detail: String?, modifier: Modifier = Modifier) {
@@ -68,6 +75,8 @@ fun PageTitle(title: String, detail: String?, modifier: Modifier = Modifier) {
         Label(detail.orEmpty(), TextStyles.LargePageDetail, Colors.Detail, lines = 1)
     }
 }
+
+fun Density.pageTitle() = heightOf(TextStyles.LargePageTitle) + 6.dp + heightOf(TextStyles.LargePageDetail)
 
 /** "All" and then every genre, from one side of the screen to the other */
 @Composable

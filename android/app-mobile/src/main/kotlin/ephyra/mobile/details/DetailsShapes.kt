@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
@@ -18,13 +19,15 @@ import ephyra.mobile.components.RowShapes
 import ephyra.mobile.components.Shape
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
+import ephyra.shared.look.Wave
+import ephyra.shared.look.rememberWave
 import ephyra.shared.look.softLight
 
 /** Details while it loads. Like the page, a tablet has the text over the buttons, and a phone under them */
 @Composable
 fun DetailsShapes() {
     val wide = isWide()
-    val logo = LogoSize.of(wide)
+    val wave = rememberWave()
 
     Column(
         Modifier.fillMaxSize().drawBehind {
@@ -34,27 +37,27 @@ fun DetailsShapes() {
         Arrangement.spacedBy(sizes().section),
     ) {
         TopFrame(item = null) {
-            Shape(logo.width, logo.height)
-            Shape(280.dp, 13.dp)
+            Shape(wave, Modifier.size(logoSize(wide)))
+            Shape(wave, Modifier.size(280.dp, 13.dp))
             if (wide) {
-                TextShapes(listOf(540.dp, 520.dp, 420.dp))
+                TextShapes(wave, listOf(540.dp, 520.dp, 420.dp))
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-                    ButtonShape(140.dp, 52.dp)
-                    repeat(2) { ButtonShape(52.dp, 52.dp) }
+                    ButtonShape(wave, Modifier.size(140.dp, 52.dp))
+                    repeat(2) { ButtonShape(wave, Modifier.size(52.dp, 52.dp)) }
                 }
             } else {
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
-                    ButtonShape(0.dp, 48.dp, Modifier.weight(1f))
-                    repeat(2) { ButtonShape(48.dp, 48.dp) }
+                    ButtonShape(wave, Modifier.weight(1f).height(48.dp))
+                    repeat(2) { ButtonShape(wave, Modifier.size(48.dp, 48.dp)) }
                 }
-                TextShapes(listOf(350.dp, 340.dp, 350.dp, 220.dp))
+                TextShapes(wave, listOf(350.dp, 340.dp, 350.dp, 220.dp))
             }
             Spacer(Modifier.height(sizes().chip)) // Where the choice of sound and subtitles will be
         }
-        RowShapes(sizes().poster, sizes().poster * 1.5f)
+        RowShapes(wave, sizes().poster)
     }
 }
 
 @Composable
-private fun TextShapes(lines: List<Dp>) =
-    Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) { for (line in lines) Shape(line, 13.dp) }
+private fun TextShapes(wave: Wave, lines: List<Dp>) =
+    Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(10.dp)) { for (line in lines) Shape(wave, Modifier.size(line, 13.dp)) }
