@@ -44,17 +44,8 @@ private const val LINE = 1.3f
 /** How much of the player's width a line takes. That is about 42 letters */
 private const val WIDTH = .64f
 
-/** A shadow behind the letters. All are parts of their size. [blur] counts as it does in the design, which is CSS */
-private class Shadow(val down: Float, val blur: Float, val dark: Float) {
-    fun castBy(letters: TextPaint) {
-        val sigma = blur * letters.textSize / 2
-        val radius = (sigma - .5f) / .57735f // How Android gets the same sigma from a radius
-        letters.setShadowLayer(maxOf(.1f, radius), 0f, down * letters.textSize, Color.argb(dark, 0f, 0f, 0f))
-    }
-}
-
-/** From the widest to the closest */
-private val Shadows = listOf(Shadow(.06f, .5f, .65f), Shadow(.04f, .16f, .8f), Shadow(.02f, .05f, .85f))
+/** The soft black blur behind the letters, even on all sides, as a part of their size. It counts as it does in the design, which is CSS */
+private const val BLUR = .19f
 
 /**
  * What else is on the page with the subtitles. While the controls are [shown], which are this [high], they are above them. While the user
@@ -88,6 +79,7 @@ private class PlainSubtitlesView(context: Context, private val player: Player) :
 
     private val letters = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
         typeface = resources.getFont(R.font.inter_semibold)
+        color = Color.WHITE
     }
     private val line get() = LINE * letters.textSize
     private var texts = emptyList<Text>()
@@ -123,6 +115,7 @@ private class PlainSubtitlesView(context: Context, private val player: Player) :
     private fun lay() {
         val least = if (small) 1f else TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, LEAST, resources.displayMetrics)
         letters.textSize = maxOf(least, SIZE * minOf(height.toFloat(), HIGHEST * width))
+        letters.setShadowLayer(radius(BLUR * letters.textSize), 0f, 0f, Color.BLACK)
         texts = player.currentCues.cues.filter { !it.text.isNullOrBlank() }.map { Text(it, layout(it)) }
         invalidate()
     }
@@ -145,19 +138,10 @@ private class PlainSubtitlesView(context: Context, private val player: Player) :
         for (text in texts) {
             val left = places.left(text.cue, text.width) - text.left
             val top = places.top(text.cue, text.lines.count() * line, line)
-            canvas.withTranslation(left, top + (line - letters.fontSpacing) / 2) { draw(text.layout, this) }
+            canvas.withTranslation(left, top + (line - letters.fontSpacing) / 2) { text.layout.draw(this) }
         }
-    }
-
-    /** Android draws one shadow at a time, always with the letters. These get thicker each time, so they are only seen once, at the end */
-    private fun draw(text: StaticLayout, canvas: Canvas) {
-        letters.color = Color.TRANSPARENT
-        for (shadow in Shadows) {
-            shadow.castBy(letters)
-            text.draw(canvas)
-        }
-        letters.clearShadowLayer()
-        letters.color = Color.WHITE
-        text.draw(canvas)
     }
 }
+
+/** What Android calls the radius of a shadow that has this [blur] in CSS */
+private fun radius(blur: Float) = maxOf(.1f, (blur / 2 - .5f) / .57735f)
