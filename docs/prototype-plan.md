@@ -158,10 +158,7 @@ Then replace the numbers the docs call provisional.
 
 ## Left out for now
 
-- **Screens:** Search, and Settings except switching user and signing out.
-- **Player:** Up next, skipping recaps and credits, quality, speed, subtitle style and offset, and the info overlay.
-- **Sign-in:** picking a name from the server's public users.
-- **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
+[A milestone on Linear](https://linear.app/eitanha/project/ephyra-77e916bbc94a/overview#milestone-cc124d41-18be-4595-bf5d-95769b44aed7) has an issue for each part that the prototype was built without.
 
 Leaving something out means not writing it yet. The interfaces stay as the docs describe them.
 

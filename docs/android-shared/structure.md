@@ -309,7 +309,7 @@ Subtitles without a look of their own, such as SRT and WebVTT, look as [the desi
 - **What a file says inside a text stays,** such as italics and colours.
 - **None is lower than the design's 7% of the height, or than the top of the controls while they show,** whatever its file says. WebVTT gives most lines a place at the very bottom, and Jellyfin adds one when it converts a file. Two texts that meet there stand one above the other. One that belongs somewhere else, such as at the top, stays there.
 - **In a small window over other apps they have no least size.** The 22 of the design would cover half of the film there.
-- **Android's own settings for subtitles do not change them.** The design has settings for this, which are [not built yet](../prototype-plan.md#left-out-for-now).
+- **Android's own settings for subtitles do not change them.** The design has settings for this, which are [not built yet](https://linear.app/eitanha/issue/EPH-11).
 
 ### Styled subtitles
 

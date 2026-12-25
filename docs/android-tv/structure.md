@@ -149,5 +149,5 @@ Our own controls over [the picture and the subtitles](../android-shared/structur
 - **A movie has Chapters in its place,** and no Next episode. OK plays from the start of a chapter. Without chapters there is no button.
 - **The film goes on under the list,** unless it was paused.
 - **The controls and the name of what is paused fade in and out together.** Menus and lists fade too.
-- **At the end the player closes.** The next episode has a button, and [does not start by itself yet](../prototype-plan.md#left-out-for-now).
+- **At the end the player closes.** The next episode has a button, and [does not start by itself yet](https://linear.app/eitanha/issue/EPH-7).
 - **"More settings" is left out,** since nothing that belongs in it is built.
