@@ -5,10 +5,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -19,12 +21,16 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.Name
+import ephyra.shared.look.LabeledName
 import ephyra.shared.texts.ItemTexts
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
 private val LogoSize = DpSize(360.dp, 140.dp)
+private val Space = 16.dp
+
+/** Enough for "Paused" above the highest logo, so that what is below never moves */
+private val NameHeight = 20.dp + Space + LogoSize.height
 
 /** What the film is, while it is paused. It comes and goes with the controls */
 @Composable
@@ -41,9 +47,12 @@ fun PausedInfo(item: Item) {
             ),
         ),
     ) {
-        Column(Modifier.padding(start = 48.dp, top = 128.dp).width(380.dp), Arrangement.spacedBy(16.dp)) {
-            Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
-            Name(item.series ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle)
+        Column(Modifier.padding(start = 48.dp, top = 128.dp).width(380.dp), Arrangement.spacedBy(Space)) {
+            Box(Modifier.heightIn(min = NameHeight), Alignment.BottomStart) {
+                LabeledName(item.series ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+                    Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
+                }
+            }
             if (episode != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Label(episode, TextStyles.Paused, Colors.Secondary, lines = 1)
