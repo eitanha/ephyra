@@ -112,6 +112,8 @@ mod tests {
         }
 
         fn lost(&self, _: &str, _: &Address) {}
+
+        fn forget(&self, _: &str) {}
     }
 
     fn url(kind: Kind) -> String {

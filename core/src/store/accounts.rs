@@ -29,8 +29,7 @@ impl Remembered for RememberedAccounts {
     }
 
     async fn save(&self, account: &Account) -> Result<(), Error> {
-        let account = account.clone();
-        let picture = account.picture.as_ref().map(serde_json::to_string).transpose().map_err(Error::internal)?;
+        let (account, picture) = (account.clone(), picture(account)?);
         self.0
             .run(move |database| {
                 database.execute(
@@ -43,11 +42,25 @@ impl Remembered for RememberedAccounts {
             .await
     }
 
+    async fn update(&self, account: &Account) -> Result<(), Error> {
+        let (id, name, picture) = (account.id.clone(), account.name.clone(), picture(account)?);
+        self.0
+            .run(move |database| {
+                database.execute("UPDATE account SET name = ?2, picture = ?3 WHERE id = ?1", (&id, &name, &picture))
+            })
+            .await?;
+        Ok(())
+    }
+
     async fn delete(&self, id: &str) -> Result<(), Error> {
         let id = id.to_owned();
         self.0.run(move |database| database.execute("DELETE FROM account WHERE id = ?", [id])).await?;
         Ok(())
     }
+}
+
+fn picture(account: &Account) -> Result<Option<String>, Error> {
+    account.picture.as_ref().map(serde_json::to_string).transpose().map_err(Error::internal)
 }
 
 #[cfg(test)]

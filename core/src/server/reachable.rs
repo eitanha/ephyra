@@ -33,8 +33,11 @@ struct Places {
 }
 
 impl Places {
+    /// Keeps the answer, unless the server was forgotten meanwhile
     fn finish(&mut self, server: String, answer: &Result<Address, Error>) {
-        self.searches.remove(&server);
+        if self.searches.remove(&server).is_none() {
+            return;
+        }
         if let Ok(address) = answer {
             self.found.insert(server, address.clone());
         }
@@ -86,6 +89,12 @@ impl Addresses for Reachable {
         if places.found.get(server) == Some(address) {
             places.found.remove(server);
         }
+    }
+
+    fn forget(&self, server: &str) {
+        let mut places = self.places.lock().unwrap();
+        places.found.remove(server);
+        places.searches.remove(server);
     }
 }
 
@@ -231,6 +240,32 @@ mod tests {
 
         assert_eq!(public.to_string(), PUBLIC);
         assert_eq!(reachable.current("1").await.unwrap(), public);
+    }
+
+    #[tokio::test]
+    async fn a_forgotten_server_is_looked_for_again() {
+        let network = Network::new([(HOME, "1")]);
+        let reachable = reachable(network.clone());
+        reachable.current("1").await.unwrap();
+
+        *network.0.lock().unwrap() = HashMap::from([(PUBLIC, "1")]);
+        reachable.forget("1");
+
+        assert_eq!(reachable.current("1").await.unwrap().to_string(), PUBLIC);
+    }
+
+    #[tokio::test]
+    async fn what_a_search_finds_after_the_server_was_forgotten_is_not_kept() {
+        let network = Network::new([(HOME, "1")]);
+        let reachable = reachable(network.clone());
+        let mut search = reachable.current("1");
+        assert!(futures_util::poll!(&mut search).is_pending());
+
+        reachable.forget("1");
+        search.await.unwrap();
+        *network.0.lock().unwrap() = HashMap::from([(PUBLIC, "1")]);
+
+        assert_eq!(reachable.current("1").await.unwrap().to_string(), PUBLIC);
     }
 
     #[tokio::test]

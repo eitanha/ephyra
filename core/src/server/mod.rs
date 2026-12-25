@@ -61,4 +61,7 @@ pub trait Addresses: Send + Sync {
 
     /// The server does not answer at this address any more
     fn lost(&self, server: &str, address: &Address);
+
+    /// This device does not know the server any more
+    fn forget(&self, server: &str);
 }

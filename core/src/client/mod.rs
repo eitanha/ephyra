@@ -67,7 +67,9 @@ impl Client {
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
         let exit = Exit { auth: auth.clone(), book: book.clone(), answers: answers.clone(), runtime: runtime.clone() };
-        let accounts = Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), exit, runtime.clone()));
+        let (codes, places) = (auth.clone(), addresses.clone());
+        let accounts = Accounts::new(auth.clone(), codes, known, places, book.clone(), exit, runtime.clone());
+        let accounts = Arc::new(accounts);
 
         Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book, answers }))
     }

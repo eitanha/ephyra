@@ -101,6 +101,9 @@ pub trait Codes: Send + Sync {
 pub trait Remembered: Send + Sync {
     async fn all(&self) -> Result<Vec<Account>, Error>;
     async fn save(&self, account: &Account) -> Result<(), Error>;
+
+    /// Changes the name and the picture of an account that is still remembered
+    async fn update(&self, account: &Account) -> Result<(), Error>;
     async fn delete(&self, id: &str) -> Result<(), Error>;
 }
 

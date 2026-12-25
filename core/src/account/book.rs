@@ -40,14 +40,14 @@ impl Book {
         Ok((account, token))
     }
 
-    /// Remembers the name and the picture that the user has now
+    /// Remembers the name and the picture that the user has now. One who has signed out meanwhile stays forgotten
     pub async fn update(&self, account: &Account, user: User) -> Result<Account, Error> {
         let old = account;
         let account = Account { name: user.name, picture: user.picture, ..old.clone() };
         if account == *old {
             return Ok(account);
         }
-        self.remembered.save(&account).await?;
+        self.remembered.update(&account).await?;
         Ok(account)
     }
 

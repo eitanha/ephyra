@@ -143,6 +143,28 @@ async fn signing_out_works_without_the_server() {
     assert_eq!(client.accounts().remembered().await.unwrap(), []);
 }
 
+/// The server says late that the user has another name now
+#[tokio::test]
+async fn an_answer_after_signing_out_does_not_bring_the_account_back() {
+    let (jellyfin, tv) = (Jellyfin::start().await, Tv::new());
+    let client = tv.start();
+    let server = jellyfin.add_to(&client).await;
+    let account = client.accounts().sign_in(server.id, "alice".into(), "correct".into()).await.unwrap();
+    let late = json(r#"{"Id":"a1","Name":"Alice B"}"#).set_delay(std::time::Duration::from_millis(300));
+    jellyfin.0.reset().await;
+    jellyfin.answer("GET", "/Users/Me", late).await;
+
+    let session = client.open(account.id.clone());
+    let sign_out = async {
+        eventually("the server is asked", || async { jellyfin.requests("/Users/Me").await.len() == 1 }).await;
+        client.accounts().sign_out(account.id).await.unwrap();
+    };
+    let (renamed, ()) = tokio::join!(session.account(), sign_out);
+
+    assert_eq!(renamed.unwrap().name, "Alice B");
+    assert_eq!(client.accounts().remembered().await.unwrap(), []);
+}
+
 /// Leaving the page right after pressing "Sign in" either signs in completely, or not at all
 #[tokio::test]
 async fn sign_in_can_be_left_at_any_moment() {
@@ -237,6 +259,21 @@ async fn forgetting_a_server_signs_everyone_out_and_tells_it() {
     assert_eq!(client.accounts().remembered().await.unwrap(), []);
     assert_eq!(tv.tokens(), [] as [&str; 0]);
     assert_eq!(jellyfin.requests("/Sessions/Logout").await.len(), 1);
+}
+
+/// The same server, at two addresses
+#[tokio::test]
+async fn a_server_that_was_forgotten_is_never_used_at_its_old_address() {
+    let (old, new, tv) = (Jellyfin::start().await, Jellyfin::start().await, Tv::new());
+    let client = tv.start();
+    old.open(&client).await;
+    let server = client.servers().remembered().await.unwrap().remove(0);
+    client.accounts().forget_server(server.id).await.unwrap();
+
+    new.open(&client).await;
+
+    assert_eq!(old.requests("/Users/AuthenticateByName").await.len(), 1);
+    assert_eq!(new.requests("/Users/AuthenticateByName").await.len(), 1);
 }
 
 #[tokio::test]

@@ -7,7 +7,7 @@ use super::{Account, Auth, Book, Codes, Exit, Options, Proof, QuickConnect};
 use crate::{
     Error,
     runtime::Runtime,
-    server::{Known, Server},
+    server::{Addresses, Known, Server},
 };
 
 /// How long a server that is being forgotten has to hear who signed out. Provisional
@@ -19,6 +19,7 @@ pub struct Accounts {
     auth: Arc<dyn Auth>,
     codes: Arc<dyn Codes>,
     known: Arc<dyn Known>,
+    addresses: Arc<dyn Addresses>,
     book: Arc<Book>,
     exit: Exit,
     runtime: Runtime,
@@ -29,11 +30,12 @@ impl Accounts {
         auth: Arc<dyn Auth>,
         codes: Arc<dyn Codes>,
         known: Arc<dyn Known>,
+        addresses: Arc<dyn Addresses>,
         book: Arc<Book>,
         exit: Exit,
         runtime: Runtime,
     ) -> Self {
-        Self { auth, codes, known, book, exit, runtime }
+        Self { auth, codes, known, addresses, book, exit, runtime }
     }
 
     async fn server(&self, id: &str) -> Result<Server, Error> {
@@ -89,7 +91,8 @@ impl Accounts {
 
     /// Signs out everyone who is on a server, and forgets the server
     pub async fn forget_server(&self, id: String) -> Result<(), Error> {
-        let (exit, book, known) = (self.exit.clone(), self.book.clone(), self.known.clone());
+        let (exit, book) = (self.exit.clone(), self.book.clone());
+        let (known, addresses) = (self.known.clone(), self.addresses.clone());
         self.runtime
             .command(async move {
                 let mut heard = Vec::new();
@@ -98,7 +101,9 @@ impl Accounts {
                 }
                 // Before its addresses are gone. One that is off keeps nobody waiting for long
                 let _ = timeout(HEAR, join_all(heard)).await;
-                known.delete(&id).await
+                known.delete(&id).await?;
+                addresses.forget(&id);
+                Ok(())
             })
             .await
     }
