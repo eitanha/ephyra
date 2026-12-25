@@ -41,6 +41,7 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.drawProgressLine
 import ephyra.shared.player.Preview
 import ephyra.shared.player.SeekPicture
+import ephyra.shared.player.TimeLeft
 import ephyra.shared.player.over
 import ephyra.shared.texts.clock
 import ephyra.tv.ui.TextStyles
@@ -78,7 +79,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
             if (controls.seeking) Time(time, mark)
             if (controls.seeking && preview != null) SeekPicture(preview, PreviewSize, Modifier.over(mark, gap = 40.dp))
         }
-        Label(clock((lengthMs - controls.markMs).coerceAtLeast(0)), TextStyles.PlayerTime, Colors.Text, lines = 1)
+        TimeLeft(lengthMs, controls.markMs, TextStyles.PlayerTime)
     }
 }
 

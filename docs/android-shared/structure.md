@@ -192,7 +192,7 @@ The screens differ, but the design is one, and so are the rules for what the use
 | --- | --- |
 | `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
 | `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar`, `ProgressLine`. The icons themselves, the logo and the app's icon are in `res/` |
-| `player/` | Besides [the player itself](#player): `Film`, which is Media3's picture and subtitles, `SeekPicture`, `IntroSkip`, and which chapter plays |
+| `player/` | Besides [the player itself](#player): `Film`, which is Media3's picture and subtitles, `SeekPicture`, `TimeLeft` beside the bar, and which chapter plays |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
