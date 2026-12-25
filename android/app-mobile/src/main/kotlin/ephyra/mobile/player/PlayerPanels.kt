@@ -5,8 +5,6 @@ import androidx.compose.animation.core.MutableTransitionState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
@@ -20,6 +18,7 @@ import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
+import ephyra.mobile.components.Beside
 import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionLines
 import ephyra.mobile.components.OptionList
@@ -89,8 +88,11 @@ private fun Opening(open: Boolean, panel: @Composable (MutableTransitionState<Bo
 }
 
 @Composable
-private fun Corner(shown: MutableTransitionState<Boolean>, close: () -> Unit, card: @Composable () -> Unit) {
-    Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close), Alignment.BottomEnd) {
-        AnimatedVisibility(shown, Modifier.padding(playerEdges()).padding(bottom = 88.dp), fadeIn(fade()), fadeOut(fade())) { card() }
-    }
+private fun Corner(shown: MutableTransitionState<Boolean>, close: () -> Unit, card: @Composable () -> Unit) = Beside(close) {
+    AnimatedVisibility(
+        shown,
+        Modifier.align(Alignment.BottomEnd).padding(playerEdges()).padding(bottom = 88.dp),
+        fadeIn(fade()),
+        fadeOut(fade()),
+    ) { card() }
 }

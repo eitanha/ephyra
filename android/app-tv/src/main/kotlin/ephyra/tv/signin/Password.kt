@@ -23,6 +23,8 @@ import ephyra.shared.core.text
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.signin.PasswordState
+import ephyra.shared.texts.button
+import ephyra.shared.texts.problem
 import ephyra.tv.R
 import ephyra.tv.components.ButtonSize
 import ephyra.tv.components.GlassButton
@@ -69,10 +71,10 @@ fun Password(
             password,
             PasswordKeyboard,
             enter,
-            problem = problem(state),
+            problem = state.problem()?.let { stringResource(it) },
             secret = true,
         )
-        PrimaryButton(signInText(state), enter, modifier = Modifier.padding(top = 4.dp).fillMaxWidth())
+        PrimaryButton(stringResource(state.button()), enter, modifier = Modifier.padding(top = 4.dp).fillMaxWidth())
         GlassButton(
             stringResource(R.string.sign_in_change_server),
             changeServer,
@@ -81,16 +83,4 @@ fun Password(
             Modifier.fillMaxWidth(),
         )
     }
-}
-
-@Composable
-private fun problem(state: PasswordState) = when (state) {
-    is PasswordState.Failed -> stringResource(state.problem.text(unauthorized = Shared.string.problem_wrong_password))
-    else -> null
-}
-
-@Composable
-private fun signInText(state: PasswordState) = when (state) {
-    PasswordState.Checking -> stringResource(Shared.string.sign_in_checking)
-    else -> stringResource(Shared.string.sign_in_sign_in)
 }

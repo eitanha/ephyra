@@ -1,12 +1,13 @@
 package ephyra.mobile.player
 
 import androidx.annotation.PluralsRes
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -30,7 +31,7 @@ import ephyra.shared.player.NowPlaying
 import ephyra.shared.player.PlayerStatus
 import kotlin.math.absoluteValue
 
-/** Plays and pauses, skips, and goes to the other episodes, which a movie does not have */
+/** Plays and pauses, skips, and goes to the other episodes, which a movie does not have. In split screen they are closer together */
 @Composable
 fun MiddleButtons(
     controls: ControlsState,
@@ -40,18 +41,30 @@ fun MiddleButtons(
     play: (ItemId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val sizes = playerSizes()
+    val size = playerSizes().episode
     val isEpisode = now.item.seriesId != null
     val before = { if (!controls.startAgain()) now.previous?.let { play(it.id) } }
 
-    Row(modifier, Arrangement.spacedBy(sizes.betweenButtons), Alignment.CenterVertically) {
-        if (isEpisode) PlayerIcon(R.drawable.ic_previous, stringResource(R.string.player_previous), sizes.episode) { before() }
+    Row(modifier, verticalAlignment = Alignment.CenterVertically) {
+        if (isEpisode) {
+            PlayerIcon(R.drawable.ic_previous, stringResource(R.string.player_previous), size) { before() }
+            Gap()
+        }
         SkipButton(-skipSeconds, R.plurals.player_back) { controls.skip(-skipSeconds) }
+        Gap()
         PlayOrPause(status, controls::playOrPause)
+        Gap()
         SkipButton(skipSeconds, R.plurals.player_forward) { controls.skip(skipSeconds) }
-        if (isEpisode) NextButton(now, play)
+        if (isEpisode) {
+            Gap()
+            NextButton(now, play)
+        }
     }
 }
+
+/** Takes what the buttons leave free, and no more than its size */
+@Composable
+private fun RowScope.Gap() = Spacer(Modifier.weight(1f, fill = false).width(playerSizes().betweenButtons))
 
 /** The last episode has none, but its place stays, so that Play is in the middle */
 @Composable

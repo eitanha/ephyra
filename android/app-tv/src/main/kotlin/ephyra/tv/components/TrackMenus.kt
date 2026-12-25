@@ -1,15 +1,13 @@
 package ephyra.tv.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
-import ephyra.shared.texts.TrackTexts
+import ephyra.shared.texts.trackTexts
 import kotlinx.coroutines.flow.map
 
 /** Chooses the audio at a button. [short] leaves out what only matters before the film. It is for the player, where the button is at the right */
@@ -47,10 +45,4 @@ fun SubtitlesMenu(open: Boolean, version: MediaVersion, tracks: PlaybackTracks, 
         close,
         atRight = short,
     )
-}
-
-@Composable
-fun trackTexts(): TrackTexts {
-    val resources = LocalResources.current
-    return remember(resources) { TrackTexts(resources) }
 }

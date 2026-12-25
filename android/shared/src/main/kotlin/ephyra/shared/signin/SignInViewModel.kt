@@ -7,9 +7,11 @@ import ephyra.core.CoreException
 import ephyra.core.Server
 import ephyra.shared.core.Accounts
 import ephyra.shared.core.Servers
+import kotlin.time.Duration.Companion.minutes
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.WhileSubscribed
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
@@ -41,6 +43,9 @@ data class SignInState(
         get() = (quickConnect as? QuickConnectState.Approved)?.account ?: (password as? PasswordState.Accepted)?.account
 }
 
+/** As long as a code lasts. On a phone the user leaves the app to approve it, and comes back to the same one */
+private val AWAY = 10.minutes
+
 /** Signs a user in to one server, with a Quick Connect code or a password */
 class SignInViewModel(private val accounts: Accounts, servers: Servers, private val id: String) : ViewModel() {
     private val server = MutableStateFlow<Server?>(null)
@@ -51,7 +56,7 @@ class SignInViewModel(private val accounts: Accounts, servers: Servers, private 
         quickConnect(accounts, id).onStart { emit(QuickConnectState.Loading) },
         password,
         ::SignInState,
-    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(), SignInState())
+    ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(AWAY), SignInState())
 
     fun signIn(username: String, typed: String) {
         if (password.value == PasswordState.Checking) return

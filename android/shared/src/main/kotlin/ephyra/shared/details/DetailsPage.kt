@@ -2,6 +2,7 @@ package ephyra.shared.details
 
 import ephyra.core.Details
 import ephyra.core.Item
+import ephyra.core.ItemId
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackTracks
 
@@ -26,6 +27,9 @@ data class ChosenFile(val version: MediaVersion, val tracks: PlaybackTracks)
  * before, or null
  */
 data class Episodes(val seasons: List<Item>, val current: Item?, val items: List<Item>?) {
+    /** The season that the [items] are of. A season starts with the specials that aired in it, which say another one */
+    val shown: ItemId? get() = items?.lastOrNull()?.seasonId
+
     companion object {
         val None = Episodes(emptyList(), null, emptyList())
     }

@@ -55,7 +55,6 @@
     <string name="player_times">%1$s×</string>
     <string name="player_next_in">Next episode in %1$d s</string>
     <string name="player_play_now">Play now</string>
-    <string name="player_cancel">Cancel</string>
 
     <string name="settings_title">Settings</string>
     <string name="settings_playback">Playback</string>

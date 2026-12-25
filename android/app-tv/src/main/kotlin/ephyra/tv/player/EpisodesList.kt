@@ -57,7 +57,7 @@ fun EpisodesList(
         else SeasonChips(episodes, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })
     }
     Box(Modifier.fillMaxWidth().height(SheetCard.height(LocalDensity.current))) {
-        if (items.isNotEmpty()) key(items.first().seasonId) { // Another season starts at its own first card
+        if (items.isNotEmpty()) key(episodes?.shown) { // Another season starts at its own first card
             val first = items.indexOfFirst { it.id == plays.id }.coerceAtLeast(0)
             CardRow(cards, SheetCard, remote, { play(items[it].id) }, Modifier.startFocus { inSeasons }, first, SheetMargin)
         }

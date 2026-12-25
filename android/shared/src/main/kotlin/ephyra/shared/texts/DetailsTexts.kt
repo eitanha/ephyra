@@ -34,7 +34,10 @@ class DetailsTexts(private val resources: Resources) {
     /** [next] is what plays. Only a series has to say which episode that is */
     fun play(item: Item, next: Item) = items.play(next, withEpisode = item.kind == Kind.SERIES)
 
-    fun progress(item: Item, next: Item) = line(next.name.takeIf { item.kind == Kind.SERIES }, items.left(next))
+    fun progress(item: Item, next: Item) = line(next.name.takeIf { item.kind == Kind.SERIES }, left(next))
+
+    /** Such as "31 min left" */
+    fun left(next: Item) = items.left(next)
 
     /** Such as "16 episodes · 8 left to watch" */
     fun count(episodes: List<Item>): String {

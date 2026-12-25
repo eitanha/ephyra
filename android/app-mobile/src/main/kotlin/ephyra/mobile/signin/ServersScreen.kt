@@ -24,9 +24,9 @@ import ephyra.mobile.R
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.Page
 import ephyra.mobile.components.PrimaryButton
-import ephyra.mobile.ui.LineShape
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
+import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
@@ -96,7 +96,7 @@ private fun Done(done: () -> Unit) = PrimaryButton(stringResource(Shared.string.
 private fun KnownServer(known: KnownServer, managing: Boolean, press: () -> Unit) {
     val detail = if (known.answers == false) stringResource(Shared.string.servers_off) else known.server.place()
     val edit = stringResource(R.string.servers_edit, known.server.name)
-    val line = Modifier.fillMaxWidth().press(press, LineShape).heightIn(min = 68.dp).padding(horizontal = 8.dp)
+    val line = Modifier.fillMaxWidth().pressLine(press).heightIn(min = 68.dp)
 
     ServerLine(known.server, known.answers, if (managing) line.semantics { contentDescription = edit } else line, detail) {
         Icon(if (managing) Shared.drawable.ic_edit else Shared.drawable.ic_right, Colors.Faint, Modifier.size(18.dp))

@@ -27,6 +27,8 @@ import ephyra.shared.look.Label
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.AddServerState
 import ephyra.shared.signin.AddServerViewModel
+import ephyra.shared.texts.button
+import ephyra.shared.texts.problem
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -60,25 +62,13 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, cancel: (
                 AddressKeyboard,
                 enter,
                 stringResource(Shared.string.add_server_hint),
-                problem(state),
+                state.problem()?.let { stringResource(it) },
                 modifier = Modifier.startFocus(),
             )
             Column(Modifier.padding(top = 2.dp), Arrangement.spacedBy(8.dp)) {
-                PrimaryButton(connectText(state), enter, modifier = Modifier.fillMaxWidth())
+                PrimaryButton(stringResource(state.button()), enter, modifier = Modifier.fillMaxWidth())
                 GlassButton(stringResource(Shared.string.cancel), cancel, modifier = Modifier.fillMaxWidth())
             }
         }
     }
-}
-
-@Composable
-private fun problem(state: AddServerState) = when (state) {
-    is AddServerState.Failed -> stringResource(state.problem.text(notFound = Shared.string.problem_no_server))
-    else -> null
-}
-
-@Composable
-private fun connectText(state: AddServerState) = when (state) {
-    AddServerState.Connecting, is AddServerState.Added -> stringResource(Shared.string.add_server_connecting)
-    else -> stringResource(Shared.string.add_server_connect)
 }

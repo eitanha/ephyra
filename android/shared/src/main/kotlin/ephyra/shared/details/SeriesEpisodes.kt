@@ -17,8 +17,8 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onStart
 
-/** How many episodes a season shows at most. More than any real one */
-private const val EPISODES = 1000
+/** How many episodes are asked for at most. More than any real season has */
+internal const val EPISODES = 1000
 
 /**
  * The seasons of [series], opened at the one of [at] unless the user [chose][chosen] another. When the episodes of one season

@@ -36,7 +36,7 @@ The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it look
 
 - **"Manage" makes Who's watching a page to manage the users.** A tap on one then leads to their page, where they can be signed out. "Done" and Back return.
 - **Choose a server has the same "Manage".** A tap on a server then leads to its page, where it can be [deleted](../android-tv/structure.md#screens).
-- **Quick Connect is another side of Sign in,** not a page of its own, so both ways are open at once and Back leads to the password. It is not offered when the server has it turned off.
+- **Quick Connect is another side of Sign in,** not a page of its own, so both ways are open at once and Back leads to the password. The user may leave the app to approve the code, so it stays the same one for as long as a code lasts. It is not offered when the server has it turned off.
 - **The server at Sign in has [its dot](../android-tv/structure.md#home) too.** Quick Connect asks the server as soon as the page opens, and again while it fails, so the page already knows whether it answers.
 - **The wall of posters is left out.** The design has one behind the forms, but before the first sign-in the app has no pictures. The glow of Who's watching is in its place.
 - **Android itself shows the app's icon while the app opens,** so there is no page for that.
@@ -93,7 +93,7 @@ The avatar in the bar opens it. The TV app does not have it yet, so only this ap
 
 - **A phone has everything in one list.** A wide screen has the groups at the left, and the lines of one of them beside it.
 - **Playback:** how far a skip goes, and whether the next episode starts by itself. [Both are kept](../android-shared/structure.md#storage) for everyone on the device.
-- **Account:** switching the user, and signing out. Both leave the user's session. There is no line for another server, since Who's watching leads there too.
+- **Account:** switching the user, and signing out. Both leave the user's session. Signing out goes first, while it is still open: pages only load while they show, and Settings loads nothing that is stored. There is no line for another server, since Who's watching leads there too.
 - **Only what works is shown.** The design also has a maximum quality, preferred languages, passthrough and the look of subtitles, which the core and the player do not have yet.
 
 ### Player

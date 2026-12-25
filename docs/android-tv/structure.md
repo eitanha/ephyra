@@ -35,7 +35,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 - **Choose a server has every server that was added on this device,** the newest first, and "Add server" under them. It [asks each one](../core/servers.md#servers-and-addresses) whether it answers. One that does not says so, but can still be chosen. The design marks the one that was used last, which is left out, since the core does not remember it.
 - **Choosing or adding a server leads to Sign in.**
 - **Manage is where a user signs out.** The design has no TV page for it, so this one is ours: the user, "Done" and "Sign out". The session is closed by then, as [signing out needs](../core/servers.md#signing-in).
-- **Manage a server is where a server is deleted.** The design has no page for it, so this one is ours too. "Manage" at each server leads to it: the server, who is signed in there, "Done" and "Delete server". It says that they are signed out too, so nothing asks a second time. [The core does both](../core/servers.md#signing-in). After the last server is deleted, Who's watching is replaced by Add a server.
+- **Manage a server is where a server is deleted.** The design has no page for it, so this one is ours too. "Manage" at each server leads to it: the server, who is signed in there, "Done" and "Delete server". It says that they are signed out too, so nothing asks a second time. Nobody leaves the page while that goes on, or the list would still have the server. [The core does both](../core/servers.md#signing-in). After the last server is deleted, Who's watching is replaced by Add a server.
 
 ### Before sign-in
 

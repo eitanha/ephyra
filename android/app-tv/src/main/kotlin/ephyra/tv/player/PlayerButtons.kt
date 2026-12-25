@@ -31,12 +31,12 @@ import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
+import ephyra.shared.texts.trackTexts
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.SubtitlesMenu
 import ephyra.tv.components.glass
 import ephyra.tv.components.pill
-import ephyra.tv.components.trackTexts
 import ephyra.tv.ui.TextStyles
 
 @Composable

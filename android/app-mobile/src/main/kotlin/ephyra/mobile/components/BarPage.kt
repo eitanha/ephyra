@@ -40,14 +40,15 @@ import kotlinx.coroutines.launch
 
 /**
  * A page with a [bar] over its top. The bar leaves while the user scrolls down and comes back as soon as they scroll up, so the other
- * pages are never far away. The [content] keeps its [height] free above it.
+ * pages are never far away. The [content] keeps its [height] free above it. When the page [shows] something else, that starts at its top,
+ * so the bar is there again.
  */
 @Composable
-fun BarPage(bar: @Composable () -> Unit, height: Dp = sizes().bar, content: @Composable () -> Unit) {
+fun BarPage(bar: @Composable () -> Unit, height: Dp = sizes().bar, shows: Any? = null, content: @Composable () -> Unit) {
     val statusBar = WindowInsets.statusBars.getTop(LocalDensity.current)
     val whole = with(LocalDensity.current) { height.toPx() } + statusBar
     val scope = rememberCoroutineScope()
-    val leaving = remember(whole, scope) { Leaving(whole, scope) }
+    val leaving = remember(whole, shows, scope) { Leaving(whole, scope) }
 
     Box(Modifier.fillMaxSize().background(Colors.Ground).nestedScroll(leaving)) {
         content()

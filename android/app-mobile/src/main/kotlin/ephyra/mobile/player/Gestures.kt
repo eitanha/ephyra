@@ -2,8 +2,9 @@ package ephyra.mobile.player
 
 import android.media.AudioManager
 import androidx.activity.compose.LocalActivity
+import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
@@ -114,11 +115,13 @@ fun Modifier.gestures(controls: ControlsState, gestures: Gestures, open: Boolean
     return pointerInput(gestures) { drags(gestures) }.pointerInput(controls, gestures, skipSeconds, gestures.skipped != null) { taps(controls, gestures, skipSeconds) }
 }
 
-private suspend fun PointerInputScope.drags(gestures: Gestures) = detectVerticalDragGestures(
-    onDragStart = { if (it.y in AndroidsEdge.toPx()..size.height - AndroidsEdge.toPx()) gestures.startLevel(side(it)) },
-    onDragEnd = gestures::endLevel,
+/** Where the finger comes down counts, since a fast one is far from the edge when it becomes a drag */
+private suspend fun PointerInputScope.drags(gestures: Gestures) = detectDragGestures(
+    Orientation.Vertical,
+    onDragStart = { down, _, _ -> if (!isAtEdge(down.position)) gestures.startLevel(side(down.position)) },
+    onDragEnd = { gestures.endLevel() },
     onDragCancel = gestures::endLevel,
-) { _, down -> gestures.moveLevel(-down / size.height) }
+) { _, by -> gestures.moveLevel(-by.y / size.height) }
 
 /** After two taps, each further one skips at once and does not wait for a second */
 private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Gestures, skipSeconds: Int) {
@@ -139,6 +142,8 @@ private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Ge
         onTap = if (skips) skip else { _ -> controls.showOrHide() },
     )
 }
+
+private fun PointerInputScope.isAtEdge(at: Offset) = at.y !in AndroidsEdge.toPx()..size.height - AndroidsEdge.toPx()
 
 private fun PointerInputScope.side(at: Offset) = if (at.x < size.width / 2) Side.Left else Side.Right
 

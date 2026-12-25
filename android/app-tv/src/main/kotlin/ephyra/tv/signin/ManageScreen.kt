@@ -57,6 +57,6 @@ private fun Who(account: Account, place: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Avatar(account, place, AvatarSizes.Large)
         Label(account.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, lines = 1)
-        ServerLine(account.server)
+        ServerLine(account.server, answers = null)
     }
 }

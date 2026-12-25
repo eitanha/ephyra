@@ -19,6 +19,8 @@ import ephyra.shared.core.text
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.AddServerState
 import ephyra.shared.signin.AddServerViewModel
+import ephyra.shared.texts.button
+import ephyra.shared.texts.problem
 
 private val AddressKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
 
@@ -35,7 +37,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, added: (Server) -> Unit, back
 fun AddServerContent(state: AddServerState, connect: (String) -> Unit, back: (() -> Unit)?) {
     val address = rememberTextFieldState()
     val enter = { connect(address.text.toString()) }
-    val button = connectText(state)
+    val button = stringResource(state.button())
 
     SignInPage(back, { PrimaryButton(button, enter, modifier = Modifier.fillMaxWidth()) }) {
         Title(stringResource(Shared.string.add_server_title), Modifier.padding(bottom = 20.dp))
@@ -45,19 +47,7 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, back: (()
             AddressKeyboard,
             enter,
             stringResource(Shared.string.add_server_hint),
-            problem(state),
+            state.problem()?.let { stringResource(it) },
         )
     }
-}
-
-@Composable
-private fun problem(state: AddServerState) = when (state) {
-    is AddServerState.Failed -> stringResource(state.problem.text(notFound = Shared.string.problem_no_server))
-    else -> null
-}
-
-@Composable
-private fun connectText(state: AddServerState) = when (state) {
-    AddServerState.Connecting, is AddServerState.Added -> stringResource(Shared.string.add_server_connecting)
-    else -> stringResource(Shared.string.add_server_connect)
 }

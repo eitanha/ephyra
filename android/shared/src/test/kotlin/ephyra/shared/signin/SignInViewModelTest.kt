@@ -1,5 +1,6 @@
 package ephyra.shared.signin
 
+import androidx.lifecycle.viewModelScope
 import ephyra.core.Account
 import ephyra.core.CoreAccountsInterface
 import ephyra.core.CoreException
@@ -16,6 +17,7 @@ import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -54,6 +56,21 @@ class SignInViewModelTest {
         advanceTimeBy(10.minutes - 8.seconds)
         runCurrent()
         assertEquals(QuickConnectState.Waiting("2", 10.minutes), viewModel.state.value.quickConnect)
+    }
+
+    @Test
+    fun `a code goes on while the user approves it in another app`() = runTest(main) {
+        val viewModel = SignInViewModel(Accounts(core, main), Servers(FakeServers, main), Home.id)
+        val page = launch { viewModel.state.collect {} }
+        runCurrent()
+        page.cancel()
+
+        advanceTimeBy(1.minutes)
+        core.approved.complete(Alice)
+        runCurrent()
+
+        assertEquals(Alice, viewModel.state.value.account)
+        viewModel.viewModelScope.cancel()
     }
 
     @Test

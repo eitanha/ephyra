@@ -27,13 +27,13 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.texts.AboutTexts
 import ephyra.shared.texts.line
+import ephyra.shared.texts.trackTexts
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Menu
 import ephyra.tv.components.MenuLine
 import ephyra.tv.components.Panel
 import ephyra.tv.components.SubtitlesMenu
-import ephyra.tv.components.trackTexts
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.rememberParts
 import ephyra.tv.ui.startFocus
@@ -52,9 +52,12 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
     with(parts) {
         Row(modifier.parts(), Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
             Icon(Shared.drawable.ic_info, Colors.Secondary)
-            if (video != null) {
-                Opens(stringResource(Shared.string.track_video), texts.quality(video), Modifier.part(0)) { open, close ->
-                    if (versions.size > 1) VersionMenu(open, versions, version, choose.version, close) else VideoPanel(open, video, close)
+            if (video != null || versions.size > 1) {
+                Opens(stringResource(Shared.string.track_video), video?.let(texts::quality) ?: version.name, Modifier.part(0)) { open, close ->
+                    when {
+                        versions.size > 1 -> VersionMenu(open, versions, version, choose.version, close)
+                        video != null -> VideoPanel(open, video, close)
+                    }
                 }
             }
             if (version.audio.isNotEmpty()) {

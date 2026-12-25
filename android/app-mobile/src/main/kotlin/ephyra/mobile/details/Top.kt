@@ -149,10 +149,21 @@ private fun PhoneButtons(page: DetailsPage, texts: DetailsTexts, actions: Detail
     if (next != null && next.positionMs > 0UL) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ProgressLine(next.progress(), Modifier.weight(1f).height(4.dp))
-            Label(texts.progress(item, next), TextStyles.Facts, Colors.Label, lines = 1, Modifier.widthIn(max = 220.dp))
+            Left(next, withName = item.kind == Kind.SERIES, texts)
         }
     }
     item.seriesId?.let { SeriesButton(it, actions, ButtonSize.Medium, Modifier.fillMaxWidth().heightIn(min = 48.dp)) }
+}
+
+/** A long name ends in "…", and never what is left */
+@Composable
+private fun Left(next: Item, withName: Boolean, texts: DetailsTexts) {
+    val left = texts.left(next).orEmpty()
+
+    Row(Modifier.widthIn(max = 220.dp)) {
+        if (withName) Label(next.name, TextStyles.Facts, Colors.Label, lines = 1, Modifier.weight(1f, fill = false))
+        Label(if (withName) " · $left" else left, TextStyles.Facts, Colors.Label, lines = 1)
+    }
 }
 
 /** What does not fit in the line goes to the next one */

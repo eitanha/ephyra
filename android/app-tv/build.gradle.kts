@@ -1,7 +1,6 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.compose.compiler)
-    alias(libs.plugins.serialization)
 }
 
 android {
@@ -44,7 +43,6 @@ dependencies {
     implementation(libs.lifecycle.runtime.compose)
     implementation(libs.lifecycle.viewmodel.compose)
     implementation(libs.profileinstaller)
-    implementation(libs.serialization.core)
 
     testImplementation(libs.coroutines.test)
     testImplementation(libs.junit)

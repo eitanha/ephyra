@@ -9,12 +9,13 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.draggable
 import androidx.compose.foundation.gestures.rememberDraggableState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -118,11 +119,13 @@ fun SheetFrame(
     val pull = rememberDraggableState { pulled = (pulled + it).coerceAtLeast(0f) }
     val letGo = { if (pulled > enough) close() else pulled = 0f }
 
-    Box(
-        Modifier.fillMaxSize().clickable(interactionSource = null, indication = null, onClick = close).statusBarsPadding(),
-        Alignment.BottomCenter,
-    ) {
-        AnimatedVisibility(shown, enter = slideInVertically(tween(MOVE)) { it }, exit = slideOutVertically(tween(MOVE)) { it }) {
+    Beside(close) {
+        AnimatedVisibility(
+            shown,
+            Modifier.align(Alignment.BottomCenter).statusBarsPadding(),
+            slideInVertically(tween(MOVE)) { it },
+            slideOutVertically(tween(MOVE)) { it },
+        ) {
             Column(
                 Modifier
                     .graphicsLayer { translationY = pulled }
@@ -130,7 +133,7 @@ fun SheetFrame(
                     .fillMaxWidth()
                     .background(Colors.Panel, SheetShape)
                     .border(1.dp, Colors.PanelLine, SheetShape)
-                    .pointerInput(Unit) {} // A tap on it is not one beside it
+                    .pointerInput(Unit) {} // Keeps the taps on it
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = 10.dp),
             ) {
@@ -145,6 +148,13 @@ fun SheetFrame(
             }
         }
     }
+}
+
+/** A tap beside the [panel] closes it. What takes that tap lies behind the panel and not around it, or it would get those on the panel too */
+@Composable
+fun Beside(close: () -> Unit, panel: @Composable BoxScope.() -> Unit) = Box(Modifier.fillMaxSize()) {
+    Spacer(Modifier.fillMaxSize().pointerInput(close) { detectTapGestures { close() } })
+    panel()
 }
 
 private val PopoverShape = RoundedCornerShape(12.dp)
@@ -175,7 +185,7 @@ fun PopoverCard(title: String, detail: String?, content: @Composable ColumnScope
             .heightIn(max = 420.dp)
             .background(Colors.Panel, PopoverShape)
             .border(1.dp, Colors.PanelLine, PopoverShape)
-            .pointerInput(Unit) {} // A tap on it is not one beside it
+            .pointerInput(Unit) {} // Keeps the taps on it
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp),
     ) {
         PanelTitle(title, detail, Modifier.padding(bottom = 12.dp))

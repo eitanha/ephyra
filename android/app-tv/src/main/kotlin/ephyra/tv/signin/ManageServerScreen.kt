@@ -1,5 +1,6 @@
 package ephyra.tv.signin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -10,6 +11,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -37,7 +39,8 @@ fun ManageServerScreen(viewModel: ManageServerViewModel, done: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
     WhenDone(state.takeIf { it.deleted }) { done() }
-    ManageServerContent(state, viewModel::delete, done)
+    BackHandler(state.deleting) {} // The list would still have the server. It takes two seconds at most
+    ManageServerContent(state, viewModel::delete, done = { if (!state.deleting) done() })
 }
 
 @Composable
@@ -48,7 +51,7 @@ fun ManageServerContent(state: ManageServerState, delete: () -> Unit, done: () -
         Column(Modifier.width(240.dp), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
             state.server?.let { Which(it) }
             if (state.users.isNotEmpty()) {
-                val also = stringResource(Shared.string.server_delete_users, state.users.together())
+                val also = stringResource(Shared.string.server_delete_users, state.users.together(LocalResources.current))
                 Label(also, TextStyles.FieldHint.copy(textAlign = TextAlign.Center), Colors.Secondary)
             }
             state.problem?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Problem) }

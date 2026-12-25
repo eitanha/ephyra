@@ -1,7 +1,10 @@
 package ephyra.mobile.ui
 
+import android.app.AppOpsManager
 import android.app.PictureInPictureParams
+import android.content.Context
 import android.content.pm.PackageManager
+import android.os.Process
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivity
 import androidx.compose.runtime.Composable
@@ -31,7 +34,14 @@ fun isInSmallWindow(): Boolean {
 @Composable
 fun goToSmallWindow(): (() -> Unit)? {
     val activity = LocalActivity.current ?: return null
-    val exists = remember(activity) { activity.packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE) }
-    if (!exists) return null
+    val works = remember(activity) { activity.hasSmallWindow() }
+    if (!works) return null
     return { activity.enterPictureInPictureMode(PictureInPictureParams.Builder().build()) }
+}
+
+private fun Context.hasSmallWindow(): Boolean {
+    if (!packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)) return false
+    val allowed = getSystemService(AppOpsManager::class.java)
+        .unsafeCheckOpNoThrow(AppOpsManager.OPSTR_PICTURE_IN_PICTURE, Process.myUid(), packageName)
+    return allowed == AppOpsManager.MODE_ALLOWED
 }

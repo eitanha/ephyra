@@ -13,11 +13,11 @@ import ephyra.shared.texts.place
 import ephyra.tv.components.ServerIcon
 import ephyra.tv.ui.TextStyles
 
-/** Which server, and where it is */
+/** Which server, where it is, and whether it [answers]. Null when nobody knows */
 @Composable
-fun ServerLine(server: Server, modifier: Modifier = Modifier) {
+fun ServerLine(server: Server, answers: Boolean?, modifier: Modifier = Modifier) {
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
-        ServerIcon(answers = true)
+        ServerIcon(answers)
         Label(server.name, TextStyles.ServerName, Colors.Text, lines = 1)
         Label(server.place(), TextStyles.ServerDetail, Colors.Secondary, lines = 1)
     }

@@ -89,7 +89,7 @@ private fun UpNext(next: Item, seconds: Int, play: () -> Unit, decline: () -> Un
         Label(title, TextStyles.MediumButton, Colors.Text, lines = 1)
         Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp)) {
             PrimaryButton(stringResource(R.string.player_play_now), play, size = ButtonSize.Medium, modifier = Modifier.weight(1f))
-            GlassButton(stringResource(R.string.player_cancel), decline, size = ButtonSize.Medium, modifier = Modifier.weight(1f))
+            GlassButton(stringResource(Shared.string.cancel), decline, size = ButtonSize.Medium, modifier = Modifier.weight(1f))
         }
     }
 }

@@ -33,6 +33,12 @@
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenLayout|screenSize|smallestScreenSize"
             android:exported="false"
             android:launchMode="singleTop"
-            android:supportsPictureInPicture="true" />
+            android:supportsPictureInPicture="true">
+
+            <!-- From Android 16 on a tablet stays as it is held, and the player could not turn the app. An app made for Android 17 has no way around it -->
+            <property
+                android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                android:value="true" />
+        </activity>
     </application>
 </manifest>

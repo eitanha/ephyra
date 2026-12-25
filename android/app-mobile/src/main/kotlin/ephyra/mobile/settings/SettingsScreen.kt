@@ -66,6 +66,8 @@ fun SettingsScreen(
     val chosen by settings.settings.collectAsStateWithLifecycle()
     val user by account.state.collectAsStateWithLifecycle()
 
+    var group by rememberSaveable { mutableStateOf(Group.Playback) } // The one that a wide screen shows
+
     WhenDone(user.takeIf { it.signedOut }) { switchUser() }
 
     val lines: @Composable (Group) -> Unit = { group ->
@@ -76,7 +78,7 @@ fun SettingsScreen(
     }
 
     if (isWide()) {
-        BarPage(bar) { WideContent(lines) }
+        BarPage(bar, shows = group) { WideContent(group, choose = { group = it }, lines) }
     } else {
         BarPage({ TitleBar(stringResource(R.string.settings_title), back) }, TITLE_BAR) { PhoneContent(lines) }
     }
@@ -93,14 +95,12 @@ private fun PhoneContent(lines: @Composable (Group) -> Unit) {
 }
 
 @Composable
-private fun WideContent(lines: @Composable (Group) -> Unit) {
-    var current by rememberSaveable { mutableStateOf(Group.Playback) }
-
+private fun WideContent(current: Group, choose: (Group) -> Unit, lines: @Composable (Group) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pageEdges(sizes().bar + 28.dp)), Arrangement.spacedBy(28.dp)) {
         Label(stringResource(R.string.settings_title), TextStyles.LargePageTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
         Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
             Column(Modifier.width(220.dp), Arrangement.spacedBy(4.dp)) {
-                for (group in Group.entries) GroupTab(group, group == current) { current = group }
+                for (group in Group.entries) GroupTab(group, group == current) { choose(group) }
             }
             Column(Modifier.weight(1f, fill = false).widthIn(max = 800.dp), Arrangement.spacedBy(8.dp)) {
                 Label(stringResource(current.title), TextStyles.LargeSectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })

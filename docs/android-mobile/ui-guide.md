@@ -41,7 +41,7 @@ Modifier.press(play, color = Colors.OnPrimary)
 
 ## Screen sizes
 
-- **`isWide()` is the only question about the size.** It is true from 600 dp, where the tablet's layout of the design fits. Never ask what kind of device it is.
+- **`isWide()` is the question about the size.** It is true from 600 dp, where the tablet's layout of the design fits. Never ask what kind of device it is. Only the player has its own, `isBig()`, since [a phone on its side is wide but low](structure.md#player).
 - **What only differs in size is in `sizes()`,** such as the width of a poster or the space beside a page. `isWide()` itself is for what is laid out in another way.
 - **A height is never taken for granted.** A phone on its side is wide and low, and a keyboard takes half of the page. So every page scrolls.
 - **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with `pageEdges()`, `belowEdges()` and `sideEdges()`, or `safeDrawingPadding`.
@@ -50,6 +50,7 @@ Modifier.press(play, color = Colors.OnPrimary)
 ## Panels
 
 - **The player is the exception:** there [a panel is a part of the page](structure.md#player), made with `Sheet` or `PopoverCard`.
+- **What closes a panel lies behind it,** and not around it, so a tap on the panel is never one beside it. `Beside` does that.
 - **What opens for a button is a `Panel`,** or an `OptionsPanel` when one of several is chosen. It comes up from the bottom of a phone, and stands next to its button on a wide screen. So it is written in the same `Box` as the button.
 - **It closes by itself** when something is chosen. Back, a tap beside it, and pulling it down close it too.
 

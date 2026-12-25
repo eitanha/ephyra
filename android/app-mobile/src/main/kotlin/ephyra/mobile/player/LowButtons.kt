@@ -19,7 +19,6 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
 import ephyra.mobile.components.glass
-import ephyra.mobile.components.trackTexts
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
@@ -28,6 +27,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.player.NowPlaying
+import ephyra.shared.texts.trackTexts
 
 /** Under the bar: the episodes or the chapters, and what the film plays with. Each opens its panel */
 @Composable

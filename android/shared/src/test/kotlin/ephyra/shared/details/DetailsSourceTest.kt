@@ -73,6 +73,13 @@ class DetailsSourceTest {
     }
 
     @Test
+    fun `more than a hundred specials do not hide the first episode`() = test {
+        core.items += listOf(specials, first) + List(120) { extra.copy(id = "special-$it") } + pilot
+
+        assertEquals(pilot, pages(harbor).last().play)
+    }
+
+    @Test
     fun `the old episodes stay until those of another season are here`() = test {
         core.items += listOf(first, second, pilot, storm)
         val pages = pages(harbor)

@@ -73,8 +73,11 @@ class PlayerViewModel(
     private val selected = MutableSharedFlow<PlaybackSelection>(extraBufferCapacity = 1)
 
     val player = video.player
-    val tracks = video.tracks
     val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
+
+    /** Null until the film is open. It closes when the page goes away, and what the user does before it is open again would be lost */
+    val tracks = combine(video.tracks, status) { tracks, status -> tracks.takeIf { status.open } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
     val now = playing().asUiState(viewModelScope, again)
 
     /** Where the user seeks to. Null while they do not */

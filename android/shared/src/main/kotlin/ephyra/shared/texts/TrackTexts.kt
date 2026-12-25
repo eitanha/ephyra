@@ -1,6 +1,9 @@
 package ephyra.shared.texts
 
 import android.content.res.Resources
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalResources
 import ephyra.core.AudioTrack
 import ephyra.core.SubtitleTrack
 import ephyra.core.VideoRange
@@ -96,4 +99,10 @@ class TrackTexts(private val resources: Resources) {
     private fun forced(subtitles: SubtitleTrack) = if (subtitles.forced) resources.getString(R.string.track_forced) else null
 
     private fun external(subtitles: SubtitleTrack) = if (subtitles.external) resources.getString(R.string.track_external) else null
+}
+
+@Composable
+fun trackTexts(): TrackTexts {
+    val resources = LocalResources.current
+    return remember(resources) { TrackTexts(resources) }
 }

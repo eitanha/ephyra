@@ -2,14 +2,18 @@ package ephyra.mobile.search
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -75,9 +79,16 @@ fun SearchScreen(
 private fun Start(server: String?) {
     val text = if (server == null) stringResource(R.string.search_start_unknown) else stringResource(R.string.search_start, server)
 
-    Box(Modifier.fillMaxSize().padding(top = 120.dp), Alignment.TopCenter) {
-        Label(text, TextStyles.Message, Colors.Secondary, modifier = Modifier.widthIn(max = 280.dp))
-    }
+    InPlaceOfResults { Label(text, TextStyles.Message, Colors.Secondary, modifier = Modifier.widthIn(max = 280.dp)) }
+}
+
+/** In the upper part of what the keyboard leaves free. That can be very little, so it scrolls too */
+@Composable
+private fun InPlaceOfResults(text: @Composable () -> Unit) = BoxWithConstraints(Modifier.padding(belowEdges()).fillMaxSize()) {
+    Column(
+        Modifier.verticalScroll(rememberScrollState()).fillMaxWidth().padding(top = maxHeight / 5),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) { text() }
 }
 
 @Composable
@@ -88,11 +99,9 @@ private fun Results(found: Found, open: (ItemId) -> Unit, signIn: () -> Unit) {
 
     Page(items, found.list::tryAgain, signIn) { shown ->
         when {
-            shown.isEmpty() -> Message(
-                stringResource(R.string.search_nothing, found.text),
-                stringResource(R.string.search_nothing_hint),
-                Modifier.align(Alignment.TopCenter).padding(top = 80.dp, start = 16.dp, end = 16.dp),
-            )
+            shown.isEmpty() -> InPlaceOfResults {
+                Message(stringResource(R.string.search_nothing, found.text), stringResource(R.string.search_nothing_hint))
+            }
             else -> PosterGrid(shown, kinds, found.list::more, open, belowEdges()) {
                 Label(count.value?.let { pluralStringResource(R.plurals.search_results, it, it) }.orEmpty(), TextStyles.PageDetail, Colors.Detail)
             }

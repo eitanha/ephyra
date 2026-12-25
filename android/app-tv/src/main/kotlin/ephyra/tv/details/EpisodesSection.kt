@@ -54,7 +54,7 @@ fun EpisodesSection(
 
     Column(Modifier.entersFromAbove(cardRow), Arrangement.spacedBy(12.dp)) {
         Seasons(episodes, texts, choose, row(0))
-        key(items.firstOrNull()?.seasonId) { // Another season starts at its own first card
+        key(episodes.shown) { // Another season starts at its own first card
             val shown = remember(items, page.id, cards) { items.map { cards.episode(it, page) } }
             CardRow(shown, DetailsLooks.Episode, remote, { open(items[it].id) }, row(1).focusRequester(cardRow), first, about = below)
         }

@@ -11,8 +11,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -52,8 +56,10 @@ fun Bar(viewer: UiState<Viewer>, current: Tab?, searching: Boolean, goTo: (Tab) 
             Arrangement.spacedBy(28.dp),
             Alignment.CenterVertically,
         ) {
-            ServerName(viewer, Modifier.widthIn(max = 200.dp))
-            Tabs(current, goTo, Modifier.weight(1f))
+            Row(Modifier.weight(1f), Arrangement.spacedBy(28.dp), Alignment.CenterVertically) {
+                ServerName(viewer, Modifier.weight(1f, fill = false).widthIn(max = 200.dp)) // A long one gives way to the tabs
+                Tabs(current, goTo)
+            }
             Buttons(viewer, searching, search, user)
         }
 
@@ -88,8 +94,8 @@ private fun ServerName(server: Server, offline: Boolean) {
 }
 
 @Composable
-private fun Tabs(current: Tab?, goTo: (Tab) -> Unit, modifier: Modifier = Modifier) {
-    Row(modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
+private fun Tabs(current: Tab?, goTo: (Tab) -> Unit) {
+    Row(Modifier.horizontalScroll(rememberScrollState()), Arrangement.spacedBy(6.dp)) {
         Tab.entries.forEach { tab -> BarTab(tab, tab == current) { goTo(tab) } }
     }
 }
@@ -98,9 +104,12 @@ private fun Tabs(current: Tab?, goTo: (Tab) -> Unit, modifier: Modifier = Modifi
 private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit) {
     val wide = isWide()
     val height: Dp = if (wide) 44.dp else 36.dp
+    val place = remember { BringIntoViewRequester() }
 
+    LaunchedEffect(current) { if (current) place.bringIntoView() } // With large text there is not room for all of them
     Box(
         Modifier
+            .bringIntoViewRequester(place)
             .height(height)
             .press(open, role = Role.Tab)
             .semantics { selected = current }

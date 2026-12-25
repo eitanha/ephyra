@@ -1,6 +1,7 @@
 package ephyra.shared.search
 
 import androidx.lifecycle.viewModelScope
+import ephyra.core.CoreException
 import ephyra.core.Kind
 import ephyra.core.Query
 import ephyra.shared.core.FakeLibrary
@@ -11,6 +12,7 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.advanceTimeBy
@@ -64,6 +66,34 @@ class SearchViewModelTest {
         slow.complete(Unit)
         runCurrent()
         assertEquals(listOf("Island"), viewModel.names())
+    }
+
+    @Test
+    fun `the page goes on with the first answer, and loads only while it shows`() = test { viewModel ->
+        search(viewModel, "harb")
+        val page = launch { viewModel.found.value!!.list.items.collect {} }
+        advanceTimeBy(2_000)
+        assertEquals(listOf("harb"), asked)
+
+        page.cancel()
+        runCurrent()
+        core.version.value++
+        runCurrent()
+        assertEquals(listOf("harb"), asked)
+    }
+
+    @Test
+    fun `after a problem it asks again when the page comes back`() = test { viewModel ->
+        core.before = { throw CoreException.Unreachable("no Wi-Fi") }
+        search(viewModel, "harb")
+        advanceTimeBy(2_000)
+        assertNull(viewModel.names())
+
+        core.before = {}
+        val page = launch { viewModel.found.value!!.list.items.collect {} }
+        runCurrent()
+        assertEquals(listOf("The Harbour", "Harbour Lights"), viewModel.names())
+        page.cancel()
     }
 
     @Test

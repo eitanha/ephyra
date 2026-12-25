@@ -8,7 +8,6 @@ import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -16,10 +15,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
@@ -100,18 +104,29 @@ private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .9
 @Composable
 private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
+    val density = LocalDensity.current
+    val least = featuredHeight()
+    var height by remember(least) { mutableStateOf(least) }
 
-    BoxWithConstraints(modifier.fillMaxWidth().height(featuredHeight()).background(Colors.FeaturedShape, shape)) {
-        val size = DpSize(maxWidth, maxHeight)
+    BoxWithConstraints(
+        modifier
+            .fillMaxWidth()
+            .heightIn(min = least)
+            .onSizeChanged { height = with(density) { it.height.toDp() } }
+            .background(Colors.FeaturedShape, shape),
+    ) {
         if (picture != null) {
-            Backdrop(picture, size, if (isWide()) Wide else Phone, Modifier.fillMaxSize().clip(shape))
+            Backdrop(picture, DpSize(maxWidth, height), if (isWide()) Wide else Phone, Modifier.matchParentSize().clip(shape))
         }
-        Box(Modifier.fillMaxSize().border(1.dp, Colors.FeaturedLine, shape))
+        Box(Modifier.matchParentSize().border(1.dp, Colors.FeaturedLine, shape))
         text()
     }
 }
 
-/** Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text */
+/**
+ * Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text. Large text can
+ * make it higher still
+ */
 @Composable
 private fun featuredHeight() = (windowSize().height * .71f).coerceIn(420.dp, 600.dp)
 

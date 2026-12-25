@@ -28,7 +28,6 @@ import ephyra.mobile.components.Panel
 import ephyra.mobile.components.ValueChip
 import ephyra.mobile.components.audioOptions
 import ephyra.mobile.components.subtitlesOptions
-import ephyra.mobile.components.trackTexts
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.details.ChosenFile
@@ -37,18 +36,23 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.texts.AboutTexts
 import ephyra.shared.texts.line
+import ephyra.shared.texts.trackTexts
 
 /** What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version */
 @Composable
 fun MediaChips(versions: List<MediaVersion>, file: ChosenFile, actions: DetailsActions, modifier: Modifier = Modifier) {
     val texts = trackTexts()
     val (version, tracks) = file
+    val video = version.video
 
     FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
         Icon(Shared.drawable.ic_info, Colors.Secondary, Modifier.size(18.dp))
-        version.video?.let { video ->
-            Opens(stringResource(Shared.string.track_video), texts.quality(video)) { open, close ->
-                if (versions.size > 1) OptionsPanel(open, versionOptions(versions, version, actions.version), close) else VideoPanel(open, video, close)
+        if (video != null || versions.size > 1) {
+            Opens(stringResource(Shared.string.track_video), video?.let(texts::quality) ?: version.name) { open, close ->
+                when {
+                    versions.size > 1 -> OptionsPanel(open, versionOptions(versions, version, actions.version), close)
+                    video != null -> VideoPanel(open, video, close)
+                }
             }
         }
         if (version.audio.isNotEmpty()) {

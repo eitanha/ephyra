@@ -23,7 +23,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.ItemId
-import ephyra.mobile.components.Chip
+import ephyra.mobile.components.SeasonChips
 import ephyra.mobile.components.WatchedSign
 import ephyra.mobile.components.WideCard
 import ephyra.mobile.components.lineAroundPicture
@@ -81,9 +81,9 @@ fun EpisodesList(
 
     Column(Modifier.padding(bottom = 10.dp).heightIn(min = playerSizes().card), Arrangement.spacedBy(16.dp)) {
         Header(stringResource(Shared.string.details_episodes)) {
-            if (episodes == null) Spacer(Modifier) else Seasons(episodes, choose)
+            if (episodes == null) Spacer(Modifier) else SeasonChips(episodes, choose)
         }
-        key(items.firstOrNull()?.seasonId) { // Another season starts at its own first card
+        key(episodes?.shown) { // Another season starts at its own first card
             Cards(items, items.indexOfFirst { it.id == plays.id }.coerceAtLeast(0)) { _, episode ->
                 val isCurrent = episode.id == plays.id
                 val shown = if (isCurrent) episode.copy(positionMs = positionMs) else episode // The server knows where it was a while ago
@@ -101,15 +101,6 @@ fun EpisodesList(
         if (episodes == null && error != null) {
             Label(stringResource(error.text()), TextStyles.Body, Colors.Label, modifier = Modifier.padding(playerEdges()))
         }
-    }
-}
-
-@Composable
-private fun Seasons(episodes: Episodes, choose: (ItemId) -> Unit) {
-    val current = episodes.seasons.indexOfFirst { it.id == episodes.current?.id }.coerceAtLeast(0)
-
-    LazyRow(state = rememberLazyListState(current), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        items(episodes.seasons) { season -> Chip(season.name, on = season.id == episodes.current?.id, { choose(season.id) }) }
     }
 }
 

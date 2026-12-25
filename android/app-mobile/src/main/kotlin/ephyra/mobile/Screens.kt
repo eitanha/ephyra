@@ -93,6 +93,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
                     PlayerViewModel(user.session, page.choice(), wiring.videoPlayer(), previews, createSavedStateHandle())
                 },
                 settings,
+                leaves = open.last != page,
                 play = { open.replace(page, by = Destination.Player(it)) },
                 leave = { open.close(page) },
                 leave.signIn,

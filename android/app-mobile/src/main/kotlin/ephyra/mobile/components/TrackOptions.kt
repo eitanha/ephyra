@@ -1,15 +1,13 @@
 package ephyra.mobile.components
 
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
-import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
-import ephyra.shared.texts.TrackTexts
+import ephyra.shared.texts.trackTexts
 
 /** The audio of a file, for Details and for the player */
 @Composable
@@ -39,10 +37,4 @@ fun subtitlesOptions(version: MediaVersion, tracks: PlaybackTracks, select: (Pla
         choose = { select(PlaybackSelection.Subtitles(subtitles.getOrNull(it - 1)?.index)) },
         pluralStringResource(Shared.plurals.track_count, subtitles.size, subtitles.size),
     )
-}
-
-@Composable
-fun trackTexts(): TrackTexts {
-    val resources = LocalResources.current
-    return remember(resources) { TrackTexts(resources) }
 }

@@ -39,7 +39,7 @@ fun DropButton(text: String, list: OptionList, @DrawableRes icon: Int? = null, g
             Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, Colors.OnGlass, Modifier.size(16.dp))
-            Label(text, if (isWide()) TextStyles.LargeBarTab else TextStyles.BarTab, Colors.OnGlass, lines = 1)
+            Label(text, if (isWide()) TextStyles.LargeBarTab else TextStyles.BarTab, Colors.OnGlass, lines = 1, Modifier.weight(1f, fill = false))
             Icon(Shared.drawable.ic_down, Colors.OnGlass, Modifier.size(14.dp))
         }
         OptionsPanel(open, list) { open = false }

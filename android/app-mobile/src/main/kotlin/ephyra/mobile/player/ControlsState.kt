@@ -106,9 +106,11 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
         return true
     }
 
-    /** Moves only the mark on the bar, to a [part] of the film from 0 to 1 */
+    /** Moves only the mark on the bar, to a [part] of the film from 0 to 1. The controls can be fading out when the finger comes down */
     fun seek(part: Float) {
-        seekTo = (lengthMs * part.coerceIn(0f, 1f)).toLong()
+        val length = length() ?: return
+        shown = true
+        seekTo = (length * part.coerceIn(0f, 1f)).toLong()
     }
 
     /** The film goes on from the mark */

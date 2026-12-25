@@ -42,7 +42,7 @@ fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServ
 fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeServer: () -> Unit) {
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(verticalArrangement = Arrangement.spacedBy(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.height(51.dp)) { state.server?.let { Title(it) } }
+            Box(Modifier.height(51.dp)) { state.server?.let { Title(it, state.answers) } }
 
             Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(36.dp)) {
                 if (state.quickConnect != QuickConnectState.Off) {
@@ -56,7 +56,7 @@ fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeSe
 }
 
 @Composable
-private fun Title(server: Server) {
+private fun Title(server: Server, answers: Boolean?) {
     Column(verticalArrangement = Arrangement.spacedBy(7.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Label(
             stringResource(R.string.sign_in_title, server.name),
@@ -65,7 +65,7 @@ private fun Title(server: Server) {
             modifier = Modifier.semantics { heading() },
             lines = 1,
         )
-        ServerLine(server)
+        ServerLine(server, answers)
     }
 }
 

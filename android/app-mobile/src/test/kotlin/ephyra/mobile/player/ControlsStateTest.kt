@@ -46,6 +46,22 @@ class ControlsStateTest {
         assertEquals(30_000L, controls.markMs)
     }
 
+    @Test
+    fun `a finger that comes down while the controls go away brings them back`() {
+        controls.hide()
+        controls.seek(.5f)
+
+        assertTrue(controls.shown)
+    }
+
+    @Test
+    fun `without a length nobody can seek`() {
+        val controls = ControlsState(player()) { null }
+        controls.seek(.5f)
+
+        assertFalse(controls.seeking)
+    }
+
     /** At the start of a film, and it does nothing */
     private fun player() = Proxy.newProxyInstance(javaClass.classLoader, arrayOf(Player::class.java)) { _, method, _ ->
         when (method.returnType) {

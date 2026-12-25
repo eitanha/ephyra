@@ -40,9 +40,9 @@ import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.Preview
 import ephyra.shared.settings.Settings
 
-/** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place */
+/** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place. [leaves] while it fades out */
 @Composable
-fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, play: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
+fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean, play: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
     val state by viewModel.now.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
@@ -57,7 +57,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, play: (ItemId) 
 
     // A small window has no room for the page behind the player, so it keeps the end of the film
     WhenDone(now?.takeIf { it.ended && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
-    SmallWindow(viewModel.player, plays = error == null && now?.ended == false && !status.paused, settings.skipSeconds)
+    SmallWindow(viewModel.player, plays = !leaves && error == null && now?.ended == false && !status.paused, settings.skipSeconds)
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
             error != null && small -> Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.align(Alignment.Center).size(32.dp))
@@ -117,7 +117,7 @@ private fun PlayerContent(
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize()) {
-        Film(player, playing = !status.paused, under = subtitlesUnder(controls), Modifier.fillMaxSize())
+        Film(player, playing = !status.paused && !now.ended, under = subtitlesUnder(controls), Modifier.fillMaxSize())
         Spacer(
             Modifier
                 .fillMaxSize()

@@ -22,6 +22,8 @@ import ephyra.mobile.components.PrimaryButton
 import ephyra.shared.R as Shared
 import ephyra.shared.core.text
 import ephyra.shared.signin.PasswordState
+import ephyra.shared.texts.button
+import ephyra.shared.texts.problem
 
 private val UsernameKeyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Next)
 private val PasswordKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Password, imeAction = ImeAction.Go)
@@ -54,7 +56,7 @@ fun Password(
                 password,
                 PasswordKeyboard,
                 enter,
-                problem(state),
+                state.problem()?.let { stringResource(it) },
                 Modifier.semantics { contentType = ContentType.Password },
             )
         }
@@ -63,20 +65,8 @@ fun Password(
 
 @Composable
 private fun Ways(state: PasswordState, signIn: () -> Unit, useCode: (() -> Unit)?) {
-    PrimaryButton(signInText(state), signIn, modifier = Modifier.fillMaxWidth())
+    PrimaryButton(stringResource(state.button()), signIn, modifier = Modifier.fillMaxWidth())
     if (useCode != null) {
         GlassButton(stringResource(R.string.quick_connect_use), useCode, Shared.drawable.ic_quick_connect, modifier = Modifier.fillMaxWidth())
     }
-}
-
-@Composable
-private fun problem(state: PasswordState) = when (state) {
-    is PasswordState.Failed -> stringResource(state.problem.text(unauthorized = Shared.string.problem_wrong_password))
-    else -> null
-}
-
-@Composable
-private fun signInText(state: PasswordState) = when (state) {
-    PasswordState.Checking, is PasswordState.Accepted -> stringResource(Shared.string.sign_in_checking)
-    else -> stringResource(Shared.string.sign_in_sign_in)
 }

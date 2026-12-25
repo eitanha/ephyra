@@ -1,11 +1,10 @@
 package ephyra.mobile.details
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.key
@@ -19,10 +18,10 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.mobile.R
 import ephyra.mobile.components.CardRow
-import ephyra.mobile.components.Chip
 import ephyra.mobile.components.DropButton
 import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionList
+import ephyra.mobile.components.SeasonChips
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
@@ -41,7 +40,7 @@ fun EpisodesSection(episodes: Episodes, next: Item?, page: Item, texts: DetailsT
 
     Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
         if (isWide()) WideHeader(episodes, count, actions.season) else PhoneHeader(episodes, count, actions.season)
-        key(items.firstOrNull()?.seasonId) { // Another season starts at its own first card
+        key(episodes.shown) { // Another season starts at its own first card
             val row = rememberLazyListState(items.indexOfFirst { it.id == next?.id }.coerceAtLeast(0))
             CardRow(items, row) { EpisodeCard(it, isCurrent = it.id == page.id, texts) { actions.openInSeries(it.id) } }
         }
@@ -54,16 +53,18 @@ private fun PhoneHeader(episodes: Episodes, count: String, choose: (ItemId) -> U
 
     Column(Modifier.padding(sideEdges()), Arrangement.spacedBy(8.dp)) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Title(Modifier.weight(1f))
-            DropButton(
-                episodes.current?.name.orEmpty(),
-                OptionList(
-                    stringResource(R.string.details_season),
-                    seasons.map { Option(it.name) },
-                    selected = seasons.indexOfFirst { it.id == episodes.current?.id },
-                    choose = { choose(seasons[it].id) },
-                ),
-            )
+            Title()
+            Box(Modifier.weight(1f), Alignment.CenterEnd) {
+                DropButton(
+                    episodes.current?.name.orEmpty(),
+                    OptionList(
+                        stringResource(R.string.details_season),
+                        seasons.map { Option(it.name) },
+                        selected = seasons.indexOfFirst { it.id == episodes.current?.id },
+                        choose = { choose(seasons[it].id) },
+                    ),
+                )
+            }
         }
         Label(count, TextStyles.PageDetail, Colors.Detail, lines = 1)
     }
@@ -71,17 +72,13 @@ private fun PhoneHeader(episodes: Episodes, count: String, choose: (ItemId) -> U
 
 @Composable
 private fun WideHeader(episodes: Episodes, count: String, choose: (ItemId) -> Unit) {
-    val current = episodes.seasons.indexOfFirst { it.id == episodes.current?.id }.coerceAtLeast(0)
-
     Row(Modifier.padding(sideEdges()), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
         Title()
-        LazyRow(Modifier.weight(1f), rememberLazyListState(current), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(episodes.seasons) { season -> Chip(season.name, on = season.id == episodes.current?.id, { choose(season.id) }) }
-        }
+        SeasonChips(episodes, choose, Modifier.weight(1f))
         Label(count, TextStyles.LargeFacts, Colors.Detail, lines = 1)
     }
 }
 
 @Composable
-private fun Title(modifier: Modifier = Modifier) =
-    Label(stringResource(Shared.string.details_episodes), sizes().sectionTitle, Colors.Text, lines = 1, modifier.semantics { heading() })
+private fun Title() =
+    Label(stringResource(Shared.string.details_episodes), sizes().sectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })

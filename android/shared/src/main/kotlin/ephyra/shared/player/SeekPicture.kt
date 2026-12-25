@@ -56,6 +56,7 @@ fun Modifier.over(mark: Float, gap: Dp) = layout { measurable, constraints ->
     val placeable = measurable.measure(Constraints())
     layout(0, 0) {
         val left = (constraints.maxWidth * mark - placeable.width / 2f).roundToInt()
-        placeable.place(left.coerceIn(0, constraints.maxWidth - placeable.width), -placeable.height - gap.roundToPx())
+        val furthest = (constraints.maxWidth - placeable.width).coerceAtLeast(0) // The bar can be the narrower one, in split screen
+        placeable.place(left.coerceIn(0, furthest), -placeable.height - gap.roundToPx())
     }
 }
