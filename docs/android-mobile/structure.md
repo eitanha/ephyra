@@ -27,7 +27,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 
 | Activity | Screens | Opens the other |
 | --- | --- | --- |
-| `SignInActivity`, where the app starts | Who's watching, Manage, Choose a server, Add a server, Sign in | When a user is picked or signs in, with the account's id |
+| `SignInActivity`, where the app starts | Who's watching, Manage, Choose a server, Manage a server, Add a server, Sign in | When a user is picked or signs in, with the account's id |
 | `MainActivity` | Every page of a signed-in user | To switch user, when the user signs out, or at Sign in for their server when their sign-in has ended |
 
 ### Before sign-in
@@ -35,6 +35,7 @@ Two activities, since [closing the signed-in one closes the user's session](../a
 The [design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says how it looks. Where Back leads is [the same as on the TV](../android-tv/structure.md#screens), and written once, in the shared `SignInDestinations.kt` and `Destinations.kt`.
 
 - **"Manage" makes Who's watching a page to manage the users.** A tap on one then leads to their page, where they can be signed out. "Done" and Back return.
+- **Choose a server has the same "Manage".** A tap on a server then leads to its page, where it can be [deleted](../android-tv/structure.md#screens).
 - **Quick Connect is another side of Sign in,** not a page of its own, so both ways are open at once and Back leads to the password. It is not offered when the server has it turned off.
 - **The server at Sign in has [its dot](../android-tv/structure.md#home) too.** Quick Connect asks the server as soon as the page opens, and again while it fails, so the page already knows whether it answers.
 - **The wall of posters is left out.** The design has one behind the forms, but before the first sign-in the app has no pictures. The glow of Who's watching is in its place.

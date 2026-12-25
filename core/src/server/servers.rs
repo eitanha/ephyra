@@ -109,6 +109,11 @@ mod tests {
             self.0.lock().unwrap().push(server.clone());
             Ok(())
         }
+
+        async fn delete(&self, id: &str) -> Result<(), Error> {
+            self.0.lock().unwrap().retain(|server| server.id != id);
+            Ok(())
+        }
     }
 
     fn info(address: &str, version: &str) -> Result<Info, Error> {

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ephyra.core.Account
 import ephyra.mobile.signin.AddServerScreen
 import ephyra.mobile.signin.ManageScreen
+import ephyra.mobile.signin.ManageServerScreen
 import ephyra.mobile.signin.ServersScreen
 import ephyra.mobile.signin.SignInScreen
 import ephyra.mobile.signin.UsersScreen
@@ -14,6 +15,7 @@ import ephyra.shared.core.Servers
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
 import ephyra.shared.signin.AddServerViewModel
+import ephyra.shared.signin.ManageServerViewModel
 import ephyra.shared.signin.ManageViewModel
 import ephyra.shared.signin.ServersViewModel
 import ephyra.shared.signin.SignInDestination
@@ -47,6 +49,7 @@ fun SignInScreens(
             ServersScreen(
                 viewModel { ServersViewModel(servers) },
                 choose = { open.open(page, SignInDestination.SignIn(it.id)) },
+                manage = { open.open(page, SignInDestination.ManageServer(it.id)) },
                 addServer = { open.open(page, SignInDestination.AddServer) },
                 back = { open.close(page) },
             )
@@ -68,6 +71,9 @@ fun SignInScreens(
         }
         entry<SignInDestination.Manage> { page ->
             ManageScreen(viewModel { ManageViewModel(accounts, page.account) }, back = { open.close(page) })
+        }
+        entry<SignInDestination.ManageServer> { page ->
+            ManageServerScreen(viewModel { ManageServerViewModel(accounts, servers, page.server) }, back = { open.close(page) })
         }
     }
 }

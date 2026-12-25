@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -18,11 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
@@ -48,30 +52,50 @@ import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.placed
 
-/** The servers that were added before, to sign in to one of them */
+/** How wide a server is, and how much room "Manage" has beside it */
+private val Line = 390.dp
+private val Beside = 104.dp
+
+/** The servers that were added before, to sign in to one of them. Without any it leads [back] by itself */
 @Composable
-fun ServersScreen(viewModel: ServersViewModel, choose: (Server) -> Unit, addServer: () -> Unit) {
+fun ServersScreen(
+    viewModel: ServersViewModel,
+    choose: (Server) -> Unit,
+    manage: (Server) -> Unit,
+    addServer: () -> Unit,
+    back: () -> Unit,
+) {
     val state by viewModel.known.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { ServersContent(it, choose, addServer) }
+    Page(state, viewModel::tryAgain) { servers ->
+        when {
+            servers.isEmpty() -> WhenDone(servers) { back() }
+            else -> ServersContent(servers, choose, manage, addServer)
+        }
+    }
 }
 
 @Composable
-fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServer: () -> Unit) {
+fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, manage: (Server) -> Unit, addServer: () -> Unit) {
     val place = rememberSaveable(saver = Place.Saver) { Place() }
     val ids = servers.map { it.server.id }
     val start = remember(ids) { place.startIn(ids + ADD_SERVER) }
 
     SignInPage(Modifier.background(Colors.Ground)) {
-        Column(Modifier.width(390.dp).padding(vertical = 64.dp)) { // Clear of the logo, however many servers there are
+        Column(Modifier.width(Line).padding(vertical = 64.dp)) { // Clear of the logo, however many servers there are
             Label(stringResource(Shared.string.servers_title), TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() })
             Column(
-                Modifier.padding(top = 18.dp).weight(1f, fill = false).verticalScroll(rememberScrollState()).padding(vertical = 2.dp),
+                Modifier
+                    .requiredWidth(Line + Beside * 2) // The same room at both sides, so that the servers stay in line with the page
+                    .padding(top = 18.dp)
+                    .weight(1f, fill = false)
+                    .verticalScroll(rememberScrollState())
+                    .padding(vertical = 2.dp),
                 Arrangement.spacedBy(5.dp),
             ) {
                 servers.forEachIndexed { index, known ->
                     key(known.server.id) {
-                        KnownServer(known, { choose(known.server) }, Modifier.placed(place, known.server.id, index, start))
+                        KnownServer(known, choose, manage, Modifier.placed(place, known.server.id, index, start))
                     }
                 }
             }
@@ -86,9 +110,20 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
     }
 }
 
+/** A server, with "Manage" beside it while the remote is here */
+@Composable
+private fun KnownServer(known: KnownServer, choose: (Server) -> Unit, manage: (Server) -> Unit, modifier: Modifier) {
+    var here by remember { mutableStateOf(false) }
+
+    Box(Modifier.fillMaxWidth().onFocusChanged { here = it.hasFocus }) {
+        ServerChoice(known, { choose(known.server) }, modifier.align(Alignment.Center))
+        if (here) Manage(known.server.name, Modifier.align(Alignment.CenterEnd)) { manage(known.server) }
+    }
+}
+
 /** One that does not answer can be chosen as well, since it can be back by then */
 @Composable
-private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifier) {
+private fun ServerChoice(known: KnownServer, choose: () -> Unit, modifier: Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val off = known.answers == false
@@ -99,7 +134,7 @@ private fun KnownServer(known: KnownServer, choose: () -> Unit, modifier: Modifi
                 scaleX = if (focused) 1.03f else 1f
                 scaleY = scaleX
             }
-            .fillMaxWidth()
+            .width(Line)
             .height(52.dp)
             .drawBehind { if (focused) focusedLine(round = 9.dp) }
             .clickable(remote, indication = null, role = Role.Button, onClick = choose)

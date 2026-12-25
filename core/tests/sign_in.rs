@@ -220,3 +220,65 @@ async fn signing_out_can_be_left_at_any_moment() {
     )
     .await;
 }
+
+/// Started again first, so that nothing remembers where the server is but what is about to be deleted
+#[tokio::test]
+async fn forgetting_a_server_signs_everyone_out_and_tells_it() {
+    let (jellyfin, tv) = (Jellyfin::start().await, Tv::new());
+    let client = tv.start();
+    let server = jellyfin.add_to(&client).await;
+    client.accounts().sign_in(server.id.clone(), "alice".into(), "correct".into()).await.unwrap();
+    drop(client);
+
+    let client = tv.start();
+    client.accounts().forget_server(server.id).await.unwrap();
+
+    assert_eq!(client.servers().remembered().await.unwrap(), []);
+    assert_eq!(client.accounts().remembered().await.unwrap(), []);
+    assert_eq!(tv.tokens(), [] as [&str; 0]);
+    assert_eq!(jellyfin.requests("/Sessions/Logout").await.len(), 1);
+}
+
+#[tokio::test]
+async fn forgetting_a_server_works_without_it() {
+    let (jellyfin, tv) = (Jellyfin::start().await, Tv::new());
+    let client = tv.start();
+    let server = jellyfin.add_to(&client).await;
+    client.accounts().sign_in(server.id.clone(), "alice".into(), "correct".into()).await.unwrap();
+    let slow = json("true").set_delay(std::time::Duration::from_secs(60));
+    jellyfin.0.reset().await;
+    jellyfin.answer("POST", "/Sessions/Logout", slow).await;
+
+    let started = std::time::Instant::now();
+    client.accounts().forget_server(server.id).await.unwrap();
+
+    assert!(started.elapsed() < std::time::Duration::from_secs(5), "it waited for a server that does not answer");
+    assert_eq!(client.servers().remembered().await.unwrap(), []);
+    assert_eq!(tv.tokens(), [] as [&str; 0]);
+}
+
+/// The same for forgetting a server
+#[tokio::test]
+async fn forgetting_a_server_can_be_left_at_any_moment() {
+    let jellyfin = Jellyfin::start().await;
+    let prepare = async || {
+        let tv = Tv::new();
+        let client = tv.start();
+        let server = jellyfin.add_to(&client).await;
+        client.accounts().sign_in(server.id.clone(), "alice".into(), "correct".into()).await.unwrap();
+        (tv, client, server.id)
+    };
+
+    stop_everywhere(
+        prepare,
+        |(_, client, id)| {
+            let (accounts, id) = (client.accounts(), id.clone());
+            async move { accounts.forget_server(id).await }
+        },
+        async |(tv, client, _)| {
+            eventually("forgotten", || async { client.servers().remembered().await.unwrap().is_empty() }).await;
+            assert_eq!(tv.tokens(), [] as [&str; 0]);
+        },
+    )
+    .await;
+}

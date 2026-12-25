@@ -32,6 +32,10 @@ class Accounts(
 
     @Throws(CoreException::class)
     suspend fun signOut(account: String) = withContext(background) { core.signOut(account) }
+
+    /** Signs out everyone who is on that server, and forgets it */
+    @Throws(CoreException::class)
+    suspend fun forgetServer(server: String) = withContext(background) { core.forgetServer(server) }
 }
 
 /** A code to show. The user approves it on a device where they are signed in */

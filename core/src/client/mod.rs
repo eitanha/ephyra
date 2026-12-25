@@ -12,7 +12,7 @@ use tokio::runtime::Handle;
 pub use crate::jellyfin::Device;
 use crate::{
     Error,
-    account::{Accounts, Book, Opened, SecretStore, Tokens},
+    account::{Accounts, Book, Exit, Opened, SecretStore, Tokens},
     cache::{Cache, Cached, Storages},
     image::Images,
     jellyfin::{
@@ -66,8 +66,8 @@ impl Client {
         let auth = Arc::new(ServerAuth { exchange: exchange.clone(), runtime: runtime.clone() });
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
-        let accounts =
-            Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), answers.clone(), runtime.clone()));
+        let exit = Exit { auth: auth.clone(), book: book.clone(), answers: answers.clone(), runtime: runtime.clone() };
+        let accounts = Arc::new(Accounts::new(auth.clone(), auth.clone(), known, book.clone(), exit, runtime.clone()));
 
         Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book, answers }))
     }

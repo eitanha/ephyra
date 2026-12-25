@@ -157,6 +157,10 @@ mod tests {
         async fn save(&self, _: &Server) -> Result<(), Error> {
             unreachable!()
         }
+
+        async fn delete(&self, _: &str) -> Result<(), Error> {
+            unreachable!()
+        }
     }
 
     fn reachable(network: Arc<Network>) -> Reachable {

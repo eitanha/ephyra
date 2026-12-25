@@ -141,6 +141,7 @@ class SignInViewModelTest {
         override suspend fun quickConnect(server: String) = FakeCode((++codes).toString(), approved)
         override suspend fun remembered() = listOf(Alice)
         override suspend fun signOut(id: String) = Unit
+        override suspend fun forgetServer(id: String) = error("not needed")
     }
 
     private class FakeCode(private val code: String, private val approved: CompletableDeferred<Account>) :

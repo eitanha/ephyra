@@ -1,12 +1,17 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
-use super::{Account, Auth, Book, Codes, Options, Proof, QuickConnect};
+use futures_util::future::join_all;
+use tokio::time::timeout;
+
+use super::{Account, Auth, Book, Codes, Exit, Options, Proof, QuickConnect};
 use crate::{
     Error,
-    cache::Storages,
     runtime::Runtime,
     server::{Known, Server},
 };
+
+/// How long a server that is being forgotten has to hear who signed out. Provisional
+const HEAR: Duration = Duration::from_secs(2);
 
 /// Signing in and out, and who did so on this device
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreAccounts"))]
@@ -15,7 +20,7 @@ pub struct Accounts {
     codes: Arc<dyn Codes>,
     known: Arc<dyn Known>,
     book: Arc<Book>,
-    answers: Storages,
+    exit: Exit,
     runtime: Runtime,
 }
 
@@ -25,10 +30,10 @@ impl Accounts {
         codes: Arc<dyn Codes>,
         known: Arc<dyn Known>,
         book: Arc<Book>,
-        answers: Storages,
+        exit: Exit,
         runtime: Runtime,
     ) -> Self {
-        Self { auth, codes, known, book, answers, runtime }
+        Self { auth, codes, known, book, exit, runtime }
     }
 
     async fn server(&self, id: &str) -> Result<Server, Error> {
@@ -77,19 +82,23 @@ impl Accounts {
 
     /// Forgets the account and what is stored for it, also when its server cannot be told
     pub async fn sign_out(&self, id: String) -> Result<(), Error> {
-        let (auth, book, runtime) = (self.auth.clone(), self.book.clone(), self.runtime.clone());
-        let answers = (self.answers)(&id);
+        let exit = self.exit.clone();
+        // Without waiting for the server: one that is off would keep the user waiting too
+        self.runtime.command(async move { exit.sign_out(&id).await.map(drop) }).await
+    }
+
+    /// Signs out everyone who is on a server, and forgets the server
+    pub async fn forget_server(&self, id: String) -> Result<(), Error> {
+        let (exit, book, known) = (self.exit.clone(), self.book.clone(), self.known.clone());
         self.runtime
             .command(async move {
-                let opened = book.open(&id).await;
-                answers.clear().await;
-                book.remove(&id).await?;
-
-                // Without waiting: a server that is off would keep the user waiting too
-                if let Ok((account, token)) = opened {
-                    runtime.spawn(async move { auth.sign_out(&account.server.id, &token).await });
+                let mut heard = Vec::new();
+                for account in book.all().await?.iter().filter(|account| account.server.id == id) {
+                    heard.push(exit.sign_out(&account.id).await?);
                 }
-                Ok(())
+                // Before its addresses are gone. One that is off keeps nobody waiting for long
+                let _ = timeout(HEAR, join_all(heard)).await;
+                known.delete(&id).await
             })
             .await
     }

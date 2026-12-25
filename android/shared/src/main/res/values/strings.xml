@@ -22,6 +22,9 @@
     <string name="servers_title">Choose a server</string>
     <string name="servers_add">Add server</string>
     <string name="servers_off">Can’t reach this server</string>
+    <string name="server_delete">Delete server</string>
+    <string name="server_deleting">Deleting…</string>
+    <string name="server_delete_users">This also signs out %1$s on this device.</string>
 
     <string name="users_title">Who’s watching?</string>
     <string name="users_add">Add user</string>

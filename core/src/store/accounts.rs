@@ -116,4 +116,27 @@ mod tests {
             assert_eq!(accounts.all().await.unwrap(), []);
         });
     }
+
+    #[test]
+    fn a_server_is_only_deleted_without_its_accounts() {
+        let folder = tempfile::tempdir().unwrap();
+        let runtime = Runtime::start().unwrap();
+        let database = ephyra(folder.path(), runtime.clone());
+        let (servers, accounts) = (KnownServers(database.clone()), RememberedAccounts(database));
+        let home = server("1", &["http://home.lan:8096", "https://example.com"]);
+        let cabin = server("2", &["https://cabin.example.com"]);
+
+        runtime.handle().block_on(async {
+            servers.save(&home).await.unwrap();
+            servers.save(&cabin).await.unwrap();
+            accounts.save(&account("1/a", "alice", home.clone())).await.unwrap();
+
+            servers.delete("1").await.unwrap_err();
+            assert_eq!(servers.all().await.unwrap(), [home, cabin.clone()], "with all of its addresses");
+
+            accounts.delete("1/a").await.unwrap();
+            servers.delete("1").await.unwrap();
+            assert_eq!(servers.all().await.unwrap(), [cabin]);
+        });
+    }
 }

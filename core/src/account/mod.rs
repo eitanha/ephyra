@@ -2,6 +2,7 @@
 
 mod accounts;
 mod book;
+mod exit;
 mod opened;
 mod quick_connect;
 mod tokens;
@@ -13,6 +14,7 @@ use secrecy::SecretString;
 
 pub use accounts::Accounts;
 pub(crate) use book::Book;
+pub(crate) use exit::Exit;
 pub(crate) use opened::Opened;
 pub use quick_connect::QuickConnect;
 pub(crate) use tokens::Tokens;

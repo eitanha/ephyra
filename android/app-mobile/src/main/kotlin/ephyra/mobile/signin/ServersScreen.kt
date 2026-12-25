@@ -1,5 +1,6 @@
 package ephyra.mobile.signin
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -9,47 +10,95 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
+import ephyra.mobile.R
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.Page
+import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.LineShape
+import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
+import ephyra.shared.look.Label
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.KnownServer
 import ephyra.shared.signin.ServersViewModel
 import ephyra.shared.texts.place
 
-/** The servers that were added before, to sign in to one of them */
+/** The servers that were added before, to sign in to one of them. Without any it leads [back] by itself */
 @Composable
-fun ServersScreen(viewModel: ServersViewModel, choose: (Server) -> Unit, addServer: () -> Unit, back: () -> Unit) {
+fun ServersScreen(
+    viewModel: ServersViewModel,
+    choose: (Server) -> Unit,
+    manage: (Server) -> Unit,
+    addServer: () -> Unit,
+    back: () -> Unit,
+) {
     val state by viewModel.known.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { ServersContent(it, choose, addServer, back) }
-}
-
-@Composable
-fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServer: () -> Unit, back: () -> Unit) {
-    val add = stringResource(Shared.string.servers_add)
-
-    SignInPage(back, { GlassButton(add, addServer, Shared.drawable.ic_add, modifier = Modifier.fillMaxWidth()) }) {
-        Title(stringResource(Shared.string.servers_title), Modifier.padding(bottom = 20.dp))
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            servers.forEach { known -> key(known.server.id) { KnownServer(known) { choose(known.server) } } }
+    Page(state, viewModel::tryAgain) { servers ->
+        when {
+            servers.isEmpty() -> WhenDone(servers) { back() }
+            else -> ServersContent(servers, choose, manage, addServer, back)
         }
     }
 }
 
-/** One that does not answer can be chosen as well, since it can be back by then */
+/** While someone manages the servers, a tap on one leads to it and not to Sign in */
 @Composable
-private fun KnownServer(known: KnownServer, choose: () -> Unit) {
-    val detail = if (known.answers == false) stringResource(Shared.string.servers_off) else known.server.place()
-    val line = Modifier.fillMaxWidth().press(choose, LineShape).heightIn(min = 68.dp).padding(horizontal = 8.dp)
+fun ServersContent(
+    servers: List<KnownServer>,
+    choose: (Server) -> Unit,
+    manage: (Server) -> Unit,
+    addServer: () -> Unit,
+    back: () -> Unit,
+) {
+    var managing by rememberSaveable { mutableStateOf(false) }
+    val press = if (managing) manage else choose
 
-    ServerLine(known.server, known.answers, line, detail) { Icon(Shared.drawable.ic_right, Colors.Faint, Modifier.size(18.dp)) }
+    BackHandler(managing) { managing = false }
+    SignInPage(
+        if (managing) ({ managing = false }) else back,
+        { if (managing) Done { managing = false } else Buttons(addServer) { managing = true } },
+    ) {
+        Column(Modifier.padding(bottom = 20.dp), Arrangement.spacedBy(6.dp)) {
+            Title(stringResource(if (managing) R.string.servers_manage_title else Shared.string.servers_title))
+            if (managing) Label(stringResource(R.string.servers_manage_hint), TextStyles.UserServer, Colors.Secondary)
+        }
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            servers.forEach { known -> key(known.server.id) { KnownServer(known, managing) { press(known.server) } } }
+        }
+    }
+}
+
+@Composable
+private fun Buttons(addServer: () -> Unit, manage: () -> Unit) {
+    GlassButton(stringResource(Shared.string.servers_add), addServer, Shared.drawable.ic_add, modifier = Modifier.fillMaxWidth())
+    GlassButton(stringResource(Shared.string.users_manage), manage, Shared.drawable.ic_edit, modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun Done(done: () -> Unit) = PrimaryButton(stringResource(Shared.string.manage_done), done, modifier = Modifier.fillMaxWidth())
+
+/** One that does not answer can be chosen as well, since it can be back by then. With a pencil when a tap leads to [managing] it */
+@Composable
+private fun KnownServer(known: KnownServer, managing: Boolean, press: () -> Unit) {
+    val detail = if (known.answers == false) stringResource(Shared.string.servers_off) else known.server.place()
+    val edit = stringResource(R.string.servers_edit, known.server.name)
+    val line = Modifier.fillMaxWidth().press(press, LineShape).heightIn(min = 68.dp).padding(horizontal = 8.dp)
+
+    ServerLine(known.server, known.answers, if (managing) line.semantics { contentDescription = edit } else line, detail) {
+        Icon(if (managing) Shared.drawable.ic_edit else Shared.drawable.ic_right, Colors.Faint, Modifier.size(18.dp))
+    }
 }

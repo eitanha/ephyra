@@ -3,6 +3,9 @@
     <string name="users_manage_title">Manage profiles</string>
     <string name="users_manage_hint">Tap a profile to edit it</string>
     <string name="users_edit">Edit %1$s on %2$s</string>
+    <string name="servers_manage_title">Manage servers</string>
+    <string name="servers_manage_hint">Tap a server to edit it</string>
+    <string name="servers_edit">Edit %1$s</string>
 
     <string name="bar_search">Search</string>
     <string name="browse_sort">Sort by</string>

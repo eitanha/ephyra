@@ -8,6 +8,7 @@ import ephyra.shared.core.Servers
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
 import ephyra.shared.signin.AddServerViewModel
+import ephyra.shared.signin.ManageServerViewModel
 import ephyra.shared.signin.ManageViewModel
 import ephyra.shared.signin.ServersViewModel
 import ephyra.shared.signin.SignInDestination
@@ -18,6 +19,7 @@ import ephyra.shared.signin.added
 import ephyra.shared.signin.changeServer
 import ephyra.tv.signin.AddServerScreen
 import ephyra.tv.signin.ManageScreen
+import ephyra.tv.signin.ManageServerScreen
 import ephyra.tv.signin.ServersScreen
 import ephyra.tv.signin.SignInScreen
 import ephyra.tv.signin.UsersScreen
@@ -49,7 +51,9 @@ fun SignInScreens(
             ServersScreen(
                 viewModel { ServersViewModel(servers) },
                 choose = { open.open(page, SignInDestination.SignIn(it.id)) },
+                manage = { open.open(page, SignInDestination.ManageServer(it.id)) },
                 addServer = { open.open(page, SignInDestination.AddServer) },
+                back = { close(page) },
             )
         }
         entry<SignInDestination.AddServer> { page ->
@@ -64,6 +68,9 @@ fun SignInScreens(
         }
         entry<SignInDestination.Manage> { page ->
             ManageScreen(viewModel { ManageViewModel(accounts, page.account) }, done = { close(page) })
+        }
+        entry<SignInDestination.ManageServer> { page ->
+            ManageServerScreen(viewModel { ManageServerViewModel(accounts, servers, page.server) }, done = { close(page) })
         }
     }
 }

@@ -34,6 +34,17 @@ impl Known for KnownServers {
             })
             .await
     }
+
+    async fn delete(&self, id: &str) -> Result<(), Error> {
+        let id = id.to_owned();
+        self.0
+            .run(move |database| {
+                database.execute("DELETE FROM address WHERE server = ?", [&id])?;
+                database.execute("DELETE FROM server WHERE id = ?", [&id])
+            })
+            .await?;
+        Ok(())
+    }
 }
 
 pub(super) fn all(database: &Transaction) -> rusqlite::Result<Vec<Server>> {

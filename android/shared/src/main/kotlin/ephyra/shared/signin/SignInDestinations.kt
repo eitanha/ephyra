@@ -16,6 +16,7 @@ sealed interface SignInDestination : NavKey {
     @Serializable data object AddServer : SignInDestination
     @Serializable data class SignIn(val server: String) : SignInDestination
     @Serializable data class Manage(val account: String) : SignInDestination
+    @Serializable data class ManageServer(val server: String) : SignInDestination
 }
 
 /** With several [servers], the user says which one */
