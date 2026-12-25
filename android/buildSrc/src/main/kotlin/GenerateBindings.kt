@@ -1,7 +1,11 @@
 import org.gradle.api.DefaultTask
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
-import org.gradle.api.tasks.InputDirectory
+import org.gradle.api.provider.Property
+import org.gradle.api.tasks.CacheableTask
+import org.gradle.api.tasks.Input
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
@@ -10,26 +14,37 @@ import org.gradle.api.tasks.TaskAction
 import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
-/** Writes the Kotlin that calls the core, from the built library */
+/**
+ * Writes the Kotlin that calls the core. It reads that from the core built for this computer, since it is the same for every
+ * processor. So compiling and testing the Kotlin code needs no library for Android
+ */
+@CacheableTask
 abstract class GenerateBindings : DefaultTask() {
     @get:Inject abstract val exec: ExecOperations
     @get:Inject abstract val files: FileSystemOperations
 
     @get:Internal abstract val workspace: DirectoryProperty
 
-    @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE) abstract val libraries: DirectoryProperty
+    @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val rust: Property<String>
+
     @get:OutputDirectory abstract val kotlin: DirectoryProperty
 
     @TaskAction
     fun generate() {
         files.delete { delete(kotlin) }
-        // The same for every processor, so any of them will do
-        val library = libraries.get().asFileTree.files.first { it.extension == "so" }
 
+        val target = workspace.dir("target").get()
+        val built = target.dir("debug")
         exec.exec {
             workingDir(workspace)
-            commandLine("cargo", "run", "--quiet", "--locked", "--package", "ephyra-ffi-kotlin", "--features", "bindgen", "--bin", "uniffi-bindgen")
-            args("--", "generate", library.path, "--language", "kotlin", "--no-format", "--out-dir", kotlin.get().asFile.path)
+            commandLine("cargo", "build", "--quiet", "--locked", "--package", "ephyra-ffi-kotlin", "--features", "bindgen")
+            args("--target-dir", target.asFile.path)
+        }
+        exec.exec {
+            workingDir(workspace)
+            commandLine(built.file("uniffi-bindgen").asFile.path, "generate", built.file(System.mapLibraryName("ephyra_ffi_kotlin")).asFile.path)
+            args("--language", "kotlin", "--no-format", "--out-dir", kotlin.get().asFile.path)
         }
     }
 }

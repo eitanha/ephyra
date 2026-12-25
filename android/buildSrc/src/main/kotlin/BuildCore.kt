@@ -4,6 +4,7 @@ import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.FileSystemOperations
 import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Internal
@@ -15,6 +16,7 @@ import org.gradle.process.ExecOperations
 import javax.inject.Inject
 
 /** Builds the Rust core for Android, once for each kind of processor */
+@CacheableTask
 abstract class BuildCore : DefaultTask() {
     @get:Inject abstract val exec: ExecOperations
     @get:Inject abstract val files: FileSystemOperations
@@ -23,6 +25,8 @@ abstract class BuildCore : DefaultTask() {
     @get:Internal abstract val ndk: DirectoryProperty
 
     @get:InputFiles @get:PathSensitive(PathSensitivity.RELATIVE) abstract val sources: ConfigurableFileCollection
+    @get:Input abstract val rust: Property<String>
+    @get:Input abstract val ndkVersion: Property<String>
     @get:Input abstract val processors: ListProperty<String>
     @get:Input abstract val minSdk: Property<Int>
     /** Cargo's name for how much to optimize: "dev" or "release" */

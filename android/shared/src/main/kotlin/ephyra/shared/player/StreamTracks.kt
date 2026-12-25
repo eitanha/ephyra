@@ -1,10 +1,12 @@
 package ephyra.shared.player
 
+import androidx.annotation.OptIn
 import androidx.media3.common.C
 import androidx.media3.common.Player
 import androidx.media3.common.TrackGroup
 import androidx.media3.common.TrackSelectionOverride
 import androidx.media3.common.Tracks
+import androidx.media3.common.util.UnstableApi
 import ephyra.core.PlaybackStream
 import ephyra.core.PlaybackTracks
 
@@ -13,6 +15,7 @@ import ephyra.core.PlaybackTracks
  *
  * ExoPlayer knows its tracks once it has read the start of the file, so this selects again whenever they change.
  */
+@OptIn(UnstableApi::class)
 internal class StreamTracks(private val player: Player, private val stream: PlaybackStream) : Player.Listener {
     private var wanted = stream.tracks
 

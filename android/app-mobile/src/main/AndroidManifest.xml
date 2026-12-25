@@ -8,11 +8,15 @@
         <!-- Lets a release build be measured -->
         <profileable android:shell="true" />
 
-        <!-- Loads an emoji font after the start, and then Compose measures every text again. Android 12 has the emoji itself -->
+        <!--
+          Loads an emoji font after the start, and then Compose measures every text again. Android 12 has the emoji itself.
+          The class comes with Compose, where lint does not look
+        -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
             android:exported="false"
+            tools:ignore="MissingClass"
             tools:node="merge">
             <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
         </provider>

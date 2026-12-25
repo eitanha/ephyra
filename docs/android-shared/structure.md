@@ -8,7 +8,7 @@ Connects the core to Android, once, for both the TV and mobile apps, and has wha
 
 | Part | Language | Does |
 | --- | --- | --- |
-| `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types, and holds Android-only glue such as writing to Logcat in development builds |
+| `ephyra-ffi-kotlin` | Rust | The binding crate. Mostly packaging: builds the Android native library, turns on the core's `uniffi` feature so UniFFI generates Kotlin for the core's own types (from a build for the computer itself, so Kotlin alone needs no Android library), and holds Android-only glue such as writing to Logcat in development builds |
 | [Core library](#core-library) | Kotlin | Wraps the generated bindings in idiomatic Kotlin |
 | [View models](../structure.md#screen-logic) | Kotlin | One ViewModel per screen, used by both apps |
 | [Session](#session) | Kotlin | Holds the open account, for every signed-in page |

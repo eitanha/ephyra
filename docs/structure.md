@@ -152,5 +152,5 @@ ephyra/
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
 ├─ docs/                    this file, and one folder per component
-└─ .github/workflows/       CI: on every push, all tests, clippy, and the release build of the TV app
+└─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps
 ```
