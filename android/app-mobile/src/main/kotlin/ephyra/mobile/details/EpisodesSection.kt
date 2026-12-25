@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
@@ -22,7 +23,9 @@ import ephyra.mobile.components.DropButton
 import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionList
 import ephyra.mobile.components.SeasonChips
+import ephyra.mobile.ui.Sizes
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
@@ -32,13 +35,19 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.texts.DetailsTexts
 
+private val UnderHeader = 16.dp
+
+/** How much is above the pictures of the episodes */
+fun Density.episodesHeader(isWide: Boolean, sizes: Sizes) =
+    sizes.chip + UnderHeader + if (isWide) 0.dp else 8.dp + heightOf(TextStyles.PageDetail)
+
 /** The seasons of a series, and the episodes of one of them. The row opens at [next], the one that will play */
 @Composable
 fun EpisodesSection(episodes: Episodes, next: Item?, page: Item, texts: DetailsTexts, actions: DetailsActions) {
     val items = episodes.items.orEmpty()
     val count = episodes.items?.let(texts::count).orEmpty()
 
-    Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+    Column(verticalArrangement = Arrangement.spacedBy(UnderHeader)) {
         if (isWide()) WideHeader(episodes, count, actions.season) else PhoneHeader(episodes, count, actions.season)
         key(episodes.shown) { // Another season starts at its own first card
             val row = rememberLazyListState(items.indexOfFirst { it.id == next?.id }.coerceAtLeast(0))

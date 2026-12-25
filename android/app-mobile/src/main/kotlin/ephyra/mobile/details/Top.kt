@@ -93,7 +93,7 @@ fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-private fun topHeight(window: DpSize) =
+fun topHeight(window: DpSize) =
     if (window.isWide) (window.height * .8f).coerceAtMost(720.dp) else (window.height * .87f).coerceAtMost(760.dp)
 
 /** How its picture is cut, and how big it is. On a phone a movie shows more of its text, and a series more of its picture */

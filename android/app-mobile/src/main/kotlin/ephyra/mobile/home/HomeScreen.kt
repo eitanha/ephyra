@@ -63,13 +63,17 @@ fun HomeContent(home: Home, play: (Item) -> Unit, open: (Item) -> Unit, seeAll: 
 
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = upAndDown(pageEdges(top = sizes().bar + 4.dp)),
+        contentPadding = upAndDown(pageEdges(top = homeTop())),
         verticalArrangement = Arrangement.spacedBy(sizes().section),
     ) {
         home.featured?.let { item(key = "featured") { Featured(it, play, open, Modifier.padding(sideEdges())) } }
         items(home.rows, key = { names.title(it.title) }) { row -> Row(row, names.title(row.title), open, seeAll) }
     }
 }
+
+/** What is above Featured, without Android's bar */
+@Composable
+fun homeTop() = sizes().bar + 4.dp
 
 /** Its picture on a wide card */
 val Item.wide get() = backdrop ?: poster
@@ -95,7 +99,7 @@ private fun Row(row: HomeRow, name: String, open: (Item) -> Unit, seeAll: (RowTi
 @Composable
 private fun HomeShapes() {
     Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = false).statusBarsPadding().padding(top = sizes().bar + 4.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = false).statusBarsPadding().padding(top = homeTop()),
         Arrangement.spacedBy(sizes().section),
     ) {
         FeaturedShape(Modifier.padding(sideEdges()))

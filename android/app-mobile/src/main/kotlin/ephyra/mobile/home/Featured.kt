@@ -16,16 +16,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -108,18 +103,16 @@ private val Phone = Cropped("featured on a phone", Shade(across = false, .48f to
 /** It keeps more of the picture's upper part, where the faces are */
 private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .94f, .34f to .7f, .66f to 0f), show = .3f)
 
+/** The [picture] is asked for at the least height, also when the text makes the frame higher, and then covers all of it */
 @Composable
 private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
-    val density = LocalDensity.current
-    val least = featuredHeight(windowSize())
-    var height by remember(least) { mutableStateOf(least) }
+    val height = featuredHeight(windowSize())
 
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .heightIn(min = least)
-            .onSizeChanged { height = with(density) { it.height.toDp() } }
+            .heightIn(min = height)
             .background(Colors.FeaturedShape, shape),
     ) {
         if (picture != null) {
@@ -134,7 +127,7 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
  * Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text. Large text can
  * make it higher still
  */
-private fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600.dp)
+fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600.dp)
 
 /** What it shows of the server's pictures when it is [width] wide, to load ahead */
 fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: Density) = listOfNotNull(

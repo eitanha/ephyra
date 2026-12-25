@@ -53,7 +53,8 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 
 [What it shows](../android-shared/structure.md#home) comes from the shared layer.
 
-- **It shows once [its first screen has loaded](../android-shared/structure.md#the-first-screen):** Featured, and the first row where it looks in. The other pages do the same.
+- **It shows once [its first screen has loaded](../android-shared/structure.md#the-first-screen):** Featured, and the rows below it whose pictures the window has room for. A tablet upright has two, and a phone on its side has none. The other pages do the same.
+- **Featured asks for its picture at the height it has with normal text.** Large text makes it higher, and the picture then covers all of it. So the page always finds the one that was loaded ahead.
 - **Featured is high on a phone and wide on a tablet,** with the logo, facts and buttons at its bottom. It takes 71% of the screen's height, so that the first row looks in below it. Only a tablet has room for the overview.
 - **One title is featured.** The tablet's design has dots for several, which the shared layer does not have.
 - **Continue watching has wide pictures,** with what is left of each. All other rows have posters. A tap opens the page of the item, and only the button on Featured plays at once.
