@@ -51,13 +51,16 @@ Write for someone who knows Ephyra but not the conversation the ticket came from
 
 ## Write its plan
 
-1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code that will change.
+1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code: every file that will change, and what calls it. For a change in the UI, also open the source of each artboard under "Design", which has its layout, sizes, colors, texts and states.
 2. Write one step for each component, in the order they can be built: the docs, the core, the shared layer, the apps. A step says in words what changes, and in which file or type.
-3. Add a short code snippet to each step where code settles something words leave open: the signature of a new type or function, the shape of new data, a call that changes, or the few lines that are easy to get wrong. Write it against the code as it is today and in the style of the guide for that code. The rest of the step stays in words.
+3. Add a short code snippet to each step where code settles something words leave open: the signature of a new type or function, the shape of new data, a call that changes, or the few lines that are easy to get wrong. The rest of the step stays in words.
+
+   Every name, parameter and value in a snippet comes from a source you opened for this plan. Types and calls come from the code, in the style of its guide. Layout and values come from the artboard, written with the components and constants the app already has for them. A library's function comes from the version the repo uses. Mark what the work adds with `// new`. What you cannot find in a source stays out of the snippet, and the step says in words what is missing.
 4. Put every point that no doc answers under "To decide", with your recommendation.
 5. End with **Check**: the tests to add, and what to try where, so that anyone can tell whether the work is done.
+6. Hold every snippet against its sources: search the repo for each name that is not marked `// new`, compare each call with the definition it calls, and each layout and value with the artboard. Correct what differs.
 
-Done when every file, type, function, doc section and artboard in the ticket, also in its snippets, exists or is named as new, and every point the steps depend on is either in the docs or under "To decide".
+Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet matches its sources, and every point the steps depend on is either in the docs or under "To decide".
 
 ## Start the work of one
 
