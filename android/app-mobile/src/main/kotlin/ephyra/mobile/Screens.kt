@@ -45,7 +45,7 @@ import ephyra.shared.settings.SettingsViewModel
 import ephyra.shared.signin.ManageViewModel
 
 /** The ways out of a user's screens */
-class Leave(val switchUser: () -> Unit, val changeServer: () -> Unit, val signIn: () -> Unit)
+class Leave(val switchUser: () -> Unit, val signIn: () -> Unit)
 
 /** Creates every screen of a signed-in user with what it needs, and moves between them */
 @Composable
@@ -135,7 +135,6 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
                 viewModel { ManageViewModel(wiring.accounts, user.account) },
                 bar = { UserBar(page, current = null) },
                 leave.switchUser,
-                leave.changeServer,
                 back = { open.close(page) },
             )
         }

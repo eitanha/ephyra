@@ -46,7 +46,6 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.MOVE
 import ephyra.shared.settings.Settings
 import ephyra.shared.signin.ManageState
-import ephyra.shared.texts.place
 
 private val Skips = listOf(5, 10, 15, 20, 30)
 
@@ -84,21 +83,12 @@ private fun skipOptions(current: Int, choose: (Int) -> Unit) = OptionList(
 private fun seconds(count: Int) = pluralStringResource(R.plurals.settings_seconds, count, count)
 
 @Composable
-fun AccountLines(user: ManageState, switchUser: () -> Unit, changeServer: () -> Unit, signOut: () -> Unit) = Column {
-    val account = user.account
-
+fun AccountLines(user: ManageState, switchUser: () -> Unit, signOut: () -> Unit) = Column {
     Line(
         stringResource(R.string.settings_switch_user),
-        account?.let { stringResource(R.string.settings_signed_in, it.name) },
+        user.account?.let { stringResource(R.string.settings_signed_in, it.name) },
         switchUser,
         icon = R.drawable.ic_user,
-    ) { Leads() }
-    Line(
-        stringResource(R.string.settings_change_server),
-        account?.let { "${it.server.name} · ${it.server.place()}" },
-        changeServer,
-        Modifier.drawBehind { divider() },
-        icon = Shared.drawable.ic_server,
     ) { Leads() }
     Line(
         stringResource(Shared.string.manage_sign_out),

@@ -67,5 +67,4 @@
     <string name="settings_account">Account</string>
     <string name="settings_switch_user">Switch profile</string>
     <string name="settings_signed_in">Signed in as %1$s</string>
-    <string name="settings_change_server">Change server</string>
 </resources>

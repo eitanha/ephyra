@@ -79,6 +79,20 @@ class SignInViewModelTest {
     }
 
     @Test
+    fun `knows whether the server answers`() {
+        assertNull(SignInState().answers)
+        core.options = { throw CoreException.Unreachable("refused") }
+
+        test { viewModel ->
+            assertEquals(false, viewModel.state.value.answers)
+
+            core.options = { SignInOptions(quickConnect = false) }
+            advanceTimeBy(6.seconds)
+            assertEquals(true, viewModel.state.value.answers)
+        }
+    }
+
+    @Test
     fun `leaves Quick Connect out when the server has it off`() {
         core.options = { SignInOptions(quickConnect = false) }
 

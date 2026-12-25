@@ -28,6 +28,14 @@ data class SignInState(
     val quickConnect: QuickConnectState = QuickConnectState.Loading,
     val password: PasswordState = PasswordState.Waiting,
 ) {
+    /** Whether the server does, which Quick Connect finds out first. Null until it is known */
+    val answers: Boolean?
+        get() = when (quickConnect) {
+            QuickConnectState.Loading -> null
+            is QuickConnectState.Failed -> false
+            else -> true
+        }
+
     /** Who signed in, in either way */
     val account: Account?
         get() = (quickConnect as? QuickConnectState.Approved)?.account ?: (password as? PasswordState.Accepted)?.account

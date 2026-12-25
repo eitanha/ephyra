@@ -27,7 +27,6 @@ class MainActivity : ComponentActivity() {
         val server = intent.getStringExtra(SERVER)
         val leave = Leave(
             switchUser = { leaveTo(SignInActivity.users(this)) },
-            changeServer = { leaveTo(SignInActivity.chooseServer(this)) },
             signIn = { leaveTo(SignInActivity.signIn(this, server)) },
         )
         setContent { Screens(user, wiring, leave) }

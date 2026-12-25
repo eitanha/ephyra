@@ -61,7 +61,6 @@ fun SettingsScreen(
     account: ManageViewModel,
     bar: @Composable () -> Unit,
     switchUser: () -> Unit,
-    changeServer: () -> Unit,
     back: () -> Unit,
 ) {
     val chosen by settings.settings.collectAsStateWithLifecycle()
@@ -72,7 +71,7 @@ fun SettingsScreen(
     val lines: @Composable (Group) -> Unit = { group ->
         when (group) {
             Group.Playback -> chosen?.let { PlaybackLines(it, settings::chooseSkip, settings::choosePlayNext) }
-            Group.Account -> AccountLines(user, switchUser, changeServer, account::signOut)
+            Group.Account -> AccountLines(user, switchUser, account::signOut)
         }
     }
 

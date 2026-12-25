@@ -44,7 +44,7 @@ fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeSe
     var wantsCode by rememberSaveable { mutableStateOf(false) }
     val username = rememberTextFieldState() // Here, so that it is still there after looking at the code
     val hasCode = state.quickConnect != QuickConnectState.Off
-    val server: @Composable () -> Unit = { ChosenServer(state.server, changeServer) }
+    val server: @Composable () -> Unit = { ChosenServer(state.server, state.answers, changeServer) }
 
     BackHandler(wantsCode && hasCode) { wantsCode = false }
     when {
@@ -55,11 +55,11 @@ fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeSe
 
 /** Always as high, so that nothing moves when the server is there */
 @Composable
-private fun ChosenServer(server: Server?, change: () -> Unit) {
+private fun ChosenServer(server: Server?, answers: Boolean?, change: () -> Unit) {
     Column(Modifier.padding(bottom = 24.dp).heightIn(min = 59.dp)) {
         if (server == null) return@Column
 
-        ServerLine(server, answers = null, Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
+        ServerLine(server, answers, Modifier.fillMaxWidth().padding(bottom = 14.dp)) {
             Label(
                 stringResource(R.string.sign_in_change_server),
                 TextStyles.SmallButton,
