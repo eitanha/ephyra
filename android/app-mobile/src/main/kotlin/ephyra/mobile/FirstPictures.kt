@@ -20,9 +20,6 @@ import ephyra.mobile.browse.browseHeader
 import ephyra.mobile.browse.seeAllHeader
 import ephyra.mobile.browse.seeAllTop
 import ephyra.mobile.components.gridHeading
-import ephyra.mobile.details.episodesHeader
-import ephyra.mobile.details.look
-import ephyra.mobile.details.topHeight
 import ephyra.mobile.details.topPictures
 import ephyra.mobile.home.featuredHeight
 import ephyra.mobile.home.featuredPictures
@@ -37,8 +34,6 @@ import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.DetailsSection
-import ephyra.shared.details.sections
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.look.FirstScreen
@@ -74,20 +69,8 @@ class FirstPictures(
         return PictureRow(of.items.map(of.title::picture), look, title, texts(look))
     }
 
-    /** Large text or a long one can move the rows further down, and then this has more of them than are on the screen */
-    fun details(page: DetailsPage): FirstScreen {
-        val known = page.sections().takeWhile { it.pictures != null }
-        val rows = below(topHeight(window), known.mapNotNull(::row))
-        val all = rows.isFull || DetailsSection.About in known
-        return FirstScreen(context.topPictures(page.details.item, window, density) + rows.pictures(), all)
-    }
-
-    /** Null when it has no cards */
-    private fun row(of: DetailsSection): PictureRow? {
-        val look = sizes.look(of) ?: return null
-        val header = if (of is DetailsSection.Seasons) density.episodesHeader(window.isWide, sizes) else title
-        return PictureRow(of.pictures.orEmpty(), look, header, texts(look), of.opensAt)
-    }
+    /** Only the top. The sections look in below it, but the user can already play without them */
+    fun details(page: DetailsPage) = FirstScreen(context.topPictures(page.details.item, window, density))
 
     fun browse(items: List<Item>, sort: Sort) =
         posters(items, sizes.bar + density.browseHeader(window.isWide, sizes), withHeadings = sort.hasHeadings)
@@ -117,7 +100,7 @@ class FirstPictures(
 
     private fun RowsOnScreen.pictures() = shown.flatMap { row ->
         row.pictures
-            .slice(cardsOnScreen(row.pictures.size, row.look.picture.width, sizes.betweenCards, start, window.width, row.opensAt))
+            .slice(cardsOnScreen(row.pictures.size, row.look.picture.width, sizes.betweenCards, start, window.width))
             .filterNotNull()
             .map { context.request(it, row.look.picture, density, change = row.look.change) }
     }

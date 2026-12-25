@@ -38,11 +38,10 @@ class DetailsSectionTest {
     }
 
     @Test
-    fun `the pictures of a season are not known before its episodes`() {
-        val section = series.copy(episodes = Episodes(listOf(season), season, items = null)).sections().single()
+    fun `a season opens at its start before its episodes are here`() {
+        val some = Episodes(listOf(season), season, items = null)
 
-        assertEquals(null, section.pictures)
-        assertEquals(0, section.opensAt)
+        assertEquals(listOf(Seasons(some, opensAt = 0)), series.copy(episodes = some).sections())
     }
 
     @Test

@@ -12,7 +12,6 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.Sort
 import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.sections
 import ephyra.shared.home.Home
 import ephyra.shared.look.FirstScreen
 import ephyra.shared.look.cardsOnScreen
@@ -23,7 +22,6 @@ import ephyra.tv.browse.gridLines
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.backdrop
 import ephyra.tv.components.cardPicture
-import ephyra.tv.details.DetailsLooks
 import ephyra.tv.details.shades
 import ephyra.tv.details.topLogo
 import ephyra.tv.home.CardGap
@@ -50,16 +48,10 @@ class FirstPictures(private val context: Context, private val density: Density, 
         return FirstScreen(context.featuredPictures(about, density) + shown.mapNotNull { context.homeCardPicture(it, density) })
     }
 
-    /** Only the first section looks in below the top */
+    /** Only the top. The first section looks in below it, but the user can already play without it */
     fun details(page: DetailsPage): FirstScreen {
         val item = page.details.item
-        val top = listOfNotNull(item.backdrop?.let { context.backdrop(it, screen, item.shades()) }, context.topLogo(item, density))
-
-        val first = page.sections().firstOrNull()
-        val pictures = first?.pictures ?: return FirstScreen(top, all = false)
-        val look = DetailsLooks.of(first) ?: return FirstScreen(top)
-        val shown = cardsOnScreen(pictures.size, look.width, look.gap, Edge, width, first.opensAt)
-        return FirstScreen(top + pictures.slice(shown).filterNotNull().map { context.cardPicture(it, look, density) })
+        return FirstScreen(listOfNotNull(item.backdrop?.let { context.backdrop(it, screen, item.shades()) }, context.topLogo(item, density)))
     }
 
     fun posters(items: List<Item>, sort: Sort): FirstScreen {

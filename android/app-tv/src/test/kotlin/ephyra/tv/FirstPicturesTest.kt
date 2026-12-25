@@ -11,7 +11,6 @@ import ephyra.core.Image
 import ephyra.core.ImageKind
 import ephyra.core.Item
 import ephyra.core.Kind
-import ephyra.core.Person
 import ephyra.core.Sort
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.Episodes
@@ -19,7 +18,6 @@ import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
-import ephyra.shared.look.HeadAndShoulders
 import ephyra.shared.look.request
 import ephyra.tv.components.CardLook
 import kotlinx.coroutines.runBlocking
@@ -47,29 +45,11 @@ class FirstPicturesTest {
     }
 
     @Test
-    fun `Details has the cards from the episode where the row opens`() {
-        val episodes = List(20) { item("episode $it", Kind.EPISODE) }
-        val page = DetailsPage(details(harbor), episodes[5], Episodes(listOf(item("season", Kind.SEASON)), null, episodes), similar = null)
-        val screen = pictures.details(page)
+    fun `Details does not wait for its sections`() {
+        val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
 
-        assertEquals(true, screen.all)
-        assertEquals(episodes.subList(5, 10).map { expected(it.backdrop!!, 200.0, 112.5) }, screen.pictures.drop(1).takeLast(5))
-    }
-
-    @Test
-    fun `Details waits for episodes that are not known`() {
-        val page = DetailsPage(details(harbor), null, Episodes(listOf(item("season", Kind.SEASON)), null, items = null), similar = movies)
-
-        assertEquals(false, pictures.details(page).all)
         assertEquals(1, pictures.details(page).pictures.size)
-    }
-
-    @Test
-    fun `people are cut to head and shoulders`() {
-        val person = Person(name = "Ada", role = null, jobs = emptyList(), picture = picture("ada", ImageKind.Poster))
-        val page = DetailsPage(details(harbor, listOf(person)), null, Episodes.None, similar = emptyList())
-
-        assertEquals(context.request(person.picture!!, DpSize(100.dp, 100.dp), density, change = HeadAndShoulders), pictures.details(page).pictures.last())
+        assertEquals(pictures.details(page).pictures, pictures.details(page.copy(similar = movies)).pictures)
     }
 
     @Test
@@ -92,8 +72,8 @@ private fun item(id: String, kind: Kind = Kind.MOVIE, year: UInt? = null) = Item
     seriesId = null, seasonId = null, season = null, episode = null, watched = false, unwatched = null, favorite = false, positionMs = 0UL,
 )
 
-private fun details(of: Item, people: List<Person> = emptyList()) = Details(
+private fun details(of: Item) = Details(
     item = of, score = null, critics = null, released = null, added = null, airing = null, episodes = null, studios = emptyList(),
-    tags = emptyList(), people = people, chapters = emptyList(), extras = emptyList(), versions = emptyList(),
+    tags = emptyList(), people = emptyList(), chapters = emptyList(), extras = emptyList(), versions = emptyList(),
 )
 

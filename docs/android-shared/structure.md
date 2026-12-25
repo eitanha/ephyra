@@ -103,7 +103,7 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 
 ### The first screen
 
-Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other.
+Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other. Only Details does not wait for all of it: [its top is enough](#details).
 
 ```kotlin
 val home = source.home().orError().waitFor { it.map(firstScreen).load() }.keepLast(viewModelScope, retry.pressed)
@@ -208,8 +208,8 @@ data class Featured(val about: Item, val play: Item)
 - **The seasons are the same part on both pages, and in the player:** `Library.episodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
-- **The page waits for its [first screen](#the-first-screen),** and the first section is a part of that, since it looks in at the bottom. For a series and an episode those are the episodes, and for a movie "More like this".
-- **`sections()` says what is below the top, and in which order.** Both apps build their page from it, and take from it what the first screen waits for.
+- **The page only waits for its top:** the picture and the logo. No section is a part of its [first screen](#the-first-screen), although the first one looks in at the bottom. The user can play without it, so it appears when it is there.
+- **`sections()` says what is below the top, and in which order.** Both apps build their page from it.
 - **Other parts come later.** Seasons and "More like this" are null until they arrive. `sections()` ends before a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
 - **A part that fails leaves the others as they are.** Without the server the page shows everything about it that is stored, and after a season that failed another can be chosen.
 - **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.

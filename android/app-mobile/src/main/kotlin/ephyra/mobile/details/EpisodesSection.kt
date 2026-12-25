@@ -13,7 +13,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
@@ -23,9 +22,7 @@ import ephyra.mobile.components.DropButton
 import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionList
 import ephyra.mobile.components.SeasonChips
-import ephyra.mobile.ui.Sizes
 import ephyra.mobile.ui.TextStyles
-import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
@@ -37,10 +34,6 @@ import ephyra.shared.look.Label
 import ephyra.shared.texts.DetailsTexts
 
 private val UnderHeader = 16.dp
-
-/** How much is above the pictures of the episodes */
-fun Density.episodesHeader(isWide: Boolean, sizes: Sizes) =
-    sizes.chip + UnderHeader + if (isWide) 0.dp else 8.dp + heightOf(TextStyles.PageDetail)
 
 /** The seasons of a series, and the episodes of one of them. The row opens at the one that will play */
 @Composable

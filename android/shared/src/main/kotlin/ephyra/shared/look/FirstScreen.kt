@@ -11,12 +11,12 @@ import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 
-/** The [pictures] on the screen when a page opens. These are not [all] while a part of the page is missing that is on the screen too */
-class FirstScreen(val pictures: List<ImageRequest> = emptyList(), val all: Boolean = true)
+/** The [pictures] that a page waits for when it opens */
+class FirstScreen(val pictures: List<ImageRequest> = emptyList())
 
 /**
  * Loads each picture once, however often a newer page still has it. It is done when all of the newest page's are there or could not be
- * loaded, or when no newer page comes
+ * loaded
  */
 suspend fun Flow<FirstScreen>.load() = loadEach { it.load() }
 
@@ -26,7 +26,6 @@ internal suspend fun Flow<FirstScreen>.loadEach(load: suspend (ImageRequest) -> 
 
     mapLatest { screen ->
         screen.pictures.map { loading.getOrPut(it) { launch { load(it) } } }.joinAll()
-        screen.all
-    }.firstOrNull { it }
+    }.firstOrNull()
     coroutineContext.cancelChildren() // Those that only an older page had
 }
