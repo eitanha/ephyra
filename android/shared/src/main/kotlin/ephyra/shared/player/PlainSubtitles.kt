@@ -1,9 +1,14 @@
 package ephyra.shared.player
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
+import android.graphics.Typeface
+import android.graphics.fonts.Font
+import android.graphics.fonts.FontFamily
+import android.graphics.fonts.FontStyle
 import android.graphics.text.LineBreaker
 import android.text.Layout
 import android.text.StaticLayout
@@ -78,7 +83,7 @@ private class PlainSubtitlesView(context: Context, private val player: Player) :
     }
 
     private val letters = TextPaint(Paint.ANTI_ALIAS_FLAG).apply {
-        typeface = resources.getFont(R.font.inter_semibold)
+        typeface = subtitleFont(resources)
         color = Color.WHITE
     }
     private val line get() = LINE * letters.textSize
@@ -141,6 +146,19 @@ private class PlainSubtitlesView(context: Context, private val player: Player) :
             canvas.withTranslation(left, top + (line - letters.fontSpacing) / 2) { text.layout.draw(this) }
         }
     }
+}
+
+/** Figtree, with Inter for the alphabets it lacks. What Inter lacks too comes from the device */
+private fun subtitleFont(resources: Resources): Typeface {
+    fun font(id: Int) = Font.Builder(resources, id).build()
+    val figtree = FontFamily.Builder(font(R.font.figtree_semibold)).addFont(font(R.font.figtree_semibold_italic)).build()
+    val inter = FontFamily.Builder(font(R.font.inter_semibold)).build()
+
+    return Typeface.CustomFallbackBuilder(figtree)
+        .addCustomFallback(inter)
+        .setStyle(FontStyle(FontStyle.FONT_WEIGHT_SEMI_BOLD, FontStyle.FONT_SLANT_UPRIGHT))
+        .setSystemFallback("sans-serif")
+        .build()
 }
 
 /** What Android calls the radius of a shadow that has this [blur] in CSS */
