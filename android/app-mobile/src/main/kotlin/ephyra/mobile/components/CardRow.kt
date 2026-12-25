@@ -16,7 +16,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.sideEdges
@@ -62,7 +61,7 @@ fun SectionTitle(title: String, seeAll: (() -> Unit)? = null, modifier: Modifier
                 TextStyles.SeeAll,
                 Colors.Secondary,
                 lines = 1,
-                Modifier.press(seeAll, PressLook.Glass).padding(horizontal = 8.dp, vertical = 4.dp),
+                Modifier.press(seeAll).padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }
     }

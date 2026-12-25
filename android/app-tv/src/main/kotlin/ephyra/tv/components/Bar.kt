@@ -39,7 +39,6 @@ import ephyra.shared.core.UiState
 import ephyra.shared.look.Avatar
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.ServerIcon
 import ephyra.shared.session.Tab
 import ephyra.shared.session.Viewer
 import ephyra.shared.texts.line

@@ -1,4 +1,4 @@
-package ephyra.shared.player
+package ephyra.tv.player
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -14,7 +14,7 @@ private const val TICK = 250L
 private const val SHOW_FOR = 5_000L
 
 /** Offers to skip the intro when it starts, for a few seconds. [over] runs just before the offer is gone */
-class IntroSkip(private val player: Player, private val over: () -> Unit = {}) {
+class IntroSkip(private val player: Player, private val over: () -> Unit) {
     /** Where the film goes on after the intro. Null when there is no offer */
     var to by mutableStateOf<Long?>(null)
         private set

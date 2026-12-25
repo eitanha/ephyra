@@ -21,7 +21,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
@@ -44,7 +43,7 @@ fun PrimaryButton(
     @DrawableRes icon: Int? = null,
     size: ButtonSize = ButtonSize.Large,
     modifier: Modifier = Modifier,
-) = Pill(text, icon, size, Colors.OnPrimary, modifier.press(press, PressLook.Primary).background(Colors.Primary, CircleShape))
+) = Pill(text, icon, size, Colors.OnPrimary, modifier.press(press, color = Colors.OnPrimary).background(Colors.Primary, CircleShape))
 
 /** A second choice beside it */
 @Composable
@@ -54,7 +53,7 @@ fun GlassButton(
     @DrawableRes icon: Int? = null,
     size: ButtonSize = ButtonSize.Large,
     modifier: Modifier = Modifier,
-) = Pill(text, icon, size, Colors.OnGlass, modifier.press(press, PressLook.Glass).glass())
+) = Pill(text, icon, size, Colors.OnGlass, modifier.press(press).glass())
 
 @Composable
 private fun Pill(text: String, @DrawableRes icon: Int?, size: ButtonSize, color: Color, modifier: Modifier) {
@@ -79,7 +78,7 @@ fun IconButton(
     iconSide: Dp = 22.dp,
     color: Color = Colors.Text,
 ) {
-    Box(modifier.size(side).press(press, PressLook.Glass).semantics { contentDescription = says }, Alignment.Center) {
+    Box(modifier.size(side).press(press).semantics { contentDescription = says }, Alignment.Center) {
         Icon(icon, color, Modifier.size(iconSide))
     }
 }

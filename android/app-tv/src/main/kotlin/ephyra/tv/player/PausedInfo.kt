@@ -17,11 +17,11 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
-import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.texts.ItemTexts
+import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
 private val LogoSize = DpSize(360.dp, 140.dp)
@@ -42,7 +42,7 @@ fun PausedInfo(item: Item) {
         ),
     ) {
         Column(Modifier.padding(start = 48.dp, top = 128.dp).width(380.dp), Arrangement.spacedBy(16.dp)) {
-            Label(stringResource(Shared.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
+            Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
             Name(item.series ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle)
             if (episode != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {

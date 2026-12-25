@@ -21,7 +21,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
 import ephyra.core.Server
 import ephyra.mobile.R
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.look.Colors
@@ -66,7 +65,7 @@ private fun ChosenServer(server: Server?, change: () -> Unit) {
                 TextStyles.SmallButton,
                 Colors.Text,
                 lines = 1,
-                Modifier.press(change, PressLook.Glass).padding(12.dp, 13.dp),
+                Modifier.press(change).padding(12.dp, 13.dp),
             )
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(Colors.Line))

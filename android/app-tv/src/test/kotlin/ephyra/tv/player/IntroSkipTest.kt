@@ -1,7 +1,6 @@
 package ephyra.tv.player
 
 import ephyra.core.Intro
-import ephyra.shared.player.IntroSkip
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestScope

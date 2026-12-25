@@ -14,12 +14,12 @@ import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.DetailsViewModel
-import ephyra.shared.look.Cropped
-import ephyra.shared.look.Shade
 import ephyra.shared.player.Choice
 import ephyra.shared.texts.DetailsTexts
 import ephyra.tv.components.Backdrop
 import ephyra.tv.components.Page
+import ephyra.tv.ui.Cropped
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.startFocus
 
 /** What the user chooses on the page, before they play it */

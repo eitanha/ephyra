@@ -14,6 +14,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
+import ephyra.core.Sort
 import ephyra.shared.R as Shared
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.Browsing
@@ -54,10 +55,14 @@ fun BrowseScreen(
 
     val resources = LocalResources.current
     val texts = remember(resources, kind) { BrowseTexts(resources, kind) }
-    val actions = BrowseActions(viewModel::chooseGenre, viewModel::nextSort, list::more, list::tryAgain, open, signIn)
+    val nextSort = { viewModel.chooseSort(browsing.sort.next()) }
+    val actions = BrowseActions(viewModel::chooseGenre, nextSort, list::more, list::tryAgain, open, signIn)
 
     BrowseContent(browsing, genres.value.orEmpty(), items, count.value, texts, actions, bar)
 }
+
+/** One button goes through all of them, so the remote needs no menu */
+private fun Sort.next() = Sort.entries[(ordinal + 1) % Sort.entries.size]
 
 /** The header is always there. The posters under it start at their top again when the user picks something else */
 @Composable

@@ -23,13 +23,13 @@ import coil3.transform.Transformation
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.look.Colors
-import ephyra.shared.look.Cropped
-import ephyra.shared.look.Shade
 import ephyra.shared.look.load
 import ephyra.shared.look.request
 import ephyra.shared.pictures.Background
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.progress
+import ephyra.tv.ui.Cropped
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import kotlin.math.roundToInt
 import kotlinx.coroutines.coroutineScope

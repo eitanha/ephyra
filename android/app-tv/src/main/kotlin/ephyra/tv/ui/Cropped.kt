@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.tv.ui
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -13,6 +13,8 @@ import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import ephyra.shared.look.Colors
+import ephyra.shared.look.onGpu
 
 /** How dark a picture gets on the way from one side to the other: how far along, from 0 to 1, and how much of the ground covers it */
 class Shade(val across: Boolean, vararg val stops: Pair<Float, Float>)

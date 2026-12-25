@@ -20,7 +20,6 @@ import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
 import ephyra.mobile.components.glass
 import ephyra.mobile.components.trackTexts
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
@@ -73,7 +72,7 @@ private fun ValueButton(@DrawableRes icon: Int, name: String, value: String, ope
 private fun PlayerPill(@DrawableRes icon: Int, text: String, press: () -> Unit, says: String = text, opens: Boolean = false) {
     Row(
         Modifier
-            .press(press, PressLook.Glass)
+            .press(press)
             .semantics { contentDescription = says }
             .glass()
             .height(playerSizes().pill)

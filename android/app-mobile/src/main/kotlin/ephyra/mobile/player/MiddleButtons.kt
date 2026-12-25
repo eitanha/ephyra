@@ -20,7 +20,6 @@ import androidx.compose.ui.unit.Dp
 import ephyra.core.ItemId
 import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
@@ -84,7 +83,7 @@ private fun SkipButton(seconds: Int, @PluralsRes says: Int, skip: () -> Unit) {
     val count = seconds.absoluteValue
     val name = pluralStringResource(says, count, count)
 
-    Box(Modifier.size(size.button).press(skip, PressLook.Glass).semantics { contentDescription = name }, Alignment.Center) {
+    Box(Modifier.size(size.button).press(skip).semantics { contentDescription = name }, Alignment.Center) {
         SkipSign(seconds, size.icon)
     }
 }

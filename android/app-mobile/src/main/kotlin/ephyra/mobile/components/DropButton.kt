@@ -15,7 +15,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
@@ -33,7 +32,7 @@ fun DropButton(text: String, list: OptionList, @DrawableRes icon: Int? = null, g
     Box {
         Row(
             Modifier
-                .press({ open = true }, PressLook.Glass)
+                .press({ open = true })
                 .then(if (glass) Modifier.glass().padding(horizontal = 16.dp) else Modifier.padding(horizontal = 4.dp))
                 .heightIn(min = sizes().chip),
             Arrangement.spacedBy(6.dp),

@@ -28,11 +28,14 @@ import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Mark
+import ephyra.mobile.components.Backdrop
 import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.components.glass
+import ephyra.mobile.ui.Cropped
+import ephyra.mobile.ui.Shade
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
@@ -40,13 +43,10 @@ import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.look.Colors
-import ephyra.shared.look.Cropped
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
-import ephyra.shared.look.Picture
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.look.Shade
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 
@@ -75,7 +75,7 @@ fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
     val height = if (wide) (window.height * .8f).coerceAtMost(720.dp) else (window.height * .87f).coerceAtMost(760.dp)
 
     Box {
-        item?.backdrop?.let { Backdrop(it, item.kind, DpSize(window.width, height)) }
+        item?.backdrop?.let { Behind(it, item.kind, DpSize(window.width, height)) }
         Column(
             Modifier.heightIn(min = height).padding(sideEdges()).statusBarsPadding().padding(top = 72.dp).then(if (wide) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             Arrangement.spacedBy(if (wide) 16.dp else 12.dp, Alignment.Bottom),
@@ -86,14 +86,14 @@ fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
 
 /** On a phone a movie shows more of its text, and a series more of its picture */
 @Composable
-private fun BoxScope.Backdrop(picture: Image, kind: Kind, top: DpSize) {
+private fun BoxScope.Behind(picture: Image, kind: Kind, top: DpSize) {
     val (shades, height) = when {
         isWide() -> Wide to top.height
         kind == Kind.SERIES -> Series to top.height
         else -> Movie to top.height * .68f
     }
     val size = DpSize(top.width, height)
-    Picture(picture, size, Modifier.align(Alignment.TopCenter).size(size), change = shades, whole = maxOf(size.width, size.height * 16 / 9))
+    Backdrop(picture, size, shades, Modifier.align(Alignment.TopCenter).size(size))
 }
 
 private val Wide = Cropped("details, wide", Shade(across = true, 0f to .94f, .32f to .7f, .62f to 0f), Shade(across = false, .55f to 0f, 1f to 1f), show = .25f)

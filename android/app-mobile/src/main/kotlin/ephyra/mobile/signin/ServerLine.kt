@@ -11,10 +11,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
+import ephyra.mobile.components.ServerIcon
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.ServerIcon
 import ephyra.shared.texts.place
 
 /** Which server, whether it [answers], and what there is to say about it. [end] is what can be done with it */

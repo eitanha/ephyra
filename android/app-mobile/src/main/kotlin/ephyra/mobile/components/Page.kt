@@ -20,7 +20,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
@@ -80,7 +79,7 @@ private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Uni
         Alignment.CenterVertically,
     ) {
         Label(stringResource(error.text()), TextStyles.Notice, Colors.OnGlass, modifier = Modifier.weight(1f, fill = false))
-        Label(text, TextStyles.SmallButton, Colors.Text, lines = 1, Modifier.press(press, PressLook.Glass).padding(12.dp, 9.dp))
+        Label(text, TextStyles.SmallButton, Colors.Text, lines = 1, Modifier.press(press).padding(12.dp, 9.dp))
     }
 }
 

@@ -15,7 +15,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,7 +34,7 @@ import ephyra.mobile.R
 import ephyra.mobile.components.BarPage
 import ephyra.mobile.components.TITLE_BAR
 import ephyra.mobile.components.TitleBar
-import ephyra.mobile.ui.PressLook
+import ephyra.mobile.ui.LineShape
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
@@ -112,17 +111,15 @@ private fun WideContent(lines: @Composable (Group) -> Unit) {
     }
 }
 
-private val TabShape = RoundedCornerShape(10.dp)
-
 @Composable
 private fun GroupTab(group: Group, current: Boolean, choose: () -> Unit) {
     val color = if (current) Colors.OnText else Colors.Secondary
-    val look = if (current) Modifier.background(Colors.On, TabShape).border(1.dp, Colors.OnLine, TabShape) else Modifier
+    val look = if (current) Modifier.background(Colors.On, LineShape).border(1.dp, Colors.OnLine, LineShape) else Modifier
 
     Row(
         Modifier
             .fillMaxWidth()
-            .press(choose, PressLook.Line, Role.Tab)
+            .press(choose, LineShape, role = Role.Tab)
             .semantics { selected = current }
             .then(look)
             .heightIn(min = 52.dp)

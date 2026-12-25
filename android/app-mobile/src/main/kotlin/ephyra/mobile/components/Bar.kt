@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
 import ephyra.mobile.R
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
@@ -35,7 +34,6 @@ import ephyra.shared.look.Avatar
 import ephyra.shared.look.AvatarSize
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.ServerIcon
 import ephyra.shared.session.Tab
 import ephyra.shared.session.Viewer
 
@@ -104,7 +102,7 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit) {
     Box(
         Modifier
             .height(height)
-            .press(open, PressLook.Glass, Role.Tab)
+            .press(open, role = Role.Tab)
             .semantics { selected = current }
             .then(if (current) Modifier.glass(on = true) else Modifier)
             .padding(horizontal = if (wide) 20.dp else 16.dp),
@@ -129,7 +127,7 @@ private fun Buttons(viewer: UiState<Viewer>, searching: Boolean, search: () -> U
 private fun User(viewer: Viewer, avatar: AvatarSize, press: () -> Unit) {
     val name = stringResource(R.string.bar_user, viewer.account.name)
 
-    Box(Modifier.size(48.dp).press(press, PressLook.Tile).clearAndSetSemantics { contentDescription = name }, Alignment.Center) {
+    Box(Modifier.size(48.dp).press(press).clearAndSetSemantics { contentDescription = name }, Alignment.Center) {
         Avatar(viewer.account, viewer.place, avatar)
     }
 }

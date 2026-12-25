@@ -26,23 +26,23 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
 import ephyra.core.Item
+import ephyra.mobile.components.Backdrop
 import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.components.Shape
 import ephyra.mobile.components.glass
+import ephyra.mobile.ui.Cropped
+import ephyra.mobile.ui.Shade
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
-import ephyra.shared.look.Cropped
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
-import ephyra.shared.look.Picture
-import ephyra.shared.look.Shade
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
@@ -104,13 +104,7 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
     BoxWithConstraints(modifier.fillMaxWidth().height(featuredHeight()).background(Colors.FeaturedShape, shape)) {
         val size = DpSize(maxWidth, maxHeight)
         if (picture != null) {
-            Picture(
-                picture,
-                size,
-                Modifier.fillMaxSize().clip(shape),
-                change = if (isWide()) Wide else Phone,
-                whole = maxOf(size.width, size.height * 16 / 9),
-            )
+            Backdrop(picture, size, if (isWide()) Wide else Phone, Modifier.fillMaxSize().clip(shape))
         }
         Box(Modifier.fillMaxSize().border(1.dp, Colors.FeaturedLine, shape))
         text()

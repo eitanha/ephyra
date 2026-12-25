@@ -36,12 +36,13 @@ import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.look.ServerIcon
+import ephyra.shared.navigation.WhenDone
 import ephyra.shared.signin.KnownServer
 import ephyra.shared.signin.ServersViewModel
 import ephyra.shared.texts.place
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
+import ephyra.tv.components.ServerIcon
 import ephyra.tv.components.focusedLine
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles

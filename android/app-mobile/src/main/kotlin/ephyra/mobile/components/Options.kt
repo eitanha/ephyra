@@ -18,9 +18,8 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
-import ephyra.mobile.ui.press
+import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
@@ -53,9 +52,9 @@ private fun OptionLine(option: Option, selected: Boolean, choose: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .press(choose, PressLook.Line, Role.RadioButton)
-            .semantics { this.selected = selected }
             .drawBehind { divider() }
+            .pressLine(choose, Role.RadioButton)
+            .semantics { this.selected = selected }
             .heightIn(min = 56.dp)
             .padding(vertical = 10.dp),
         Arrangement.spacedBy(12.dp),

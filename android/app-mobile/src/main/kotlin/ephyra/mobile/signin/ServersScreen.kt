@@ -16,7 +16,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.Page
-import ephyra.mobile.ui.PressLook
+import ephyra.mobile.ui.LineShape
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
@@ -49,7 +49,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, addServ
 @Composable
 private fun KnownServer(known: KnownServer, choose: () -> Unit) {
     val detail = if (known.answers == false) stringResource(Shared.string.servers_off) else known.server.place()
-    val line = Modifier.fillMaxWidth().press(choose, PressLook.Line).heightIn(min = 68.dp).padding(horizontal = 8.dp)
+    val line = Modifier.fillMaxWidth().press(choose, LineShape).heightIn(min = 68.dp).padding(horizontal = 8.dp)
 
     ServerLine(known.server, known.answers, line, detail) { Icon(Shared.drawable.ic_right, Colors.Faint, Modifier.size(18.dp)) }
 }

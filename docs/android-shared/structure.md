@@ -200,6 +200,7 @@ The screens differ, but the design is one, and so are the rules for what the use
 - **A text that both apps show is here,** so it is translated once. One that only a single app shows is in that app.
 - **No sizes.** An icon has the size of the TV's design, and the mobile app gives it another one. A phone, a tablet and a TV have their own, so each app has its own text styles, made with `inter()`, and passes the size of a picture.
 - **Nothing about the remote or the finger.** Focus and presses belong to the app.
+- **No option for one of the apps.** A component here is the same in both. When one app needs it to do something else, such as to round the corners of a picture while it loads, each app has its own version, without the option. So `Cropped`, `ServerIcon` and `IntroSkip` are there twice.
 - **View models use none of this.** They hold data, and the screen turns it into text.
 
 ## Session

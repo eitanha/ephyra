@@ -51,9 +51,4 @@ class BrowseViewModel(
     fun chooseSort(sort: Sort) {
         saved[SORT] = sort
     }
-
-    /** For a remote, which has a button for it and no menu */
-    fun nextSort() = chooseSort(browsing.value.sort.next())
-
-    private fun Sort.next() = Sort.entries[(ordinal + 1) % Sort.entries.size]
 }

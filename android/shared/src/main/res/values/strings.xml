@@ -179,10 +179,8 @@
     <string name="video_mbps">%1$s Mbps</string>
     <string name="video_aspect_ratio">Aspect ratio</string>
 
-    <string name="player_restart">Play from the start</string>
     <string name="player_next">Next episode</string>
     <string name="player_pause">Pause</string>
-    <string name="player_paused">Paused</string>
     <string name="player_position">Position</string>
     <string name="player_playing">Playing</string>
     <string name="player_skip_intro">Skip intro</string>

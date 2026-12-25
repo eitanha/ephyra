@@ -1,6 +1,7 @@
 package ephyra.mobile.components
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -14,19 +15,19 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.press
+import ephyra.mobile.ui.ripple
 import ephyra.mobile.ui.sizes
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
@@ -84,8 +85,10 @@ private fun Card(
     modifier: Modifier = Modifier,
     onPicture: @Composable BoxScope.() -> Unit,
 ) {
-    Column(modifier.width(size.width).press(open, PressLook.Card), Arrangement.spacedBy(sizes().underPicture)) {
-        Box(Modifier.size(size).clip(Corner).background(Colors.Shape)) {
+    val touch = remember { MutableInteractionSource() }
+
+    Column(modifier.width(size.width).press(open, touch), Arrangement.spacedBy(sizes().underPicture)) {
+        Box(Modifier.size(size).ripple(touch, Corner).background(Colors.Shape)) {
             if (picture != null) Picture(picture, size, Modifier.fillMaxSize())
             onPicture()
         }

@@ -38,14 +38,14 @@ import ephyra.core.Item
 import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
-import ephyra.shared.look.Cropped
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.Picture
-import ephyra.shared.look.Shade
 import ephyra.shared.texts.ItemTexts
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
+import ephyra.tv.ui.Cropped
+import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.leaves
 import ephyra.tv.ui.rememberParts

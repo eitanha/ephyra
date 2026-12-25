@@ -13,7 +13,6 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
@@ -45,7 +44,7 @@ fun ValueChip(name: String, value: String, open: Boolean, press: () -> Unit, mod
 @Composable
 private fun Frame(on: Boolean, press: () -> Unit, role: Role, side: Dp, modifier: Modifier, content: @Composable RowScope.() -> Unit) {
     Row(
-        modifier.press(press, PressLook.Glass, role).glass(on).heightIn(min = sizes().chip).padding(horizontal = side),
+        modifier.press(press, role = role).glass(on).heightIn(min = sizes().chip).padding(horizontal = side),
         Arrangement.spacedBy(6.dp),
         Alignment.CenterVertically,
         content,

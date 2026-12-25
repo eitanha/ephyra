@@ -36,9 +36,8 @@ import ephyra.mobile.components.Option
 import ephyra.mobile.components.OptionList
 import ephyra.mobile.components.OptionsPanel
 import ephyra.mobile.components.divider
-import ephyra.mobile.ui.PressLook
 import ephyra.mobile.ui.TextStyles
-import ephyra.mobile.ui.press
+import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
 import ephyra.shared.core.text
 import ephyra.shared.look.Colors
@@ -122,7 +121,7 @@ private fun Line(
     end: @Composable () -> Unit,
 ) {
     Row(
-        modifier.fillMaxWidth().press(press, PressLook.Line, role).heightIn(min = 64.dp).padding(vertical = 10.dp),
+        modifier.fillMaxWidth().pressLine(press, role).heightIn(min = 64.dp).padding(vertical = 10.dp),
         Arrangement.spacedBy(16.dp),
         Alignment.CenterVertically,
     ) {
