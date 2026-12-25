@@ -40,10 +40,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - name: Kotlin # Needs no library for Android, so it is done long before the other one
+          - name: Kotlin # Needs no library for Android, so it is done before the others
             tasks: testDebugUnitTest lintDebug
-          - name: Release build # R8 can break what the debug build does not
-            tasks: :app-tv:assembleRelease :app-mobile:assembleRelease -x lintVitalRelease # The other job runs all of lint
+          # R8 can break what the debug build does not. The first job already runs all of lint
+          - name: TV release
+            tasks: :app-tv:assembleRelease -x lintVitalRelease -Pprocessor=armeabi-v7a
+            library: true
+          - name: Mobile release
+            tasks: :app-mobile:assembleRelease -x lintVitalRelease -Pprocessor=arm64-v8a
             library: true
     steps:
       - uses: actions/checkout@v7

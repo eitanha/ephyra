@@ -59,8 +59,8 @@ androidComponents.onVariants { variant ->
         ndkVersion = android.ndkVersion
         sources.from(rustSources())
         rust = rustVersion
-        // Many TVs with a 64-bit chip run a 32-bit Android
-        processors = listOf("armeabi-v7a", "arm64-v8a")
+        // Many TVs with a 64-bit chip run a 32-bit Android. The CI builds each app for one of the two, to be done sooner
+        processors = providers.gradleProperty("processor").map { listOf(it) }.orElse(listOf("armeabi-v7a", "arm64-v8a"))
         minSdk = 31
         profile = if (variant.buildType == "debug") "dev" else "release"
     }
