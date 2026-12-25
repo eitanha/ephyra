@@ -14,6 +14,12 @@ import kotlinx.coroutines.launch
 /** What is behind the logo or the title: the wide backdrop, the tall poster of an item without one, or nothing */
 enum class Ground { Backdrop, Poster, Plain }
 
+val Item.ground get() = when {
+    backdrop != null -> Ground.Backdrop
+    poster != null -> Ground.Poster
+    else -> Ground.Plain
+}
+
 /** A title in the place of a missing logo. Pictures, because they change their size */
 class CardTitle(val narrow: TextPicture, val open: TextPicture)
 
@@ -34,12 +40,7 @@ sealed interface RowCard {
 
 /** What a card shows. Each part is drawn once it is ready */
 class HomeCardParts(val card: RowCard) {
-    private val item = (card as? RowCard.Of)?.item
-    val ground = when {
-        item?.backdrop != null -> Ground.Backdrop
-        item?.poster != null -> Ground.Poster
-        else -> Ground.Plain
-    }
+    val ground = (card as? RowCard.Of)?.item?.ground ?: Ground.Plain
 
     var picture by mutableStateOf<ImageBitmap?>(null)
     var logo by mutableStateOf<ImageBitmap?>(null)

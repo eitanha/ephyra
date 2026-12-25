@@ -45,6 +45,7 @@ Modifier.press(play, color = Colors.OnPrimary)
 - **What only differs in size is in `sizes()`,** such as the width of a poster or the space beside a page. `isWide()` itself is for what is laid out in another way.
 - **A height is never taken for granted.** A phone on its side is wide and low, and a keyboard takes half of the page. So every page scrolls.
 - **A page draws behind Android's bars,** and keeps what can be read or pressed away from them with `pageEdges()`, `belowEdges()` and `sideEdges()`, or `safeDrawingPadding`.
+- **Android's bars and the keyboard are only read where they are needed,** and never in `Screens`: they change in every frame while the keyboard comes in, and would build every page again.
 - **Turning the screen does not start the activity again.** Compose lays the page out anew.
 
 ## Panels
@@ -58,6 +59,7 @@ Modifier.press(play, color = Colors.OnPrimary)
 
 - **`LazyColumn`, `LazyRow` and `LazyVerticalGrid`,** and nothing of our own around them.
 - **A long list has a `key` for every item,** so that the user stays at theirs when the list changes. A row of cards has none, so one that nobody moved stays at its start when something new comes first.
+- **How the cards of a row look is a `CardLook` in `sizes()`:** the size of the picture, how it is cut, and the title's style. The card and [`FirstPictures`](../android-shared/structure.md#the-first-screen) both take it from there, so the picture that was loaded ahead is the one that is drawn.
 - **Ask for a picture at the size it is drawn,** which `Picture` does.
 - **Read what moves only while drawing,** in `graphicsLayer { }` or `drawBehind`, as on the TV.
 

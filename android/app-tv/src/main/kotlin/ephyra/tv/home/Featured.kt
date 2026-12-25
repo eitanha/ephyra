@@ -1,5 +1,6 @@
 package ephyra.tv.home
 
+import android.content.Context
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -24,8 +25,10 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpOffset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.DpSize
@@ -41,6 +44,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Picture
+import ephyra.shared.look.request
 import ephyra.shared.texts.ItemTexts
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
@@ -80,6 +84,12 @@ fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
         if (image != null) Picture(image, Card.size, Modifier.fillMaxSize(), change = ForText, loaded = { loaded = true; done() }, failed = done)
     }
 }
+
+/** What it shows of the server's pictures, to load ahead */
+fun Context.featuredPictures(about: Item, density: Density) = listOfNotNull(
+    about.backdrop?.let { request(it, Card.size, density, change = ForText) },
+    about.logo?.let { request(it, LogoSize, density, ContentScale.Fit) },
+)
 
 /** Along the inside of the picture's edge */
 private fun DrawScope.featuredLine() = inset(.25.dp.toPx()) {

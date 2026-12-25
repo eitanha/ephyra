@@ -1,6 +1,5 @@
 package ephyra.mobile.components
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -8,40 +7,64 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentWidth
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.onPlaced
+import androidx.compose.ui.layout.positionInWindow
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import ephyra.mobile.ui.CardLook
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.look.Colors
+import ephyra.shared.look.Wave
 
-/** Grey, where something will be once the page has loaded */
+/** Grey, as big as its [modifier] says, where something will be once the page has loaded. All shapes of a page have the same [wave] of light */
 @Composable
-fun Shape(width: Dp, height: Dp, modifier: Modifier = Modifier, color: Color = Colors.Shape, corner: Dp = 5.dp) =
-    Spacer(modifier.size(width, height).background(color, RoundedCornerShape(corner)))
+fun Shape(wave: Wave, modifier: Modifier, color: Color = Colors.Loading, corner: Dp = 5.dp) {
+    val window = LocalWindowInfo.current.containerSize
+    var place by remember { mutableStateOf(Offset.Zero) }
 
-/** Where a row of cards will be, each [width] wide and with a picture [height] high */
+    Spacer(
+        modifier.onPlaced { place = it.positionInWindow() }.drawBehind {
+            val alpha = wave.alpha(place.x / window.width, place.y / window.height)
+            drawRoundRect(color, cornerRadius = CornerRadius(minOf(corner.toPx(), size.minDimension / 2)), alpha = alpha)
+        },
+    )
+}
+
+/** Where a button will be. Its ends are round */
 @Composable
-fun RowShapes(width: Dp, height: Dp) {
+fun ButtonShape(wave: Wave, modifier: Modifier, color: Color = Colors.Loading) = Shape(wave, modifier, color, corner = Dp.Infinity)
+
+/** Where a row of cards will be */
+@Composable
+fun RowShapes(wave: Wave, look: CardLook) {
     Column(Modifier.padding(sideEdges()), Arrangement.spacedBy(sizes().underTitle + 3.dp)) {
-        Shape(160.dp, 18.dp)
+        Shape(wave, Modifier.size(150.dp, 18.dp))
         // As many as fit on any screen. They are cut off at its side
         Row(Modifier.wrapContentWidth(Alignment.Start, unbounded = true), Arrangement.spacedBy(sizes().betweenCards)) {
-            repeat(8) { CardShape(width, height) }
+            repeat(8) { CardShape(wave, look) }
         }
     }
 }
 
 /** A picture and the two lines under it */
 @Composable
-fun CardShape(width: Dp, height: Dp) {
+fun CardShape(wave: Wave, look: CardLook) {
     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Shape(width, height, corner = 8.dp)
-        Shape(width * .6f, 13.dp)
-        Shape(width * .4f, 11.dp)
+        Shape(wave, Modifier.size(look.picture), corner = 8.dp)
+        Shape(wave, Modifier.size(look.picture.width * .6f, 13.dp))
+        Shape(wave, Modifier.size(look.picture.width * .4f, 11.dp))
     }
 }

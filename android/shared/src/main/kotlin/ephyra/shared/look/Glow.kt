@@ -1,5 +1,6 @@
 package ephyra.shared.look
 
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.scale
@@ -12,4 +13,9 @@ fun DrawScope.glow(wide: Float, high: Float) {
     scale(scaleX = across / down, scaleY = 1f) {
         drawCircle(Brush.radialGradient(*colors, radius = down), radius = size.maxDimension / wide) // Also to the corners, when it is narrow
     }
+}
+
+/** The soft light behind Details while it loads. Its middle is [at], and it is gone [across] to the sides and [down] from there */
+fun DrawScope.softLight(at: Offset, across: Float, down: Float) = scale(scaleX = across / down, scaleY = 1f, pivot = at) {
+    drawCircle(Brush.radialGradient(listOf(Colors.SoftLight, Colors.Ground), at, down), down, at)
 }

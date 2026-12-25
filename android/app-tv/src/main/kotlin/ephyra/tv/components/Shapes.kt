@@ -9,21 +9,32 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.size
 import ephyra.shared.look.Colors
+import ephyra.shared.look.Wave
+import ephyra.shared.look.rememberWave
 import ephyra.shared.texts.line
 
-/** A page while it loads: grey where its content will be. [lines] are texts and buttons, with round ends */
+/** A page while it loads: grey where its content will be, with a wave of light over it. The [buttons] have round ends */
 @Composable
-fun Shapes(lines: List<DpRect>, pictures: List<DpRect>, color: Color = Colors.Shape) = Spacer(
-    Modifier.fillMaxSize().drawBehind {
-        for (line in lines) shape(line, color, corner = line.height.toPx() / 2)
-        for (picture in pictures) shape(picture, color, corner = 6.dp.toPx())
-    },
-)
+fun Shapes(texts: List<DpRect>, cards: List<DpRect> = emptyList(), buttons: List<DpRect> = emptyList(), color: Color = Colors.Loading) {
+    val wave = rememberWave()
 
-private fun DrawScope.shape(at: DpRect, color: Color, corner: Float) =
-    drawRoundRect(color, Offset(at.left.toPx(), at.top.toPx()), at.size.toSize(), CornerRadius(corner))
+    Spacer(
+        Modifier.fillMaxSize().drawBehind {
+            for (text in texts) shape(text, wave, color, corner = 2.5.dp)
+            for (card in cards) shape(card, wave, color, corner = 6.dp)
+            for (button in buttons) shape(button, wave, color, corner = button.height / 2)
+        },
+    )
+}
+
+private fun DrawScope.shape(at: DpRect, wave: Wave, color: Color, corner: Dp) {
+    val place = Offset(at.left.toPx(), at.top.toPx())
+    val alpha = wave.alpha(place.x / size.width, place.y / size.height)
+    drawRoundRect(color, place, at.size.toSize(), CornerRadius(corner.toPx()), alpha = alpha)
+}

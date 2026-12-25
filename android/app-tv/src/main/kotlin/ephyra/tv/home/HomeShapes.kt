@@ -10,16 +10,18 @@ import androidx.compose.ui.unit.dp
 import ephyra.shared.look.Colors
 import ephyra.tv.components.Shapes
 
-/** Where the parts of Featured will be. The lines are texts and buttons, with round ends */
-private val FeaturedLines = listOf(
+/** Where the parts of Featured will be: the logo is between its texts */
+private val FeaturedTexts = listOf(
     DpRect(76.dp, 190.dp, 136.dp, 199.dp),
+    DpRect(76.dp, 210.dp, 308.dp, 300.dp),
     DpRect(76.dp, 311.dp, 286.dp, 323.dp),
     DpRect(76.dp, 334.dp, 386.dp, 345.dp),
     DpRect(76.dp, 352.dp, 386.dp, 363.dp),
+)
+private val FeaturedButtons = listOf(
     DpRect(76.dp, 380.dp, 211.dp, 416.dp),
     DpRect(221.dp, 380.dp, 326.dp, 416.dp),
 )
-private val FeaturedLogo = listOf(DpRect(76.dp, 210.dp, 308.dp, 300.dp))
 
 /** And those of the first row, as far as it looks in */
 private val RowName = listOf(DpRect(48.dp, 463.5.dp, 178.dp, 477.5.dp))
@@ -29,6 +31,6 @@ private val RowCards = List(9) { DpRect((48 + 108 * it).dp, 487.dp, (144 + 108 *
 @Composable
 fun HomeShapes() {
     Spacer(Modifier.fillMaxSize().drawBehind { featuredShape() })
-    Shapes(FeaturedLines, FeaturedLogo, Colors.OnFeaturedShape)
+    Shapes(FeaturedTexts, buttons = FeaturedButtons, color = Colors.LoadingOnFeatured)
     Shapes(RowName, RowCards)
 }

@@ -1,6 +1,7 @@
 package ephyra.shared.look
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
@@ -12,6 +13,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.semantics.contentDescription
@@ -50,13 +52,16 @@ fun Name(
     Picture(logo, size, described, ContentScale.Fit, Alignment.BottomStart, loaded = done, failed = { failed = true; done() })
 }
 
-/** A [Name] with a [label] right above it, whatever the shape of the logo. That is known once the logo is there, so the label waits for it */
+/**
+ * A [Name] with a [label] right above it, whatever the shape of the logo. That is known once the logo is there, so the label waits for it.
+ * Only its drawing does: so a logo that was loaded ahead has its label in the same frame
+ */
 @Composable
 fun LabeledName(name: String, logo: Image?, size: DpSize, style: TextStyle, space: Dp, label: @Composable () -> Unit) {
     var known by remember(logo) { mutableStateOf(logo == null) }
 
     Column(verticalArrangement = Arrangement.spacedBy(space)) {
-        if (known) label()
+        Box(Modifier.drawWithContent { if (known) drawContent() }) { label() }
         Name(name, logo, size, style, tight = true, done = { known = true })
     }
 }

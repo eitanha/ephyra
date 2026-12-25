@@ -28,6 +28,7 @@ import ephyra.mobile.components.WatchedSign
 import ephyra.mobile.components.WideCard
 import ephyra.mobile.components.lineAroundPicture
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.core.text
@@ -137,7 +138,7 @@ private fun PlayerCard(
     title,
     line(stringResource(Shared.string.player_playing).takeIf { plays }, time),
     open,
-    playerSizes().card,
+    sizes().wideCard.of(playerSizes().card),
     watched,
     modifier = if (plays) Modifier.padding(vertical = 4.dp).lineAroundPicture() else Modifier.padding(vertical = 4.dp),
 ) {

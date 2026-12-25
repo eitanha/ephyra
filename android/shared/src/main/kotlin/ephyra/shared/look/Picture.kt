@@ -10,6 +10,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
@@ -18,6 +19,8 @@ import coil3.imageLoader
 import coil3.request.ImageRequest
 import coil3.request.SuccessResult
 import coil3.request.transformations
+import coil3.size.Precision
+import coil3.size.Scale
 import coil3.toBitmap
 import coil3.transform.Transformation
 import ephyra.core.Image
@@ -36,10 +39,8 @@ fun Picture(
     failed: () -> Unit = {},
 ) {
     val context = LocalContext.current
-    val pixels = with(LocalDensity.current) { size.toSize().roundToIntSize() }
-    val request = remember(image, pixels) {
-        context.request(image, pixels).transformations(listOfNotNull(change)).build()
-    }
+    val density = LocalDensity.current
+    val request = remember(image, size, density, scale, change) { context.request(image, size, density, scale, change) }
 
     AsyncImage(
         request,
@@ -52,10 +53,32 @@ fun Picture(
     )
 }
 
-/** What asks Coil for a picture. It gets the app's context, so none of the work needs the main thread */
-fun Context.request(image: Image, size: IntSize): ImageRequest.Builder = ImageRequest.Builder(applicationContext)
-    .data(Picture(image, size.width))
+/** What asks Coil for a picture as [Picture] draws it. One that was loaded ahead with the same is found in its memory again */
+fun Context.request(
+    image: Image,
+    size: DpSize,
+    density: Density,
+    scale: ContentScale = ContentScale.Crop,
+    change: Transformation? = null,
+): ImageRequest = request(image, with(density) { size.toSize().roundToIntSize() }, scale, change)
+
+/**
+ * The same in pixels. The server is asked for a picture as wide as [width]. The request gets the app's context, so none of the work
+ * needs the main thread
+ */
+fun Context.request(
+    image: Image,
+    size: IntSize,
+    scale: ContentScale = ContentScale.Crop,
+    change: Transformation? = null,
+    width: Int = size.width,
+): ImageRequest = ImageRequest.Builder(applicationContext)
+    .data(Picture(image, width))
     .size(size.width, size.height)
+    .scale(if (scale == ContentScale.Fit) Scale.FIT else Scale.FILL)
+    .precision(Precision.INEXACT) // It is fitted while drawing
+    .transformations(listOfNotNull(change))
+    .build()
 
 /** Null when it cannot be loaded */
 suspend fun ImageRequest.load(): ImageBitmap? = (context.imageLoader.execute(this) as? SuccessResult)?.image?.toBitmap()?.asImageBitmap()

@@ -10,11 +10,13 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import ephyra.shared.look.HeadAndShoulders
 
 /**
  * The sizes of the design that a phone and a tablet do not share. [edge] is the space beside a page, and [section] the one between
- * its sections. A [wideCard] is on Home, and a [largeCard] on Details. A [gridCard] is at least this wide.
+ * its sections. A [wideCard] is on Home. The posters of a grid are at least as wide as [gridCard].
  */
 class Sizes(
     val edge: Dp,
@@ -23,19 +25,24 @@ class Sizes(
     val underTitle: Dp,
     val betweenCards: Dp,
     val underPicture: Dp,
-    val poster: Dp,
-    val wideCard: Dp,
-    val largeCard: Dp,
-    val chapterCard: Dp,
-    val person: Dp,
+    val poster: CardLook,
+    val wideCard: CardLook,
+    val episode: CardLook,
+    val chapter: CardLook,
+    val person: CardLook,
+    val extra: CardLook,
     val gridCard: Dp,
     val betweenLines: Dp,
     val chip: Dp,
     val sectionTitle: TextStyle,
-    val posterTitle: TextStyle,
-    val cardTitle: TextStyle,
     val cardDetail: TextStyle,
-)
+) {
+    /** How many cards of a grid fit next to each other */
+    fun columns(space: Dp) = ((space + betweenCards) / (gridCard + betweenCards)).toInt().coerceAtLeast(1)
+
+    /** How they look then */
+    fun gridPoster(space: Dp, columns: Int) = poster.of((space - betweenCards * (columns - 1)) / columns)
+}
 
 private val Phone = Sizes(
     edge = 16.dp,
@@ -44,17 +51,16 @@ private val Phone = Sizes(
     underTitle = 12.dp,
     betweenCards = 12.dp,
     underPicture = 8.dp,
-    poster = 120.dp,
-    wideCard = 240.dp,
-    largeCard = 240.dp,
-    chapterCard = 200.dp,
-    person = 96.dp,
+    poster = posterLook(120.dp, TextStyles.PosterTitle),
+    wideCard = wideLook(240.dp, TextStyles.CardTitle),
+    episode = wideLook(240.dp, TextStyles.CardTitle),
+    chapter = wideLook(200.dp, TextStyles.CardTitle),
+    person = CardLook(DpSize(96.dp, 96.dp), TextStyles.PersonName, HeadAndShoulders),
+    extra = wideLook(240.dp, TextStyles.CardTitle),
     gridCard = 100.dp,
     betweenLines = 20.dp,
     chip = 36.dp,
     TextStyles.SectionTitle,
-    TextStyles.PosterTitle,
-    TextStyles.CardTitle,
     TextStyles.CardDetail,
 )
 
@@ -65,22 +71,23 @@ private val Tablet = Sizes(
     underTitle = 14.dp,
     betweenCards = 16.dp,
     underPicture = 10.dp,
-    poster = 160.dp,
-    wideCard = 276.dp,
-    largeCard = 300.dp,
-    chapterCard = 240.dp,
-    person = 128.dp,
+    poster = posterLook(160.dp, TextStyles.LargeCardTitle),
+    wideCard = wideLook(276.dp, TextStyles.LargeCardTitle),
+    episode = wideLook(300.dp, TextStyles.LargeCardTitle),
+    chapter = wideLook(240.dp, TextStyles.LargeCardTitle),
+    person = CardLook(DpSize(128.dp, 128.dp), TextStyles.PersonName, HeadAndShoulders),
+    extra = wideLook(300.dp, TextStyles.LargeCardTitle),
     gridCard = 160.dp,
     betweenLines = 28.dp,
     chip = 44.dp,
     TextStyles.LargeSectionTitle,
-    TextStyles.LargeCardTitle,
-    TextStyles.LargeCardTitle,
     TextStyles.LargeCardDetail,
 )
 
 @Composable
-fun sizes() = if (isWide()) Tablet else Phone
+fun sizes() = sizes(isWide())
+
+fun sizes(isWide: Boolean) = if (isWide) Tablet else Phone
 
 /** Keeps what is in a page away from the screen's edges, Android's bars and a camera. [top] is what the page has above it */
 @Composable

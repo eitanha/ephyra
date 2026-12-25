@@ -10,15 +10,24 @@ import ephyra.shared.core.Library
 import ephyra.shared.core.Log
 import ephyra.shared.core.Retry
 import ephyra.shared.core.keepLast
+import ephyra.shared.core.waitFor
+import ephyra.shared.look.FirstScreen
+import ephyra.shared.look.load
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The page of one item, and what the user chooses on it before they play it */
-class DetailsViewModel(private val library: Library, private val id: ItemId, private val retry: Retry) : ViewModel() {
+/** The page of one item, and what the user chooses on it before they play it. [firstScreen] is what its loading screen waits for */
+class DetailsViewModel(
+    private val library: Library,
+    private val id: ItemId,
+    private val retry: Retry,
+    firstScreen: (DetailsPage) -> FirstScreen,
+) : ViewModel() {
     private val choices = MutableStateFlow(Choices())
 
-    val page = DetailsSource(library, id).page(choices).keepLast(viewModelScope, retry.pressed)
+    val page = DetailsSource(library, id).page(choices).waitFor { it.map(firstScreen).load() }.keepLast(viewModelScope, retry.pressed)
 
     fun tryAgain() = retry.press()
 

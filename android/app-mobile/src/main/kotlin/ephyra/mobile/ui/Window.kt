@@ -12,4 +12,6 @@ fun windowSize() = with(LocalDensity.current) { LocalWindowInfo.current.containe
 
 /** Whether there is room for the design's tablet layout. A phone on its side has it too, and a small window on a tablet has not */
 @Composable
-fun isWide() = windowSize().width >= 600.dp
+fun isWide() = windowSize().isWide
+
+val DpSize.isWide get() = width >= 600.dp

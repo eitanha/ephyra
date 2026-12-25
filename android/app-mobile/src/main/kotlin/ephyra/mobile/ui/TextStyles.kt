@@ -5,6 +5,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -92,4 +93,6 @@ object TextStyles {
 
 /** How high these are under each other, however big the user has made the text */
 @Composable
-fun heightOf(vararg lines: TextStyle): Dp = with(LocalDensity.current) { lines.fold(0.dp) { height, line -> height + line.lineHeight.toDp() } }
+fun heightOf(vararg lines: TextStyle): Dp = LocalDensity.current.heightOf(*lines)
+
+fun Density.heightOf(vararg lines: TextStyle): Dp = lines.fold(0.dp) { height, line -> height + line.lineHeight.toDp() }

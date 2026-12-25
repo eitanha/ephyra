@@ -6,6 +6,7 @@ import ephyra.core.Chapter
 import ephyra.core.Extra
 import ephyra.core.Item
 import ephyra.core.Person
+import ephyra.shared.details.DetailsSection
 import ephyra.shared.look.HeadAndShoulders
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.initials
@@ -28,6 +29,16 @@ object DetailsLooks {
         detail = TextStyles.PersonRole,
         change = HeadAndShoulders,
     )
+
+    /** Null when it has no cards */
+    fun of(section: DetailsSection) = when (section) {
+        is DetailsSection.Seasons -> Episode
+        is DetailsSection.Similar -> CardLook.Poster
+        is DetailsSection.Chapters -> Chapter
+        is DetailsSection.Cast -> Person
+        is DetailsSection.Extras -> Extra
+        DetailsSection.About -> null
+    }
 }
 
 /** What the cards of each section show */

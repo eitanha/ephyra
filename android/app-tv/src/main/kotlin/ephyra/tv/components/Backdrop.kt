@@ -1,5 +1,6 @@
 package ephyra.tv.components
 
+import android.content.Context
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -7,8 +8,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalWindowInfo
+import androidx.compose.ui.unit.IntSize
 import coil3.compose.AsyncImage
-import coil3.request.transformations
 import ephyra.core.Image
 import ephyra.shared.look.request
 import ephyra.tv.ui.Cropped
@@ -19,7 +20,7 @@ import ephyra.tv.ui.leaves
 fun Backdrop(image: Image, shades: Cropped, gone: () -> Float, loaded: () -> Unit = {}) {
     val context = LocalContext.current
     val size = LocalWindowInfo.current.containerSize
-    val request = remember(image, size) { context.request(image, size).transformations(shades).build() }
+    val request = remember(image, size, shades) { context.backdrop(image, size, shades) }
 
     AsyncImage(
         request,
@@ -29,3 +30,6 @@ fun Backdrop(image: Image, shades: Cropped, gone: () -> Float, loaded: () -> Uni
         contentScale = ContentScale.Crop,
     )
 }
+
+/** What asks Coil for it. [size] is the screen's */
+fun Context.backdrop(image: Image, size: IntSize, shades: Cropped) = request(image, size, change = shades)

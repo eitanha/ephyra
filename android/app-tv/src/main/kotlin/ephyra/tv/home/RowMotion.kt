@@ -16,7 +16,7 @@ import kotlinx.coroutines.CoroutineScope
 
 val CardWidth = 96.dp
 val CardHeight = 144.dp
-private val CardGap = 12.dp
+val CardGap = 12.dp
 
 /** How much wider the selected card is, so that it shows its whole backdrop */
 val CardGrowth = 160.dp

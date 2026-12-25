@@ -1,6 +1,7 @@
 package ephyra.shared.core
 
 import ephyra.core.CoreException
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -12,6 +13,7 @@ import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -19,6 +21,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.transformWhile
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
+
+/** How long a page waits for its first screen, once it has its data. Provisional */
+private val FIRST_SCREEN = 3.seconds
 
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
@@ -41,6 +49,34 @@ fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiSt
     val found = states.map { it.value }.distinctUntilChanged().flatMapLatest { if (it == null) flowOf(UiState()) else parts(it) }
 
     combine(states, found) { state, part -> UiState(part.value, state.error ?: part.error) }.collect(::send)
+}
+
+/**
+ * Holds the first value back until [load] is done, for 3 seconds at most. [load] gets that value and the newer ones that come
+ * meanwhile, up to the first problem, since what is missing then does not come any more. When the time is up it goes on, for what is
+ * still loading. Once a value went through, everything goes straight on, also when the page is opened again
+ */
+fun <T : Any> Flow<UiState<T>>.waitFor(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>> {
+    var shown = false
+
+    return channelFlow {
+        val states = stateIn(this)
+        val first = states.first { it.value != null || it.error != null }
+
+        if (first.value != null && !shown) {
+            val loading = launch { load(states.valuesUntilProblem()) }
+            withTimeoutOrNull(FIRST_SCREEN) { loading.join() }
+        }
+        states.collect {
+            shown = shown || it.value != null
+            send(it)
+        }
+    }
+}
+
+private fun <T : Any> Flow<UiState<T>>.valuesUntilProblem(): Flow<T> = transformWhile { state ->
+    state.value?.let { emit(it) }
+    state.error == null
 }
 
 /** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */

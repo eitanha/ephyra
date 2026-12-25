@@ -107,7 +107,7 @@ val Background = Executors.newFixedThreadPool(2) { work ->
 }.asCoroutineDispatcher()
 ```
 
-- **Coil uses it too,** through `ImageLoader.Builder.coroutineContext(Background)`. Requests get the application's context, not the activity's, so none of their work needs the main thread.
+- **Coil loads and decodes there too,** through `fetcherCoroutineContext` and `decoderCoroutineContext`. It only looks into its memory on the thread that asks, so a picture that is there shows [in the first frame](../android-shared/structure.md#the-first-screen). The cards ask from `Background`. Requests get the application's context, not the activity's, so nothing else of them needs the main thread.
 - **The current row loads its visible cards, one before and three after.** The next row loads its visible cards. The row above and the one after the next load as many as they show first. Everything else is dropped, and its loading is cancelled.
 - **Ask for each picture at the biggest size it is drawn:** 672 × 378 pixels for a backdrop in the rows, which takes 1 MB.
 - **Coil's memory cache has a fixed limit of 48 MB.** It does not grow with the library.

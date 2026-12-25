@@ -108,12 +108,12 @@ Every page handles all of these. They follow from its [`UiState`](../android-sha
 | Yes | None | The content. An empty list says so, and offers a way out |
 | Yes | Yes | The content, with a message and "Try again" |
 | None | Yes | Only the message and "Try again" |
-| None | None | Grey shapes where the content will be |
+| None | None | The loading screen: grey shapes where the content will be |
 
 `Page` does this once, for all of them:
 
 ```kotlin
-/** What every page shows: its content, a problem, or grey shapes while it loads */
+/** What every page shows: its content, a problem, or its loading screen */
 @Composable
 fun <T : Any> Page(
     state: UiState<T>,
@@ -136,6 +136,9 @@ fun <T : Any> Page(
 }
 ```
 
+- **A page has no value until [its first screen has loaded](../android-shared/structure.md#the-first-screen).** So it goes once from the loading screen to the content, and never back. The page itself does nothing for this.
+- **The content is only built when it shows,** so while a page loads there is nothing the remote could press.
+- **A wave of light goes over the grey shapes,** those at the left first. It starts from the shapes at rest, which are almost as dark as the page, so a page that is ready early does not flash. Only the drawing reads where the wave is. When animations are turned off in Android, the shapes stay at rest.
 - **The remote has to be able to reach the notice, and to leave it.** `Notice` leads Down to the page it is on, and gives the remote back to it when the button is pressed. A page whose own header is in that corner passes `notice = null` and shows the `Notice` itself. On the pages of posters it takes the place of the order.
 - **`Unauthorized` offers "Sign in" instead of "Try again",** since nothing else helps. Pages before sign-in leave `signIn` out.
 

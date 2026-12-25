@@ -1,5 +1,6 @@
 package ephyra.mobile.home
 
+import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -12,32 +13,32 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.onSizeChanged
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.mobile.components.Backdrop
+import ephyra.mobile.components.ButtonShape
 import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.components.Shape
+import ephyra.mobile.components.backdrop
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.Cropped
 import ephyra.mobile.ui.Shade
@@ -49,6 +50,8 @@ import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
+import ephyra.shared.look.Wave
+import ephyra.shared.look.request
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
@@ -111,18 +114,16 @@ private val Phone = Cropped("featured on a phone", Shade(across = false, .3f to 
 /** It keeps more of the picture's upper part, where the faces are */
 private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .94f, .34f to .7f, .66f to 0f), show = .3f)
 
+/** The [picture] is asked for at the least height, also when the text makes the frame higher, and then covers all of it */
 @Composable
 private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScope.() -> Unit) {
     val shape = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
-    val density = LocalDensity.current
-    val least = featuredHeight()
-    var height by remember(least) { mutableStateOf(least) }
+    val height = featuredHeight(windowSize())
 
     BoxWithConstraints(
         modifier
             .fillMaxWidth()
-            .heightIn(min = least)
-            .onSizeChanged { height = with(density) { it.height.toDp() } }
+            .heightIn(min = height)
             .background(Colors.FeaturedShape, shape),
     ) {
         if (picture != null) {
@@ -137,19 +138,42 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
  * Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text. Large text can
  * make it higher still
  */
-@Composable
-private fun featuredHeight() = (windowSize().height * .71f).coerceIn(420.dp, 600.dp)
+fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600.dp)
+
+/** What it shows of the server's pictures when it is [width] wide, to load ahead */
+fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: Density) = listOfNotNull(
+    about.backdrop?.let { backdrop(it, DpSize(width, featuredHeight(window)), if (window.isWide) Wide else Phone, density) },
+    about.logo?.let { request(it, if (window.isWide) LargeLogoSize else LogoSize, density, ContentScale.Fit) },
+)
 
 /** While Home loads */
 @Composable
-fun FeaturedShape(modifier: Modifier = Modifier) {
-    val (logo, inside) = if (isWide()) LargeLogoSize to 32.dp else LogoSize to 20.dp
+fun FeaturedShape(wave: Wave, modifier: Modifier = Modifier) {
+    val color = Colors.LoadingOnFeatured
 
     Frame(picture = null, modifier) {
-        Column(Modifier.align(Alignment.BottomStart).padding(inside), Arrangement.spacedBy(14.dp)) {
-            Shape(logo.width, logo.height, color = Colors.OnFeaturedShape, corner = 10.dp)
-            Shape(250.dp, 13.dp, color = Colors.OnFeaturedShape)
-            Shape(190.dp, 48.dp, color = Colors.OnFeaturedShape, corner = 24.dp)
+        if (isWide()) {
+            Column(Modifier.align(Alignment.BottomStart).padding(32.dp), Arrangement.spacedBy(14.dp)) {
+                Shape(wave, Modifier.size(84.dp, 12.dp), color)
+                Shape(wave, Modifier.size(LargeLogoSize), color)
+                Shape(wave, Modifier.size(270.dp, 14.dp), color)
+                Shape(wave, Modifier.size(450.dp, 14.dp), color)
+                Shape(wave, Modifier.size(400.dp, 14.dp), color)
+                Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
+                    ButtonShape(wave, Modifier.size(188.dp, 52.dp), color)
+                    ButtonShape(wave, Modifier.size(138.dp, 52.dp), color)
+                }
+            }
+        } else {
+            Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(12.dp)) {
+                Shape(wave, Modifier.size(76.dp, 12.dp), color, corner = 4.dp)
+                Shape(wave, Modifier.size(LogoSize), color, corner = 10.dp)
+                Shape(wave, Modifier.size(250.dp, 13.dp), color)
+                Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
+                    ButtonShape(wave, Modifier.weight(1f).height(48.dp), color)
+                    ButtonShape(wave, Modifier.size(48.dp, 48.dp), color)
+                }
+            }
         }
     }
 }
