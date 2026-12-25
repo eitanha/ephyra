@@ -45,6 +45,7 @@ TESTS = dict(
     cards=(TO_MOVIES + ["press:OK", "wait:2000"] + ["press:DOWN", "wait:300"] * 2, ["hold:RIGHT:1500", "wait:300", "hold:LEFT:1500"], 7),
     movies=(TO_MOVIES, ["hold:DOWN:3000", "wait:300", "hold:UP:1500"], 8),
 )
+ON_A_PAGE = ["opening", "sections", "cards"]  # End on the page of a movie. It has no bar, so the next test could not get to Movies
 
 def adb(*command, **how):
     return subprocess.run(["adb", *command], capture_output=True, **how)
@@ -79,6 +80,9 @@ def measure_all(tests):
         if not in_front(): sys.exit(f"{APP} is not in front")
         keys(before)
         print(f"{test:8}", measure(record(steps, seconds)), flush=True)
+        if test in ON_A_PAGE:
+            adb("shell", "input keyevent BACK")
+            time.sleep(.8)
 
 if __name__ == "__main__":
     for _ in range(int(sys.argv[1]) if len(sys.argv) > 1 else 1):

@@ -5,6 +5,7 @@
 **In depth:** each component has its own `docs/<component>/structure.md`, linked in the table below.
 **Building the first version:** [Android TV prototype plan](prototype-plan.md), across the core, the Android shared layer and the TV app.
 **What to fix next:** [open issues](issues.md).
+**Running an app without a Jellyfin server:** [mock server](mock-server.md).
 
 Ephyra is the codename of this Jellyfin client. Every Rust crate name starts with `ephyra-`.
 
@@ -151,6 +152,7 @@ ephyra/
 ├─ desktop/                 CMake build
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
+├─ mock-server/             A made-up Jellyfin server, to run and measure the apps with (Python)
 ├─ docs/                    this file, and one folder per component
 └─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps
 ```

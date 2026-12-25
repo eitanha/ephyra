@@ -257,7 +257,35 @@ The app's Home and the test app, on the Skyworth TV with the same key presses, i
 - **The very first use can still have a freeze or two of about 50 ms,** for a drawing program that the [rehearsal](#the-first-scrolls-froze) missed. Its last change, a rhythm for each layer, was not measured on a first use.
 - **Launch until the first frame** took 334 to 454 ms.
 - **Checked by hand on the TV:** cards without a logo, a backdrop or any picture, a slow server, a server that is gone and comes back, going to another page and back, and Android stopping the app.
+- **Every page, on 25 December 2026,** after the changes to how Home opens and how everything moves. One run of `smooth.py` with the [mock server](../mock-server.md):
+
+  | Test | Late frames | Later than one frame | The longest |
+  | --- | --- | --- | --- |
+  | Home: hold Down, Up, Down | 5 of 197 | 0 | 19 ms |
+  | Home: hold Right, then Left | 1 of 163 | 0 | 22 ms |
+  | Home: 8 single presses | 4 of 110 | 0 | 21 ms |
+  | Home: its first row | 1 of 120 | 0 | 21 ms |
+  | Movies: hold Down, then Up | 2 of 60 | 0 | 18 ms |
+  | Details: down and up through the sections | 2 of 106 | 0 | 17 ms |
+  | Details: hold Right, then Left | 0 of 83 | 0 | 5 ms |
+  | Details: opening the page | 0 to 3 of about 19, in 4 runs | 2 in each | 94 to 120 ms |
+
+  Only [opening a page](../issues.md#11-a-page-opens-with-a-longer-freeze) is worse than before.
 - **Not tested:** the memory of the app's Home (the test app took 61 MB after holding Right), the Xiaomi TV, and the official app. Compare with it in [step 6 of the prototype plan](../prototype-plan.md#6-measure).
+
+## What subtitles cost
+
+The same film of 1080p with each kind, on the Skyworth TV, for about 16 seconds each, from `play.py`:
+
+| | Styled | Plain | None |
+| --- | --- | --- | --- |
+| Pictures of the film that were missing | 2 of 400 | 1 of 397 | 2 of 398 |
+| Late frames of the page | 4 of 575, none later than one frame | 0 of 6 | Nothing to draw |
+| Processor, of its four cores | 1.3 | 0.3 | 0.3 |
+
+- **The styled ones are a hard case:** a song that fills up, a sign that moves and one that spins, all of them in every frame.
+- **Memory does not grow.** Over a whole film of 2 minutes with styled subtitles, the app stayed at 145 MB from the 12th second on. Of that, 48 MB was native memory, where libass keeps its letters. With plain subtitles that was 22 MB.
+- **Not tested:** a real film with many signs at once, and one in 4K.
 
 ## Downsides
 
@@ -273,14 +301,15 @@ The app's Home and the test app, on the Skyworth TV with the same key presses, i
 
 **When:** after a change that can affect how the UI performs, and only to see that it did not get worse. A change of texts, of the core or of anything else that does not draw or move needs no run.
 
-The scripts are in [`android/app-tv/measure`](../../android/app-tv/measure). They install a second copy of the app next to the one in use, with `-Psuffix=.measure`. Sign in there once, to a server with many movies and shows.
+The scripts are in [`android/app-tv/measure`](../../android/app-tv/measure). They install a second copy of the app next to the one in use, with `-Psuffix=.measure`. Sign in there once, to the [mock server](../mock-server.md), and let it be the first in "Who's watching". It has the same titles every time, so numbers from two days can be compared.
 
 | Script | What it does |
 | --- | --- |
 | `install.sh` | Installs the release with its Baseline Profile compiled, as an app store would |
 | `smooth.py` | Moves around Home, Movies and a Details page, and counts the late frames and the frames in which nothing moved. About a minute |
+| `play.py` | Plays the same film with styled subtitles, plain ones and none, and counts the pictures that were missing, the late frames, the processor time and the memory. About a minute and a half |
 | `start.py` | Starts any app cold, also the official one, and says when its first frame shows, when the screen stops changing, and its memory. From a recording of the screen |
-| `profile.sh` | Records the Baseline Profile of every page, from the `record` build. Plays something, so use a server for testing |
+| `profile.sh` | Records the Baseline Profile of every page, from the `record` build. Plays something, so use the mock server |
 | `remote.py` | Presses or really holds a key: `remote.py hold:RIGHT:2000 wait:500 press:OK` |
 
 What they do, and why:

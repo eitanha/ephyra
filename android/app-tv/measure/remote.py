@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """A virtual remote on the TV that can really hold a key. remote.py hold:RIGHT:5000 press:OK wait:500 ..."""
 import json, subprocess, sys
-KEYS = dict(UP=103, LEFT=105, RIGHT=106, DOWN=108, OK=28, BACK=158)
+KEYS = dict(UP=103, LEFT=105, RIGHT=106, DOWN=108, OK=28)  # The TV knows no Back on this remote: send that with `adb shell input keyevent BACK`
 out = [dict(id=1, command="register", name="Test remote", vid=0x18d1, pid=0x5018, bus="usb",
             configuration=[dict(type=100, data=[1]), dict(type=101, data=list(KEYS.values()))]),
        dict(id=1, command="delay", duration=1200)]

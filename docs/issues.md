@@ -8,18 +8,12 @@ Delete an issue in the commit that fixes it.
 
 | Issue | Kind | Size |
 | --- | --- | --- |
-| [10. Smoothness was not measured after the last changes](#10-smoothness-was-not-measured-after-the-last-changes) | Performance | Small, needs the TV |
+| [11. A page opens with a longer freeze](#11-a-page-opens-with-a-longer-freeze) | Performance | Unknown, needs the TV |
 
-## 10. Smoothness was not measured after the last changes
+## 11. A page opens with a longer freeze
 
-**Where:** [How smooth it is now](android-tv/performance.md#how-smooth-it-is-now)
+**Where:** `app-tv/.../details/`, and [how smooth it is now](android-tv/performance.md#how-smooth-it-is-now)
 
-Its numbers are from before three changes:
+When the page of a movie opens on the TV, two frames are later than one frame, the longest by 94 to 120 ms in 4 runs on 25 December 2026. [Before](android-tv/performance.md#details) it was up to 67 ms. Nothing on the screen moves at that moment, so it shows as a short wait, not as a stutter. Which change made it longer is not known.
 
-- Home opens with a card that scrolls away (`c26cca9`, `09e100d`).
-- One rule in `Motion` decides how everything moves. On Home, a key that comes on the way now keeps the speed. Before, it started from rest again.
-- The Baseline Profile was recorded again, for the pages as they are now.
-
-In an emulator everything moves as it should, but [an emulator hides stutters](android-tv/performance.md#one-change-drew-everything-again).
-
-**Fix:** run `install.sh` and then `smooth.py` from `android/app-tv/measure` on the TV, and put the new numbers in. Nothing may be worse than before.
+**Fix:** record the opening with `smooth.py 1 opening`, look in Perfetto at what the main thread does in those two frames, and build that part a few frames later, as the [UI guide](android-tv/ui-guide.md#always-make-it-fast) asks for.

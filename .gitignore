@@ -32,6 +32,9 @@ CMakeCache.txt
 CMakeFiles/
 compile_commands.json
 
+# Python (mock-server/, android/app-tv/measure/)
+__pycache__/
+
 # Local secrets
 .env
 *.env.local
