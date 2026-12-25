@@ -16,10 +16,12 @@ import androidx.media3.exoplayer.RenderersFactory
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
+import androidx.media3.extractor.ExtractorsFactory
+import androidx.media3.extractor.mkv.MatroskaExtractor
 import io.github.peerless2012.ass.AssTexType
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
-import io.github.peerless2012.ass.media.kt.withAssMkvSupport
 import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
@@ -53,8 +55,12 @@ class StyledSubtitles(context: Context) {
 
     /** Opens videos, and gives libass the styled subtitles and the fonts in them */
     fun sources(connection: DataSource.Factory): MediaSource.Factory =
-        DefaultMediaSourceFactory(connection, DefaultExtractorsFactory().withAssMkvSupport(parsers, libass))
-            .setSubtitleParserFactory(parsers)
+        DefaultMediaSourceFactory(connection, ExtractorsFactory(::extractors)).setSubtitleParserFactory(parsers)
+
+    /** ExoPlayer's own, except for the one that opens an MKV. libass-android has `withAssMkvSupport` for this, without what is compressed */
+    private fun extractors(): Array<Extractor> = DefaultExtractorsFactory().createExtractors()
+        .map { if (it is MatroskaExtractor) CompressedSubtitles(parsers, libass, BlockUnpacker()) else it }
+        .toTypedArray()
 
     fun addFont(name: String, font: ByteArray) = libass.addFont(name, font)
 
