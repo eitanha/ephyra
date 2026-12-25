@@ -5,8 +5,6 @@ import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.gestures.Orientation
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -35,6 +33,9 @@ enum class Side { Left, Right }
 /** The level the user moves, and where it is, from 0 to 1 */
 data class MovedLevel(val side: Side, val part: Float)
 
+/** Spreads over a [side] of the film from where a tap was, [at] that place. Two taps at the same place are not equal, so each has its own */
+class SkipRipple(val side: Side, val at: Offset)
+
 /** What the fingers do on the film itself. Each gesture sends the controls away */
 class Gestures(private val player: Player, private val controls: ControlsState, private val levels: Map<Side, Level>) {
     var level by mutableStateOf<MovedLevel?>(null)
@@ -44,9 +45,9 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
     var skipped by mutableStateOf<Int?>(null)
         private set
 
-    /** The taps at each side that skipped, for their ripple */
-    val skips = Side.entries.associateWith { MutableInteractionSource() }
-    private var endRipple = {}
+    /** Of the last tap that skipped. It leaves together with what [skipped] shows */
+    var ripple by mutableStateOf<SkipRipple?>(null)
+        private set
 
     /** Set while a finger holds the film */
     var fastSpeed by mutableStateOf<Float?>(null)
@@ -80,20 +81,12 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
         controls.hide()
         controls.skip(by)
         skipped = before + by
-        ripple(skips.getValue(side), at)
-    }
-
-    /** Lasts until the next one or [endSkip], so that it leaves together with the sign */
-    private fun ripple(taps: MutableInteractionSource, at: Offset) {
-        val tap = PressInteraction.Press(at)
-        endRipple()
-        endRipple = { taps.tryEmit(PressInteraction.Release(tap)) }
-        taps.tryEmit(tap)
+        ripple = SkipRipple(side, at)
     }
 
     fun endSkip() {
         skipped = null
-        endRipple()
+        ripple = null
     }
 
     fun touch() {
