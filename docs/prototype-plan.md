@@ -114,7 +114,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 | [Pictures while seeking](core/images.md#previews), from the server's trickplay images | [Android shared layer](android-shared/structure.md#pictures-while-seeking), and the design |
 | Screens: Details for a movie, a series and an episode; Player | The design |
 
-The player's buttons, seek bar and menus are our own, as the design shows. Media3 plays, and shows the picture and the subtitles.
+The player's buttons, seek bar and menus are our own, as the design shows. Media3 plays, and shows the picture. We draw the texts of [plain subtitles](android-shared/structure.md#plain-subtitles), and libass draws [styled ones](android-shared/structure.md#styled-subtitles).
 
 **Done when:** a movie and an episode play, pause, jump and switch audio and subtitles; seeking shows a picture of the place, when the server has them; the position is right when you resume in another Jellyfin app; and a file the TV cannot play is converted by the server.
 
@@ -159,7 +159,7 @@ Then replace the numbers the docs call provisional.
 ## Left out for now
 
 - **Screens:** Search, and Settings except switching user and signing out.
-- **Player:** Up next, skipping recaps and credits, quality, speed, styled subtitles (ASS), subtitle style and offset, and the info overlay.
+- **Player:** Up next, skipping recaps and credits, quality, speed, subtitle style and offset, and the info overlay.
 - **Sign-in:** picking a name from the server's public users.
 - **Core:** server discovery, self-signed certificates, live changes over the WebSocket, sending logs, and [trying another way when playback fails](core/playback.md#when-playback-fails).
 
@@ -179,4 +179,4 @@ Small tests made while writing the docs. They used simulated Android and stand-i
 | Backdrop, logo and rating in a list, also in Continue watching | Both servers send them without being asked, for an episode with the logo and backdrop of its series |
 | Genres in a list | Asking for them took 1 to 4 ms more for 100 movies. Not measured: the number of seasons, for many series |
 
-**Libraries used:** UniFFI 0.33, Media3 1.11.2, Coil 3.7.0, Compose 1.13.0, Navigation 3 1.2.2, Lifecycle 2.11.1.
+**Libraries used:** UniFFI 0.33, Media3 1.11.2, libass-android 0.6.0-rc01, Coil 3.7.0, Compose 1.13.0, Navigation 3 1.2.2, Lifecycle 2.11.1.

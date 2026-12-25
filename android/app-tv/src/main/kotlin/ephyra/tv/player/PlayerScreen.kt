@@ -14,6 +14,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import ephyra.core.Intro
@@ -26,11 +27,13 @@ import ephyra.shared.look.Spinner
 import ephyra.shared.look.fade
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.player.Film
-import ephyra.shared.player.LOW_SUBTITLES
 import ephyra.shared.player.NowPlaying
+import ephyra.shared.player.PlainSubtitles
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.Preview
+import ephyra.shared.player.StyledSubtitles
+import ephyra.shared.player.SubtitleRoom
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
@@ -47,7 +50,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Spinner(44.dp, Modifier.align(Alignment.Center))
-            else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, actions) { PlayerList(viewModel, now, it, playNext) }
+            else -> PlayerContent(viewModel.player, viewModel.styled, now, status, tracks, preview, intro, actions) { PlayerList(viewModel, now, it, playNext) }
         }
     }
 }
@@ -80,6 +83,7 @@ class PlayerActions(
 @Composable
 fun PlayerContent(
     player: Player,
+    styled: StyledSubtitles,
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
@@ -95,7 +99,8 @@ fun PlayerContent(
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize().onPreviewKeyEvent { controls.handle(KeyPress(it), open, next) }) {
-        Film(player, playing = !status.paused, under = subtitlesUnder(controls), Modifier.fillMaxSize())
+        Film(player, styled, playing = !status.paused, controls.seeking, Modifier.fillMaxSize())
+        PlainSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
         if (status.waiting) Spinner(44.dp, Modifier.align(Alignment.Center))
         AnimatedVisibility(status.paused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PausedInfo(now.item)
@@ -106,9 +111,5 @@ fun PlayerContent(
     }
 }
 
-/** Above the controls. While the user seeks, the preview is there, and shows another moment than they do */
-private fun subtitlesUnder(controls: ControlsState) = when {
-    controls.seeking -> null
-    controls.shown -> .27f
-    else -> LOW_SUBTITLES
-}
+/** The controls reach this far up with their bar. While the list is open they are hidden */
+private fun subtitleRoom(controls: ControlsState) = SubtitleRoom(146.dp, shown = controls.shown && !controls.inList, controls.seeking)

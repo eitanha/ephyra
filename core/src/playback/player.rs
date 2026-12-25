@@ -36,6 +36,8 @@ pub struct Stream {
     pub audio: Vec<u32>,
     /// Every subtitle track that the player can show, those inside in the order of the file
     pub subtitles: Vec<Subtitles>,
+    /// Where the fonts of its styled subtitles are. None when the stream has them inside
+    pub fonts: Vec<String>,
     /// The ones to start with
     pub tracks: Tracks,
 }

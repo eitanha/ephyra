@@ -123,7 +123,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 
 ### Player
 
-Our own controls over Media3's picture and subtitles.
+Our own controls over [the picture and the subtitles](../android-shared/structure.md#player).
 
 | Key | Without the controls | With them |
 | --- | --- | --- |
@@ -140,6 +140,7 @@ Our own controls over Media3's picture and subtitles.
 - **Up and Down leave the bar,** since Left and Right seek there. Down goes to Play, wherever the mark is, and Up to the button that leaves the player.
 - **Up from the buttons under the bar goes to Play,** also from the ones at the right, which are nearer to the bar.
 - **A picture of the place shows over the mark,** with the time under it. At the ends of the bar both stop at its end. Without [previews on the server](../core/images.md#previews), only the time shows. The subtitles are hidden meanwhile, since they belong to where the film still is.
+- **Subtitles move above the controls,** except [styled ones](../android-shared/structure.md#styled-subtitles), which the controls cover.
 - **The controls go away the moment the video plays:** when it starts, after a pause, after seeking and after Restart. A key brings them back, and without another one they go away after 5 seconds (provisional), but not while a menu is open.
 - **A long press of OK is one press.** Its rest does not reach Play, which has the focus by then, and would let the film go on.
 - **Skip intro shows by itself for 5 seconds when the intro of an episode starts,** when [the server has marked it](../core/server-data.md#asking-jellyfin). A paused film does not use them up. OK goes on at the end of the intro. It does not go with the controls, and is above the bar while they show, where Up from the bar leads to it.

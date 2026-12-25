@@ -41,11 +41,17 @@ const DIRECT: &str = r#"{"PlaySessionId":"play-1","MediaSources":[{"Id":"v1","Su
     {"Type":"Subtitle","Index":3,"DeliveryMethod":"Embed"},
     {"Type":"Subtitle","Index":4,"IsExternal":true,"DeliveryMethod":"External","DeliveryUrl":"/Videos/m1/v1/Subtitles/4/0/Stream.subrip?api_key=5f1c1f1c4c0b4c5e8a3f"},
     {"Type":"Subtitle","Index":5,"DeliveryMethod":"Encode"}
+],"MediaAttachments":[
+    {"Index":6,"Codec":"ttf","FileName":"Cinzel.ttf","MimeType":"application/x-truetype-font","DeliveryUrl":"/Videos/m1/v1/Attachments/6"}
 ]}]}"#;
 
 const TRANSCODED: &str = r#"{"PlaySessionId":"play-2","MediaSources":[{"Id":"v1","SupportsDirectPlay":false,"SupportsTranscoding":true,"TranscodingUrl":"/videos/m1/master.m3u8?MediaSourceId=v1&PlaySessionId=play-2&api_key=5f1c1f1c4c0b4c5e8a3f&VideoCodec=h264","MediaStreams":[
     {"Type":"Audio","Index":1},{"Type":"Audio","Index":2},
     {"Type":"Subtitle","Index":3,"DeliveryMethod":"External","DeliveryUrl":"/Videos/m1/v1/Subtitles/3/0/Stream.vtt?api_key=5f1c1f1c4c0b4c5e8a3f"}
+],"MediaAttachments":[
+    {"Index":6,"Codec":"ttf","FileName":"Cinzel.ttf","MimeType":"application/x-truetype-font","DeliveryUrl":"/Videos/m1/v1/Attachments/6"},
+    {"Index":7,"FileName":"Signs.OTF","MimeType":"application/octet-stream","DeliveryUrl":"/Videos/m1/v1/Attachments/7?api_key=5f1c1f1c4c0b4c5e8a3f"},
+    {"Index":8,"Codec":"mjpeg","FileName":"cover.jpg","MimeType":"image/jpeg","DeliveryUrl":"/Videos/m1/v1/Attachments/8"}
 ]}]}"#;
 
 #[derive(Default)]
@@ -308,6 +314,19 @@ async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position()
     playback.stop().await.unwrap();
     let stop = &evening.sent("/Sessions/Playing/Stopped").await[0];
     assert_eq!((&stop["PlayMethod"], &stop["PlaySessionId"]), (&"Transcode".into(), &"play-2".into()));
+}
+
+#[tokio::test]
+async fn only_a_converted_stream_says_where_its_fonts_are() {
+    let evening = Evening::new(DIRECT).await;
+    let _direct = evening.play(Config::default()).await;
+    assert!(evening.player.last().0.fonts.is_empty(), "the player finds them in the file");
+
+    evening.change(json(TRANSCODED)).await;
+    let _converted = evening.play(Config::default()).await;
+
+    let font = |number| format!("{}/Videos/m1/v1/Attachments/{number}", evening.jellyfin.0.uri());
+    assert_eq!(evening.player.last().0.fonts, [font(6), font(7)], "without the token, and without the cover");
 }
 
 #[tokio::test]

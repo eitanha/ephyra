@@ -9,10 +9,10 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.MediaItem.SubtitleConfiguration
 import androidx.media3.common.MimeTypes
 import androidx.media3.common.util.UnstableApi
+import androidx.media3.datasource.ResolvingDataSource
 import androidx.media3.datasource.okhttp.OkHttpDataSource
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import androidx.media3.exoplayer.source.MediaSource
 import androidx.core.net.toUri
 import ephyra.core.PlaybackStart
@@ -21,6 +21,7 @@ import ephyra.core.PlaybackTracks
 import ephyra.core.PlayerEventSender
 import ephyra.core.SubtitleFile
 import ephyra.core.SubtitleFormat
+import ephyra.shared.core.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
@@ -34,6 +35,7 @@ class ExoPlayerBackend(
     override val player: ExoPlayer,
     private val http: OkHttpClient,
     private val probe: CapabilityProbe,
+    override val styled: StyledSubtitles,
 ) : VideoPlayer {
     private val main = Handler(player.applicationLooper)
     private val playing = MutableStateFlow<PlaybackTracks?>(null)
@@ -68,12 +70,14 @@ class ExoPlayerBackend(
     override fun release() {
         close()
         player.release()
+        styled.release()
     }
 
     /** Nobody may hear about this stream once there is another one */
     private fun close() {
         reporter?.close()
         stream?.close()
+        styled.clear()
         reporter = null
         stream = null
     }
@@ -82,7 +86,9 @@ class ExoPlayerBackend(
         val connection = OkHttpDataSource.Factory(http).setDefaultRequestProperties(stream.headers)
         val files = stream.subtitles.mapNotNull { track -> track.file?.let { configuration(track.index, it) } }
         val item = MediaItem.Builder().setUri(stream.url).setSubtitleConfigurations(files).build()
-        return DefaultMediaSourceFactory(connection).createMediaSource(item)
+        val fonts = StreamFonts(http, stream, styled::addFont, problem = { Log.warn("fonts", it) })
+        val fontsFirst = ResolvingDataSource.Factory(connection) { request -> request.also { fonts.before(it.uri.toString()) } }
+        return styled.sources(fontsFirst).createMediaSource(item)
     }
 
     /** ExoPlayer downloads the file once it is selected */
@@ -98,15 +104,16 @@ class ExoPlayerBackend(
 
     companion object {
         /** An ExoPlayer for movies: it asks for the sound, and pauses when another app takes it */
-        fun player(context: Context): ExoPlayer {
+        fun player(context: Context, styled: StyledSubtitles): ExoPlayer {
             val movie = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
             val control = DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER).build()
 
-            return ExoPlayer.Builder(context)
+            return ExoPlayer.Builder(context, styled.renderers(context))
                 .setLoadControl(control)
                 .setAudioAttributes(movie, true)
                 .setHandleAudioBecomingNoisy(true)
                 .build()
+                .also(styled::follow)
         }
     }
 }

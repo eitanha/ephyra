@@ -75,6 +75,8 @@ struct SourceJson {
     transcoding_url: Option<String>,
     #[serde(default)]
     media_streams: Vec<TrackJson>,
+    #[serde(default)]
+    media_attachments: Vec<AttachmentJson>,
 }
 
 #[derive(Deserialize)]
@@ -86,6 +88,15 @@ struct TrackJson {
     #[serde(default)]
     is_external: bool,
     delivery_method: Option<String>,
+    delivery_url: Option<String>,
+}
+
+/// A file inside the video file
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase")]
+struct AttachmentJson {
+    file_name: Option<String>,
+    mime_type: Option<String>,
     delivery_url: Option<String>,
 }
 
@@ -106,6 +117,7 @@ impl AnswerJson {
             headers,
             audio: if method == Method::Direct { source.audio() } else { Vec::new() },
             subtitles: source.media_streams.iter().filter_map(|track| track.subtitles(address)).collect(),
+            fonts: if method == Method::Direct { Vec::new() } else { source.fonts(address) },
             tracks: wanted.tracks,
         };
         Ok(Chosen { id, method, stream })
@@ -116,6 +128,22 @@ impl SourceJson {
     fn audio(&self) -> Vec<u32> {
         let inside = self.media_streams.iter().filter(|track| track.kind == "Audio" && !track.is_external);
         inside.filter_map(|track| track.index.try_into().ok()).collect()
+    }
+
+    fn fonts(&self, address: &Address) -> Vec<String> {
+        let fonts = self.media_attachments.iter().filter(|attachment| attachment.is_font());
+        fonts.filter_map(|font| Some(without_token(address, font.delivery_url.as_ref()?).into())).collect()
+    }
+}
+
+impl AttachmentJson {
+    /// Files name their type in many ways, and some only say that it is a file
+    fn is_font(&self) -> bool {
+        let mime = self.mime_type.as_deref().unwrap_or_default().to_ascii_lowercase();
+        let name = self.file_name.as_deref().unwrap_or_default().to_ascii_lowercase();
+        mime.contains("font")
+            || mime.contains("opentype")
+            || [".ttf", ".otf", ".ttc", ".otc"].iter().any(|ending| name.ends_with(ending))
     }
 }
 

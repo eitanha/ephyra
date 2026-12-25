@@ -9,6 +9,9 @@ import kotlinx.coroutines.flow.StateFlow
 interface VideoPlayer : PlayerBackend {
     val player: Player
 
+    /** Draws over the picture of [player] what Media3 cannot */
+    val styled: StyledSubtitles
+
     /** The tracks that play, by the server's numbers. Null until a video was opened */
     val tracks: StateFlow<PlaybackTracks?>
 

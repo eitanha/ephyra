@@ -7,3 +7,9 @@
 
 # Rust calls this one by name, to ask Android about a certificate
 -keep, includedescriptorclasses class org.rustls.platformverifier.** { *; }
+
+# libass-android reads these two by name, to get the styled subtitles of an MKV
+-keep class androidx.media3.extractor.mkv.MatroskaExtractor {
+    androidx.media3.extractor.ExtractorOutput extractorOutput;
+    androidx.media3.common.util.ParsableByteArray subtitleSample;
+}

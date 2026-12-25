@@ -41,6 +41,7 @@ pub struct Stream {
     pub headers: HashMap<String, String>,   // holds the token, so it is never logged
     pub audio: Vec<u32>,                    // the audio tracks inside, in the order of the file
     pub subtitles: Vec<Subtitles>,          // every one the player can show, inside or in a file of its own
+    pub fonts: Vec<String>,                 // where the fonts of its styled subtitles are, when they are not inside
     pub tracks: Tracks,                     // the ones to start with
 }
 
@@ -100,6 +101,7 @@ The core sends the server a device profile, built from the player's capabilities
 - **When a selection fails,** such as without a connection, what played goes on. The player says which tracks it plays, so the menu never shows one that is not on.
 - **A converted stream is HLS, with the whole length of the video,** so jumping works as in a file. When the core leaves one for another, it tells the server to stop converting the old one.
 - **Subtitles of a converted stream** come as text files. The server draws pictures, such as those of a Blu-ray, into the video.
+- **Styled subtitles (ASS) are never converted,** since any other format would lose their look. They often use fonts that are attached to the video file. A converted stream has none of its attachments, so `fonts` says where the server has them. In the original file the player finds them by itself, and `fonts` is empty.
 - **No limit on the bitrate** until the app has a quality setting.
 - **The token goes in a header,** [never in the URL](logging.md#secrets). The links the server gives contain it, so the core removes it from them.
 

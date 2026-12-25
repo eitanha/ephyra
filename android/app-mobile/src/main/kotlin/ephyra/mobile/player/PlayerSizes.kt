@@ -18,7 +18,10 @@ import ephyra.mobile.ui.windowSize
 /** The side of a button, and of the icon in it */
 class IconSize(val button: Dp, val icon: Dp)
 
-/** The sizes of the player that a phone on its side and a tablet do not share. [over] is the height of what lies over the end of the film */
+/**
+ * The sizes of the player that a phone on its side and a tablet do not share. [high] is how far up the controls reach with their bar, and
+ * [over] is the height of what lies over the end of the film
+ */
 class PlayerSizes(
     val edge: Dp,
     val top: Dp,
@@ -30,6 +33,7 @@ class PlayerSizes(
     val episode: IconSize,
     val betweenButtons: Dp,
     val pill: Dp,
+    val high: Dp,
     val over: Dp,
     val preview: DpSize,
     val card: Dp,
@@ -48,6 +52,7 @@ private val Phone = PlayerSizes(
     episode = IconSize(48.dp, 26.dp),
     betweenButtons = 40.dp,
     pill = 44.dp,
+    high = 100.dp,
     over = 112.dp,
     preview = DpSize(192.dp, 108.dp),
     card = 200.dp,
@@ -66,6 +71,7 @@ private val Tablet = PlayerSizes(
     episode = IconSize(64.dp, 34.dp),
     betweenButtons = 56.dp,
     pill = 48.dp,
+    high = 124.dp,
     over = 128.dp,
     preview = DpSize(288.dp, 162.dp),
     card = 256.dp,

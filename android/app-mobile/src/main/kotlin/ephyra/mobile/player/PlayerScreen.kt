@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import ephyra.core.Intro
@@ -33,11 +34,13 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Spinner
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.player.Film
-import ephyra.shared.player.LOW_SUBTITLES
 import ephyra.shared.player.NowPlaying
+import ephyra.shared.player.PlainSubtitles
 import ephyra.shared.player.PlayerStatus
 import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.player.Preview
+import ephyra.shared.player.StyledSubtitles
+import ephyra.shared.player.SubtitleRoom
 import ephyra.shared.settings.Settings
 
 /** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place. [leaves] while it fades out */
@@ -63,7 +66,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean
             error != null && small -> Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.align(Alignment.Center).size(32.dp))
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Loading(leave)
-            else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
+            else -> PlayerContent(viewModel.player, viewModel.styled, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
                 PlayerList(viewModel, now, controls, play)
             }
         }
@@ -100,6 +103,7 @@ class PlayerActions(
 @Composable
 private fun PlayerContent(
     player: Player,
+    styled: StyledSubtitles,
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
@@ -117,7 +121,8 @@ private fun PlayerContent(
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize()) {
-        Film(player, playing = !status.paused && !now.ended, under = subtitlesUnder(controls), Modifier.fillMaxSize())
+        Film(player, styled, playing = !status.paused && !now.ended, controls.seeking, Modifier.fillMaxSize())
+        PlainSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
         Spacer(
             Modifier
                 .fillMaxSize()
@@ -137,9 +142,9 @@ private fun PlayerContent(
     }
 }
 
-/** Above the controls. While the user seeks, the preview is there, and shows another moment than they do */
-private fun subtitlesUnder(controls: ControlsState) = when {
-    controls.seeking -> null
-    controls.shown -> .32f
-    else -> LOW_SUBTITLES
+/** Neither a locked screen nor a small window has controls at the bottom */
+@Composable
+private fun subtitleRoom(controls: ControlsState): SubtitleRoom {
+    val small = isInSmallWindow()
+    return SubtitleRoom(playerSizes().high, shown = controls.shown && !controls.locked && !small, controls.seeking, small)
 }

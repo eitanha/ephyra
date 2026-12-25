@@ -23,6 +23,7 @@ import ephyra.shared.player.CapabilityProbe
 import ephyra.shared.player.ExoPlayerBackend
 import ephyra.shared.player.PlayerLog
 import ephyra.shared.player.SeekPreviews
+import ephyra.shared.player.StyledSubtitles
 import ephyra.shared.player.VideoPlayer
 import ephyra.shared.settings.SettingsStore
 import ephyra.shared.storage.KeystoreKey
@@ -73,5 +74,8 @@ class Wiring(private val context: Context, development: Boolean) {
     }
 
     /** A new one for each time something plays, so none keeps a decoder while nothing does */
-    fun videoPlayer(): VideoPlayer = ExoPlayerBackend(ExoPlayerBackend.player(context), http, probe)
+    fun videoPlayer(): VideoPlayer {
+        val styled = StyledSubtitles(context)
+        return ExoPlayerBackend(ExoPlayerBackend.player(context, styled), http, probe, styled)
+    }
 }

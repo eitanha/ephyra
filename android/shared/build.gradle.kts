@@ -30,6 +30,8 @@ dependencies {
     api(libs.navigation3.ui)
     implementation(libs.coil.network.okhttp)
     implementation(libs.datastore.preferences)
+    implementation(libs.libass.kt)
+    implementation(libs.libass.media3)
     implementation(libs.lifecycle.viewmodel.navigation3)
     implementation(libs.media3.hls)
     implementation(libs.media3.okhttp)

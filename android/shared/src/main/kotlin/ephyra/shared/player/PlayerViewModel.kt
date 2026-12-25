@@ -73,6 +73,7 @@ class PlayerViewModel(
     private val selected = MutableSharedFlow<PlaybackSelection>(extraBufferCapacity = 1)
 
     val player = video.player
+    val styled = video.styled
     val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
 
     /** Null until the film is open. It closes when the page goes away, and what the user does before it is open again would be lost */

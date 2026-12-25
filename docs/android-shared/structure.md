@@ -192,7 +192,7 @@ The screens differ, but the design is one, and so are the rules for what the use
 | --- | --- |
 | `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
 | `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
-| `player/` | Besides [the player itself](#player): `Film`, which is Media3's picture and subtitles, `SeekPicture`, `TimeLeft` beside the bar, and which chapter plays |
+| `player/` | Besides [the player itself](#player): `Film`, which is the picture, `PlainSubtitles` over it, `SeekPicture`, `TimeLeft` beside the bar, and which chapter plays |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
@@ -238,6 +238,10 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | --- | --- |
 | `ExoPlayerBackend` | Plays what the core asks for |
 | `StreamTracks` | Finds the server's tracks in one stream, and selects them |
+| `PlainSubtitles` | Draws the texts of [plain subtitles](#plain-subtitles) |
+| `SubtitlePlaces` | Finds where each of them goes |
+| `StyledSubtitles` | Draws [styled subtitles](#styled-subtitles) with libass |
+| `StreamFonts` | Gets the fonts for them that a converted stream does not have |
 | `PlayerReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
 | `SeekPreviews` | Finds the picture of the place the user seeks to |
@@ -294,6 +298,38 @@ class ExoPlayerBackend(
 - **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `LeftAt` is in `SavedStateHandle`, read from the player when Android asks for it.
 - **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
+
+### Plain subtitles
+
+Subtitles without a look of their own, such as SRT and WebVTT, look as [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says under "Subtitles": Inter in white, with three soft shadows and no box.
+
+- **Our own `PlainSubtitles` draws them, not Media3.** Media3 has only one shadow, whose size is fixed. It also measures from the picture, and a wide film would get smaller letters than others. The design measures from the player.
+- **Media3 still draws subtitles that are pictures,** such as those of a Blu-ray. It gets the texts as well, and draws them invisible.
+- **They lie over what darkens the film behind the controls,** so they stay white. The menus and lists are above them.
+- **What a file says inside a text stays,** such as italics and colours.
+- **None is lower than the design's 7% of the height, or than the top of the controls while they show,** whatever its file says. WebVTT gives most lines a place at the very bottom, and Jellyfin adds one when it converts a file. Two texts that meet there stand one above the other. One that belongs somewhere else, such as at the top, stays there.
+- **In a small window over other apps they have no least size.** The 22 of the design would cover half of the film there.
+- **Android's own settings for subtitles do not change them.** The design has settings for this, which are [not built yet](../prototype-plan.md#left-out-for-now).
+
+### Styled subtitles
+
+ASS and its older form, SSA, say how each line looks and where it is: fonts, outlines, karaoke, movement, drawings. Of these, Media3 would only keep the colours, bold, italics, the size and the position, so [libass](https://github.com/libass/libass) draws them, through [libass-android](https://github.com/peerless2012/libass-android).
+
+- **They stay where their author put them,** also when the controls show. A line often covers a sign in the picture, and would no longer be on it if it moved. Plain subtitles do move above the controls. Both are hidden while the user seeks.
+- **They are drawn over the video, not into it,** so the video still goes from the decoder straight to the screen, also in HDR. The layer has the size of the picture.
+- **Other films do not pay for it.** libass is loaded when a file has such subtitles, and the layer with its thread is only there while they are selected.
+- **A paused film is drawn on as well,** 10 times a second (provisional). libass-android only draws when the film's time changes, so a jump, or subtitles that are chosen while paused, would not show until the film goes on. On the TV that is common, since OK pauses and shows the controls.
+- **After a jump, a line that began before it can be missing** until the next one. The player reads the file again from the nearest whole picture, and the line is in the part before that. A subtitle file of its own is always read as a whole.
+- **The fonts attached to an MKV are read with the file.** For a [converted stream](../core/playback.md#choosing-a-stream), `StreamFonts` downloads them right before the subtitles, so only when those are selected. libass keeps the font it first drew a style with, so one that comes later would not be used.
+- **A film waits for its fonts, but at most 5 seconds** (provisional). Then a font of the device takes the place of those that are missing.
+- **libass keeps its list of the device's fonts in the app's cache folder.** Without `XDG_CACHE_HOME` it finds no folder to write in, and reads all of them again for each film.
+- **At most 32 MB of drawn letters stay in memory** (provisional). The library's own limit is 128 MB.
+- **Two private fields of Media3's `MatroskaExtractor` are read by their name,** by libass-android. `consumer-rules.pro` keeps R8 from renaming them. After an update of Media3 or libass-android, play a file with styled subtitles in a release build.
+
+| Decision | Buys | Costs |
+| --- | --- | --- |
+| libass through libass-android, not Media3's own drawing | Every style shows as its author meant it, as in mpv, which the desktop player uses | About 3 MB more to download for the two processors; one more library to keep in step with Media3. FriBidi in it is LGPL, which the app has to name once it is published |
+| Its version 0.6.0-rc01, not the stable 0.5.1 | The right colours, and without a crash when the layer appears | A version that is not final. Go on to 0.6.0 when it is out |
 
 ### Pictures while seeking
 
