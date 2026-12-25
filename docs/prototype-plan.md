@@ -48,8 +48,7 @@ The [smoothness tests](android-tv/performance.md) were made in a small app of th
 
 - **Do not rewrite the drawing code from memory.** Small details make it smooth, such as moving on the very first frame. Move it over in pieces and measure after each one, so a slowdown shows which piece caused it.
 - **Cleaning up** means making it follow the [code guide](code-guide.md). `Motion`, for example, is an abstract class in the test app. Here it is a normal class that is given what it moves.
-- **Keep the test app.** If the real Home stutters, run both on the same TV: that shows whether the drawing or the real data is the cause.
-- **Its code is not on GitHub yet.** Push it to a branch of its own, `prototype/compose-home`, and never merge that into `main`.
+- **Its code is deleted,** now that the good parts are in the real app. What it showed is in the [smoothness tests](android-tv/performance.md).
 
 ## The steps
 
