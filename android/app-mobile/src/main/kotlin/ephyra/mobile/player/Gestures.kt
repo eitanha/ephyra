@@ -46,6 +46,7 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
 
     /** The taps at each side that skipped, for their ripple */
     val skips = Side.entries.associateWith { MutableInteractionSource() }
+    private var endRipple = {}
 
     /** Set while a finger holds the film */
     var fastSpeed by mutableStateOf<Float?>(null)
@@ -79,14 +80,20 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
         controls.hide()
         controls.skip(by)
         skipped = before + by
+        ripple(skips.getValue(side), at)
+    }
 
+    /** Lasts until the next one or [endSkip], so that it leaves together with the sign */
+    private fun ripple(taps: MutableInteractionSource, at: Offset) {
         val tap = PressInteraction.Press(at)
-        skips.getValue(side).tryEmit(tap)
-        skips.getValue(side).tryEmit(PressInteraction.Release(tap))
+        endRipple()
+        endRipple = { taps.tryEmit(PressInteraction.Release(tap)) }
+        taps.tryEmit(tap)
     }
 
     fun endSkip() {
         skipped = null
+        endRipple()
     }
 
     fun touch() {
