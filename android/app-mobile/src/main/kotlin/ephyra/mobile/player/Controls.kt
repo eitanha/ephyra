@@ -6,6 +6,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -26,7 +27,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.PlaybackTracks
+import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
+import ephyra.mobile.ui.goToSmallWindow
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
@@ -37,6 +40,7 @@ import ephyra.shared.player.Preview
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.line
 
+private val BetweenCorners = 8.dp
 private val Dark = Colors.Film.copy(alpha = .7f)
 private val Above = Brush.verticalGradient(listOf(Dark, Color.Transparent))
 private val Below = Brush.verticalGradient(listOf(Color.Transparent, Dark))
@@ -53,7 +57,8 @@ fun Controls(
     actions: PlayerActions,
 ) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {
     Box(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .45f))) {
-        TopBar(now.item, actions.leave)
+        if (controls.locked) return@Box Unlock(controls)
+        TopBar(now.item, actions.leave) { if (tracks != null) CornerButtons(controls) }
         if (tracks == null) return@Box
 
         if (!controls.seeking) MiddleButtons(controls, now, status, skipSeconds, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
@@ -72,11 +77,36 @@ fun Controls(
     }
 }
 
-/** What plays, and the way out of the player. Null when that is not known yet */
+/** At the place of the button that locked it */
 @Composable
-fun TopBar(item: Item?, leave: () -> Unit) {
+private fun BoxScope.Unlock(controls: ControlsState) = CornerButton(
+    R.drawable.ic_unlock,
+    stringResource(R.string.player_unlock),
+    controls::unlock,
+    Modifier.align(Alignment.TopEnd).padding(playerEdges()).padding(top = playerSizes().top),
+)
+
+@Composable
+private fun CornerButtons(controls: ControlsState) {
+    val small = goToSmallWindow()
+
+    Row(horizontalArrangement = Arrangement.spacedBy(BetweenCorners)) {
+        CornerButton(R.drawable.ic_lock, stringResource(R.string.player_lock), controls::lock)
+        if (small != null) CornerButton(R.drawable.ic_small_window, stringResource(R.string.player_small_window), small)
+    }
+}
+
+@Composable
+private fun CornerButton(icon: Int, says: String, press: () -> Unit, modifier: Modifier = Modifier) {
+    val size = playerSizes().corner
+    IconButton(icon, says, press, modifier.offset(x = 10.dp), size.button, size.icon)
+}
+
+/** What plays, and the way out of the player. Null when that is not known yet. The [corner] is at the right */
+@Composable
+fun TopBar(item: Item?, leave: () -> Unit, corner: @Composable () -> Unit = {}) {
     val sizes = playerSizes()
-    val side = Modifier.width(sizes.back.button * 2)
+    val side = Modifier.width(sizes.corner.button * 2 + BetweenCorners)
 
     Row(
         Modifier.fillMaxWidth().background(Above).padding(playerEdges()).padding(top = sizes.top, bottom = 40.dp),
@@ -94,7 +124,7 @@ fun TopBar(item: Item?, leave: () -> Unit) {
             )
         }
         Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp), Alignment.CenterHorizontally) { if (item != null) Titles(item) }
-        Box(side)
+        Box(side, Alignment.CenterEnd) { corner() }
     }
 }
 

@@ -49,18 +49,47 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
     private var used by mutableIntStateOf(0)
     private val intro = IntroSkip(player)
 
+    /** Then the film takes no touches, and the controls are only the button to unlock */
+    var locked by mutableStateOf(false)
+        private set
+
     val seeking get() = seekTo != null
 
     /** Where the mark on the bar is */
     val markMs get() = seekTo ?: positionMs
 
-    val offersSkip get() = intro.to != null && !seeking
+    val offersSkip get() = intro.to != null && !seeking && !locked
 
     /** Not while a finger is on the bar, which would go away under it */
     fun showOrHide() {
         if (seeking) return
         used++
         shown = !shown
+    }
+
+    /** Before something else shows over the film */
+    fun hide() {
+        if (!seeking) shown = false
+    }
+
+    fun lock() {
+        used++
+        locked = true
+    }
+
+    fun unlock() {
+        used++
+        locked = false
+    }
+
+    /** Whether Back does something here before it leaves the player */
+    val backStays get() = panel != null || locked
+
+    /** Closes the panel. A locked player only shows how to unlock it */
+    fun back() {
+        if (panel != null) return closePanel()
+        used++
+        shown = true
     }
 
     fun playOrPause() {

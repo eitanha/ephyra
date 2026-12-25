@@ -66,6 +66,9 @@ object Colors {
     /** The ground of a card over the film, which shines through */
     val OverFilm = Panel.copy(alpha = .86f)
 
+    /** The side of the film where two taps have skipped */
+    val Skipped = Color.White.copy(alpha = .08f)
+
     /** Where the film still is while the user seeks */
     val OldPosition = Color.White.copy(alpha = .7f)
 

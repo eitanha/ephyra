@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -95,7 +94,7 @@ private fun SkipButton(seconds: Int, @PluralsRes says: Int, skip: () -> Unit) {
 fun SkipSign(seconds: Int, side: Dp) = Box(contentAlignment = Alignment.Center) {
     val number = with(LocalDensity.current) { (side * .34f).toSp() }
 
-    Icon(R.drawable.ic_skip_back, Colors.Text, Modifier.size(side).graphicsLayer { scaleX = if (seconds < 0) 1f else -1f })
+    Icon(if (seconds < 0) R.drawable.ic_skip_back else R.drawable.ic_skip_forward, Colors.Text, Modifier.size(side))
     Label(
         "${seconds.absoluteValue}",
         TextStyles.SkipNumber.copy(fontSize = number, lineHeight = number),

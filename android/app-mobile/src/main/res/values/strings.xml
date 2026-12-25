@@ -43,6 +43,11 @@
         <item quantity="one">Forward %1$d second</item>
         <item quantity="other">Forward %1$d seconds</item>
     </plurals>
+    <string name="player_lock">Lock the screen</string>
+    <string name="player_unlock">Unlock the screen</string>
+    <string name="player_small_window">Picture in picture</string>
+    <string name="player_skipped">+%1$d s</string>
+    <string name="player_skipped_back">−%1$d s</string>
     <string name="player_speed">Speed</string>
     <string name="player_times">%1$s×</string>
     <string name="player_next_in">Next episode in %1$d s</string>

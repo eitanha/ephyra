@@ -65,7 +65,7 @@ fun OverTheEnd(controls: ControlsState, next: Item?, actions: PlayerActions, mod
         AnimatedVisibility(controls.offersSkip, enter = fadeIn(fade()), exit = fadeOut(fade())) {
             PrimaryButton(stringResource(Shared.string.player_skip_intro), controls::skipIntro, Shared.drawable.ic_skip, ButtonSize.Medium)
         }
-        if (next != null && hasRoom && !controls.seeking) seconds?.let { UpNext(next, it, { actions.play(next.id) }, actions.declineNext) }
+        if (next != null && hasRoom && !controls.seeking && !controls.locked) seconds?.let { UpNext(next, it, { actions.play(next.id) }, actions.declineNext) }
     }
 }
 

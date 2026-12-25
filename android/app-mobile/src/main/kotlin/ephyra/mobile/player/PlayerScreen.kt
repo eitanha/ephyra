@@ -2,10 +2,10 @@ package ephyra.mobile.player
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.size
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,7 +15,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import ephyra.core.Intro
@@ -23,8 +25,11 @@ import ephyra.core.ItemId
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
+import ephyra.mobile.ui.isInSmallWindow
+import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.look.Colors
+import ephyra.shared.look.Icon
 import ephyra.shared.look.Spinner
 import ephyra.shared.navigation.WhenDone
 import ephyra.shared.player.Film
@@ -47,13 +52,15 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, play: (ItemId) 
     val playsNext = settings.playNext && !declined
     val actions = PlayerActions(viewModel::select, viewModel::seekingTo, play, declineNext = { declined = true }, leave)
     val (now, error) = state
+    val next = now?.next?.takeIf { playsNext }
+    val small = isInSmallWindow()
 
-    WhenDone(now?.takeIf { it.ended }) { ended ->
-        val next = ended.next
-        if (next != null && playsNext) play(next.id) else leave()
-    }
+    // A small window has no room for the page behind the player, so it keeps the end of the film
+    WhenDone(now?.takeIf { it.ended && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
+    SmallWindow(viewModel.player, plays = error == null && now?.ended == false && !status.paused, settings.skipSeconds)
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
+            error != null && small -> Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.align(Alignment.Center).size(32.dp))
             error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
             now == null -> Loading(leave)
             else -> PlayerContent(viewModel.player, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
@@ -105,18 +112,25 @@ private fun PlayerContent(
 ) {
     val length = status.lengthMs ?: now.item.lengthMs?.toLong()
     val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
+    val gestures = rememberGestures(player, controls)
     val name = stringResource(R.string.player_controls)
 
-    BackHandler(controls.panel != null, controls::closePanel)
+    BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize()) {
         Film(player, playing = !status.paused, under = subtitlesUnder(controls), Modifier.fillMaxSize())
         Spacer(
             Modifier
                 .fillMaxSize()
-                .clickable(interactionSource = null, indication = null, onClick = controls::showOrHide)
-                .semantics { contentDescription = name },
+                .gestures(controls, gestures, open = tracks != null, skipSeconds)
+                .semantics {
+                    contentDescription = name
+                    onClick { controls.showOrHide(); true }
+                },
         )
         if (status.waiting) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
+        if (isInSmallWindow()) return@Box
+
+        GestureSigns(gestures, skipSeconds)
         Controls(controls, now, status, tracks, preview, skipSeconds, actions)
         OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
         if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }

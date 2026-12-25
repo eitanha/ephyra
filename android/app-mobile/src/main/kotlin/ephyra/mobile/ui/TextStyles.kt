@@ -59,6 +59,7 @@ object TextStyles {
     val LargePlayerDetail = inter(15.sp, 20.sp, FontWeight.Medium, time = true)
     val PlayerTime = inter(14.sp, 18.sp, FontWeight.Medium, time = true)
     val SeekTime = inter(13.sp, 17.sp, FontWeight.SemiBold, time = true)
+    val PlayerSign = inter(14.sp, 18.sp, FontWeight.SemiBold, time = true)
     val SkipNumber = inter(12.sp, 12.sp, FontWeight.Bold)
 
     val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
