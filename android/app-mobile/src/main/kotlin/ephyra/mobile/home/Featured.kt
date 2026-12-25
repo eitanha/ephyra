@@ -157,6 +157,7 @@ fun FeaturedShape(wave: Wave, modifier: Modifier = Modifier) {
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(12.dp)) {
+                Shape(wave, Modifier.size(76.dp, 12.dp), color, corner = 4.dp)
                 Shape(wave, Modifier.size(LogoSize), color, corner = 10.dp)
                 Shape(wave, Modifier.size(250.dp, 13.dp), color)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
