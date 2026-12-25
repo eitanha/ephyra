@@ -46,11 +46,13 @@ import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
+import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Name
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
 private val LargeLogoSize = DpSize(320.dp, 124.dp)
+private val LargeSpace = 14.dp
 
 /** What Home opens with: the text at the bottom of a high picture, or at the left of a wide one */
 @Composable
@@ -63,9 +65,10 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
 
     Frame(about.backdrop, modifier) {
         if (isWide()) {
-            Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(14.dp)) {
-                Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
-                Name(about.name, about.logo, LargeLogoSize, TextStyles.LargeItemTitle)
+            Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(LargeSpace)) {
+                LabeledName(about.name, about.logo, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace) {
+                    Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+                }
                 if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, lines = 1)
                 about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, lines = 3) }
                 WideButtons(playText, { play(featured.play) }, { open(about) })

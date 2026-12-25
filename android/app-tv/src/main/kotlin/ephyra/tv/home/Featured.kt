@@ -39,7 +39,7 @@ import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.Name
+import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Picture
 import ephyra.shared.texts.ItemTexts
 import ephyra.tv.components.GlassButton
@@ -51,6 +51,7 @@ import ephyra.tv.ui.leaves
 import ephyra.tv.ui.rememberParts
 
 private val LogoSize = DpSize(232.dp, 90.dp)
+private val Space = 10.dp
 
 /** Where the picture is */
 private val Card = DpRect(DpOffset(48.dp, 64.dp), DpSize(864.dp, 380.dp))
@@ -109,10 +110,11 @@ fun Featured(
 
     Column(
         modifier.focusGroup().padding(start = 76.dp, top = 64.dp).size(360.dp, 352.dp),
-        Arrangement.spacedBy(10.dp, Alignment.Bottom),
+        Arrangement.spacedBy(Space, Alignment.Bottom),
     ) {
-        Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
-        Name(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle)
+        LabeledName(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+            Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+        }
         if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
         about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
 
