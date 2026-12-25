@@ -270,7 +270,7 @@ The app's Home and the test app, on the Skyworth TV with the same key presses, i
   | Details: hold Right, then Left | 0 of 83 | 0 | 5 ms |
   | Details: opening the page | 0 to 3 of about 19, in 4 runs | 2 in each | 94 to 120 ms |
 
-  Only [opening a page](../issues.md#11-a-page-opens-with-a-longer-freeze) is worse than before.
+  Only opening a page is worse than before. That is EPH-2 on Linear.
 - **Not tested:** the memory of the app's Home (the test app took 61 MB after holding Right), the Xiaomi TV, and the official app. Compare with it in [step 6 of the prototype plan](../prototype-plan.md#6-measure).
 
 ## What subtitles cost

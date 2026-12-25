@@ -4,7 +4,7 @@
 **Covers:** the components and how they depend on each other, how they work together, project-wide rules, budgets and decisions, and the repo layout.
 **In depth:** each component has its own `docs/<component>/structure.md`, linked in the table below.
 **Building the first version:** [Android TV prototype plan](prototype-plan.md), across the core, the Android shared layer and the TV app.
-**What to fix next:** [open issues](issues.md).
+**What to do next:** [the issues on Linear](https://linear.app/eitanha/project/ephyra-77e916bbc94a).
 **Running an app without a Jellyfin server:** [mock server](mock-server.md).
 
 Ephyra is the codename of this Jellyfin client. Every Rust crate name starts with `ephyra-`.
