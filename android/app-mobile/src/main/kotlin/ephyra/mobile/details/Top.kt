@@ -1,5 +1,6 @@
 package ephyra.mobile.details
 
+import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -18,12 +19,15 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
+import coil3.request.ImageRequest
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.Kind
@@ -33,6 +37,7 @@ import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.components.PrimaryButton
+import ephyra.mobile.components.backdrop
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.Cropped
 import ephyra.mobile.ui.Shade
@@ -47,6 +52,7 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
+import ephyra.shared.look.request
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 
@@ -72,10 +78,13 @@ fun Top(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) = TopFr
 fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
     val wide = isWide()
     val window = windowSize()
-    val height = if (wide) (window.height * .8f).coerceAtMost(720.dp) else (window.height * .87f).coerceAtMost(760.dp)
+    val height = topHeight(window)
 
     Box {
-        item?.backdrop?.let { Behind(it, item.kind, DpSize(window.width, height)) }
+        item?.backdrop?.let {
+            val (shades, size) = item.behind(window)
+            Backdrop(it, size, shades, Modifier.align(Alignment.TopCenter).size(size))
+        }
         Column(
             Modifier.heightIn(min = height).padding(sideEdges()).statusBarsPadding().padding(top = 72.dp).then(if (wide) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
             Arrangement.spacedBy(if (wide) 16.dp else 12.dp, Alignment.Bottom),
@@ -84,16 +93,28 @@ fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
     }
 }
 
-/** On a phone a movie shows more of its text, and a series more of its picture */
-@Composable
-private fun BoxScope.Behind(picture: Image, kind: Kind, top: DpSize) {
-    val (shades, height) = when {
-        isWide() -> Wide to top.height
-        kind == Kind.SERIES -> Series to top.height
-        else -> Movie to top.height * .68f
+private fun topHeight(window: DpSize) =
+    if (window.isWide) (window.height * .8f).coerceAtMost(720.dp) else (window.height * .87f).coerceAtMost(760.dp)
+
+/** How its picture is cut, and how big it is. On a phone a movie shows more of its text, and a series more of its picture */
+private fun Item.behind(window: DpSize): Pair<Cropped, DpSize> {
+    val height = topHeight(window)
+    return when {
+        window.isWide -> Wide to DpSize(window.width, height)
+        kind == Kind.SERIES -> Series to DpSize(window.width, height)
+        else -> Movie to DpSize(window.width, height * .68f)
     }
-    val size = DpSize(top.width, height)
-    Backdrop(picture, size, shades, Modifier.align(Alignment.TopCenter).size(size))
+}
+
+/** What it shows of the server's pictures, to load ahead */
+fun Context.topPictures(item: Item, window: DpSize, density: Density): List<ImageRequest> {
+    val (shades, size) = item.behind(window)
+    val logo = if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize
+
+    return listOfNotNull(
+        item.backdrop?.let { backdrop(it, size, shades, density) },
+        item.logo?.let { request(it, logo.of(window.isWide), density, ContentScale.Fit) },
+    )
 }
 
 private val Wide = Cropped("details, wide", Shade(across = true, 0f to .94f, .32f to .7f, .62f to 0f), Shade(across = false, .55f to 0f, 1f to 1f), show = .25f)
@@ -112,11 +133,11 @@ private fun Names(item: Item) {
     Label(item.name, title, Colors.Text, lines = 3, Modifier.semantics { heading() })
 }
 
-private class ForScreens(val phone: DpSize, val wide: DpSize) {
+class ForScreens(val phone: DpSize, val wide: DpSize) {
     fun of(isWide: Boolean) = if (isWide) wide else phone
 }
 
-private val LogoSize = ForScreens(DpSize(310.dp, 120.dp), DpSize(400.dp, 155.dp))
+val LogoSize = ForScreens(DpSize(310.dp, 120.dp), DpSize(400.dp, 155.dp))
 private val SeriesLogoSize = ForScreens(DpSize(170.dp, 66.dp), DpSize(200.dp, 78.dp))
 
 @Composable

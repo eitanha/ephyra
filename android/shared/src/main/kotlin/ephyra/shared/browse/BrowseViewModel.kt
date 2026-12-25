@@ -4,6 +4,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ephyra.core.Filter
+import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.shared.core.Library
@@ -23,12 +24,13 @@ data class Browsing(val genre: String? = null, val sort: Sort = Sort.NAME) {
     val name get() = "$sort $genre"
 }
 
-/** Everything of one [kind]. What the user picked is also kept while Android has the app closed */
+/** Everything of one [kind]. What the user picked is also kept while Android has the app closed. [load] loads the pictures of its first screen */
 class BrowseViewModel(
     private val library: Library,
     private val kind: Kind,
     private val saved: SavedStateHandle,
     private val retry: Retry,
+    private val load: suspend (List<Item>) -> Unit,
 ) : ViewModel() {
     private val lists = mutableMapOf<Browsing, GrowingList>()
 
@@ -40,7 +42,7 @@ class BrowseViewModel(
 
     /** The same list each time, so going back to a genre shows it at once */
     fun list(of: Browsing) = lists.getOrPut(of) {
-        GrowingList(library, Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort), viewModelScope, retry)
+        GrowingList(library, Filter(kinds = listOf(kind), genre = of.genre, sort = of.sort), viewModelScope, retry, load)
     }
 
     /** Null is all of them */

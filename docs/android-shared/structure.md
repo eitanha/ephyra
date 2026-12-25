@@ -76,6 +76,9 @@ fun <T> Flow<T>.orError(): Flow<UiState<T>>
 /** Adds the parts that belong to a value. They start again only for another value */
 fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
 
+/** Holds the first value back until [load] is done with it, for 3 seconds at most. After that everything goes straight on */
+fun <T : Any> Flow<UiState<T>>.waitFor(load: suspend (T) -> Unit): Flow<UiState<T>>
+
 /** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
 fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
 
@@ -88,6 +91,7 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
+- **[A page has no value until its first screen has loaded](#the-first-screen),** which `waitFor` sees to.
 - **"Try again" is for everything on the screen.** The session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is pressed. The parts ask the same server, so they have usually failed together.
 - **A page of several parts turns each part's error into a value** with `orError`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
 - **`fresh()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
@@ -97,6 +101,20 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 - **No cache rules.** Those are [the core's](../core/caching.md).
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/calls.md#calls-that-stop).
 
+### The first screen
+
+Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other.
+
+```kotlin
+val home = source.home().orError().waitFor(load).keepLast(viewModelScope, retry.pressed)
+```
+
+- **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
+- **`load` loads the pictures** of what is on the screen when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page. A picture that cannot be loaded does not hold the page up.
+- **3 seconds at most** (provisional), from when the page has its data. Then it shows with what it has, and the rest appears when it is there. One slow picture must not keep the user from playing.
+- **A newer value that comes meanwhile takes the place of the first,** and `load` starts again with it. What it has loaded by then is in Coil's memory.
+- **Only once for each opening.** `keepLast` still has the last value when the user comes back, and shows it at once.
+
 ### Big lists
 
 A list that can be longer than 100 items uses a `GrowingList`, which [asks for a longer list](../core/server-data.md#big-lists) as the user scrolls:
@@ -104,12 +122,20 @@ A list that can be longer than 100 items uses a `GrowingList`, which [asks for a
 ```kotlin
 /** A list that gets longer as the user scrolls */
 @OptIn(ExperimentalCoroutinesApi::class)
-class GrowingList(library: Library, filter: Filter, scope: CoroutineScope, private val retry: Retry) {
+class GrowingList(
+    library: Library,
+    filter: Filter,
+    scope: CoroutineScope,
+    private val retry: Retry,
+    load: suspend (List<Item>) -> Unit = {},
+) {
     private val limit = MutableStateFlow(100)
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.find(Query.Items(filter), it) }
-        .asUiState(scope, retry.pressed)
+        .orError()
+        .waitFor(load)
+        .keepLast(scope, retry.pressed)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
     val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.pressed)
@@ -180,7 +206,8 @@ data class Featured(val about: Item, val play: Item)
 - **The seasons are the same part on both pages, and in the player:** `Library.episodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
-- **The page is there as soon as it can play.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
+- **The page waits for its [first screen](#the-first-screen),** and the first section is a part of that, since it looks in at the bottom. For a series and an episode those are the episodes, and for a movie "More like this".
+- **Other parts come later.** Seasons and "More like this" are null until they arrive. The app shows nothing below a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
 - **A part that fails leaves the others as they are.** Without the server the page shows everything about it that is stored, and after a season that failed another can be chosen.
 - **Nothing goes away while something newer loads:** the old episodes stay until those of another season are here. This includes coming back to the page, where a row that goes away would take the remote with it.
 
@@ -404,7 +431,9 @@ class ImageClient(
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
 - **It does not ask Android whether there is internet,** since a home server also answers without it.
-- **It decodes on two threads with a low priority,** so loading pictures does not make the TV stutter. [What was measured](../android-tv/performance.md#loading-pictures-took-the-processor).
+- **What the server could not give is not asked for again for a minute.** Otherwise a page would wait for a missing logo twice, once for its first screen and once itself, before the title takes its place.
+- **What is in memory is found on the main thread,** and so it is there in the first frame that asks for it. [`FirstPictures`](#the-first-screen) depends on this. Only a request with the same size, crop and scale finds it again, so what is loaded ahead is asked for by the same function as what is drawn.
+- **It loads and decodes on two threads with a low priority,** so loading pictures does not make the TV stutter. [What was measured](../android-tv/performance.md#loading-pictures-took-the-processor).
 - Provisional limit, to adjust after measuring on the TV: at most two full-screen backdrops in memory.
 
 ## Logging

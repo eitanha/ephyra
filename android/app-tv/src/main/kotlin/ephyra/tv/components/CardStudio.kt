@@ -64,7 +64,8 @@ class CardStudio(private val context: Context, private val density: Density, pri
         unwatched = card.unwatched.takeIf { it > 0 }?.let { measure("$it", TextStyles.Badge) },
     )
 
-    private suspend fun load(image: Image, look: CardLook): ImageBitmap? {
+    /** Null when it cannot be loaded */
+    suspend fun load(image: Image, look: CardLook): ImageBitmap? {
         val pixels = with(density) { look.picture.toSize().roundToIntSize() }
         return context.request(image, pixels).scale(Scale.FILL).transformations(look.change).build().load()
     }

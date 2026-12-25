@@ -2,6 +2,7 @@ package ephyra.mobile
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
@@ -53,6 +54,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
     val open = rememberOpenScreens(Destination.Home)
     val library = user.session.library
     val retry = user.session.retry
+    val pictures by rememberUpdatedState(rememberFirstPictures()) // A view model stays when the screen turns
 
     @Composable
     fun UserBar(page: Destination, current: Tab?) {
@@ -66,7 +68,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
     Pages(open, Fading) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library), retry) },
+                viewModel { HomeViewModel(HomeSource(library), retry) { pictures.load(it) } },
                 bar = { UserBar(page, Tab.Home) },
                 play = { open.play(page, Choice(it.id)) },
                 open = { open.details(page, it.id) },
@@ -76,7 +78,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item, retry) },
+                viewModel { DetailsViewModel(library, page.item, retry) { pictures.load(it) } },
                 play = { open.play(page, it) },
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },
@@ -101,7 +103,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.Browse> { page ->
             BrowseScreen(
-                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) },
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { pictures.load(it) } },
                 page.kind,
                 bar = { UserBar(page, page.kind.tab()) },
                 open = { open.details(page, it) },
@@ -110,7 +112,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry) },
+                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { pictures.load(it) } },
                 page.row(),
                 bar = { UserBar(page, Tab.Home) },
                 open = { open.details(page, it) },

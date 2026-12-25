@@ -53,6 +53,7 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 
 [What it shows](../android-shared/structure.md#home) comes from the shared layer.
 
+- **It shows once [its first screen has loaded](../android-shared/structure.md#the-first-screen):** Featured, and the first row where it looks in. The other pages do the same.
 - **Featured is high on a phone and wide on a tablet,** with the logo, facts and buttons at its bottom. It takes 71% of the screen's height, so that the first row looks in below it. Only a tablet has room for the overview.
 - **One title is featured.** The tablet's design has dots for several, which the shared layer does not have.
 - **Continue watching has wide pictures,** with what is left of each. All other rows have posters. A tap opens the page of the item, and only the button on Featured plays at once.
@@ -62,6 +63,7 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 
 A grid of posters. [Which lists they are](../android-shared/structure.md#browse) comes from the shared layer, and `PosterGrid` shows them all.
 
+- **It shows once the posters on the screen [have loaded](../android-shared/structure.md#the-first-screen).** The bar can be used before that.
 - **As many posters in a line as fit:** 3 on a phone, 6 on a tablet on its side, and at least as wide as those.
 - **The genres, the number and the order scroll away with the posters.** Choosing another genre or order starts at the top.
 - **The order is chosen from a panel,** and not changed by pressing on, as on the TV.
@@ -81,6 +83,7 @@ Finds movies and series by their name. The TV app does not have it yet, so only 
 
 The page of a movie, a series or an episode. What it shows and chooses [comes from the shared layer](../android-shared/structure.md#details).
 
+- **It shows once its picture, its logo and its first section [have loaded](../android-shared/structure.md#the-first-screen).** Back is there from the start.
 - **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
 - **A phone chooses the season from a panel,** and a wide screen has them all in a row.
 - **The chosen version and tracks go with the user to the player,** also from a chapter.

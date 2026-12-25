@@ -75,7 +75,7 @@ class Studio(
         parts.about = about(card.about)
         coroutineScope {
             launch { brand(parts, card.item) }
-            launch { parts.picture = picture(parts.ground, card.item) }
+            launch { parts.picture = picture(card.item) }
         }
     }
 
@@ -90,7 +90,8 @@ class Studio(
         open = title(text, TextStyles.OpenCardTitle, 140.dp),
     )
 
-    private suspend fun picture(ground: Ground, item: Item) = when (ground) {
+    /** What is behind the logo or the title. Null when there is nothing, or when it cannot be loaded */
+    suspend fun picture(item: Item) = when (item.ground) {
         Ground.Backdrop -> item.backdrop?.let { load(it, OpenCard, UnderLogo) }
         Ground.Poster -> item.poster?.let { load(it, DpSize(CardWidth, CardHeight), Poster) }
         Ground.Plain -> null

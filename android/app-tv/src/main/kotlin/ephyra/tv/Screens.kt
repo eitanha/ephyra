@@ -54,6 +54,7 @@ fun Screens(
     val open = rememberOpenScreens(Destination.Home)
     val library = user.session.library
     val retry = user.session.retry
+    val pictures = rememberFirstPictures()
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     @Composable
@@ -65,7 +66,7 @@ fun Screens(
     Pages(open, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library), retry) },
+                viewModel { HomeViewModel(HomeSource(library), retry, pictures::load) },
                 bar = { down, modifier -> UserBar(page, Tab.Home, down, modifier) },
                 play = { open.play(page, Choice(it.id)) },
                 open = { open.details(page, it.id) },
@@ -75,7 +76,7 @@ fun Screens(
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item, retry) },
+                viewModel { DetailsViewModel(library, page.item, retry, pictures::load) },
                 play = { open.play(page, it) },
                 open = { open.details(page, it) },
                 openInSeries = { open.inSeries(page, it) },
@@ -95,7 +96,7 @@ fun Screens(
         }
         entry<Destination.Browse> { page ->
             BrowseScreen(
-                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) },
+                viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry, pictures::load) },
                 page.kind,
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
                 open = { open.details(page, it) },
@@ -104,7 +105,7 @@ fun Screens(
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry) },
+                viewModel { SeeAllViewModel(library, page.row().filter(), retry, pictures::load) },
                 page.row(),
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
                 open = { open.details(page, it) },

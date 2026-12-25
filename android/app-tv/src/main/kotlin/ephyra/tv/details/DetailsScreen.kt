@@ -107,7 +107,7 @@ private fun sections(
 /** Where the first section starts. Episodes show more of themselves than another section does */
 private fun Item.topHeight() = if (kind == Kind.MOVIE) 491.dp else 388.dp
 
-private fun Item.shades() = if (kind == Kind.MOVIE) MovieShades else SeriesShades
+fun Item.shades() = if (kind == Kind.MOVIE) MovieShades else SeriesShades
 
 /** Dark at the left, for the text, and at the bottom, for the first section */
 private val MovieShades = Cropped(

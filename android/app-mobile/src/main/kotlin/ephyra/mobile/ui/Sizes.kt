@@ -35,7 +35,13 @@ class Sizes(
     val posterTitle: TextStyle,
     val cardTitle: TextStyle,
     val cardDetail: TextStyle,
-)
+) {
+    /** How many cards of a grid fit next to each other */
+    fun columns(space: Dp) = ((space + betweenCards) / (gridCard + betweenCards)).toInt().coerceAtLeast(1)
+
+    /** How wide each of them is then */
+    fun gridCard(space: Dp, columns: Int) = (space - betweenCards * (columns - 1)) / columns
+}
 
 private val Phone = Sizes(
     edge = 16.dp,

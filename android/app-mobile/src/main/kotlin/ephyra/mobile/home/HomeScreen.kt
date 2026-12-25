@@ -71,6 +71,9 @@ fun HomeContent(home: Home, play: (Item) -> Unit, open: (Item) -> Unit, seeAll: 
     }
 }
 
+/** Its picture on a wide card */
+val Item.wide get() = backdrop ?: poster
+
 /** The rows go from one side of the screen to the other */
 private fun upAndDown(edges: PaddingValues) = PaddingValues(top = edges.calculateTopPadding(), bottom = edges.calculateBottomPadding())
 
@@ -82,7 +85,7 @@ private fun Row(row: HomeRow, name: String, open: (Item) -> Unit, seeAll: (RowTi
 
     CardRow(name, row.items, if (row.hasMore && title is RowTitle.OfKind) ({ seeAll(title) }) else null) { item ->
         when (title) {
-            RowTitle.ContinueWatching -> WideCard(item.backdrop ?: item.poster, texts.title(item), texts.progress(item), { open(item) }, watched = item.progress())
+            RowTitle.ContinueWatching -> WideCard(item.wide, texts.title(item), texts.progress(item), { open(item) }, watched = item.progress())
             is RowTitle.OfKind -> PosterCard(item.poster, item.name, item.year?.toString(), { open(item) })
         }
     }

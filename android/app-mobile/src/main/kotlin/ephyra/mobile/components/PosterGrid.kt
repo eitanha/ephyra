@@ -109,13 +109,12 @@ fun PosterShapes() {
 @Composable
 private fun Columns(edges: PaddingValues, content: @Composable (columns: Int, width: Dp) -> Unit) {
     val direction = LocalLayoutDirection.current
-    val gap = sizes().betweenCards
-    val least = sizes().gridCard
+    val sizes = sizes()
 
     BoxWithConstraints {
         val space = maxWidth - edges.calculateStartPadding(direction) - edges.calculateEndPadding(direction)
-        val columns = ((space + gap) / (least + gap)).toInt().coerceAtLeast(1)
-        content(columns, (space - gap * (columns - 1)) / columns)
+        val columns = sizes.columns(space)
+        content(columns, sizes.gridCard(space, columns))
     }
 }
 

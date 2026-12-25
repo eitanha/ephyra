@@ -14,12 +14,16 @@ object Colors {
     val GlowEdge = Color(0xFF121115)
     val Surface = Color(0xFF17171A)
 
-    /** The grey shapes of a page that loads, and a card without its picture */
+    /** A card without its picture. It looks like a [Loading] one at rest */
     val Shape = Surface
+
+    /** The grey shapes of a page that loads, where the [Wave] is brightest, and the soft light behind them on Details */
+    val Loading = Color(0xFF303036)
+    val SoftLight = Color(0xFF151518)
 
     /** Featured on Home while it loads, the shapes on it, and the line around it */
     val FeaturedShape = Color(0xFF111113)
-    val OnFeaturedShape = Color(0xFF1D1D20)
+    val LoadingOnFeatured = Color(0xFF343439)
     val FeaturedLine = Color.White.copy(alpha = .08f)
     val Line = Color(0xFF232326)
 

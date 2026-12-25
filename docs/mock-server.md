@@ -20,6 +20,8 @@ The first start makes its films with `ffmpeg`, which has to be installed. That t
 adb reverse tcp:8099 tcp:8099
 ```
 
+**With `--slow 0.5` each picture takes half a second longer.** Without it, everything loads too fast to see how a page waits for its pictures. The app stores pictures, so clear its storage first.
+
 Then add the server `127.0.0.1:8099` in the app, and sign in with any name and the password `correct`. Use a second copy of the app for it, [as the measuring scripts do](android-tv/performance.md#measuring-smoothness), so the one in use keeps its own server.
 
 ## What is in it

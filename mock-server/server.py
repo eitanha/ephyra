@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
-"""server.py [port]: a mock Jellyfin server with made-up titles, for running and measuring the apps. See docs/mock-server.md
+"""server.py [port] [--slow seconds]: a mock Jellyfin server with made-up titles, for running and measuring the apps. See docs/mock-server.md
 
 Any name can sign in, with the password "correct". Only this computer can reach it: a device does so through `adb reverse tcp:8099 tcp:8099`, an emulator also as 10.0.2.2."""
-import json, os, re, sys, threading
+import argparse, json, os, re, threading, time
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, unquote, urlparse
 import films, pictures
 from library import GENRES, NOT_PLAYABLE, SECOND, USUAL, Library
 
-PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8099
+options = argparse.ArgumentParser(description="A mock Jellyfin server")
+options.add_argument("port", nargs="?", type=int, default=8099)
+options.add_argument("--slow", type=float, default=0, metavar="SECONDS", help="how long each picture takes")
+options = options.parse_args()
+
 KINDS = dict(mkv="video/x-matroska", mp4="video/mp4", ts="video/mp2t", m3u8="application/vnd.apple.mpegurl", jpg="image/jpeg", ttf="font/ttf", ass="text/x-ssa", vtt="text/vtt", srt="application/x-subrip")
 
 library, lock = Library(), threading.Lock()
@@ -131,6 +135,7 @@ class Handler(BaseHTTPRequestHandler):
                      for id, name, kind, seconds in [("x2", "Making of the harbor", "BehindTheScenes", 840), ("x3", "A last interview", "Interview", 300)]])
 
     def picture(self, id, kind, number=""):
+        time.sleep(options.slow)
         wide = kind in ("Backdrop", "Chapter") or re.search(r"e\d+$|^x", id)
         width = min(int(self.asked("maxwidth", 400)), 900 if wide else 500)
         if kind == "Logo": return self.answer(pictures.logo(width, int(width * .42)), "image/png")
@@ -191,5 +196,5 @@ ROUTES = [
 
 if __name__ == "__main__":
     films.make()
-    print(f'Mock server on http://127.0.0.1:{PORT}. Any name, password "correct"', flush=True)
-    ThreadingHTTPServer(("127.0.0.1", PORT), Handler).serve_forever()
+    print(f'Mock server on http://127.0.0.1:{options.port}. Any name, password "correct"', flush=True)
+    ThreadingHTTPServer(("127.0.0.1", options.port), Handler).serve_forever()

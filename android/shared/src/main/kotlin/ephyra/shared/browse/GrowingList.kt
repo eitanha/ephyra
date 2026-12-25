@@ -7,6 +7,9 @@ import ephyra.shared.core.Library
 import ephyra.shared.core.Retry
 import ephyra.shared.core.UiState
 import ephyra.shared.core.asUiState
+import ephyra.shared.core.keepLast
+import ephyra.shared.core.orError
+import ephyra.shared.core.waitFor
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -15,14 +18,22 @@ import kotlinx.coroutines.flow.flatMapLatest
 
 private const val START = 100
 
-/** A list that gets longer as the user scrolls */
+/** A list that gets longer as the user scrolls. [load] loads the pictures of its first screen */
 @OptIn(ExperimentalCoroutinesApi::class)
-class GrowingList(library: Library, filter: Filter, scope: CoroutineScope, private val retry: Retry) {
+class GrowingList(
+    library: Library,
+    filter: Filter,
+    scope: CoroutineScope,
+    private val retry: Retry,
+    load: suspend (List<Item>) -> Unit = {},
+) {
     private val limit = MutableStateFlow(START)
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.find(Query.Items(filter), it) }
-        .asUiState(scope, retry.pressed)
+        .orError()
+        .waitFor(load)
+        .keepLast(scope, retry.pressed)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
     val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.pressed)
