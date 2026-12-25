@@ -26,7 +26,7 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 
 | | |
 | --- | --- |
-| 47 movies and 14 shows of 3 seasons | Some watched, some begun, some without a logo, one with a very long name |
+| 47 movies and 14 shows of 3 seasons | Some watched, some begun, some without a logo, some with a flat one, one with a very long name |
 | A film of 10 minutes | What every movie and episode plays: two sound tracks, two subtitle files, chapters and pictures for seeking. Episodes have an intro to skip |
 | 6 films for subtitles, the first ones in Movies | 2 minutes each. They keep no place, so they always start at the beginning |
 | `m7`, "The Distant Letters" | Cannot be played, for the page that says so |
