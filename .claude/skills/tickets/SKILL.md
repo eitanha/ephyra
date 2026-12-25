@@ -55,12 +55,12 @@ Write for someone who knows Ephyra but not the conversation the ticket came from
 2. Write one step for each component, in the order they can be built: the docs, the core, the shared layer, the apps. A step says in words what changes, and in which file or type.
 3. Add a short code snippet to each step where code settles something words leave open: the signature of a new type or function, the shape of new data, a call that changes, or the few lines that are easy to get wrong. The rest of the step stays in words.
 
-   Every name, parameter and value in a snippet comes from a source you opened for this plan. Types and calls come from the code, in the style of its guide. Layout and values come from the artboard, written with the components and constants the app already has for them. A library's function comes from the version the repo uses. Mark what the work adds with `// new`. What you cannot find in a source stays out of the snippet, and the step says in words what is missing.
+   A snippet shows the code as it will be after the work, so much of it can be new. It is based on the code of today: it fits where it will go, follows the guide for that code, and builds on the types, functions and components that are there. What it uses and does not add is real, with the name and parameters it has in the repo, or in the version of the library the repo uses. Layout and values are those of the artboard. The step names what is new. What you could not find out, it says in words.
 4. Put every point that no doc answers under "To decide", with your recommendation.
 5. End with **Check**: the tests to add, and what to try where, so that anyone can tell whether the work is done.
-6. Hold every snippet against its sources: search the repo for each name that is not marked `// new`, compare each call with the definition it calls, and each layout and value with the artboard. Correct what differs.
+6. Hold every snippet against what it builds on: find each name the work does not add in the repo or the library, compare each call to it with its definition, and compare layout and values with the artboard. Correct what differs.
 
-Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet matches its sources, and every point the steps depend on is either in the docs or under "To decide".
+Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet fits the code and the artboards it builds on, and every point the steps depend on is either in the docs or under "To decide".
 
 ## Start the work of one
 
