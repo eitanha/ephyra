@@ -2,6 +2,10 @@ package ephyra.mobile.player
 
 import androidx.annotation.DrawableRes
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
@@ -21,9 +25,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
@@ -39,7 +46,6 @@ import androidx.compose.ui.unit.dp
 import ephyra.mobile.R
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.TextStyles
-import ephyra.mobile.ui.ripple
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
@@ -52,9 +58,8 @@ import kotlin.math.absoluteValue
 @Composable
 fun GestureSigns(gestures: Gestures, skipSeconds: Int) {
     WhileThere(gestures.level) { LevelSign(it) }
+    Ripples(gestures.ripple)
     WhileThere(gestures.skipped) { Skipped(it, skipSeconds) }
-    // Always there, or the first tap would have no ripple
-    gestures.skips.forEach { (side, taps) -> Spacer(Modifier.fillMaxSize().ripple(taps, SkipPart(side))) }
     WhileThere(gestures.fastSpeed) { FastSign(it) }
 }
 
@@ -118,6 +123,31 @@ private data class SkipPart(private val side: Side) : Shape {
 
         return Outline.Generic(Path().apply { addOval(Rect(Offset(start, -size.height * .1f), circle)) })
     }
+}
+
+/** The next tap has a ripple of its own, which spreads while the one before fades */
+@Composable
+private fun Ripples(last: SkipRipple?) = AnimatedContent(
+    last,
+    Modifier.fillMaxSize(),
+    transitionSpec = { EnterTransition.None togetherWith fadeOut(fade()) },
+    label = "ripple",
+) { ripple -> Box(Modifier.fillMaxSize()) { if (ripple != null) Ripple(ripple) } }
+
+/** How long a ripple spreads, in ms. Android's own is so quick on a part this big that nobody sees it spread */
+private const val SPREAD = 450
+
+@Composable
+private fun Ripple(ripple: SkipRipple) {
+    val spread = remember { Animatable(0f) }
+
+    LaunchedEffect(Unit) { spread.animateTo(1f, tween(SPREAD, easing = LinearOutSlowInEasing)) }
+    Spacer(
+        Modifier.fillMaxSize().clip(SkipPart(ripple.side)).drawBehind {
+            val whole = Offset(size.width / 2, size.height).getDistance() // From any place of a half to its farthest corner
+            drawCircle(Colors.SkipRipple, whole * spread.value, ripple.at)
+        },
+    )
 }
 
 @Composable

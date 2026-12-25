@@ -123,7 +123,7 @@ Our own controls over the picture and the subtitles, which [both apps share](../
   | --- | --- |
   | Up or down on the left half | The brightness, of this app and until the player closes |
   | Up or down on the right half | The volume of the phone |
-  | Two taps on a half | Skips back or forward, with a ripple from the finger. While the sign shows, each further tap skips again |
+  | Two taps on a half | Skips back or forward, with a ripple from the finger that leaves together with the sign. While the sign shows, each further tap skips again |
   | Holding | Plays at 1.5× until the finger is lifted, or at the chosen speed if that is faster |
 
 - **The brightness and the volume show at the other side,** where the finger does not cover them.

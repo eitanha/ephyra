@@ -70,6 +70,9 @@ object Colors {
     /** The side of the film where two taps have skipped */
     val Skipped = Color.White.copy(alpha = .08f)
 
+    /** What spreads over it from the finger */
+    val SkipRipple = Color.White.copy(alpha = .2f)
+
     /** Where the film still is while the user seeks */
     val OldPosition = Color.White.copy(alpha = .7f)
 
