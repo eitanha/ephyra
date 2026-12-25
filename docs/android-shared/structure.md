@@ -303,11 +303,12 @@ class ExoPlayerBackend(
 
 ### Plain subtitles
 
-Subtitles without a look of their own, such as SRT and WebVTT, look as [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says under "Subtitles": Inter in white, with one soft black blur behind it, even on all sides, and no box.
+Subtitles without a look of their own, such as SRT and WebVTT, look as [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says under "Subtitles": Figtree in white, with one soft black blur behind it, even on all sides, and no box.
 
 - **Our own `PlainSubtitles` draws them, not Media3.** Media3's shadow has a fixed size, and falls to one side. It also measures from the picture, and a wide film would get smaller letters than others. The design measures from the player.
 - **Media3 still draws subtitles that are pictures,** such as those of a Blu-ray. It gets the texts as well, and draws them invisible.
 - **They lie over what darkens the film behind the controls,** so they stay white. The menus and lists are above them.
+- **Inter stands in for the alphabets Figtree lacks,** such as Cyrillic and Greek. What Inter lacks too, such as Hebrew, comes from the device. Only these subtitles use Figtree, and it is in the app like Inter.
 - **What a file says inside a text stays,** such as italics and colours.
 - **None is lower than the design's 7% of the height, or than the top of the controls while they show,** whatever its file says. WebVTT gives most lines a place at the very bottom, and Jellyfin adds one when it converts a file. Two texts that meet there stand one above the other. One that belongs somewhere else, such as at the top, stays there.
 - **In a small window over other apps they have no least size.** The 22 of the design would cover half of the film there.

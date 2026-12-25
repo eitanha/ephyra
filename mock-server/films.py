@@ -26,7 +26,7 @@ def webvtt(cues):
 
 PLAIN = [(s, s + 2, f"Plain line at {s} s") for s in range(0, SECONDS, 2)]
 
-SHAPES = [(start + a, start + b, text) for start in range(0, SECONDS - 27, 28) for a, b, text in [
+SHAPES = [(start + a, start + b, text) for start in range(0, SECONDS - 31, 32) for a, b, text in [
     (0, 4, "I counted it twice last night.\nIt still doesn’t add up."),
     (4, 8, "– Did you lock it?\n– I thought you did."),
     (8, 12, "<i>Meet me at noon.</i> [door slams]"),
@@ -35,6 +35,7 @@ SHAPES = [(start + a, start + b, text) for start in range(0, SECONDS - 27, 28) f
     (18, 24, "The newer one goes above it"),
     (18, 24, "{\\an8}This one belongs at the top"),
     (24, 28, '<font color="#ffff00">Yellow, since the file says so</font>'),
+    (28, 32, "♪ Кто там? Ποιος είναι; ♪\nמי שם?"),
 ]]
 
 STYLES = """[Script Info]

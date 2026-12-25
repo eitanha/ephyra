@@ -36,7 +36,7 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 | 1 Styled subtitles | ASS inside the file, with its fonts: a song, and signs that are turned, move, spin or are drawn |
 | 2 Plain subtitles, 3 No subtitles | The same film with other subtitles selected, to compare with the first |
 | 4 Styled subtitles, converted | The server converts it, so the subtitles and fonts are downloaded apart from the film |
-| 5 Subtitles of every shape | Long lines, two at once, one at the top, italics, a colour, and subtitles that are pictures |
+| 5 Subtitles of every shape | Long lines, two at once, one at the top, italics, a colour, other alphabets, and subtitles that are pictures |
 | 6 Compressed subtitles | The film of the first one, with styled, plain and picture subtitles that are [compressed](android-shared/structure.md#compressed-subtitles) |
 
 The fonts are two that only a Mac has, and no phone or TV. Made on another computer, the styled films have no fonts of their own.
