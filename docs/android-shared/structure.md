@@ -447,6 +447,7 @@ class ImageClient(
 }
 ```
 
+- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `Retried`, a decorator around `ImageClient`, does this when the connection fails or the server has a problem (500 or higher), and each try asks the core again for the address that works. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture.
 - **Only pictures are stored.** Coil would also store a 404, and never ask again, so a picture that was missing for a minute would be missing for good. `OnlyPictures` leaves those out.
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.

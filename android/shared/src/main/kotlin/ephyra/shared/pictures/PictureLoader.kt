@@ -63,7 +63,7 @@ private class Downloads(private val http: Lazy<NetworkClient>) {
     fun fetcher(key: String, options: Options, loader: ImageLoader, where: suspend () -> Download): Fetcher = NetworkFetcher(
         url = key,
         options = options.copy(diskCacheKey = key),
-        networkClient = lazy { ImageClient(http.value, where) },
+        networkClient = lazy { Retried(ImageClient(http.value, where)) },
         diskCache = lazy { loader.diskCache },
         cacheStrategy = lazyOf(OnlyPictures),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
