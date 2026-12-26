@@ -154,5 +154,5 @@ ephyra/
 │  └─ player/               Desktop player (ephyra-player)
 ├─ mock-server/             A made-up Jellyfin server, to run and measure the apps with (Python)
 ├─ docs/                    this file, and one folder per component
-└─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps
+└─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps. On a version tag, a draft release with both apps, signed
 ```
