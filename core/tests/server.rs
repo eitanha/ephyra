@@ -83,6 +83,26 @@ async fn something_else_is_not_a_server() {
 }
 
 #[tokio::test]
+async fn refuses_a_server_that_is_too_old() {
+    let old = INFO.replace("12.4.0", "10.9.11");
+    let jellyfin = serve("/System/Info/Public", json(&old)).await;
+
+    let error = add_from_test(jellyfin.uri()).await.unwrap_err();
+
+    let detail = "the server has version 10.9, and 10.10 or newer is needed".into();
+    assert_eq!(error, Error::OutdatedServer { detail });
+}
+
+#[tokio::test]
+async fn an_address_from_the_browser_finds_the_server() {
+    let jellyfin = serve("/jellyfin/System/Info/Public", json(INFO)).await;
+
+    let server = add_from_test(format!("{}/jellyfin/web/index.html#/home", jellyfin.uri())).await.unwrap();
+
+    assert_eq!(server.addresses, [format!("{}/jellyfin", jellyfin.uri()).parse().unwrap()]);
+}
+
+#[tokio::test]
 async fn a_server_that_is_starting_has_a_problem() {
     let starting = ResponseTemplate::new(503).set_body_raw("Server is still starting", "text/plain");
     let jellyfin = serve("/System/Info/Public", starting).await;

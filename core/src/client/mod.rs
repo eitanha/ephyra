@@ -25,7 +25,7 @@ use crate::{
     library::WithCaching,
     playback::{Starter, WithRefresh},
     runtime::Runtime,
-    server::{self, AddressFinder, Addresses, Connection, Servers, WithLogging},
+    server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
 
 /// The core, as an app sees it. Each app creates one at launch and keeps it for the life of the process
@@ -62,7 +62,7 @@ impl Client {
         let answers: Stores = Arc::new(move |account| Arc::new(cache::SqliteStore::new(stored.clone(), account)));
 
         let finder = Arc::new(WithLogging::new(Arc::new(jellyfin::ServerFinder::new(api.clone(), runtime.clone()))));
-        let addresses = Arc::new(AddressFinder::new(finder.clone(), known.clone()));
+        let addresses = Arc::new(WorkingAddresses::new(finder.clone(), known.clone()));
         let images = Arc::new(Images::new(Arc::new(jellyfin::ImageFinder::new(addresses.clone()))));
         let connection = Connection::new(addresses.clone(), runtime.clone());
         let requests = Arc::new(Requests::new(api.clone(), connection));

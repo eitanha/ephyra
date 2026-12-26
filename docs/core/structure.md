@@ -94,9 +94,9 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
-| `server::Finder` | Finding servers | `discover`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
+| `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `meant_by`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
 | `server::Store` | Keeping the known servers | `all`, `get`, `save`, `delete` | `server::SqliteStore` |
-| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::AddressFinder`, over `Finder` and `Store` |
+| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::WorkingAddresses`, over `Finder` and `Store` |
 | `account::Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
 | `account::Codes` | Quick Connect codes | `request`, `approved` | `jellyfin::Codes` |
 | `account::Credentials` | The server and the token of one account | `get` | `account::OpenAccount`, which reads them once |

@@ -18,6 +18,10 @@ impl WithLogging {
 
 #[async_trait]
 impl Finder for WithLogging {
+    fn meant_by(&self, typed: &str) -> Vec<Address> {
+        self.inner.meant_by(typed)
+    }
+
     async fn info(&self, address: &Address) -> Result<Info, Error> {
         let answer = self.inner.info(address).await;
 

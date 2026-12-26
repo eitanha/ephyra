@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, stream::FuturesOrdered};
 
-use super::{Address, Finder, Info, Server, Store, Version, address_finder};
+use super::{Finder, Info, Server, Store, working_addresses};
 use crate::Error;
 
 /// The servers this device knows
@@ -34,20 +34,20 @@ impl Servers {
 
     /// Asks a server that was added before whether it answers now. The problem says why it does not
     pub async fn check(&self, server: String) -> Result<(), Error> {
-        address_finder::search(&*self.finder, &*self.store, &server).await.map(drop)
+        working_addresses::search(&*self.finder, &*self.store, &server).await.map(drop)
     }
 }
 
 impl Servers {
     async fn find(&self, address: &str) -> Result<Server, Error> {
-        let meant = Address::meant_by(address);
+        let meant = self.finder.meant_by(address);
         let mut problems = Vec::new();
 
-        // All are asked at once, but the answers are read in order, so HTTPS wins if both work
+        // All are asked at once, but the answers are read in order, so the best one wins
         let mut answers: FuturesOrdered<_> = meant.iter().map(|address| self.finder.info(address)).collect();
         while let Some(answer) = answers.next().await {
-            match answer.and_then(supported) {
-                Ok(server) => return Ok(server),
+            match answer {
+                Ok(Info { id, name, address, .. }) => return Ok(Server { id, name, addresses: vec![address] }),
                 Err(problem) => problems.push(problem),
             }
         }
@@ -55,14 +55,6 @@ impl Servers {
         let not_an_address = || Error::NotFound { detail: format!("{address:?} is not an address") };
         Err(problems.into_iter().max_by_key(clarity).unwrap_or_else(not_an_address))
     }
-}
-
-fn supported(info: Info) -> Result<Server, Error> {
-    if info.version < Version::OLDEST {
-        let detail = format!("the server has version {}, and {} or newer is needed", info.version, Version::OLDEST);
-        return Err(Error::OutdatedServer { detail });
-    }
-    Ok(Server { id: info.id, name: info.name, addresses: vec![info.address] })
 }
 
 /// How much a problem tells the user. When no address works, the one that tells the most is shown
@@ -83,12 +75,17 @@ mod tests {
     use async_trait::async_trait;
 
     use super::*;
+    use crate::server::Address;
 
-    /// Answers with what it was given, and with nothing at any other address
+    /// Answers with what it was given, and with nothing at any other address. What is typed can mean HTTPS or HTTP
     struct Fake(HashMap<&'static str, Result<Info, Error>>);
 
     #[async_trait]
     impl Finder for Fake {
+        fn meant_by(&self, typed: &str) -> Vec<Address> {
+            ["https", "http"].iter().filter_map(|scheme| format!("{scheme}://{typed}").parse().ok()).collect()
+        }
+
         async fn info(&self, address: &Address) -> Result<Info, Error> {
             let nothing = Err(Error::Unreachable { detail: "refused".into() });
             self.0.get(address.to_string().as_str()).cloned().unwrap_or(nothing)
@@ -116,13 +113,8 @@ mod tests {
         }
     }
 
-    fn info(address: &str, version: &str) -> Result<Info, Error> {
-        Ok(Info {
-            id: "1".into(),
-            name: "Home".into(),
-            version: version.parse().unwrap(),
-            address: address.parse().unwrap(),
-        })
+    fn info(address: &str) -> Result<Info, Error> {
+        Ok(Info { id: "1".into(), name: "Home".into(), version: "12.4.0".into(), address: address.parse().unwrap() })
     }
 
     async fn add(
@@ -138,18 +130,17 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn finds_the_missing_port() {
-        let server =
-            add("home.lan", [("http://home.lan:8096", info("http://home.lan:8096", "10.10.7"))]).await.unwrap();
+    async fn finds_what_the_person_can_mean() {
+        let server = add("home.lan", [("http://home.lan", info("http://home.lan"))]).await.unwrap();
 
         assert_eq!(server.name, "Home");
-        assert_eq!(server.addresses, ["http://home.lan:8096".parse().unwrap()]);
+        assert_eq!(server.addresses, ["http://home.lan".parse().unwrap()]);
     }
 
     #[tokio::test]
     async fn says_whether_a_server_answers_now() {
         let known = Arc::new(Memory::default());
-        let on = Fake(HashMap::from([("http://home.lan:8096", info("http://home.lan:8096", "12.4.0"))]));
+        let on = Fake(HashMap::from([("http://home.lan", info("http://home.lan"))]));
         let on = Servers::new(Arc::new(on), known.clone());
         on.add("home.lan".into()).await.unwrap();
         let off = Servers::new(Arc::new(Fake(HashMap::new())), known);
@@ -160,37 +151,30 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn prefers_https() {
-        let both = [
-            ("http://home.lan:8096", info("http://home.lan:8096", "12.4.0")),
-            ("https://home.lan", info("https://home.lan", "12.4.0")),
-        ];
+    async fn prefers_the_best_address() {
+        let both = [("http://home.lan", info("http://home.lan")), ("https://home.lan", info("https://home.lan"))];
 
         assert_eq!(add("home.lan", both).await.unwrap().addresses, ["https://home.lan".parse().unwrap()]);
     }
 
     #[tokio::test]
     async fn keeps_the_address_it_was_sent_to() {
-        let moved = [("http://home.lan:8096", info("https://home.lan/jellyfin", "12.4.0"))];
+        let moved = [("http://home.lan", info("https://home.lan/jellyfin"))];
 
-        assert_eq!(
-            add("home.lan:8096", moved).await.unwrap().addresses,
-            ["https://home.lan/jellyfin".parse().unwrap()]
-        );
-    }
-
-    #[tokio::test]
-    async fn refuses_an_old_server() {
-        let old = [("http://home.lan:8096", info("http://home.lan:8096", "10.9.11"))];
-
-        assert!(matches!(add("home.lan", old).await, Err(Error::OutdatedServer { .. })));
+        assert_eq!(add("home.lan", moved).await.unwrap().addresses, ["https://home.lan/jellyfin".parse().unwrap()]);
     }
 
     #[tokio::test]
     async fn returns_the_problem_that_tells_the_most() {
         let other_site = [("http://home.lan", Err(Error::NotFound { detail: "not Jellyfin".into() }))];
 
+        let old = [
+            ("https://home.lan", Err(Error::OutdatedServer { detail: "10.9".into() })),
+            ("http://home.lan", Err(Error::Server { detail: "starting".into() })),
+        ];
+
         assert!(matches!(add("home.lan", other_site).await, Err(Error::NotFound { .. })));
+        assert!(matches!(add("home.lan", old).await, Err(Error::OutdatedServer { .. })));
         assert!(matches!(add("home.lan", []).await, Err(Error::Unreachable { .. })));
         assert!(matches!(add("not an address", []).await, Err(Error::NotFound { .. })));
     }

@@ -16,7 +16,7 @@ use crate::Error;
 /// Finds which of a server's addresses works now, by asking all of them who they are.
 ///
 /// Requests made while it looks share one search, and also its failure. The next request after that looks anew.
-pub(crate) struct AddressFinder {
+pub(crate) struct WorkingAddresses {
     finder: Arc<dyn Finder>,
     store: Arc<dyn Store>,
     places: Arc<Mutex<Places>>,
@@ -44,7 +44,7 @@ impl Places {
     }
 }
 
-impl AddressFinder {
+impl WorkingAddresses {
     pub fn new(finder: Arc<dyn Finder>, store: Arc<dyn Store>) -> Self {
         Self { finder, store, places: Arc::default() }
     }
@@ -71,7 +71,7 @@ impl AddressFinder {
 }
 
 #[async_trait]
-impl Addresses for AddressFinder {
+impl Addresses for WorkingAddresses {
     async fn current(&self, server: &str) -> Result<Address, Error> {
         let search = {
             let mut places = self.places.lock().unwrap();
@@ -107,8 +107,8 @@ pub(super) async fn search(finder: &dyn Finder, store: &dyn Store, id: &str) -> 
     while let Some(answer) = answers.next().await {
         match answer.and_then(|info| same(&server, info)) {
             Ok(address) => return Ok(address),
-            Err(refused @ Error::UntrustedCertificate { .. }) => problem = refused,
-            Err(_) if matches!(problem, Error::UntrustedCertificate { .. }) => {}
+            Err(refused @ (Error::UntrustedCertificate { .. } | Error::OutdatedServer { .. })) => problem = refused,
+            Err(_) if !matches!(problem, Error::Unreachable { .. }) => {}
             Err(other) => problem = Error::Unreachable { detail: other.detail().into() },
         }
     }
@@ -131,8 +131,9 @@ mod tests {
 
     const HOME: &str = "http://192.168.1.10:8096";
     const PUBLIC: &str = "https://example.com";
+    const OLD: &str = "too old";
 
-    /// Which server is at each address. Nothing answers at any other
+    /// Which server is at each address, or [`OLD`]. Nothing answers at any other
     struct Network(Mutex<HashMap<&'static str, &'static str>>, AtomicUsize);
 
     impl Network {
@@ -143,14 +144,20 @@ mod tests {
 
     #[async_trait]
     impl Finder for Network {
+        fn meant_by(&self, _: &str) -> Vec<Address> {
+            unreachable!()
+        }
+
         async fn info(&self, address: &Address) -> Result<Info, Error> {
             self.1.fetch_add(1, Ordering::Relaxed);
             tokio::task::yield_now().await;
 
             let id = self.0.lock().unwrap().get(address.to_string().as_str()).copied();
             let id = id.ok_or_else(|| Error::Unreachable { detail: "refused".into() })?;
-            let version = "12.4.0".parse().unwrap();
-            Ok(Info { id: id.into(), name: "Home".into(), version, address: address.clone() })
+            if id == OLD {
+                return Err(Error::OutdatedServer { detail: "10.9".into() });
+            }
+            Ok(Info { id: id.into(), name: "Home".into(), version: "12.4.0".into(), address: address.clone() })
         }
     }
 
@@ -171,9 +178,9 @@ mod tests {
         }
     }
 
-    fn reachable(network: Arc<Network>) -> AddressFinder {
+    fn reachable(network: Arc<Network>) -> WorkingAddresses {
         let addresses = vec![HOME.parse().unwrap(), PUBLIC.parse().unwrap()];
-        AddressFinder::new(network, Arc::new(One(Server { id: "1".into(), name: "Home".into(), addresses })))
+        WorkingAddresses::new(network, Arc::new(One(Server { id: "1".into(), name: "Home".into(), addresses })))
     }
 
     #[tokio::test]
@@ -190,6 +197,15 @@ mod tests {
 
         let only_another = reachable(Network::new([(HOME, "2")]));
         assert!(matches!(only_another.current("1").await, Err(Error::Unreachable { .. })));
+    }
+
+    #[tokio::test]
+    async fn says_that_the_server_is_too_old() {
+        let old = reachable(Network::new([(HOME, OLD)]));
+        assert!(matches!(old.current("1").await, Err(Error::OutdatedServer { .. })));
+
+        let another_is_old = reachable(Network::new([(HOME, OLD), (PUBLIC, "1")]));
+        assert_eq!(another_is_old.current("1").await.unwrap().to_string(), PUBLIC);
     }
 
     #[tokio::test]
