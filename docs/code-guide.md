@@ -194,6 +194,8 @@ A public name and its module are read together, so neither repeats the other. Ca
 
 Methods follow the same rule with their receiver: `session.stop()`, not `session.stop_session()`.
 
+**An interface that keeps data is a `Store`,** in every module: `server::Store`, `account::Store`. What implements it is named after what it is built on, and so is its file: `server::SqliteStore` in `server/sqlite.rs`.
+
 ### Kotlin
 
 Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
