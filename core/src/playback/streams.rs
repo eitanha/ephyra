@@ -6,16 +6,16 @@ use crate::{Error, library::ItemId};
 /// Asks the server for streams
 #[async_trait]
 pub trait Streams: Send + Sync {
-    async fn choose(&self, wanted: &Wanted, player: &Capabilities) -> Result<Chosen, Error>;
+    async fn select(&self, request: &StreamRequest, capabilities: &Capabilities) -> Result<SelectedStream, Error>;
     /// Nothing plays this stream any more, so the server can stop converting it
-    async fn release(&self, id: &str) -> Result<(), Error>;
+    async fn release(&self, stream_id: &str) -> Result<(), Error>;
 }
 
 /// What to ask the server for
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Wanted {
-    pub item: ItemId,
-    pub version: String,
+pub struct StreamRequest {
+    pub item_id: ItemId,
+    pub version_id: String,
     pub tracks: Tracks,
 }
 
@@ -28,9 +28,9 @@ pub enum Method {
     Transcoded,
 }
 
-/// The server's answer to what is [`Wanted`]
+/// The server's answer to a [`StreamRequest`]
 #[derive(Debug, Clone)]
-pub struct Chosen {
+pub struct SelectedStream {
     /// The server's name for this one stream
     pub id: String,
     pub method: Method,

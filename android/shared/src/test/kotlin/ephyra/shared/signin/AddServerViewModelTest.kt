@@ -63,13 +63,13 @@ class AddServerViewModelTest {
         val asked = mutableListOf<String>()
         var answer = CompletableDeferred<Server>()
 
-        override suspend fun remembered() = emptyList<Server>()
+        override suspend fun saved() = emptyList<Server>()
 
         override suspend fun add(address: String): Server {
             asked += address
             return answer.await()
         }
 
-        override suspend fun check(server: String) = error("not needed")
+        override suspend fun checkConnection(serverId: String) = error("not needed")
     }
 }

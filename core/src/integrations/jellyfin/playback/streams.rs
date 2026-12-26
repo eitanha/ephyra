@@ -3,7 +3,7 @@ use std::{collections::HashMap, sync::Arc};
 use async_trait::async_trait;
 use url::Url;
 
-use super::profile::{BITRATE, profile};
+use super::profile::{MAX_BITRATE, profile};
 use crate::{
     Error,
     account::Credentials,
@@ -11,7 +11,9 @@ use crate::{
         Requests,
         api::{self, links},
     },
-    playback::{self, Capabilities, Chosen, Method, Stream, SubtitleFile, SubtitleFormat, Subtitles, Wanted},
+    playback::{
+        self, Capabilities, Method, SelectedStream, Stream, StreamRequest, SubtitleFile, SubtitleFormat, Subtitles,
+    },
     server::Addresses,
 };
 
@@ -25,48 +27,51 @@ pub struct Streams {
 
 #[async_trait]
 impl playback::Streams for Streams {
-    async fn choose(&self, wanted: &Wanted, player: &Capabilities) -> Result<Chosen, Error> {
-        let (server, token) = self.credentials.get().await?;
-        let request = api::playback::info(
-            &wanted.item.0,
-            &api::playback::Wanted {
-                media_source_id: &wanted.version,
-                audio_stream_index: wanted.tracks.audio,
-                subtitle_stream_index: wanted.tracks.subtitles.map_or(-1, i64::from),
-                max_streaming_bitrate: BITRATE,
+    async fn select(&self, request: &StreamRequest, capabilities: &Capabilities) -> Result<SelectedStream, Error> {
+        let (server_id, token) = self.credentials.get().await?;
+        let info_request = api::playback::info(
+            &request.item_id.0,
+            &api::playback::PlaybackInfoRequest {
+                media_source_id: &request.version_id,
+                audio_stream_index: request.tracks.audio,
+                subtitle_stream_index: request.tracks.subtitles.map_or(-1, i64::from),
+                max_streaming_bitrate: MAX_BITRATE,
                 enable_direct_play: true,
                 enable_direct_stream: true,
                 enable_transcoding: true,
-                device_profile: profile(player),
+                device_profile: profile(capabilities),
             },
         );
-        let answer = self.requests.send(&server, Some(&token), request).await?;
+        let answer = self.requests.send(&server_id, Some(&token), info_request).await?;
 
-        let address = self.addresses.current(&server).await?;
-        chosen(answer, wanted, address.url(), self.api.headers(&token))
+        let address = self.addresses.current(&server_id).await?;
+        selected_stream(answer, request, address.url(), self.api.headers(&token))
     }
 
-    async fn release(&self, id: &str) -> Result<(), Error> {
-        let (server, token) = self.credentials.get().await?;
-        self.requests.send(&server, Some(&token), api::playback::stop_encoding(self.api.device_id(), id)).await
+    async fn release(&self, stream_id: &str) -> Result<(), Error> {
+        let (server_id, token) = self.credentials.get().await?;
+        self.requests
+            .send(&server_id, Some(&token), api::playback::stop_encoding(self.api.device_id(), stream_id))
+            .await
     }
 }
 
-/// `server` is its address, here and below
-fn chosen(
+fn selected_stream(
     answer: api::PlaybackInfo,
-    wanted: &Wanted,
-    server: &Url,
+    request: &StreamRequest,
+    server_url: &Url,
     headers: HashMap<String, String>,
-) -> Result<Chosen, Error> {
+) -> Result<SelectedStream, Error> {
     let refused = answer.error_code.unwrap_or_else(|| "the server offers no stream".into());
     let id = answer.play_session_id.unwrap_or_default();
-    let source = answer.media_sources.into_iter().find(|source| source.id == wanted.version);
+    let source = answer.media_sources.into_iter().find(|source| source.id == request.version_id);
     let source = source.ok_or_else(|| Error::Unplayable { detail: refused.clone() })?;
 
     let (method, url) = match &source.transcoding_url {
-        _ if source.supports_direct_play => (Method::Direct, links::file(server, &wanted.item.0, &wanted.version, &id)),
-        Some(link) => (Method::Transcoded, links::without_token(server, link)),
+        _ if source.supports_direct_play => {
+            (Method::Direct, links::file(server_url, &request.item_id.0, &request.version_id, &id))
+        }
+        Some(link) => (Method::Transcoded, links::without_token(server_url, link)),
         None => return Err(Error::Unplayable { detail: refused }),
     };
     let tracks = source.media_streams.unwrap_or_default();
@@ -75,11 +80,11 @@ fn chosen(
         url: url.into(),
         headers,
         audio: if method == Method::Direct { audio(&tracks) } else { Vec::new() },
-        subtitles: tracks.iter().filter_map(|track| subtitles(track, server)).collect(),
-        fonts: if method == Method::Direct { Vec::new() } else { fonts(&attachments, server) },
-        tracks: wanted.tracks,
+        subtitles: tracks.iter().filter_map(|track| subtitles(track, server_url)).collect(),
+        fonts: if method == Method::Direct { Vec::new() } else { fonts(&attachments, server_url) },
+        tracks: request.tracks,
     };
-    Ok(Chosen { id, method, stream })
+    Ok(SelectedStream { id, method, stream })
 }
 
 fn audio(tracks: &[api::MediaStream]) -> Vec<u32> {
@@ -87,9 +92,9 @@ fn audio(tracks: &[api::MediaStream]) -> Vec<u32> {
     inside.filter_map(|track| track.index.try_into().ok()).collect()
 }
 
-fn fonts(attachments: &[api::MediaAttachment], server: &Url) -> Vec<String> {
+fn fonts(attachments: &[api::MediaAttachment], server_url: &Url) -> Vec<String> {
     let fonts = attachments.iter().filter(|attachment| is_font(attachment));
-    fonts.filter_map(|font| Some(links::without_token(server, font.delivery_url.as_ref()?).into())).collect()
+    fonts.filter_map(|font| Some(links::without_token(server_url, font.delivery_url.as_ref()?).into())).collect()
 }
 
 /// Files name their type in many ways, and some only say that it is a file
@@ -98,17 +103,17 @@ fn is_font(attachment: &api::MediaAttachment) -> bool {
     let name = attachment.file_name.as_deref().unwrap_or_default().to_ascii_lowercase();
     mime.contains("font")
         || mime.contains("opentype")
-        || [".ttf", ".otf", ".ttc", ".otc"].iter().any(|ending| name.ends_with(ending))
+        || [".ttf", ".otf", ".ttc", ".otc"].iter().any(|extension| name.ends_with(extension))
 }
 
 /// None when only the server can show them, by drawing them into the video
-fn subtitles(track: &api::MediaStream, server: &Url) -> Option<Subtitles> {
+fn subtitles(track: &api::MediaStream, server_url: &Url) -> Option<Subtitles> {
     if track.kind != "Subtitle" {
         return None;
     }
     let file = match track.delivery_method.as_deref()? {
         "Embed" => None,
-        "External" => Some(subtitle_file(links::without_token(server, track.delivery_url.as_ref()?))?),
+        "External" => Some(subtitle_file(links::without_token(server_url, track.delivery_url.as_ref()?))?),
         _ => return None,
     };
     Some(Subtitles { index: track.index.try_into().ok()?, file })

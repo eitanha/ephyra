@@ -19,104 +19,104 @@ use crate::Error;
 pub(crate) struct WorkingAddresses {
     finder: Arc<dyn Finder>,
     store: Arc<dyn Store>,
-    places: Arc<Mutex<Places>>,
+    state: Arc<Mutex<State>>,
 }
 
-type Answer = BoxFuture<'static, Result<Address, Error>>;
+type Search = BoxFuture<'static, Result<Address, Error>>;
 
 /// By the id of the server
 #[derive(Default)]
-struct Places {
-    found: HashMap<String, Address>,
+struct State {
+    working: HashMap<String, Address>,
     /// Held by the requests that wait for them, so a search ends when nobody does any more
-    searches: HashMap<String, WeakShared<Answer>>,
+    searches: HashMap<String, WeakShared<Search>>,
 }
 
-impl Places {
+impl State {
     /// Keeps the answer, unless the server was forgotten meanwhile
-    fn finish(&mut self, server: String, answer: &Result<Address, Error>) {
-        if self.searches.remove(&server).is_none() {
+    fn finish(&mut self, server_id: String, result: &Result<Address, Error>) {
+        if self.searches.remove(&server_id).is_none() {
             return;
         }
-        if let Ok(address) = answer {
-            self.found.insert(server, address.clone());
+        if let Ok(address) = result {
+            self.working.insert(server_id, address.clone());
         }
     }
 }
 
 impl WorkingAddresses {
     pub fn new(finder: Arc<dyn Finder>, store: Arc<dyn Store>) -> Self {
-        Self { finder, store, places: Arc::default() }
+        Self { finder, store, state: Arc::default() }
     }
 
     /// The search that is on its way, or a new one
-    fn search(&self, places: &mut Places, server: &str) -> Shared<Answer> {
-        if let Some(search) = places.searches.get(server).and_then(WeakShared::upgrade) {
+    fn shared_search(&self, state: &mut State, server_id: &str) -> Shared<Search> {
+        if let Some(search) = state.searches.get(server_id).and_then(WeakShared::upgrade) {
             return search;
         }
-        let new = self.look(server.to_owned()).shared();
-        places.searches.extend(new.downgrade().map(|search| (server.to_owned(), search)));
+        let new = self.start_search(server_id.to_owned()).shared();
+        state.searches.extend(new.downgrade().map(|search| (server_id.to_owned(), search)));
         new
     }
 
-    fn look(&self, server: String) -> Answer {
-        let (finder, store, places) = (self.finder.clone(), self.store.clone(), self.places.clone());
-        let looking = async move {
-            let answer = search(&*finder, &*store, &server).await;
-            places.lock().unwrap().finish(server, &answer);
-            answer
+    fn start_search(&self, server_id: String) -> Search {
+        let (finder, store, state) = (self.finder.clone(), self.store.clone(), self.state.clone());
+        let search = async move {
+            let result = find_working(&*finder, &*store, &server_id).await;
+            state.lock().unwrap().finish(server_id, &result);
+            result
         };
-        looking.boxed()
+        search.boxed()
     }
 }
 
 #[async_trait]
 impl Addresses for WorkingAddresses {
-    async fn current(&self, server: &str) -> Result<Address, Error> {
+    async fn current(&self, server_id: &str) -> Result<Address, Error> {
         let search = {
-            let mut places = self.places.lock().unwrap();
-            if let Some(address) = places.found.get(server) {
+            let mut state = self.state.lock().unwrap();
+            if let Some(address) = state.working.get(server_id) {
                 return Ok(address.clone());
             }
-            self.search(&mut places, server)
+            self.shared_search(&mut state, server_id)
         };
         search.await
     }
 
-    fn lost(&self, server: &str, address: &Address) {
-        let mut places = self.places.lock().unwrap();
+    fn mark_unreachable(&self, server_id: &str, address: &Address) {
+        let mut state = self.state.lock().unwrap();
         // Another request can have noticed first, and then a new address is here already
-        if places.found.get(server) == Some(address) {
-            places.found.remove(server);
+        if state.working.get(server_id) == Some(address) {
+            state.working.remove(server_id);
         }
     }
 
-    fn forget(&self, server: &str) {
-        let mut places = self.places.lock().unwrap();
-        places.found.remove(server);
-        places.searches.remove(server);
+    fn forget(&self, server_id: &str) {
+        let mut state = self.state.lock().unwrap();
+        state.working.remove(server_id);
+        state.searches.remove(server_id);
     }
 }
 
 /// The first of a known server's addresses to answer. All are asked at once
-pub(super) async fn search(finder: &dyn Finder, store: &dyn Store, id: &str) -> Result<Address, Error> {
-    let server = store.get(id).await?;
-    let mut problem = Error::Unreachable { detail: "the server has no address".into() };
+pub(super) async fn find_working(finder: &dyn Finder, store: &dyn Store, server_id: &str) -> Result<Address, Error> {
+    let server = store.get(server_id).await?;
+    let mut error = Error::Unreachable { detail: "the server has no address".into() };
 
     let mut answers: FuturesUnordered<_> = server.addresses.iter().map(|address| finder.info(address)).collect();
-    while let Some(answer) = answers.next().await {
-        match answer.and_then(|info| same(&server, info)) {
+    while let Some(result) = answers.next().await {
+        match result.and_then(|info| verify_identity(&server, info)) {
             Ok(address) => return Ok(address),
-            Err(refused @ (Error::UntrustedCertificate { .. } | Error::OutdatedServer { .. })) => problem = refused,
-            Err(_) if !matches!(problem, Error::Unreachable { .. }) => {}
-            Err(other) => problem = Error::Unreachable { detail: other.detail().into() },
+            Err(blocking @ (Error::UntrustedCertificate { .. } | Error::OutdatedServer { .. })) => error = blocking,
+            Err(_) if !matches!(error, Error::Unreachable { .. }) => {}
+            Err(other) => error = Error::Unreachable { detail: other.detail().into() },
         }
     }
-    Err(problem)
+    Err(error)
 }
 
 /// A home address can be a different machine on another network. It must never be sent the token
-fn same(server: &Server, info: Info) -> Result<Address, Error> {
+fn verify_identity(server: &Server, info: Info) -> Result<Address, Error> {
     if info.id != server.id {
         return Err(Error::Unreachable { detail: format!("another server answers at {}", info.address) });
     }
@@ -144,7 +144,7 @@ mod tests {
 
     #[async_trait]
     impl Finder for Network {
-        fn meant_by(&self, _: &str) -> Vec<Address> {
+        fn candidates(&self, _: &str) -> Vec<Address> {
             unreachable!()
         }
 
@@ -249,9 +249,9 @@ mod tests {
         let home = reachable.current("1").await.unwrap();
 
         *network.0.lock().unwrap() = HashMap::from([(PUBLIC, "1")]);
-        reachable.lost("1", &home);
+        reachable.mark_unreachable("1", &home);
         let public = reachable.current("1").await.unwrap();
-        reachable.lost("1", &home); // Late news about the old address changes nothing
+        reachable.mark_unreachable("1", &home); // Late news about the old address changes nothing
 
         assert_eq!(public.to_string(), PUBLIC);
         assert_eq!(reachable.current("1").await.unwrap(), public);

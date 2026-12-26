@@ -92,7 +92,7 @@ fun PlayerContent(
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val length = status.lengthMs ?: now.item.lengthMs?.toLong()
+    val length = status.lengthMs ?: now.item.durationMs?.toLong()
     val open = tracks != null
     val controls = rememberControls(player, open, status, length, intro, actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }

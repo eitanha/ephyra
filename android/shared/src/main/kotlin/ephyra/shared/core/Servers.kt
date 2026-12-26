@@ -14,7 +14,7 @@ class Servers(
 ) {
     /** The ones that were added before, the newest last */
     @Throws(CoreException::class)
-    suspend fun remembered(): List<Server> = withContext(background) { core.remembered() }
+    suspend fun remembered(): List<Server> = withContext(background) { core.saved() }
 
     /** Finds the server at an address as a person types it: the scheme and the port can be missing */
     @Throws(CoreException::class)
@@ -22,5 +22,5 @@ class Servers(
 
     /** Fails when a server that was added before does not answer now */
     @Throws(CoreException::class)
-    suspend fun check(server: String) = withContext(background) { core.check(server) }
+    suspend fun check(server: String) = withContext(background) { core.checkConnection(server) }
 }

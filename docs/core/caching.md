@@ -17,12 +17,12 @@ A server cannot say what is stored, so [`Source`](server-data.md#library) stays 
 /// A source that also remembers its answers, and knows when they changed
 #[async_trait]
 pub trait Cached: Source {
-    async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>>;
+    async fn cached_items(&self, query: &Query, limit: u32) -> Option<Vec<Item>>;
     async fn cached_count(&self, filter: &Filter) -> Option<u32>;
     async fn cached_genres(&self, kind: Kind) -> Option<Vec<String>>;
-    async fn cached_details(&self, id: &ItemId) -> Option<Details>;
+    async fn cached_details(&self, item_id: &ItemId) -> Option<Details>;
     fn version(&self) -> u64;
-    async fn wait_for_change(&self, since: u64);
+    async fn wait_for_change(&self, since_version: u64);
 }
 ```
 
@@ -35,18 +35,18 @@ pub struct WithCaching {
 }
 
 impl WithCaching {
-    /// The stored answer when it is new enough, or else what the server says to `ask`
-    async fn answer<K: Key>(
+    /// The stored answer when it is new enough, or else what the server says to `fetch`
+    async fn get_or_fetch<K: Key>(
         &self,
         key: &K,
-        ask: impl Future<Output = Result<K::Value, Error>> + Send,
+        fetch: impl Future<Output = Result<K::Value, Error>> + Send,
     ) -> Result<K::Value, Error> {
-        if let Some(answer) = self.cache.fresh(key).await {
+        if let Some(answer) = self.cache.get_fresh(key).await {
             return Ok(answer);
         }
 
         let version = self.cache.version();
-        let answer = ask.await?;
+        let answer = fetch.await?;
         self.cache.put(key, &answer, version).await;
         Ok(answer)
     }
@@ -54,17 +54,17 @@ impl WithCaching {
 
 #[async_trait]
 impl Source for WithCaching {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        self.answer(&List { query, limit }, self.source.find(query, limit)).await
+    async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        self.get_or_fetch(&List { query, limit }, self.source.items(query, limit)).await
     }
 
-    async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.source.mark(id, mark).await?;
+    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
+        self.source.mark(item_id, mark).await?;
         self.cache.invalidate();
         Ok(())
     }
 
-    // count, genres and details are written like find, each with its own key.
+    // count, genres and details are written like items, each with its own key.
     // intro only asks the source: the player needs the server anyway
 }
 ```
@@ -74,8 +74,8 @@ The second only passes on to the cache:
 ```rust
 #[async_trait]
 impl Cached for WithCaching {
-    async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
-        self.cache.stored(&List { query, limit }).await
+    async fn cached_items(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
+        self.cache.get(&List { query, limit }).await
     }
 
     // cached_count, cached_genres and cached_details are the same with their keys
@@ -84,8 +84,8 @@ impl Cached for WithCaching {
         self.cache.version()
     }
 
-    async fn wait_for_change(&self, since: u64) {
-        self.cache.wait_for_change(since).await
+    async fn wait_for_change(&self, since_version: u64) {
+        self.cache.wait_for_change(since_version).await
     }
 }
 ```
@@ -94,8 +94,8 @@ What pages get from it:
 
 | Call | Returns |
 | --- | --- |
-| `cached(query, limit)`, `cached_count(filter)`, `cached_genres(kind)`, `cached_details(id)` | The stored answer, or nothing. Never asks the server |
-| `find(query, limit)`, `count(filter)`, `genres(kind)`, `details(id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
+| `cached_items(query, limit)`, `cached_count(filter)`, `cached_genres(kind)`, `cached_details(item_id)` | The stored answer, or nothing. Never asks the server |
+| `items(query, limit)`, `count(filter)`, `genres(kind)`, `details(item_id)` | The server's answer, which the core also stores. If the stored copy is less than 30 seconds old (provisional) and not out of date, that copy, without asking the server |
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **One cache for everything.** The module `cache` does not know what an item is. A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`, and so on.
@@ -129,7 +129,7 @@ pub trait Store: Send + Sync {
 Stacked(vec![memory, sqlite])   // fastest first
 ```
 
-- **One store per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one, `Stores`, to the session and to `account`, which can then clear the answers of a user whose session is not open.
+- **One store per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one, a `StoreFactory`, to the session and to `account`, which can then clear the answers of a user whose session is not open.
 - **Each store limits its own size** and removes its oldest answers. SQLite keeps 16 MB of text for each account (provisional).
 - **A store that fails acts as if it were empty.** It logs the error, and the page comes from the server.
 - **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
@@ -137,10 +137,10 @@ Stacked(vec![memory, sqlite])   // fastest first
 
 ## Live changes
 
-The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `version()` returns the count, and `wait_for_change(since)` waits until it is higher. An open page then reads again, so a feed is one loop:
+The cache counts changes with one counter, tokio's `watch`; `invalidate()` adds one to it, which also wakes the open pages. `version()` returns the count, and `wait_for_change(since_version)` waits until it is higher. An open page then reads again, so a feed is one loop:
 
 ```text
-repeat:  version() → cached(query, limit) → find(query, limit) → wait_for_change(since that version)
+repeat:  version() → cached_items(query, limit) → items(query, limit) → wait_for_change(that version)
 ```
 
 The user's own changes and changes from other devices reach a page the same way.

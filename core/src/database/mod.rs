@@ -38,8 +38,8 @@ impl Database {
         job: impl FnOnce(&Transaction) -> rusqlite::Result<T> + Send + 'static,
     ) -> Result<T, Error> {
         let file = self.file.clone();
-        let answer = self.runtime.blocking(move || file.run(job).map_err(Error::internal)).await;
-        answer.inspect_err(|error| tracing::error!("database: {error}"))
+        let result = self.runtime.run_blocking(move || file.run(job).map_err(Error::internal)).await;
+        result.inspect_err(|error| tracing::error!("database: {error}"))
     }
 }
 
@@ -51,23 +51,23 @@ impl File {
             closed => closed.insert(self.schema.open(&self.path)?),
         };
 
-        let answer = transact(open, job);
-        if answer.as_ref().is_err_and(is_broken) {
+        let result = run_transaction(open, job);
+        if result.as_ref().is_err_and(is_broken) {
             *connection = None;
             self.schema.discard(&self.path);
         }
-        answer
+        result
     }
 }
 
-fn transact<T>(
+fn run_transaction<T>(
     connection: &mut Connection,
     job: impl FnOnce(&Transaction) -> rusqlite::Result<T>,
 ) -> rusqlite::Result<T> {
     let transaction = connection.transaction()?;
-    let answer = job(&transaction)?;
+    let result = job(&transaction)?;
     transaction.commit()?;
-    Ok(answer)
+    Ok(result)
 }
 
 fn is_broken(error: &rusqlite::Error) -> bool {

@@ -80,7 +80,7 @@ fun Controls(
                     controls::playOrPause,
                     Modifier.focusRequester(controls.playButton).startFocus().seeks(controls),
                 )
-                SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
+                SeekBar(controls, status.lengthMs ?: now.item.durationMs?.toLong() ?: 0, preview)
             }
             Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)

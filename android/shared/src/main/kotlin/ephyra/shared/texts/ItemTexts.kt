@@ -18,28 +18,28 @@ class ItemTexts(private val resources: Resources) {
     val seeAll: String get() = resources.getString(R.string.browse_see_all)
 
     /** An episode goes by the name of its series */
-    fun title(item: Item) = item.series ?: item.name
+    fun title(item: Item) = item.seriesName ?: item.name
 
     /** Such as "2008–2013 · TV-MA · 5 seasons · Crime, Drama" */
     fun facts(item: Item) = line(
         years(item),
         item.rating,
-        item.seasons?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
-        item.lengthMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
+        item.seasonCount?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
+        item.durationMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
         item.genres.take(2).joinToString().ifEmpty { null },
     )
 
     /** Such as "2008 · 5 seasons" or "2014 · 1 h 52 min", for the line under a poster */
     fun short(item: Item) = line(
         item.year?.toString(),
-        item.seasons?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
-        item.lengthMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
+        item.seasonCount?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
+        item.durationMs?.takeIf { item.kind == Kind.MOVIE }?.let { length(it.toLong()) },
     )
 
     /** Such as "S5 · E9", when it is an episode */
     fun episode(item: Item): String? {
-        val season = item.season?.toInt() ?: return null
-        val episode = item.episode?.toInt() ?: return null
+        val season = item.seasonNumber?.toInt() ?: return null
+        val episode = item.episodeNumber?.toInt() ?: return null
         return resources.getString(R.string.item_episode, season, episode)
     }
 
@@ -48,12 +48,12 @@ class ItemTexts(private val resources: Resources) {
 
     /** Such as "9. Blood Money", in a list of its season */
     fun episodeTitle(episode: Item): String {
-        val number = episode.episode?.toInt() ?: return episode.name
+        val number = episode.episodeNumber?.toInt() ?: return episode.name
         return resources.getString(R.string.item_episode_title, number, episode.name)
     }
 
     /** What is left of it, such as "31 min left", or how long it is when it was not started */
-    fun time(item: Item) = if (item.positionMs > 0UL) left(item) else item.lengthMs?.let { length(it.toLong()) }
+    fun time(item: Item) = if (item.positionMs > 0UL) left(item) else item.durationMs?.let { length(it.toLong()) }
 
     /** What the button plays, such as "Resume S5 · E9". [withEpisode] is for where the page does not say which */
     fun play(item: Item, withEpisode: Boolean = true): String {
@@ -68,7 +68,7 @@ class ItemTexts(private val resources: Resources) {
 
     /** Such as "31 min left" */
     fun left(item: Item): String? {
-        val whole = item.lengthMs?.toLong() ?: return null
+        val whole = item.durationMs?.toLong() ?: return null
         val left = whole - item.positionMs.toLong()
         return if (left <= 0) null else resources.getString(R.string.item_left, length(left))
     }
@@ -93,6 +93,6 @@ class ItemTexts(private val resources: Resources) {
 
 /** How much of it is watched, from 0 to 1 */
 fun Item.progress(): Float {
-    val whole = lengthMs?.toFloat()?.takeIf { it > 0 } ?: return 0f
+    val whole = durationMs?.toFloat()?.takeIf { it > 0 } ?: return 0f
     return (positionMs.toFloat() / whole).coerceAtMost(1f)
 }

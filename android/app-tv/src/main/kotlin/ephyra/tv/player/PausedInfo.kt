@@ -49,7 +49,7 @@ fun PausedInfo(item: Item) {
     ) {
         Column(Modifier.padding(start = 48.dp, top = 128.dp).width(380.dp), Arrangement.spacedBy(Space)) {
             Box(Modifier.heightIn(min = NameHeight), Alignment.BottomStart) {
-                LabeledName(item.series ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+                LabeledName(item.seriesName ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
                     Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
                 }
             }

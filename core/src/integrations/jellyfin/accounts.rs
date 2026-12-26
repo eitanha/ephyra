@@ -12,15 +12,15 @@ use super::{
 };
 use crate::{
     Error,
-    account::{self, Code, Options, Proof, SignedIn, User},
+    account::{self, Code, Options, SignInMethod, SignInResult, User},
     runtime::Runtime,
 };
 
 /// Jellyfin forgets a code after 10 minutes. It does not say so in its answer
-const LASTS: Duration = Duration::from_secs(10 * 60);
+const CODE_LIFETIME: Duration = Duration::from_secs(10 * 60);
 
 /// How often to ask whether a code was approved
-const ASK_AGAIN: Duration = Duration::from_secs(2);
+const POLL_INTERVAL: Duration = Duration::from_secs(2);
 
 /// Signs in and out over HTTP
 pub struct Auth {
@@ -29,26 +29,26 @@ pub struct Auth {
 
 #[async_trait]
 impl account::Auth for Auth {
-    async fn options(&self, server: &str) -> Result<Options, Error> {
-        let quick_connect = self.requests.send(server, None, quick_connect::is_enabled()).await?;
+    async fn sign_in_options(&self, server_id: &str) -> Result<Options, Error> {
+        let quick_connect = self.requests.send(server_id, None, quick_connect::is_enabled()).await?;
         Ok(Options { quick_connect })
     }
 
-    async fn sign_in(&self, server: &str, proof: Proof) -> Result<SignedIn, Error> {
-        let request = match proof {
-            Proof::Password { username, password } => users::sign_in(&username, &password),
-            Proof::Code(secret) => users::sign_in_with_code(&secret),
+    async fn sign_in(&self, server_id: &str, method: SignInMethod) -> Result<SignInResult, Error> {
+        let request = match method {
+            SignInMethod::Password { username, password } => users::sign_in(&username, &password),
+            SignInMethod::QuickConnect(secret) => users::sign_in_with_code(&secret),
         };
-        let answer = self.requests.send(server, None, request).await?;
-        Ok(SignedIn { user: user(answer.user, server), token: answer.access_token })
+        let answer = self.requests.send(server_id, None, request).await?;
+        Ok(SignInResult { user: user(answer.user, server_id), token: answer.access_token })
     }
 
-    async fn user(&self, server: &str, token: &SecretString) -> Result<User, Error> {
-        Ok(user(self.requests.send(server, Some(token), users::me()).await?, server))
+    async fn user(&self, server_id: &str, token: &SecretString) -> Result<User, Error> {
+        Ok(user(self.requests.send(server_id, Some(token), users::me()).await?, server_id))
     }
 
-    async fn sign_out(&self, server: &str, token: &SecretString) -> Result<(), Error> {
-        self.requests.send(server, Some(token), users::sign_out()).await
+    async fn sign_out(&self, server_id: &str, token: &SecretString) -> Result<(), Error> {
+        self.requests.send(server_id, Some(token), users::sign_out()).await
     }
 }
 
@@ -60,19 +60,19 @@ pub struct Codes {
 }
 
 impl Codes {
-    async fn is_approved(&self, server: &str, secret: &SecretString) -> Result<bool, Error> {
-        let state = self.requests.send(server, None, quick_connect::state(secret)).await?;
+    async fn is_approved(&self, server_id: &str, secret: &SecretString) -> Result<bool, Error> {
+        let state = self.requests.send(server_id, None, quick_connect::state(secret)).await?;
         Ok(state.authenticated)
     }
 
-    async fn wait(&self, server: &str, code: &Code) -> Result<(), Error> {
-        let end = Instant::now() + code.lasts;
+    async fn poll_approval(&self, server_id: &str, code: &Code) -> Result<(), Error> {
+        let deadline = Instant::now() + code.lifetime;
 
-        while Instant::now() < end {
-            match self.is_approved(server, &code.secret).await {
+        while Instant::now() < deadline {
+            match self.is_approved(server_id, &code.secret).await {
                 Ok(true) => return Ok(()),
                 // The user may be approving it right now, so a bad connection does not end the wait
-                Ok(false) | Err(Error::Unreachable { .. } | Error::Server { .. }) => sleep(ASK_AGAIN).await,
+                Ok(false) | Err(Error::Unreachable { .. } | Error::Server { .. }) => sleep(POLL_INTERVAL).await,
                 Err(error) => return Err(error),
             }
         }
@@ -82,20 +82,21 @@ impl Codes {
 
 #[async_trait]
 impl account::Codes for Codes {
-    async fn request(&self, server: &str) -> Result<Code, Error> {
-        let answer = self.requests.send(server, None, quick_connect::start()).await?;
-        Ok(Code { code: answer.code, secret: answer.secret, lasts: LASTS })
+    async fn request(&self, server_id: &str) -> Result<Code, Error> {
+        let answer = self.requests.send(server_id, None, quick_connect::start()).await?;
+        Ok(Code { code: answer.code, secret: answer.secret, lifetime: CODE_LIFETIME })
     }
 
-    async fn approved(&self, server: &str, code: &Code) -> Result<(), Error> {
-        let (codes, server, code) = (self.clone(), server.to_owned(), code.clone());
-        let waiting = self.runtime.spawn(async move { codes.wait(&server, &code).await });
+    async fn wait_for_approval(&self, server_id: &str, code: &Code) -> Result<(), Error> {
+        let (codes, server_id, code) = (self.clone(), server_id.to_owned(), code.clone());
+        let waiting = self.runtime.spawn(async move { codes.poll_approval(&server_id, &code).await });
         AbortOnDropHandle::new(waiting).await.map_err(Error::internal)?
     }
 }
 
-/// As the core knows them. `server` is who sent it
-fn user(user: api::User, server: &str) -> User {
-    let picture = |tag| Image { server: server.into(), of: user.id.clone(), kind: ImageKind::User, tag }.into();
-    User { picture: user.primary_image_tag.map(picture), id: user.id, name: user.name }
+/// As the core knows them. `server_id` is who sent it
+fn user(user: api::User, server_id: &str) -> User {
+    let image =
+        |tag| Image { server_id: server_id.into(), owner_id: user.id.clone(), kind: ImageKind::User, tag }.into();
+    User { image: user.primary_image_tag.map(image), id: user.id, name: user.name }
 }

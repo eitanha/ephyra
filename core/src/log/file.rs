@@ -31,7 +31,7 @@ impl File {
         Ok(Self { folder: folder.to_owned(), config, file, bytes })
     }
 
-    fn start_again(&mut self) -> io::Result<()> {
+    fn rotate(&mut self) -> io::Result<()> {
         let current = self.folder.join("ephyra.log");
         fs::rename(&current, self.folder.join("ephyra.old.log"))?;
 
@@ -45,7 +45,7 @@ impl io::Write for File {
     fn write(&mut self, line: &[u8]) -> io::Result<usize> {
         let full = self.bytes > 0 && self.bytes + line.len() as u64 > self.config.max_bytes;
         if full {
-            self.start_again()?;
+            self.rotate()?;
         }
         let written = self.file.write(line)?;
         self.bytes += written as u64;

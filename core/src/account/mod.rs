@@ -17,7 +17,7 @@ mod tokens;
 
 pub use account::Account;
 pub use accounts::Accounts;
-pub use auth::{Auth, Code, Codes, Options, Proof, SignedIn, User};
+pub use auth::{Auth, Code, Codes, Options, SignInMethod, SignInResult, User};
 pub use credentials::Credentials;
 pub(crate) use forget_server::ForgetServer;
 pub(crate) use open_account::OpenAccount;

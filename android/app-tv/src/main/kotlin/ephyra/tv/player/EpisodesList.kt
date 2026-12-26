@@ -51,7 +51,7 @@ fun EpisodesList(
     val cards = remember(items, resources) { items.map { card(it, plays, positionMs, resources) } }
     var inSeasons by remember { mutableStateOf(false) }
 
-    SheetHeader(stringResource(Shared.string.details_episodes), plays.series.orEmpty()) {
+    SheetHeader(stringResource(Shared.string.details_episodes), plays.seriesName.orEmpty()) {
         // Not before the seasons are here, since they open at the one that plays
         if (episodes == null) Spacer(Modifier.weight(1f))
         else SeasonChips(episodes, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })

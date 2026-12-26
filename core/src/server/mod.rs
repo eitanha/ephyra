@@ -14,7 +14,7 @@ mod working_addresses;
 
 pub use address::Address;
 pub use addresses::Addresses;
-pub(crate) use connection::{Connection, Failed};
+pub(crate) use connection::{Connection, SendError};
 pub use finder::{Finder, Info};
 pub(crate) use logging::WithLogging;
 pub use server::Server;

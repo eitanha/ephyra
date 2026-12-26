@@ -34,7 +34,7 @@ import org.junit.Before
 import org.junit.Test
 
 private val Home = Server("1", "Home", listOf("http://home.lan:8096"))
-private val Alice = Account("1/a", "alice", picture = null, Home)
+private val Alice = Account("1/a", "alice", image = null, Home)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class SignInViewModelTest {
@@ -138,9 +138,9 @@ class SignInViewModelTest {
     }
 
     private object FakeServers : CoreServersInterface {
-        override suspend fun remembered() = listOf(Home)
+        override suspend fun saved() = listOf(Home)
         override suspend fun add(address: String) = Home
-        override suspend fun check(server: String) = error("not needed")
+        override suspend fun checkConnection(serverId: String) = error("not needed")
     }
 
     /** Alice's password is "correct" */
@@ -150,21 +150,21 @@ class SignInViewModelTest {
         val approved = CompletableDeferred<Account>()
         val wrong = CoreException.Unauthorized("no")
 
-        override suspend fun signInOptions(server: String) = options()
+        override suspend fun signInOptions(serverId: String) = options()
 
-        override suspend fun signIn(server: String, username: String, password: String) =
+        override suspend fun signIn(serverId: String, username: String, password: String) =
             if (password == "correct") Alice else throw wrong
 
-        override suspend fun quickConnect(server: String) = FakeCode((++codes).toString(), approved)
-        override suspend fun remembered() = listOf(Alice)
-        override suspend fun signOut(id: String) = Unit
-        override suspend fun forgetServer(id: String) = error("not needed")
+        override suspend fun startQuickConnect(serverId: String) = FakeCode((++codes).toString(), approved)
+        override suspend fun saved() = listOf(Alice)
+        override suspend fun signOut(accountId: String) = Unit
+        override suspend fun forgetServer(serverId: String) = error("not needed")
     }
 
     private class FakeCode(private val code: String, private val approved: CompletableDeferred<Account>) :
         QuickConnect(NoHandle) {
         override fun code() = code
-        override fun lasts(): Duration = Duration.ofMinutes(10)
-        override suspend fun approved() = approved.await()
+        override fun lifetime(): Duration = Duration.ofMinutes(10)
+        override suspend fun waitForApproval() = approved.await()
     }
 }

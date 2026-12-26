@@ -114,7 +114,7 @@ private fun PlayerContent(
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val length = status.lengthMs ?: now.item.lengthMs?.toLong()
+    val length = status.lengthMs ?: now.item.durationMs?.toLong()
     val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
     val gestures = rememberGestures(player, controls)
     val name = stringResource(R.string.player_controls)

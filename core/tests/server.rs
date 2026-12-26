@@ -103,7 +103,7 @@ async fn an_address_from_the_browser_finds_the_server() {
 }
 
 #[tokio::test]
-async fn a_server_that_is_starting_has_a_problem() {
+async fn a_server_that_is_starting_gives_an_error() {
     let starting = ResponseTemplate::new(503).set_body_raw("Server is still starting", "text/plain");
     let jellyfin = serve("/System/Info/Public", starting).await;
 

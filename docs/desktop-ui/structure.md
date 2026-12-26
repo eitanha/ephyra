@@ -18,7 +18,7 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 
 | Part | Does |
 | --- | --- |
-| [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `find`, `details` and `mark`. The first two return a `Feed` |
+| [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `items`, `details` and `mark`. The first two return a `Feed` |
 | `Feed` | Values that arrive over time, until an error ends it. `receive` awaits them on the core's [async workers](../core/calls.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one that differs from the one before. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
@@ -55,17 +55,17 @@ pub struct Library {
 }
 
 impl Library {
-    pub fn find(&self, query: Query, limit: u32) -> Feed<Vec<Item>> {
+    pub fn items(&self, query: Query, limit: u32) -> Feed<Vec<Item>> {
         let core = self.core.clone();
 
         Feed::new(self.runtime.clone(), try_stream! {
             loop {
                 let version = core.version();
 
-                if let Some(items) = core.cached(query.clone(), limit).await {
+                if let Some(items) = core.cached_items(query.clone(), limit).await {
                     yield items;
                 }
-                yield core.find(query.clone(), limit).await?;
+                yield core.items(query.clone(), limit).await?;
 
                 core.wait_for_change(version).await;
             }
@@ -81,7 +81,7 @@ impl Library {
 }
 ```
 
-QML does not call `find` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around this library:
+QML does not call `items` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around this library:
 
 ```qml
 onClicked: app.library.markWatched(movie.id, true)

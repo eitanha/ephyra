@@ -3,10 +3,10 @@
 mod accounts;
 mod addresses;
 pub mod api;
+mod error;
 mod images;
 mod library;
 mod playback;
-mod problem;
 mod requests;
 mod servers;
 mod version;

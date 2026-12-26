@@ -18,7 +18,7 @@ pub struct Info {
 #[async_trait]
 pub trait Finder: Send + Sync {
     /// Every address that a person can mean by what they typed, the best one first
-    fn meant_by(&self, typed: &str) -> Vec<Address>;
+    fn candidates(&self, input: &str) -> Vec<Address>;
 
     /// Asks the server at an address who it is. Fails when the core does not work with it
     async fn info(&self, address: &Address) -> Result<Info, Error>;

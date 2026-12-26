@@ -8,9 +8,9 @@ The core exposes three call shapes. Each platform's view models turn them into s
 
 | Shape | Example | Use for | If the caller stops waiting |
 | --- | --- | --- | --- |
-| Read | `library().find(query, limit)`, `library().cached(query, limit)` | Data for a page. See [caching](caching.md) | It stops |
-| Wait | `library().wait_for_change(since)`, `request.approved()` | Returns once something has happened: that data [has changed](caching.md#live-changes), or a [Quick Connect](servers.md#signing-in) code was approved | It stops |
-| Command | `accounts().sign_out(id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
+| Read | `library().items(query, limit)`, `library().cached_items(query, limit)` | Data for a page. See [caching](caching.md) | It stops |
+| Wait | `library().wait_for_change(since_version)`, `quick_connect.wait_for_approval()` | Returns once something has happened: that data [has changed](caching.md#live-changes), or a [Quick Connect](servers.md#signing-in) code was approved | It stops |
+| Command | `accounts().sign_out(account_id)` | Something the user asked for; returns once the server has accepted it, or with the `Error` | It still finishes |
 
 - **Pulled, not pushed.** UIs await each call. The core never calls into platform code from its own threads, except through the `PlayerBackend` and `SecretStore` traits.
 - **Coarse.** Never one call per item. A page makes a few general calls, one per list it shows.
@@ -23,10 +23,10 @@ Leaving a page drops the calls it is waiting for. A dropped call stops at the `.
 - **Commands finish.** Otherwise pressing a button and leaving at once would lose the press. A command spawns its whole job, and tokio keeps a spawned task running when nobody waits for it:
 
 ```rust
-async fn sign_out(&self, id: String) -> Result<(), Error> {
-    let accounts = self.accounts.clone();
+async fn sign_out(&self, account_id: String) -> Result<(), Error> {
+    let sign_out = self.sign_out.clone();
     // Spawned, so it finishes even if the caller stops waiting
-    self.runtime.spawn(async move { accounts.sign_out(&id).await }).await?
+    self.runtime.run_command(async move { sign_out.run(&account_id).await.map(drop) }).await
 }
 ```
 
@@ -56,8 +56,8 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | Work | Uses |
 | --- | --- |
 | A network request, a session's WebSocket | `spawn` inside `tokio-util`'s `AbortOnDropHandle`, which stops it when dropped |
-| A command | `spawn` alone, which lets it finish |
-| SQLite, `SecretStore` | `spawn_blocking` |
+| A command | `Runtime::run_command`: `spawn` alone, which lets it finish |
+| SQLite, `SecretStore` | `Runtime::run_blocking` |
 
 - **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.
 - **It stops when the last share is dropped,** not when the `Client` is. Android's garbage collector can take the `Client` while a page still uses the `Servers` it handed out, and a plain `Handle` would not keep the threads. This happened in the first release build: every request failed with `Internal`.

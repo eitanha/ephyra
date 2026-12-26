@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use super::Store;
 
 /// How many answers to keep. Provisional
-const KEEP: usize = 64;
+const MAX_ENTRIES: usize = 64;
 
 /// Keeps answers until the app closes, and at most 64 of them
 #[derive(Default)]
@@ -26,7 +26,7 @@ impl Store for MemoryStore {
         answers.retain(|(name, _)| name != key);
         answers.push_back((key.into(), value.into()));
 
-        if answers.len() > KEEP {
+        if answers.len() > MAX_ENTRIES {
             answers.pop_front();
         }
     }
@@ -45,7 +45,7 @@ mod tests {
     #[test]
     fn the_oldest_answer_makes_room() {
         let store = MemoryStore::default();
-        for number in 0..=KEEP {
+        for number in 0..=MAX_ENTRIES {
             store.put(&number.to_string(), "answer").now_or_never().unwrap();
         }
 

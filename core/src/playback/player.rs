@@ -44,7 +44,7 @@ pub struct Stream {
 
 impl Stream {
     /// Whether the player can show these subtitles, or turn them off, without another stream
-    pub fn has(&self, subtitles: Option<u32>) -> bool {
+    pub fn has_subtitles(&self, subtitles: Option<u32>) -> bool {
         subtitles.is_none_or(|index| self.subtitles.iter().any(|track| track.index == index))
     }
 }

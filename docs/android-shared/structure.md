@@ -31,10 +31,10 @@ class Library(
         while (true) {
             val version = core.version()
 
-            core.cached(query, limit.toUInt())?.let { emit(it) }
-            emit(core.find(query, limit.toUInt()))
+            core.cachedItems(query, limit.toUInt())?.let { emit(it) }
+            emit(core.items(query, limit.toUInt()))
 
-            core.waitForChange(since = version)
+            core.waitForChange(sinceVersion = version)
         }
     }.distinctUntilChanged().flowOn(background)
 
@@ -45,7 +45,7 @@ class Library(
             core.cachedDetails(id)?.let { emit(it) }
             emit(core.details(id))
 
-            core.waitForChange(since = version)
+            core.waitForChange(sinceVersion = version)
         }
     }.distinctUntilChanged().flowOn(background)
 
@@ -57,7 +57,7 @@ A page asks for what it wants, and gets every update by itself:
 
 ```kotlin
 class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
-    private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parent = season, sort = Sort.NAME))
+    private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = season, sort = Sort.NAME))
 
     val episodes = library.find(query)
         .asUiState(viewModelScope)
@@ -243,7 +243,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
     /** Its id */
     val account: String = checkNotNull(state[ACCOUNT]) { "no account to open" }
 
-    private val core = client.open(account)
+    private val core = client.openSession(account)
 
     val session = Session(core)
 

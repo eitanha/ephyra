@@ -8,15 +8,15 @@ use url::Url;
 use super::{Error, Identity, Request, links, tls};
 
 /// How long to wait for a connection. Provisional
-const CONNECT: Duration = Duration::from_secs(5);
+const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// How long a server has to answer. Provisional
-const ANSWER: Duration = Duration::from_secs(15);
+const RESPONSE_TIMEOUT: Duration = Duration::from_secs(15);
 
 /// How long a server has to say who it is. Provisional
-const PUBLIC_ANSWER: Duration = Duration::from_secs(10);
+const PUBLIC_INFO_TIMEOUT: Duration = Duration::from_secs(10);
 
-const PUBLIC_INFO: &str = "/System/Info/Public";
+const PUBLIC_INFO_PATH: &str = "/System/Info/Public";
 
 /// Sends requests to any Jellyfin server, over connections that it keeps
 #[derive(Clone)]
@@ -37,36 +37,42 @@ pub struct PublicInfo {
 
 impl Client {
     pub fn new(identity: Identity) -> Result<Self, Box<dyn StdError + Send + Sync>> {
-        let http = reqwest::Client::builder().tls_backend_preconfigured(tls::config()?).connect_timeout(CONNECT);
+        let http =
+            reqwest::Client::builder().tls_backend_preconfigured(tls::config()?).connect_timeout(CONNECT_TIMEOUT);
         Ok(Self { http: http.build()?, identity })
     }
 
-    /// `server` is its address. Without a token, the request is signed out
-    pub async fn send<T>(&self, server: &Url, token: Option<&SecretString>, request: &Request<T>) -> Result<T, Error> {
+    /// Without a token, the request is signed out
+    pub async fn send<T>(
+        &self,
+        server_url: &Url,
+        token: Option<&SecretString>,
+        request: &Request<T>,
+    ) -> Result<T, Error> {
         let mut http = self
             .http
-            .request(request.method.clone(), links::on(server, &request.path))
+            .request(request.method.clone(), links::resolve(server_url, &request.path))
             .header(AUTHORIZATION, self.identity.header(token))
             .query(&request.params)
-            .timeout(ANSWER);
+            .timeout(RESPONSE_TIMEOUT);
         if let Some(body) = &request.body {
             http = http.json(body);
         }
 
-        let response = succeeded(http.send().await.map_err(Error::sending)?).await?;
-        let answer = response.bytes().await.map_err(Error::sending)?;
-        (request.read)(&answer).map_err(|error| Error::Unreadable(error.to_string()))
+        let response = check_status(http.send().await.map_err(Error::from_send)?).await?;
+        let answer = response.bytes().await.map_err(Error::from_send)?;
+        (request.parse)(&answer).map_err(|error| Error::Unreadable(error.to_string()))
     }
 
     /// Who answers at this address, and where it did: it can send us on to another address
-    pub async fn public_info(&self, server: &Url) -> Result<(PublicInfo, Url), Error> {
-        let http = self.http.get(links::on(server, PUBLIC_INFO)).timeout(PUBLIC_ANSWER);
-        let response = http.send().await.map_err(Error::sending)?;
+    pub async fn public_info(&self, server_url: &Url) -> Result<(PublicInfo, Url), Error> {
+        let http = self.http.get(links::resolve(server_url, PUBLIC_INFO_PATH)).timeout(PUBLIC_INFO_TIMEOUT);
+        let response = http.send().await.map_err(Error::from_send)?;
 
-        let elsewhere = || Error::Unreadable("it sent us to another page".into());
-        let answered = links::server(response.url(), PUBLIC_INFO).ok_or_else(elsewhere)?;
-        let info = succeeded(response).await?.json().await.map_err(Error::reading)?;
-        Ok((info, answered))
+        let redirected = || Error::Unreadable("it sent us to another page".into());
+        let server_url = links::strip_path(response.url(), PUBLIC_INFO_PATH).ok_or_else(redirected)?;
+        let info = check_status(response).await?.json().await.map_err(Error::from_read)?;
+        Ok((info, server_url))
     }
 
     /// For what someone else asks the server for, such as a player. They hold the token, so they must never reach a log
@@ -82,6 +88,6 @@ impl Client {
     }
 }
 
-async fn succeeded(response: Response) -> Result<Response, Error> {
-    if response.status().is_success() { Ok(response) } else { Err(Error::answered(response).await) }
+async fn check_status(response: Response) -> Result<Response, Error> {
+    if response.status().is_success() { Ok(response) } else { Err(Error::from_response(response).await) }
 }

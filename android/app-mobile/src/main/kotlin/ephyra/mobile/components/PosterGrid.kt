@@ -136,7 +136,7 @@ fun Density.gridHeading() = OverHeading + heightOf(TextStyles.Heading)
 @Composable
 private fun Poster(item: Item, detail: String, look: CardLook, open: () -> Unit) {
     PosterCard(item.poster, item.name, detail, open, look) {
-        item.unwatched?.toInt()?.takeIf { it > 0 }?.let { Badge(it) }
+        item.unwatchedCount?.toInt()?.takeIf { it > 0 }?.let { Badge(it) }
     }
 }
 

@@ -21,7 +21,7 @@ impl Servers {
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreServers"))]
 impl Servers {
     /// The servers that were added on this device, the first one first
-    pub async fn remembered(&self) -> Result<Vec<Server>, Error> {
+    pub async fn saved(&self) -> Result<Vec<Server>, Error> {
         self.store.all().await
     }
 
@@ -32,34 +32,34 @@ impl Servers {
         Ok(server)
     }
 
-    /// Asks a server that was added before whether it answers now. The problem says why it does not
-    pub async fn check(&self, server: String) -> Result<(), Error> {
-        working_addresses::search(&*self.finder, &*self.store, &server).await.map(drop)
+    /// Asks a server that was added before whether it answers now. The error says why it does not
+    pub async fn check_connection(&self, server_id: String) -> Result<(), Error> {
+        working_addresses::find_working(&*self.finder, &*self.store, &server_id).await.map(drop)
     }
 }
 
 impl Servers {
     async fn find(&self, address: &str) -> Result<Server, Error> {
-        let meant = self.finder.meant_by(address);
-        let mut problems = Vec::new();
+        let candidates = self.finder.candidates(address);
+        let mut errors = Vec::new();
 
         // All are asked at once, but the answers are read in order, so the best one wins
-        let mut answers: FuturesOrdered<_> = meant.iter().map(|address| self.finder.info(address)).collect();
+        let mut answers: FuturesOrdered<_> = candidates.iter().map(|address| self.finder.info(address)).collect();
         while let Some(answer) = answers.next().await {
             match answer {
                 Ok(Info { id, name, address, .. }) => return Ok(Server { id, name, addresses: vec![address] }),
-                Err(problem) => problems.push(problem),
+                Err(error) => errors.push(error),
             }
         }
 
-        let not_an_address = || Error::NotFound { detail: format!("{address:?} is not an address") };
-        Err(problems.into_iter().max_by_key(clarity).unwrap_or_else(not_an_address))
+        let invalid_address = || Error::NotFound { detail: format!("{address:?} is not an address") };
+        Err(errors.into_iter().max_by_key(specificity).unwrap_or_else(invalid_address))
     }
 }
 
-/// How much a problem tells the user. When no address works, the one that tells the most is shown
-fn clarity(problem: &Error) -> u8 {
-    match problem {
+/// How much an error tells the user. When no address works, the one that tells the most is shown
+fn specificity(error: &Error) -> u8 {
+    match error {
         Error::OutdatedServer { .. } => 4,
         Error::UntrustedCertificate { .. } => 3,
         Error::Server { .. } => 2,
@@ -82,8 +82,8 @@ mod tests {
 
     #[async_trait]
     impl Finder for Fake {
-        fn meant_by(&self, typed: &str) -> Vec<Address> {
-            ["https", "http"].iter().filter_map(|scheme| format!("{scheme}://{typed}").parse().ok()).collect()
+        fn candidates(&self, input: &str) -> Vec<Address> {
+            ["https", "http"].iter().filter_map(|scheme| format!("{scheme}://{input}").parse().ok()).collect()
         }
 
         async fn info(&self, address: &Address) -> Result<Info, Error> {
@@ -118,14 +118,14 @@ mod tests {
     }
 
     async fn add(
-        typed: &str,
+        input: &str,
         answers: impl IntoIterator<Item = (&'static str, Result<Info, Error>)>,
     ) -> Result<Server, Error> {
         let servers = Servers::new(Arc::new(Fake(HashMap::from_iter(answers))), Arc::new(Memory::default()));
-        let added = servers.add(typed.into()).await;
+        let added = servers.add(input.into()).await;
 
         let expected = added.clone().ok().into_iter().collect::<Vec<_>>();
-        assert_eq!(servers.remembered().await, Ok(expected), "remembers a server, and never a failure");
+        assert_eq!(servers.saved().await, Ok(expected), "remembers a server, and never a failure");
         added
     }
 
@@ -145,9 +145,9 @@ mod tests {
         on.add("home.lan".into()).await.unwrap();
         let off = Servers::new(Arc::new(Fake(HashMap::new())), known);
 
-        assert_eq!(on.check("1".into()).await, Ok(()));
-        assert!(matches!(off.check("1".into()).await, Err(Error::Unreachable { .. })));
-        assert!(matches!(on.check("2".into()).await, Err(Error::NotFound { .. })), "it was never added");
+        assert_eq!(on.check_connection("1".into()).await, Ok(()));
+        assert!(matches!(off.check_connection("1".into()).await, Err(Error::Unreachable { .. })));
+        assert!(matches!(on.check_connection("2".into()).await, Err(Error::NotFound { .. })), "it was never added");
     }
 
     #[tokio::test]
@@ -165,7 +165,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn returns_the_problem_that_tells_the_most() {
+    async fn returns_the_error_that_tells_the_most() {
         let other_site = [("http://home.lan", Err(Error::NotFound { detail: "not Jellyfin".into() }))];
 
         let old = [

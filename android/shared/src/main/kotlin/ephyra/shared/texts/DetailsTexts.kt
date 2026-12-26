@@ -26,7 +26,7 @@ class DetailsTexts(private val resources: Resources) {
     fun facts(details: Details): String {
         val item = details.item
         if (item.kind != Kind.EPISODE) return items.facts(item)
-        return line(items.episode(item), about.day(details.released), item.rating, length(item))
+        return line(items.episode(item), about.day(details.releaseDate), item.rating, length(item))
     }
 
     fun score(score: Float): String = scores.format(score)
@@ -60,12 +60,12 @@ class DetailsTexts(private val resources: Resources) {
     fun time(chapter: Chapter) = clock(chapter.startMs.toLong(), withHours = true)
 
     /** Such as "Trailer · 2 min" */
-    fun extra(extra: Extra) = line(resources.getString(extra.kind.text()), extra.lengthMs?.let { items.length(it.toLong()) })
+    fun extra(extra: Extra) = line(resources.getString(extra.kind.text()), extra.durationMs?.let { items.length(it.toLong()) })
 
     /** Whom they play, or what they did */
     fun role(person: Person) = person.role ?: person.jobs.joinToString { resources.getString(it.text()) }
 
-    private fun length(item: Item) = item.lengthMs?.let { items.length(it.toLong()) }
+    private fun length(item: Item) = item.durationMs?.let { items.length(it.toLong()) }
 }
 
 @StringRes

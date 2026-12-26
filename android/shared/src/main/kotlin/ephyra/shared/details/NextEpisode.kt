@@ -24,6 +24,6 @@ fun Library.nextEpisode(series: ItemId): Flow<UiState<NextEpisode>> = find(Query
 
 /** The specials come before the first season, so they are passed over. A long series can have more than 100 of them */
 private fun Library.firstEpisode(series: ItemId): Flow<NextEpisode> {
-    val episodes = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parent = series, sort = Sort.NAME))
-    return find(episodes, EPISODES).map { found -> NextEpisode(found.find { it.season != 0u } ?: found.firstOrNull()) }
+    val episodes = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = series, sort = Sort.NAME))
+    return find(episodes, EPISODES).map { found -> NextEpisode(found.find { it.seasonNumber != 0u } ?: found.firstOrNull()) }
 }

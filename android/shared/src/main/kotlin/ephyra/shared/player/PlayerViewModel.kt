@@ -148,7 +148,7 @@ class PlayerViewModel(
         val config = PlaybackConfig(
             startMs = left?.positionMs ?: choice.startMs,
             paused = left?.paused ?: false,
-            version = choice.version,
+            versionId = choice.version,
             tracks = left?.tracks ?: choice.tracks,
         )
         emit(false)

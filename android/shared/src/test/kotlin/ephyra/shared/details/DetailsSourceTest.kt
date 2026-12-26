@@ -39,12 +39,12 @@ class DetailsSourceTest {
     private val choices = MutableStateFlow(Choices())
 
     private val harbor = item("harbor", Kind.SERIES)
-    private val specials = item("specials", Kind.SEASON, of = harbor).copy(season = 0u)
+    private val specials = item("specials", Kind.SEASON, of = harbor).copy(seasonNumber = 0u)
     private val first = item("first", Kind.SEASON, of = harbor)
     private val second = item("second", Kind.SEASON, of = harbor)
-    private val extra = item("extra", Kind.EPISODE, of = harbor, season = specials).copy(season = 0u)
-    private val pilot = item("pilot", Kind.EPISODE, of = harbor, season = first).copy(season = 1u)
-    private val storm = item("storm", Kind.EPISODE, of = harbor, season = second).copy(season = 2u)
+    private val extra = item("extra", Kind.EPISODE, of = harbor, season = specials).copy(seasonNumber = 0u)
+    private val pilot = item("pilot", Kind.EPISODE, of = harbor, season = first).copy(seasonNumber = 1u)
+    private val storm = item("storm", Kind.EPISODE, of = harbor, season = second).copy(seasonNumber = 2u)
 
     private val coast = item("coast", Kind.MOVIE)
     private val sound = listOf(1u, 2u).map { AudioTrack(it, "eng", null, "aac", null, 2u) }
@@ -84,7 +84,7 @@ class DetailsSourceTest {
         core.items += listOf(first, second, pilot, storm)
         val pages = pages(harbor)
         val slow = CompletableDeferred<Unit>()
-        core.before = { if (it is Query.Items && it.v1.parent == second.id) slow.await() }
+        core.before = { if (it is Query.Items && it.v1.parentId == second.id) slow.await() }
 
         choices.value = Choices(season = second.id)
         assertEquals(Episodes(listOf(first, second), second, listOf(pilot)), pages.last().episodes)
@@ -98,7 +98,7 @@ class DetailsSourceTest {
         core.items += listOf(first, second, pilot, storm)
         answer(harbor)
         val states = states(harbor)
-        core.before = { if (it is Query.Items && it.v1.parent == second.id) throw CoreException.Unreachable("gone") }
+        core.before = { if (it is Query.Items && it.v1.parentId == second.id) throw CoreException.Unreachable("gone") }
 
         choices.value = Choices(season = second.id)
         assertNotNull(states.last().error)
@@ -111,7 +111,7 @@ class DetailsSourceTest {
 
     @Test
     fun `without the server, everything that is stored shows`() = test {
-        fun stored(kind: Kind, parent: Item) = Query.Items(Filter(kinds = listOf(kind), parent = parent.id, sort = Sort.NAME))
+        fun stored(kind: Kind, parent: Item) = Query.Items(Filter(kinds = listOf(kind), parentId = parent.id, sort = Sort.NAME))
         core.storedDetails[harbor.id] = details(harbor)
         core.stored[stored(Kind.SEASON, harbor)] = listOf(first)
         core.stored[stored(Kind.EPISODE, first)] = listOf(pilot)

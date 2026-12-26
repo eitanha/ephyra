@@ -6,9 +6,9 @@ use serde::{Deserialize, Serialize};
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "VideoPreviews"))]
 pub struct Previews {
-    pub server: String,
+    pub server_id: String,
     /// The id of the version they are of
-    pub of: String,
+    pub version_id: String,
     /// Of one picture, in pixels
     pub width: u32,
     pub height: u32,

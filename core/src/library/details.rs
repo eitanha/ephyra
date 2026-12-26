@@ -11,15 +11,15 @@ pub struct Details {
     /// What viewers think of it, out of 10
     pub score: Option<f32>,
     /// What critics think of it, in percent
-    pub critics: Option<f32>,
+    pub critic_score: Option<f32>,
     /// The day, such as "2013-08-11"
-    pub released: Option<String>,
+    pub release_date: Option<String>,
     /// The day it came to the server
-    pub added: Option<String>,
+    pub added_date: Option<String>,
     /// Only for a series
     pub airing: Option<Airing>,
     /// How many a series has
-    pub episodes: Option<u32>,
+    pub episode_count: Option<u32>,
     /// Who made it. For a series, its network
     pub studios: Vec<String>,
     pub tags: Vec<String>,
@@ -36,9 +36,9 @@ pub struct Details {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum Airing {
     Continuing,
-    /// `on` is the day, when the server knows it
+    /// `date` is the day, when the server knows it
     Ended {
-        on: Option<String>,
+        date: Option<String>,
     },
 }
 
@@ -50,7 +50,7 @@ pub struct Person {
     /// Who they play
     pub role: Option<String>,
     pub jobs: Vec<Job>,
-    pub picture: Option<Image>,
+    pub image: Option<Image>,
 }
 
 /// What someone did for an item, of what the app has a word for
@@ -69,7 +69,7 @@ pub enum Job {
 pub struct Chapter {
     pub name: String,
     pub start_ms: u64,
-    pub picture: Option<Image>,
+    pub image: Option<Image>,
 }
 
 /// Something besides the item itself. Its id plays like that of any item
@@ -79,8 +79,8 @@ pub struct Extra {
     pub id: ItemId,
     pub name: String,
     pub kind: ExtraKind,
-    pub length_ms: Option<u64>,
-    pub picture: Option<Image>,
+    pub duration_ms: Option<u64>,
+    pub image: Option<Image>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

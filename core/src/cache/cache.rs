@@ -9,42 +9,42 @@ use tokio::sync::watch;
 use super::{Key, Store};
 
 /// How long an answer counts as new. Provisional
-const FRESH: Duration = Duration::from_secs(30);
+const MAX_AGE: Duration = Duration::from_secs(30);
 
 /// Stored answers, and one count of everything that changed. An answer is out of date once the count has moved on
 pub struct Cache {
     store: Arc<dyn Store>,
     changes: watch::Sender<u64>,
     /// Only in memory, so everything is out of date after a restart
-    asked: Mutex<HashMap<String, Asked>>,
+    stamps: Mutex<HashMap<String, Stamp>>,
 }
 
 /// When the server gave an answer
 #[derive(Clone, Copy)]
-struct Asked {
+struct Stamp {
     version: u64,
-    at: Instant,
+    received_at: Instant,
 }
 
 impl Cache {
     pub fn new(store: Arc<dyn Store>) -> Self {
-        Self { store, changes: watch::Sender::new(0), asked: Mutex::default() }
+        Self { store, changes: watch::Sender::new(0), stamps: Mutex::default() }
     }
 
     /// The stored answer, however old
-    pub async fn stored<K: Key>(&self, key: &K) -> Option<K::Value> {
+    pub async fn get<K: Key>(&self, key: &K) -> Option<K::Value> {
         let name = key.name();
         let text = self.store.get(&name).await?;
         serde_json::from_str(&text).inspect_err(|error| tracing::warn!("cannot read a stored answer: {error}")).ok()
     }
 
     /// The stored answer, if asking the server again would be too soon
-    pub async fn fresh<K: Key>(&self, key: &K) -> Option<K::Value> {
-        let asked = self.asked.lock().unwrap().get(&key.name()).copied()?;
-        if asked.version != self.version() || asked.at.elapsed() > FRESH {
+    pub async fn get_fresh<K: Key>(&self, key: &K) -> Option<K::Value> {
+        let stamp = self.stamps.lock().unwrap().get(&key.name()).copied()?;
+        if stamp.version != self.version() || stamp.received_at.elapsed() > MAX_AGE {
             return None;
         }
-        self.stored(key).await
+        self.get(key).await
     }
 
     /// `version` is the count from before the server was asked
@@ -54,7 +54,7 @@ impl Cache {
             Ok(text) => self.store.put(&name, &text).await,
             Err(error) => return tracing::error!("cannot store an answer: {error}"),
         }
-        self.asked.lock().unwrap().insert(name, Asked { version, at: Instant::now() });
+        self.stamps.lock().unwrap().insert(name, Stamp { version, received_at: Instant::now() });
     }
 
     pub fn version(&self) -> u64 {
@@ -66,9 +66,9 @@ impl Cache {
         self.changes.send_modify(|count| *count += 1);
     }
 
-    pub async fn wait_for_change(&self, since: u64) {
+    pub async fn wait_for_change(&self, since_version: u64) {
         // It cannot fail: this cache holds the sender
-        let _ = self.changes.subscribe().wait_for(|count| *count > since).await;
+        let _ = self.changes.subscribe().wait_for(|count| *count > since_version).await;
     }
 }
 
@@ -97,11 +97,11 @@ mod tests {
     fn a_change_makes_everything_out_of_date_but_deletes_nothing() {
         let cache = cache();
         cache.put(&Name("a"), &1, cache.version()).now_or_never().unwrap();
-        assert_eq!(cache.fresh(&Name("a")).now_or_never().unwrap(), Some(1));
+        assert_eq!(cache.get_fresh(&Name("a")).now_or_never().unwrap(), Some(1));
 
         cache.invalidate();
-        assert_eq!(cache.fresh(&Name("a")).now_or_never().unwrap(), None);
-        assert_eq!(cache.stored(&Name("a")).now_or_never().unwrap(), Some(1));
+        assert_eq!(cache.get_fresh(&Name("a")).now_or_never().unwrap(), None);
+        assert_eq!(cache.get(&Name("a")).now_or_never().unwrap(), Some(1));
     }
 
     #[test]
@@ -111,7 +111,7 @@ mod tests {
         cache.invalidate();
 
         cache.put(&Name("a"), &1, before).now_or_never().unwrap();
-        assert_eq!(cache.fresh(&Name("a")).now_or_never().unwrap(), None);
+        assert_eq!(cache.get_fresh(&Name("a")).now_or_never().unwrap(), None);
         assert_eq!(cache.wait_for_change(before).now_or_never(), Some(()));
     }
 
@@ -129,6 +129,6 @@ mod tests {
         let store = Arc::new(MemoryStore::default());
         store.put("a", "not a number").now_or_never().unwrap();
 
-        assert_eq!(Cache::new(store).stored(&Name("a")).now_or_never().unwrap(), None);
+        assert_eq!(Cache::new(store).get(&Name("a")).now_or_never().unwrap(), None);
     }
 }

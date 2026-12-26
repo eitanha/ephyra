@@ -18,17 +18,17 @@ impl WithLogging {
 
 #[async_trait]
 impl Finder for WithLogging {
-    fn meant_by(&self, typed: &str) -> Vec<Address> {
-        self.inner.meant_by(typed)
+    fn candidates(&self, input: &str) -> Vec<Address> {
+        self.inner.candidates(input)
     }
 
     async fn info(&self, address: &Address) -> Result<Info, Error> {
-        let answer = self.inner.info(address).await;
+        let result = self.inner.info(address).await;
 
-        match &answer {
+        match &result {
             Ok(info) => tracing::info!("{address} is a server with version {}", info.version),
             Err(error) => tracing::warn!("{address}: {error}"),
         }
-        answer
+        result
     }
 }

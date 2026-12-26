@@ -66,7 +66,7 @@ fun PersonCard(person: Person, role: String) {
     Column(Modifier.width(look.picture.width), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
         Box(Modifier.size(look.picture).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
             Label(initials(person.name), TextStyles.Initials, Colors.Detail, lines = 1)
-            person.picture?.let { Picture(it, look.picture, Modifier.fillMaxSize(), change = look.change) }
+            person.image?.let { Picture(it, look.picture, Modifier.fillMaxSize(), change = look.change) }
         }
         Column(
             Modifier.heightIn(min = heightOf(look.title, look.title, TextStyles.PersonRole)),

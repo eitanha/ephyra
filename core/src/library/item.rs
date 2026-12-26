@@ -46,8 +46,8 @@ pub struct Item {
     /// An episode often has none of its own
     pub genres: Vec<String>,
     /// How many a series has, with its specials
-    pub seasons: Option<u32>,
-    pub length_ms: Option<u64>,
+    pub season_count: Option<u32>,
+    pub duration_ms: Option<u64>,
 
     /// Tall. An episode shows its series'
     pub poster: Option<Image>,
@@ -56,15 +56,15 @@ pub struct Item {
     /// The name as a picture. An episode shows its series'
     pub logo: Option<Image>,
 
-    pub series: Option<String>,
+    pub series_name: Option<String>,
     pub series_id: Option<ItemId>,
     pub season_id: Option<ItemId>,
-    pub season: Option<u32>,
-    pub episode: Option<u32>,
+    pub season_number: Option<u32>,
+    pub episode_number: Option<u32>,
 
     pub watched: bool,
     /// How many episodes are left in a series or season
-    pub unwatched: Option<u32>,
+    pub unwatched_count: Option<u32>,
     pub favorite: bool,
     pub position_ms: u64,
 }

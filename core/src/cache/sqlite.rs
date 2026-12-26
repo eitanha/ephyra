@@ -16,40 +16,40 @@ pub const TABLES: &str = "
 ";
 
 /// How much text to keep for one account, in bytes. Provisional
-const KEEP: i64 = 16 * 1024 * 1024;
+const MAX_BYTES: i64 = 16 * 1024 * 1024;
 
 /// Keeps the answers of one account in a database
 pub struct SqliteStore {
     database: Database,
-    account: String,
+    account_id: String,
 }
 
 impl SqliteStore {
-    pub fn new(database: Database, account: &str) -> Self {
-        Self { database, account: account.into() }
+    pub fn new(database: Database, account_id: &str) -> Self {
+        Self { database, account_id: account_id.into() }
     }
 }
 
 #[async_trait]
 impl Store for SqliteStore {
     async fn get(&self, key: &str) -> Option<String> {
-        let (account, key) = (self.account.clone(), key.to_owned());
+        let (account_id, key) = (self.account_id.clone(), key.to_owned());
         let answer = self.database.run(move |database| {
             let sql = "SELECT value FROM answer WHERE account = ?1 AND name = ?2";
-            database.query_row(sql, (account, key), |row| row.get(0)).optional()
+            database.query_row(sql, (account_id, key), |row| row.get(0)).optional()
         });
         answer.await.ok().flatten()
     }
 
     /// The new answer goes to the end, and the oldest ones make room for it
     async fn put(&self, key: &str, value: &str) {
-        let (account, key, value) = (self.account.clone(), key.to_owned(), value.to_owned());
+        let (account_id, key, value) = (self.account_id.clone(), key.to_owned(), value.to_owned());
         let size = value.len() as i64;
-        let stored = self.database.run(move |database| {
-            database.execute("DELETE FROM answer WHERE account = ?1 AND name = ?2", (&account, &key))?;
+        let written = self.database.run(move |database| {
+            database.execute("DELETE FROM answer WHERE account = ?1 AND name = ?2", (&account_id, &key))?;
             database.execute(
                 "INSERT INTO answer (account, name, size, value) VALUES (?1, ?2, ?3, ?4)",
-                (&account, &key, size, &value),
+                (&account_id, &key, size, &value),
             )?;
             database.execute(
                 "DELETE FROM answer WHERE id IN (
@@ -57,17 +57,17 @@ impl Store for SqliteStore {
                         SELECT id, sum(size) OVER (ORDER BY id DESC) AS total FROM answer WHERE account = ?1
                     ) WHERE total > ?2
                 )",
-                (&account, KEEP),
+                (&account_id, MAX_BYTES),
             )
         });
         // Logged already. Without a stored answer the page comes from the server
-        let _ = stored.await;
+        let _ = written.await;
     }
 
     async fn clear(&self) {
-        let account = self.account.clone();
+        let account_id = self.account_id.clone();
         let cleared =
-            self.database.run(move |database| database.execute("DELETE FROM answer WHERE account = ?1", [account]));
+            self.database.run(move |database| database.execute("DELETE FROM answer WHERE account = ?1", [account_id]));
         let _ = cleared.await;
     }
 }
@@ -82,8 +82,8 @@ mod tests {
         Database::new(folder.path().join("test.db"), schema, runtime.clone())
     }
 
-    fn of(account: &str, database: &Database) -> SqliteStore {
-        SqliteStore::new(database.clone(), account)
+    fn of(account_id: &str, database: &Database) -> SqliteStore {
+        SqliteStore::new(database.clone(), account_id)
     }
 
     #[test]
@@ -115,7 +115,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let runtime = Runtime::start().unwrap();
         let alice = of("alice", &database(&folder, &runtime));
-        let big = "a".repeat(KEEP as usize / 2 - 10);
+        let big = "a".repeat(MAX_BYTES as usize / 2 - 10);
 
         runtime.handle().block_on(async {
             alice.put("first", &big).await;

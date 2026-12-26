@@ -28,8 +28,8 @@ internal const val EPISODES = 1000
 fun Library.episodes(series: ItemId?, at: Item?, chosen: Flow<ItemId?>): Flow<UiState<Episodes>> {
     if (series == null) return flowOf(UiState(Episodes.None))
 
-    val inSeries = Filter(kinds = listOf(Kind.SEASON), parent = series, sort = Sort.NAME)
-    val seasons = find(Query.Items(inSeries)).map { found -> found.sortedBy { it.season == 0u } }.orError()
+    val inSeries = Filter(kinds = listOf(Kind.SEASON), parentId = series, sort = Sort.NAME)
+    val seasons = find(Query.Items(inSeries)).map { found -> found.sortedBy { it.seasonNumber == 0u } }.orError()
 
     return seasons.withParts { found ->
         chosen.flatMapLatest { season ->
@@ -45,6 +45,6 @@ fun Episodes?.orElse(old: Episodes?) = this?.copy(items = items ?: old?.items) ?
 private fun Library.episodes(season: Item?): Flow<UiState<List<Item>>> {
     if (season == null) return flowOf(UiState(emptyList()))
 
-    val inSeason = Filter(kinds = listOf(Kind.EPISODE), parent = season.id, sort = Sort.NAME)
+    val inSeason = Filter(kinds = listOf(Kind.EPISODE), parentId = season.id, sort = Sort.NAME)
     return find(Query.Items(inSeason), EPISODES).orError().onStart { emit(UiState()) }
 }

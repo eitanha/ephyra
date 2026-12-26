@@ -23,13 +23,13 @@ const SERIES: &str = r#"{"Items":[
 
 const EMPTY: &str = r#"{"Items":[]}"#;
 
-fn picture(id: &str) -> Option<Image> {
-    Some(Image { server: SERVER.into(), id: id.into() })
+fn image(id: &str) -> Option<Image> {
+    Some(Image { server_id: SERVER.into(), id: id.into() })
 }
 
 async fn find(jellyfin: &Jellyfin, query: Query) -> Vec<Item> {
     let session = jellyfin.open(&Tv::new().start()).await;
-    session.library().find(query, 20).await.unwrap()
+    session.library().items(query, 20).await.unwrap()
 }
 
 #[tokio::test]
@@ -48,18 +48,18 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         last_year: None,
         rating: Some("TV-MA".into()),
         genres: vec![],
-        seasons: None,
-        length_ms: Some(48 * 60_000),
-        poster: picture("Items/s1/Images/Primary?tag=a1"),
-        backdrop: picture("Items/e8/Images/Primary?tag=d4"),
-        logo: picture("Items/s1/Images/Logo?tag=b2"),
-        series: Some("Breaking Bad".into()),
+        season_count: None,
+        duration_ms: Some(48 * 60_000),
+        poster: image("Items/s1/Images/Primary?tag=a1"),
+        backdrop: image("Items/e8/Images/Primary?tag=d4"),
+        logo: image("Items/s1/Images/Logo?tag=b2"),
+        series_name: Some("Breaking Bad".into()),
         series_id: Some(ItemId("s1".into())),
         season_id: Some(ItemId("n5".into())),
-        season: Some(5),
-        episode: Some(8),
+        season_number: Some(5),
+        episode_number: Some(8),
         watched: false,
-        unwatched: None,
+        unwatched_count: None,
         favorite: false,
         position_ms: 17 * 60_000,
     };
@@ -74,7 +74,7 @@ async fn an_episode_without_a_picture_shows_the_backdrop_of_its_series() {
 
     let items = find(&jellyfin, Query::ContinueWatching).await;
 
-    assert_eq!(items[0].backdrop, picture("Items/s1/Images/Backdrop?tag=c3"));
+    assert_eq!(items[0].backdrop, image("Items/s1/Images/Backdrop?tag=c3"));
 }
 
 #[tokio::test]
@@ -84,7 +84,7 @@ async fn only_a_series_that_ended_has_a_last_year() {
 
     let items = find(&jellyfin, Query::Items(Filter::default())).await;
 
-    let facts = |item: &Item| (item.year, item.last_year, item.seasons, item.genres.clone(), item.unwatched);
+    let facts = |item: &Item| (item.year, item.last_year, item.season_count, item.genres.clone(), item.unwatched_count);
     assert_eq!(facts(&items[0]), (Some(2008), Some(2013), Some(6), vec!["Crime".into(), "Drama".into()], Some(14)));
     assert_eq!(facts(&items[1]), (Some(2019), None, None, vec![], None));
     assert_eq!((&items[1].poster, &items[1].backdrop, &items[1].logo), (&None, &None, &None));
@@ -133,9 +133,9 @@ async fn a_list_leaves_out_what_the_app_does_not_know() {
         {"Id":"m1","Type":"Movie","RunTimeTicks":-1,"UserData":{"PlaybackPositionTicks":-10000}}]}"#;
     jellyfin.answer("GET", "/Items/m2/Similar", json(strange)).await;
 
-    let items = find(&jellyfin, Query::Similar { to: ItemId("m2".into()) }).await;
+    let items = find(&jellyfin, Query::Similar { item_id: ItemId("m2".into()) }).await;
 
-    let facts: Vec<_> = items.iter().map(|item| (item.id.0.as_str(), item.length_ms, item.position_ms)).collect();
+    let facts: Vec<_> = items.iter().map(|item| (item.id.0.as_str(), item.duration_ms, item.position_ms)).collect();
     assert_eq!(facts, [("m1", None, 0)]);
 }
 
@@ -172,14 +172,14 @@ async fn lists_about_one_item_name_it() {
     let session = jellyfin.open(&Tv::new().start()).await;
     let (series, episode) = (ItemId("s1".into()), ItemId("e8".into()));
     let lists = [
-        ("/Shows/NextUp", "seriesId=s1", Query::NextUp { series: Some(series.clone()) }),
-        ("/Shows/s1/Episodes", "adjacentTo=e8", Query::EpisodesAround { series, episode }),
-        ("/Items/m1/Similar", "limit=2", Query::Similar { to: ItemId("m1".into()) }),
+        ("/Shows/NextUp", "seriesId=s1", Query::NextUp { series_id: Some(series.clone()) }),
+        ("/Shows/s1/Episodes", "adjacentTo=e8", Query::EpisodesAround { series_id: series, episode_id: episode }),
+        ("/Items/m1/Similar", "limit=2", Query::Similar { item_id: ItemId("m1".into()) }),
     ];
 
     for (path, param, query) in lists {
         jellyfin.answer("GET", path, json(EPISODE)).await;
-        assert_eq!(session.library().find(query, 2).await.unwrap().len(), 1);
+        assert_eq!(session.library().items(query, 2).await.unwrap().len(), 1);
         assert!(jellyfin.requests(path).await[0].url.query().unwrap().starts_with(param), "{path}");
     }
 }
@@ -190,14 +190,14 @@ async fn a_new_answer_is_not_asked_for_again() {
     jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
     let tv = Tv::new();
     let library = jellyfin.open(&tv.start()).await.library();
-    assert_eq!(library.cached(Query::ContinueWatching, 20).await, None);
+    assert_eq!(library.cached_items(Query::ContinueWatching, 20).await, None);
 
-    let first = library.find(Query::ContinueWatching, 20).await.unwrap();
-    let second = library.find(Query::ContinueWatching, 20).await.unwrap();
+    let first = library.items(Query::ContinueWatching, 20).await.unwrap();
+    let second = library.items(Query::ContinueWatching, 20).await.unwrap();
 
     assert_eq!(first, second);
-    assert_eq!(library.cached(Query::ContinueWatching, 20).await, Some(first));
-    assert_eq!(library.cached(Query::ContinueWatching, 10).await, None);
+    assert_eq!(library.cached_items(Query::ContinueWatching, 20).await, Some(first));
+    assert_eq!(library.cached_items(Query::ContinueWatching, 10).await, None);
     assert_eq!(jellyfin.requests("/UserItems/Resume").await.len(), 1);
 }
 
@@ -207,14 +207,14 @@ async fn a_mark_wakes_the_open_pages() {
     jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
     jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
     let library = jellyfin.open(&Tv::new().start()).await.library();
-    library.find(Query::ContinueWatching, 20).await.unwrap();
+    library.items(Query::ContinueWatching, 20).await.unwrap();
 
     let version = library.version();
     let (_, marked) =
         join(library.wait_for_change(version), library.mark(ItemId("e8".into()), Mark::Watched(true))).await;
 
     marked.unwrap();
-    library.find(Query::ContinueWatching, 20).await.unwrap();
+    library.items(Query::ContinueWatching, 20).await.unwrap();
     assert_eq!(jellyfin.requests("/UserItems/Resume").await.len(), 2);
 }
 
@@ -261,7 +261,7 @@ async fn details_have_the_people_too() {
     let details = library.details(ItemId("m1".into())).await.unwrap();
 
     assert_eq!(details.item.name, "Harbor");
-    assert_eq!(details.people[0].picture, picture("Items/p1/Images/Primary?tag=9a"));
+    assert_eq!(details.people[0].image, image("Items/p1/Images/Primary?tag=9a"));
     assert_eq!((&details.people[0].role, details.people[1].role.as_deref()), (&None, Some("The captain")));
 }
 
@@ -271,7 +271,7 @@ async fn a_user_who_is_signed_out_has_to_sign_in() {
     jellyfin.answer("GET", "/UserItems/Resume", ResponseTemplate::new(401)).await;
     let session = jellyfin.open(&Tv::new().start()).await;
 
-    let answer = session.library().find(Query::ContinueWatching, 20).await;
+    let answer = session.library().items(Query::ContinueWatching, 20).await;
 
     assert!(matches!(answer, Err(Error::Unauthorized { .. })));
 }
@@ -283,7 +283,7 @@ async fn a_picture_comes_from_the_address_that_works() {
     let client = tv.start();
     let server = jellyfin.add_to(&client).await;
 
-    let url = client.images().url(picture("Items/s1/Images/Logo?tag=b2").unwrap(), 241).await.unwrap();
+    let url = client.images().url(image("Items/s1/Images/Logo?tag=b2").unwrap(), 241).await.unwrap();
 
     let address = &server.addresses[0];
     assert_eq!(url, format!("{address}/Items/s1/Images/Logo?tag=b2&format=webp&maxWidth=241"));
@@ -307,7 +307,7 @@ async fn an_address_without_the_server_behind_it_is_given_up() {
 
     let down = Mock::given(any()).respond_with(ResponseTemplate::new(502));
     down.with_priority(1).mount(&public.0).await;
-    let list = async || session.library().find(Query::Items(Filter::default()), 20).await;
+    let list = async || session.library().items(Query::Items(Filter::default()), 20).await;
 
     assert!(matches!(list().await, Err(Error::Server { .. })), "it is not repeated: the server may have seen it");
     assert_eq!(list().await, Ok(vec![]), "the next one finds the other address");
@@ -360,14 +360,14 @@ async fn answers_are_still_there_after_a_restart_but_out_of_date() {
     let jellyfin = Jellyfin::start().await;
     jellyfin.answer("GET", "/Items", json(MOVIES)).await;
     let tv = Tv::new();
-    let found = jellyfin.open(&tv.start()).await.library().find(Query::Items(movies()), 20).await.unwrap();
+    let found = jellyfin.open(&tv.start()).await.library().items(Query::Items(movies()), 20).await.unwrap();
 
     let client = tv.start();
-    let account = client.accounts().remembered().await.unwrap().remove(0);
-    let library = client.open(account.id).library();
+    let account = client.accounts().saved().await.unwrap().remove(0);
+    let library = client.open_session(account.id).library();
 
-    assert_eq!(library.cached(Query::Items(movies()), 20).await, Some(found));
-    library.find(Query::Items(movies()), 20).await.unwrap();
+    assert_eq!(library.cached_items(Query::Items(movies()), 20).await, Some(found));
+    library.items(Query::Items(movies()), 20).await.unwrap();
     assert_eq!(jellyfin.requests("/Items").await.len(), 2);
 }
 
@@ -377,11 +377,11 @@ async fn signing_out_deletes_the_answers() {
     jellyfin.answer("GET", "/Items", json(MOVIES)).await;
     let tv = Tv::new();
     let client = tv.start();
-    jellyfin.open(&client).await.library().find(Query::Items(movies()), 20).await.unwrap();
+    jellyfin.open(&client).await.library().items(Query::Items(movies()), 20).await.unwrap();
 
-    let account = client.accounts().remembered().await.unwrap().remove(0);
+    let account = client.accounts().saved().await.unwrap().remove(0);
     client.accounts().sign_out(account.id).await.unwrap();
 
     let library = jellyfin.open(&tv.start()).await.library();
-    assert_eq!(library.cached(Query::Items(movies()), 20).await, None);
+    assert_eq!(library.cached_items(Query::Items(movies()), 20).await, None);
 }

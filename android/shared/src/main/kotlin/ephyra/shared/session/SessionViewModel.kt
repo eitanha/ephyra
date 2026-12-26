@@ -20,7 +20,7 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
     /** Its id */
     val account: String = checkNotNull(state[ACCOUNT]) { "no account to open" }
 
-    private val core = client.open(account)
+    private val core = client.openSession(account)
 
     val session = Session(core)
 

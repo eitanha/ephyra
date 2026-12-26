@@ -8,11 +8,11 @@ use crate::{Error, image::Image};
 /// Signs in and out on a server
 #[async_trait]
 pub trait Auth: Send + Sync {
-    async fn options(&self, server: &str) -> Result<Options, Error>;
-    async fn sign_in(&self, server: &str, proof: Proof) -> Result<SignedIn, Error>;
+    async fn sign_in_options(&self, server_id: &str) -> Result<Options, Error>;
+    async fn sign_in(&self, server_id: &str, method: SignInMethod) -> Result<SignInResult, Error>;
     /// Whose token this is
-    async fn user(&self, server: &str, token: &SecretString) -> Result<User, Error>;
-    async fn sign_out(&self, server: &str, token: &SecretString) -> Result<(), Error>;
+    async fn user(&self, server_id: &str, token: &SecretString) -> Result<User, Error>;
+    async fn sign_out(&self, server_id: &str, token: &SecretString) -> Result<(), Error>;
 }
 
 /// How a server lets people sign in, besides a username and password
@@ -24,18 +24,18 @@ pub struct Options {
 
 /// How a user proves who they are
 #[derive(Debug, Clone)]
-pub enum Proof {
+pub enum SignInMethod {
     Password {
         username: String,
         password: SecretString,
     },
     /// The secret of a Quick Connect code that was approved
-    Code(SecretString),
+    QuickConnect(SecretString),
 }
 
 /// What the server gives in return
 #[derive(Debug, Clone)]
-pub struct SignedIn {
+pub struct SignInResult {
     pub user: User,
     pub token: SecretString,
 }
@@ -45,15 +45,15 @@ pub struct SignedIn {
 pub struct User {
     pub id: String,
     pub name: String,
-    pub picture: Option<Image>,
+    pub image: Option<Image>,
 }
 
 /// Quick Connect codes
 #[async_trait]
 pub trait Codes: Send + Sync {
-    async fn request(&self, server: &str) -> Result<Code, Error>;
+    async fn request(&self, server_id: &str) -> Result<Code, Error>;
     /// Returns once the user has approved the code. `NotFound` when it is too late
-    async fn approved(&self, server: &str, code: &Code) -> Result<(), Error>;
+    async fn wait_for_approval(&self, server_id: &str, code: &Code) -> Result<(), Error>;
 }
 
 /// A Quick Connect code. The user reads `code`; the server knows this device by `secret`
@@ -61,5 +61,5 @@ pub trait Codes: Send + Sync {
 pub struct Code {
     pub code: String,
     pub secret: SecretString,
-    pub lasts: Duration,
+    pub lifetime: Duration,
 }

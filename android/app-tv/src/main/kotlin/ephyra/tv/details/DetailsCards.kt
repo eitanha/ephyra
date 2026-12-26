@@ -48,9 +48,9 @@ class DetailsCards(private val texts: DetailsTexts) {
     }
 
     fun similar(item: Item) = CardContent(item.id, item.name, item.year?.toString().orEmpty(), item.poster)
-    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.time(chapter), chapter.picture)
-    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extra(extra), extra.picture, plays = true)
+    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.time(chapter), chapter.image)
+    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extra(extra), extra.image, plays = true)
 
     fun person(person: Person, number: Int) =
-        CardContent("$number ${person.name}", person.name, texts.role(person), person.picture, initials(person.name))
+        CardContent("$number ${person.name}", person.name, texts.role(person), person.image, initials(person.name))
 }

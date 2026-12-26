@@ -29,10 +29,10 @@ pub fn log(level: Level, source: String, message: String) {
 
 #[cfg(target_os = "android")]
 fn development_log() -> log::Config {
-    log::Config { level: Level::Debug, also: Some(Box::new(logcat::Logcat)) }
+    log::Config { level: Level::Debug, extra_writer: Some(Box::new(logcat::Logcat)) }
 }
 
 #[cfg(not(target_os = "android"))]
 fn development_log() -> log::Config {
-    log::Config { level: Level::Debug, also: Some(Box::new(std::io::stderr())) }
+    log::Config { level: Level::Debug, extra_writer: Some(Box::new(std::io::stderr())) }
 }

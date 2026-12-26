@@ -8,85 +8,85 @@ use crate::{
 };
 
 /// As much as any file has, so that only the player and the connection are a limit
-pub const BITRATE: u64 = 200_000_000;
+pub const MAX_BITRATE: u64 = 200_000_000;
 
 /// More channels than this make a converted video only bigger
-const CHANNELS: u32 = 6;
+const MAX_CHANNELS: u32 = 6;
 
 /// How the server packs what it converts. ExoPlayer and mpv play every codec below from it
-const SEGMENTS: &str = "ts";
+const SEGMENT_CONTAINER: &str = "ts";
 
 /// Tells the server what this player can play, and how to convert everything else
-pub fn profile(player: &Capabilities) -> Value {
-    let containers = names(&player.containers, container);
-    let video = names(player.video.iter().map(|video| &video.codec), video);
-    let audio = names(player.audio.iter().map(|audio| &audio.codec), audio);
-    let channels = player.audio.iter().map(|audio| audio.channels).max().unwrap_or(2);
+pub fn profile(capabilities: &Capabilities) -> Value {
+    let containers = names(&capabilities.containers, container);
+    let video = names(capabilities.video.iter().map(|video| &video.codec), video);
+    let audio = names(capabilities.audio.iter().map(|audio| &audio.codec), audio);
+    let channels = capabilities.audio.iter().map(|audio| audio.channels).max().unwrap_or(2);
 
     let direct = json!({ "Type": "Video", "Container": containers, "VideoCodec": video, "AudioCodec": audio });
-    let converted = json!({
+    let transcoding = json!({
         "Type": "Video",
         "Context": "Streaming",
         "Protocol": "hls",
-        "Container": SEGMENTS,
-        "VideoCodec": converted_video(player),
-        "AudioCodec": converted_audio(player),
-        "MaxAudioChannels": channels.min(CHANNELS).to_string(),
+        "Container": SEGMENT_CONTAINER,
+        "VideoCodec": transcoding_video_codecs(capabilities),
+        "AudioCodec": transcoding_audio_codecs(capabilities),
+        "MaxAudioChannels": channels.min(MAX_CHANNELS).to_string(),
         "BreakOnNonKeyFrames": true,
     });
 
     json!({
         "Name": "Ephyra",
-        "MaxStreamingBitrate": BITRATE,
-        "MaxStaticBitrate": BITRATE,
+        "MaxStreamingBitrate": MAX_BITRATE,
+        "MaxStaticBitrate": MAX_BITRATE,
         "DirectPlayProfiles": [direct],
-        "TranscodingProfiles": [converted],
-        "CodecProfiles": limits(player),
-        "SubtitleProfiles": subtitles(&player.subtitles),
+        "TranscodingProfiles": [transcoding],
+        "CodecProfiles": codec_profiles(capabilities),
+        "SubtitleProfiles": subtitles(&capabilities.subtitles),
     })
 }
 
 /// The first one is what the server converts to. The others it only copies.
 ///
 /// Every server can make H.264. Many have no hardware for the others
-fn converted_video(player: &Capabilities) -> &'static str {
-    let hevc = player.video.iter().any(|video| video.codec == VideoCodec::Hevc);
+fn transcoding_video_codecs(capabilities: &Capabilities) -> &'static str {
+    let hevc = capabilities.video.iter().any(|video| video.codec == VideoCodec::Hevc);
     if hevc { "h264,hevc" } else { "h264" }
 }
 
 /// In the player's order, but only what fits in the segments and what a server can make
-fn converted_audio(player: &Capabilities) -> String {
-    let fits = [AudioCodec::Aac, AudioCodec::Ac3, AudioCodec::Eac3, AudioCodec::Mp3];
-    let codecs = player.audio.iter().map(|audio| &audio.codec).filter(|codec| fits.contains(codec));
+fn transcoding_audio_codecs(capabilities: &Capabilities) -> String {
+    let supported = [AudioCodec::Aac, AudioCodec::Ac3, AudioCodec::Eac3, AudioCodec::Mp3];
+    let codecs = capabilities.audio.iter().map(|audio| &audio.codec).filter(|codec| supported.contains(codec));
     let names = names(codecs, audio);
     if names.is_empty() { "aac".into() } else { names }
 }
 
 /// What the player can play of each codec
-fn limits(player: &Capabilities) -> Vec<Value> {
-    let ranges = names(&player.ranges, range);
-    let video = player.video.iter().map(|support| {
+fn codec_profiles(capabilities: &Capabilities) -> Vec<Value> {
+    let ranges = names(&capabilities.ranges, range);
+    let video = capabilities.video.iter().map(|support| {
         let mut conditions = vec![
-            limit("LessThanEqual", "Width", support.width.to_string()),
-            limit("LessThanEqual", "Height", support.height.to_string()),
-            limit("LessThanEqual", "VideoBitDepth", if support.ten_bit { "10" } else { "8" }.into()),
+            condition("LessThanEqual", "Width", support.width.to_string()),
+            condition("LessThanEqual", "Height", support.height.to_string()),
+            condition("LessThanEqual", "VideoBitDepth", if support.ten_bit { "10" } else { "8" }.into()),
         ];
         if !ranges.is_empty() {
-            conditions.push(limit("EqualsAny", "VideoRangeType", ranges.replace(',', "|")));
+            conditions.push(condition("EqualsAny", "VideoRangeType", ranges.replace(',', "|")));
         }
-        conditions.extend(level(support).map(|level| limit("LessThanEqual", "VideoLevel", level.to_string())));
+        conditions.extend(level(support).map(|level| condition("LessThanEqual", "VideoLevel", level.to_string())));
         json!({ "Type": "Video", "Codec": video(support.codec), "Conditions": conditions })
     });
-    let audio = player.audio.iter().map(|support| {
-        let conditions = [limit("LessThanEqual", "AudioChannels", support.channels.to_string())];
+    let audio = capabilities.audio.iter().map(|support| {
+        let conditions = [condition("LessThanEqual", "AudioChannels", support.channels.to_string())];
         json!({ "Type": "VideoAudio", "Codec": audio(support.codec), "Conditions": conditions })
     });
     video.chain(audio).collect()
 }
 
 /// A video that does not say it, passes
-fn limit(condition: &str, property: &str, value: String) -> Value {
-    json!({ "Condition": condition, "Property": property, "Value": value, "IsRequired": false })
+fn condition(comparison: &str, property: &str, value: String) -> Value {
+    json!({ "Condition": comparison, "Property": property, "Value": value, "IsRequired": false })
 }
 
 /// Each codec counts its levels in its own way
@@ -105,17 +105,17 @@ fn subtitles(formats: &[SubtitleFormat]) -> Vec<Value> {
     let is_text = |format: &&SubtitleFormat| {
         matches!(format, SubtitleFormat::SubRip | SubtitleFormat::WebVtt | SubtitleFormat::Ass)
     };
-    let named = |formats: Vec<&SubtitleFormat>, method: &'static str| {
+    let profiles = |formats: Vec<&SubtitleFormat>, method: &'static str| {
         let names = formats.into_iter().flat_map(|format| subtitle(*format).split(','));
         names.map(move |name| json!({ "Format": name, "Method": method })).collect::<Vec<_>>()
     };
-    let inside = named(formats.iter().collect(), "Embed");
-    let files = named(formats.iter().filter(is_text).collect(), "External");
-    [inside, files].concat()
+    let embedded = profiles(formats.iter().collect(), "Embed");
+    let external = profiles(formats.iter().filter(is_text).collect(), "External");
+    [embedded, external].concat()
 }
 
-fn names<'a, T: Copy + 'a>(all: impl IntoIterator<Item = &'a T>, name: fn(T) -> &'static str) -> String {
-    all.into_iter().map(|one| name(*one)).collect::<Vec<_>>().join(",")
+fn names<'a, T: Copy + 'a>(values: impl IntoIterator<Item = &'a T>, name: fn(T) -> &'static str) -> String {
+    values.into_iter().map(|value| name(*value)).collect::<Vec<_>>().join(",")
 }
 
 fn container(container: Container) -> &'static str {
@@ -220,7 +220,7 @@ mod tests {
 
         let level = |codec: usize| {
             let conditions = profile["CodecProfiles"][codec]["Conditions"].as_array().unwrap();
-            conditions.iter().find(|limit| limit["Property"] == "VideoLevel").unwrap()["Value"].clone()
+            conditions.iter().find(|condition| condition["Property"] == "VideoLevel").unwrap()["Value"].clone()
         };
         assert_eq!([level(0), level(1), level(2)], ["51", "153", "13"]);
     }
@@ -229,9 +229,10 @@ mod tests {
     fn only_text_subtitles_come_as_files() {
         let profile = profile(&tv());
 
-        let all = profile["SubtitleProfiles"].as_array().unwrap();
-        let files: Vec<_> = all.iter().filter(|one| one["Method"] == "External").map(|one| &one["Format"]).collect();
-        assert_eq!(files, ["srt", "subrip"]);
-        assert!(all.iter().any(|one| one["Format"] == "pgssub" && one["Method"] == "Embed"));
+        let values = profile["SubtitleProfiles"].as_array().unwrap();
+        let external: Vec<_> =
+            values.iter().filter(|value| value["Method"] == "External").map(|value| &value["Format"]).collect();
+        assert_eq!(external, ["srt", "subrip"]);
+        assert!(values.iter().any(|value| value["Format"] == "pgssub" && value["Method"] == "Embed"));
     }
 }

@@ -28,7 +28,7 @@ class Session(
 
     /** The account as this device knows it, then as the server has it */
     fun account(): Flow<Account> = flow {
-        emit(core.rememberedAccount())
+        emit(core.savedAccount())
         emit(core.account())
     }.distinctUntilChanged().flowOn(background)
 
@@ -46,7 +46,7 @@ class Session(
         withContext(background) {
             core.play(item, player, config).use { playback ->
                 val selecting = launch { selected.collect(playback::select) }
-                playback.finished()
+                playback.waitUntilFinished()
                 selecting.cancel()
             }
         }

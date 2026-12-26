@@ -22,7 +22,7 @@ fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =
 @Composable
 fun ChaptersSection(chapters: List<Chapter>, texts: DetailsTexts, play: (ULong) -> Unit) =
     CardRow(stringResource(Shared.string.details_chapters), chapters) {
-        WideCard(it.picture, it.name, texts.time(it), { play(it.startMs) }, sizes().chapter)
+        WideCard(it.image, it.name, texts.time(it), { play(it.startMs) }, sizes().chapter)
     }
 
 @Composable
@@ -32,5 +32,5 @@ fun CastSection(people: List<Person>, texts: DetailsTexts) =
 @Composable
 fun ExtrasSection(extras: List<Extra>, texts: DetailsTexts, play: (ItemId) -> Unit) =
     CardRow(stringResource(Shared.string.details_extras), extras) {
-        WideCard(it.picture, it.name, texts.extra(it), { play(it.id) }, sizes().extra) { PlaySign() }
+        WideCard(it.image, it.name, texts.extra(it), { play(it.id) }, sizes().extra) { PlaySign() }
     }

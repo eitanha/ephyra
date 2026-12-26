@@ -10,12 +10,12 @@ The core decides what to play and keeps the server informed; the platform's play
 let playback = session.play(item.id, player, Config::default());   // returns playback::Session at once
 
 playback.select(Selection::Audio(2));   // or Selection::Subtitles(None)
-playback.finished().await?;             // waits for the end, or for what went wrong
+playback.wait_until_finished().await?;  // waits for the end, or for what went wrong
 playback.stop().await?;                 // when the user leaves
 ```
 
 - **`Config` holds what is optional:** where to start (the resume point by default), whether it starts paused, which version of the item, and which tracks.
-- **`play` returns before anything has happened,** and an error at the start comes out of `finished()` too. If it were a call to wait for, a page that closes just as it returns would never get the session, and the film would play on without a page.
+- **`play` returns before anything has happened,** and an error at the start comes out of `wait_until_finished()` too. If it were a call to wait for, a page that closes just as it returns would never get the session, and the film would play on without a page.
 - **It first asks the [library](server-data.md#items-and-details) for the item's `Details`,** which say all three. The page that was just open has usually asked for them already, so this costs no request.
 - **Closing the session without `stop()` stops it too.** `stop()` is for a caller that wants to know whether the server got the last position.
 

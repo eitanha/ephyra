@@ -167,8 +167,8 @@ async fn a_movie_has_its_files_and_their_tracks() {
 
     let details: Details = evening.session.library().details(ItemId("m1".into())).await.unwrap();
 
-    assert_eq!((details.score, details.released.as_deref()), (Some(7.3), Some("2019-10-11")));
-    assert_eq!((details.critics, details.added.as_deref()), (Some(92.0), Some("2026-03-12")));
+    assert_eq!((details.score, details.release_date.as_deref()), (Some(7.3), Some("2019-10-11")));
+    assert_eq!((details.critic_score, details.added_date.as_deref()), (Some(92.0), Some("2026-03-12")));
     assert_eq!((details.studios, details.tags), (vec!["High Bridge Productions".into()], vec!["sequel".into()]));
     let version = &details.versions[0];
     assert_eq!((version.container.as_deref(), version.size), (Some("mkv"), Some(14_200_000_000)));
@@ -206,9 +206,9 @@ async fn a_movie_has_its_people_its_chapters_and_its_extras() {
         details.people.iter().map(|one| (one.name.as_str(), one.role.as_deref(), &*one.jobs)).collect();
     let vince = ("Vince Gilligan", None, [Job::Director, Job::Writer].as_slice());
     assert_eq!(people, [("Aaron Paul", Some("Jesse Pinkman"), [].as_slice()), vince]);
-    let chapters: Vec<_> = details.chapters.iter().map(|one| (one.start_ms, one.picture.is_some())).collect();
+    let chapters: Vec<_> = details.chapters.iter().map(|one| (one.start_ms, one.image.is_some())).collect();
     assert_eq!(chapters, [(0, true), (872_000, false)]);
-    let extras: Vec<_> = details.extras.iter().map(|one| (one.id.0.as_str(), one.kind, one.length_ms)).collect();
+    let extras: Vec<_> = details.extras.iter().map(|one| (one.id.0.as_str(), one.kind, one.duration_ms)).collect();
     assert_eq!(extras, [("t1", ExtraKind::Trailer, Some(120_000)), ("t2", ExtraKind::Other, None)]);
     assert!(evening.jellyfin.requests("/Items/m1/SpecialFeatures").await.is_empty(), "it has none");
 }
@@ -257,7 +257,7 @@ async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
     assert_eq!((&paused["PositionTicks"], &paused["IsPaused"]), (&50_000_000.into(), &true.into()));
     let stop = &evening.sent("/Sessions/Playing/Stopped").await[0];
     assert_eq!((&stop["PositionTicks"], &stop["PlaySessionId"]), (&90_000_000.into(), &"play-1".into()));
-    assert_eq!(playback.finished().await, Ok(()));
+    assert_eq!(playback.wait_until_finished().await, Ok(()));
     assert_eq!(*evening.player.stopped.lock().unwrap(), 1);
     assert!(library.version() > version, "open pages ask for the new position");
 }
@@ -310,7 +310,7 @@ async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position()
 
     old.send(Event::Failed { detail: "too late".into() });
     evening.player.send(Event::Ended);
-    assert_eq!(playback.finished().await, Ok(()));
+    assert_eq!(playback.wait_until_finished().await, Ok(()));
     playback.stop().await.unwrap();
     let stop = &evening.sent("/Sessions/Playing/Stopped").await[0];
     assert_eq!((&stop["PlayMethod"], &stop["PlaySessionId"]), (&"Transcode".into(), &"play-2".into()));
@@ -364,12 +364,12 @@ async fn a_failure_says_whether_it_was_the_video_or_the_server() {
 
     let playback = evening.play(Config::default()).await;
     evening.player.send(failed.clone());
-    assert_eq!(playback.finished().await, Err(Error::Unplayable { detail: "decoder".into() }));
+    assert_eq!(playback.wait_until_finished().await, Err(Error::Unplayable { detail: "decoder".into() }));
 
     let playback = evening.play(Config::default()).await;
     evening.change(ResponseTemplate::new(503)).await;
     evening.player.send(failed);
-    assert!(matches!(playback.finished().await, Err(Error::Server { .. } | Error::Unreachable { .. })));
+    assert!(matches!(playback.wait_until_finished().await, Err(Error::Server { .. } | Error::Unreachable { .. })));
 }
 
 #[tokio::test]
@@ -378,7 +378,7 @@ async fn an_item_that_the_server_cannot_offer_is_unplayable() {
 
     let playback = evening.start(Config::default());
 
-    assert_eq!(playback.finished().await, Err(Error::Unplayable { detail: "NoCompatibleStream".into() }));
+    assert_eq!(playback.wait_until_finished().await, Err(Error::Unplayable { detail: "NoCompatibleStream".into() }));
     assert_eq!(playback.stop().await, Ok(()));
     assert!(evening.sent("/Sessions/Playing/Stopped").await.is_empty(), "nothing played");
     assert_eq!(evening.player.loads(), 0);
@@ -437,7 +437,7 @@ async fn leaving_while_it_still_starts_plays_nothing() {
     eventually("a question", async || evening.sent("/Items/m1/PlaybackInfo").await.len() == 1).await;
 
     assert_eq!(playback.stop().await, Ok(()));
-    assert_eq!(playback.finished().await, Ok(()));
+    assert_eq!(playback.wait_until_finished().await, Ok(()));
     tokio::time::sleep(Duration::from_millis(1200)).await;
     assert_eq!(evening.player.loads(), 0);
 }

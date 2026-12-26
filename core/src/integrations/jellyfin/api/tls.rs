@@ -23,18 +23,18 @@ pub fn config() -> Result<ClientConfig, rustls::Error> {
 
 /// A certificate that was not trusted, and why
 #[derive(Debug, Clone)]
-pub struct Refused {
+pub struct UntrustedCertificate {
     pub fingerprint: String,
     cause: CertificateError,
 }
 
-impl fmt::Display for Refused {
+impl fmt::Display for UntrustedCertificate {
     fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
         write!(f, "{}", rustls::Error::InvalidCertificate(self.cause.clone()))
     }
 }
 
-impl std::error::Error for Refused {}
+impl std::error::Error for UntrustedCertificate {}
 
 /// Lets the operating system check a certificate, and says which one it refused
 #[derive(Debug)]
@@ -59,8 +59,8 @@ impl ServerCertVerifier for Verifier {
     ) -> Result<ServerCertVerified, rustls::Error> {
         self.system.verify_server_cert(certificate, chain, name, ocsp, now).map_err(|error| match error {
             rustls::Error::InvalidCertificate(cause) => {
-                let refused = Refused { fingerprint: fingerprint(certificate), cause };
-                CertificateError::Other(OtherError(Arc::new(refused))).into()
+                let untrusted = UntrustedCertificate { fingerprint: fingerprint(certificate), cause };
+                CertificateError::Other(OtherError(Arc::new(untrusted))).into()
             }
             other => other,
         })

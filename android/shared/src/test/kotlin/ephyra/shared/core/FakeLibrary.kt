@@ -25,7 +25,7 @@ class FakeLibrary : CoreLibraryInterface {
     val storedDetails = mutableMapOf<ItemId, Details>()
     var before: suspend (Query) -> Unit = {}
 
-    override suspend fun find(query: Query, limit: UInt): List<Item> {
+    override suspend fun items(query: Query, limit: UInt): List<Item> {
         before(query)
         return when (query) {
             is Query.Items -> items.filter { query.v1.matches(it) }.take(limit.toInt())
@@ -38,34 +38,34 @@ class FakeLibrary : CoreLibraryInterface {
     private fun Filter.matches(item: Item) =
         (ids.isEmpty() || item.id in ids) && item.kind in kinds && (genre == null || genre in item.genres) &&
             (search?.let { item.name.contains(it, ignoreCase = true) } ?: true) &&
-            (parent == null || parent == item.seriesId || parent == item.seasonId)
+            (parentId == null || parentId == item.seriesId || parentId == item.seasonId)
 
     override fun version() = version.value
 
-    override suspend fun waitForChange(since: ULong) {
-        version.first { it > since }
+    override suspend fun waitForChange(sinceVersion: ULong) {
+        version.first { it > sinceVersion }
     }
 
-    override suspend fun cached(query: Query, limit: UInt) = stored[query]
+    override suspend fun cachedItems(query: Query, limit: UInt) = stored[query]
     override suspend fun count(filter: Filter) = items.count { filter.matches(it) }.toUInt()
     override suspend fun cachedCount(filter: Filter) = null
     override suspend fun genres(kind: Kind) = items.filter { it.kind == kind }.flatMap { it.genres }.distinct().sorted()
     override suspend fun cachedGenres(kind: Kind) = null
-    override suspend fun cachedDetails(id: ItemId) = storedDetails[id]
-    override suspend fun details(id: ItemId) = details[id] ?: throw CoreException.Unreachable("no $id")
-    override suspend fun intro(version: String) = null
-    override suspend fun mark(id: ItemId, mark: Mark) = Unit
+    override suspend fun cachedDetails(itemId: ItemId) = storedDetails[itemId]
+    override suspend fun details(itemId: ItemId) = details[itemId] ?: throw CoreException.Unreachable("no $itemId")
+    override suspend fun intro(versionId: String) = null
+    override suspend fun mark(itemId: ItemId, mark: Mark) = Unit
 }
 
 fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null, season: Item? = null) = Item(
     id = id, kind = kind, name = id, overview = null, year = null, lastYear = null, rating = null,
-    genres = genres.toList(), seasons = null, lengthMs = null, poster = null, backdrop = null, logo = null,
-    series = of?.name, seriesId = of?.id, seasonId = season?.id, season = null, episode = null,
-    watched = false, unwatched = null, favorite = false, positionMs = 0UL,
+    genres = genres.toList(), seasonCount = null, durationMs = null, poster = null, backdrop = null, logo = null,
+    seriesName = of?.name, seriesId = of?.id, seasonId = season?.id, seasonNumber = null, episodeNumber = null,
+    watched = false, unwatchedCount = null, favorite = false, positionMs = 0UL,
 )
 
 fun details(of: Item, versions: List<MediaVersion> = emptyList()) = Details(
-    item = of, score = null, critics = null, released = null, added = null, airing = null, episodes = null,
+    item = of, score = null, criticScore = null, releaseDate = null, addedDate = null, airing = null, episodeCount = null,
     studios = emptyList(), tags = emptyList(), people = emptyList(), chapters = emptyList(), extras = emptyList(),
     versions = versions,
 )

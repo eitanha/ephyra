@@ -125,7 +125,7 @@ private fun Names(item: Item) {
 
     if (item.kind != Kind.EPISODE) return Name(item.name, item.logo, logoSize(wide), title)
 
-    item.series?.let { Name(it, item.logo, logoSize(wide, ofSeries = true), TextStyles.SeriesName, color = Colors.Description) }
+    item.seriesName?.let { Name(it, item.logo, logoSize(wide, ofSeries = true), TextStyles.SeriesName, color = Colors.Description) }
     Label(item.name, title, Colors.Text, lines = 3, Modifier.semantics { heading() })
 }
 

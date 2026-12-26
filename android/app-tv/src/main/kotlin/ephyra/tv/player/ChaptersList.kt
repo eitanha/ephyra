@@ -37,7 +37,7 @@ private fun card(chapter: Chapter, playing: String? = null, progress: Float = 0f
     "${chapter.startMs}",
     chapter.name,
     line(playing, clock(chapter.startMs.toLong(), withHours = true)),
-    chapter.picture,
+    chapter.image,
     progress = progress,
     current = playing != null,
 )

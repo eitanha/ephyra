@@ -11,7 +11,7 @@ pub struct Config {
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub paused: bool,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
-    pub version: Option<String>,
+    pub version_id: Option<String>,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub tracks: Option<Tracks>,
 }
