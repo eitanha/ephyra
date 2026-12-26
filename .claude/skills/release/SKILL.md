@@ -1,7 +1,9 @@
 ---
 name: release
-description: Releases Ephyra on GitHub. Use to release a new version, beta or final, or when a release's build fails.
+description: Releases Ephyra. Use to release a new version, beta or final, to build or install a nightly, or when either one's build fails.
 ---
+
+`docs/structure.md` says what stable and nightly are. For a nightly, go to [its section](#the-nightly). The steps below release a stable version.
 
 A release is a tag on `main`. The tag makes CI build both Android apps, sign them with the release key and attach them to a **draft**, which stays private until it is checked and published.
 
@@ -69,3 +71,16 @@ gh release view v0.1.0-beta.2
 ```
 
 Done when it is no draft, is a pre-release only if its version has `-`, and has both APKs. Give the user the link, and say what was not tested.
+
+## The nightly
+
+CI replaces the pre-release `nightly` once a day, when `main` has changed and its CI has passed. To have one sooner:
+
+- **On GitHub:** `gh workflow run nightly.yml`. It takes 15 to 20 minutes.
+- **On this computer:** `android/release/release.sh nightly`, from a clean commit, also of a branch. It takes about a minute and prints where both APKs are.
+
+Install it with `adb -s <device> install --user 0 -r <apk>`, next to the stable app. Its key has the SHA-256 digest `a6e144693c2146196061b1729ba139b6418b7a37a92dbac52e4e43875c82ebf5`.
+
+When CI lacks the key, the user runs `android/release/create-nightly-key.sh`, which gives it the one from their Keychain.
+
+`release.sh stable` builds the stable apps in the same way, to install by hand. It does not release them on GitHub.
