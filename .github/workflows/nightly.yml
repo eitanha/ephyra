@@ -62,7 +62,7 @@ jobs:
           RELEASE_KEYSTORE_FILE: ${{ runner.temp }}/nightly.jks
         run: |
           echo "$NIGHTLY_KEYSTORE" | base64 --decode > "$RELEASE_KEYSTORE_FILE"
-          android/release/release.sh nightly
+          release/release.sh nightly
           rm "$RELEASE_KEYSTORE_FILE"
       - name: Replace the release
         run: |

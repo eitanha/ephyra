@@ -118,7 +118,7 @@ Both Android apps come in two versions, which can be installed next to each othe
 | **App id** | `ephyra.tv`, `ephyra.mobile` | The same with `.nightly` |
 | **In the launcher** | Ephyra, on black | Ephyra Nightly, on [another color](../android/shared/src/nightly/res/values/nightly.xml) |
 | **Version** | Raised by hand for each release | The stable one and the commit, such as `0.1.0-beta.1-nightly.f9a79ba` |
-| **Built with** | `android/release/release.sh stable`, or by CI from a version tag | `android/release/release.sh nightly`, or by CI once a day when `main` has changed |
+| **Built with** | `release/release.sh stable`, or by CI from a version tag | `release/release.sh nightly`, or by CI once a day when `main` has changed |
 | **On GitHub** | A release for each version | One pre-release, `nightly`, which is replaced each time |
 | **Key** | The release key | One of its own, from `create-nightly-key.sh` |
 
@@ -165,12 +165,12 @@ ephyra/
 ├─ android/                 Gradle build
 │  ├─ shared/               Android shared layer (Kotlin library, ephyra-ffi-kotlin)
 │  ├─ app-tv/               Android TV UI
-│  ├─ app-mobile/           Android mobile UI
-│  └─ release/              Scripts that build and sign both apps here, as stable or nightly
+│  └─ app-mobile/           Android mobile UI
 ├─ desktop/                 CMake build
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
 ├─ mock-server/             A made-up Jellyfin server, to run and measure the apps with (Python)
+├─ release/                 Scripts that build and sign the apps, as stable or nightly
 ├─ docs/                    this file, and one folder per component
 └─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps. On a version tag, a draft release with both apps, signed. Once a day, the nightly
 ```

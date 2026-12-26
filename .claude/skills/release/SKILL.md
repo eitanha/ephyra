@@ -77,10 +77,10 @@ Done when it is no draft, is a pre-release only if its version has `-`, and has 
 CI replaces the pre-release `nightly` once a day, when `main` has changed and its CI has passed. To have one sooner:
 
 - **On GitHub:** `gh workflow run nightly.yml`. It takes 15 to 20 minutes.
-- **On this computer:** `android/release/release.sh nightly`, from a clean commit, also of a branch. It takes about a minute and prints where both APKs are.
+- **On this computer:** `release/release.sh nightly`, from a clean commit, also of a branch. It takes about a minute and prints where both APKs are.
 
 Install it with `adb -s <device> install --user 0 -r <apk>`, next to the stable app. Its key has the SHA-256 digest `a6e144693c2146196061b1729ba139b6418b7a37a92dbac52e4e43875c82ebf5`.
 
-When CI lacks the key, the user runs `android/release/create-nightly-key.sh`, which gives it the one from their Keychain.
+When CI lacks the key, the user runs `release/create-nightly-key.sh`, which gives it the one from their Keychain.
 
 `release.sh stable` builds the stable apps in the same way, to install by hand. It does not release them on GitHub.

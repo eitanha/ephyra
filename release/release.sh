@@ -7,7 +7,7 @@
 # Each has its own key, which has to stay the same for an update to install. It comes from the home folder and
 # the Keychain, or from RELEASE_KEYSTORE_FILE and RELEASE_KEYSTORE_PASSWORD, as in CI.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../android"
 
 fail() { echo "$1" >&2; exit 1; }
 
