@@ -120,7 +120,7 @@ Both Android apps come in two versions, which can be installed next to each othe
 | **Version** | Raised by hand for each release | The stable one and the commit, such as `0.1.0-beta.1-nightly.f9a79ba` |
 | **Built with** | `release/release.sh stable`, or by CI from a version tag | `release/release.sh nightly`, or by CI once a day when `main` has changed |
 | **On GitHub** | A release for each version | One pre-release, `nightly`, which is replaced each time |
-| **Key** | The release key | One of its own, from `create-nightly-key.sh` |
+| **Key** | The release key | One of its own |
 
 - **They are installed by hand.** Neither looks for updates.
 - **An update only installs with the same key,** so both keys need a backup.

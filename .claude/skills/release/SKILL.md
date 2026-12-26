@@ -81,6 +81,11 @@ CI replaces the pre-release `nightly` once a day, when `main` has changed and it
 
 Install it with `adb -s <device> install --user 0 -r <apk>`, next to the stable app. Its key has the SHA-256 digest `a6e144693c2146196061b1729ba139b6418b7a37a92dbac52e4e43875c82ebf5`.
 
-When CI lacks the key, the user runs `release/create-nightly-key.sh`, which gives it the one from their Keychain.
+When CI lacks the key, the user gives it the one on their computer:
+
+```bash
+base64 -i ~/ephyra-nightly.jks | gh secret set NIGHTLY_KEYSTORE
+security find-generic-password -a ephyra -s "Ephyra nightly key" -w | tr -d '\n' | gh secret set NIGHTLY_KEYSTORE_PASSWORD
+```
 
 `release.sh stable` builds the stable apps in the same way, to install by hand. It does not release them on GitHub.
