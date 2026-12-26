@@ -33,12 +33,12 @@ import ephyra.mobile.ui.goToSmallWindow
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.SeekPreview
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.fade
 import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import kotlin.time.Duration
 
 private val BetweenCorners = 8.dp
@@ -56,7 +56,7 @@ fun Controls(
     preview: SeekPreview?,
     skipInterval: Duration,
     actions: PlayerActions,
-) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+) = AnimatedVisibility(controls.shown, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) {
     Box(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .45f))) {
         if (controls.locked) return@Box Unlock(controls)
         TopBar(now.item, actions.leave) { if (tracks != null) CornerButtons(controls) }
@@ -136,6 +136,6 @@ private fun Titles(item: Item) {
     val episode = texts.episodeNumber(item)
     val detail = if (episode == null) item.year?.toString() else joinParts(episode, item.name)
 
-    Label(texts.title(item), playerSizes().title, Colors.Text, lines = 1, Modifier.semantics { heading() })
-    if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, lines = 1)
+    Label(texts.title(item), playerSizes().title, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
+    if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, maxLines = 1)
 }

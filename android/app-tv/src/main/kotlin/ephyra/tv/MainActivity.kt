@@ -10,20 +10,20 @@ import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ephyra.core.Account
+import ephyra.shared.appContainer
 import ephyra.shared.features.SessionViewModel
-import ephyra.shared.wiring
 
 /** Everything one signed-in user sees. Another user gets another one, so closing it closes their session */
 class MainActivity : ComponentActivity() {
     private val user: SessionViewModel by viewModels {
-        viewModelFactory { initializer { SessionViewModel(wiring.client, wiring.accounts, createSavedStateHandle()) } }
+        viewModelFactory { initializer { SessionViewModel(appContainer.client, appContainer.accounts, createSavedStateHandle()) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val server = intent.getStringExtra(SERVER)
 
-        setContent { Screens(user, wiring::createVideoPlayer, wiring::seekPreviewLoader, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
+        setContent { Screens(user, appContainer::createVideoPlayer, appContainer::seekPreviewLoader, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
     }
 
     private fun leaveTo(server: String?) {

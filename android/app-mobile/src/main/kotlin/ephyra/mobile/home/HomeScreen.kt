@@ -36,7 +36,7 @@ import ephyra.shared.features.HomeRowType
 import ephyra.shared.features.home.Home
 import ephyra.shared.features.home.HomeRow
 import ephyra.shared.features.home.HomeViewModel
-import ephyra.shared.look.rememberWave
+import ephyra.shared.ui.components.rememberShimmerState
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.progress
 
@@ -110,13 +110,13 @@ private fun Row(row: HomeRow, name: String, open: (Item) -> Unit, seeAll: (HomeR
 /** Home while it loads. It does not scroll, and only what fits is there */
 @Composable
 private fun HomeShapes() {
-    val wave = rememberWave()
+    val shimmer = rememberShimmerState()
 
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState(), enabled = false).statusBarsPadding().padding(top = sizes().homeTop),
         Arrangement.spacedBy(sizes().section),
     ) {
-        FeaturedShape(wave, Modifier.padding(sideEdges()))
-        RowShapes(wave, sizes().wideCard)
+        FeaturedShape(shimmer, Modifier.padding(sideEdges()))
+        RowShapes(shimmer, sizes().wideCard)
     }
 }

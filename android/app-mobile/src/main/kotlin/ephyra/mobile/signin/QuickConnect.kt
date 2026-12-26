@@ -25,11 +25,11 @@ import ephyra.mobile.components.GlassButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.QuickConnectState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Spinner
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.Spinner
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration
 
 /** How many digits a code has, to draw their places before it is here */

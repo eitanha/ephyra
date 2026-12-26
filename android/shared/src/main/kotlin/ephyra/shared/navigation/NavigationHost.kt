@@ -11,26 +11,26 @@ import androidx.navigation3.runtime.rememberSaveableStateHolderNavEntryDecorator
 import androidx.navigation3.ui.NavDisplay
 
 /**
- * Shows the last of the open screens. Each visit has its own state and view model, and keeps them until it is closed. [change] is how
- * one takes the place of another
+ * Shows the page the [navigator] is at. Each entry has its own state and view model, and keeps them until it is closed. The
+ * [transition] is how one takes the place of another
  */
 @Composable
-fun Pages(open: OpenScreens, change: ContentTransform, screens: EntryProviderScope<NavKey>.() -> Unit) {
-    val screenOf = entryProvider(builder = screens)
+fun NavigationHost(navigator: Navigator, transition: ContentTransform, pages: EntryProviderScope<NavKey>.() -> Unit) {
+    val pageOf = entryProvider(builder = pages)
 
     NavDisplay(
-        backStack = open.list,
-        onBack = { open.close(open.last) },
+        backStack = navigator.entries,
+        onBack = { navigator.goBack(navigator.current) },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        transitionSpec = { change },
-        popTransitionSpec = { change },
-        predictivePopTransitionSpec = { change },
-        entryProvider = { visit ->
-            val screen = screenOf(visit.screen)
-            NavEntry(visit, contentKey = visit.number) { screen.Content() }
+        transitionSpec = { transition },
+        popTransitionSpec = { transition },
+        predictivePopTransitionSpec = { transition },
+        entryProvider = { entry ->
+            val page = pageOf(entry.destination)
+            NavEntry(entry, contentKey = entry.id) { page.Content() }
         },
     )
 }

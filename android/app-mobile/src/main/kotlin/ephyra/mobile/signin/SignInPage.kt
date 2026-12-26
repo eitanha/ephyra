@@ -32,9 +32,9 @@ import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.glow
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.drawGlow
+import ephyra.shared.ui.theme.Colors
 
 private val TopHeight = 52.dp
 
@@ -46,7 +46,7 @@ private val TopHeight = 52.dp
 fun SignInPage(back: (() -> Unit)?, buttons: @Composable ColumnScope.() -> Unit, content: @Composable ColumnScope.() -> Unit) {
     val wide = isWide()
 
-    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { glow(if (wide) .34f else .7f, .42f) }.safeDrawingPadding()) {
+    BoxWithConstraints(Modifier.fillMaxSize().drawBehind { drawGlow(if (wide) .34f else .7f, .42f) }.safeDrawingPadding()) {
         Column(
             Modifier.verticalScroll(rememberScrollState()).heightIn(min = maxHeight).fillMaxWidth().padding(20.dp, 12.dp),
             Arrangement.SpaceBetween,

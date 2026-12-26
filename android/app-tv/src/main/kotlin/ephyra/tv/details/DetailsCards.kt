@@ -8,7 +8,7 @@ import ephyra.core.Item
 import ephyra.core.Person
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.initials
-import ephyra.shared.look.HeadAndShoulders
+import ephyra.shared.ui.components.PortraitCrop
 import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
 import ephyra.tv.components.CardContent
@@ -27,7 +27,7 @@ object DetailsLooks {
         round = true,
         title = TextStyles.PersonName,
         detail = TextStyles.PersonRole,
-        change = HeadAndShoulders,
+        change = PortraitCrop,
     )
 }
 

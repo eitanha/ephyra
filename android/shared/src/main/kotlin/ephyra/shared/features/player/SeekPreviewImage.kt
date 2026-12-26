@@ -22,7 +22,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toIntSize
 import coil3.toBitmap
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 import kotlin.math.roundToInt
 
 private val Shape = RoundedCornerShape(8.dp)

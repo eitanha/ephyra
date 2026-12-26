@@ -15,15 +15,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.util.lerp
-import ephyra.shared.look.MOVE
-import ephyra.shared.look.Move
+import ephyra.shared.ui.theme.MOVE_DURATION
+import ephyra.shared.ui.theme.MoveEasing
+import ephyra.shared.ui.theme.moveSpec
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sqrt
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
-
-private const val MS = 1_000_000L
 
 /** At 60 Hz. At another rate, only the first frame of a movement is a little off */
 private const val FRAME = 16_666_667L
@@ -67,7 +66,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
      * Moves there in the way that fits what the remote does, which is the same for everything that moves. [step] is what one press
      * moves by, and [further] says that a held key would go on after [to].
      *
-     * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [MOVE], also when the place
+     * [each] gets how far along the change of the cards is, on every frame, from 0 to 1. It takes [MOVE_DURATION], also when the place
      * is reached earlier. [then] runs on arrival.
      */
     fun go(to: Int, step: Int, further: Boolean, each: ((Float) -> Unit)? = null, then: () -> Unit = {}) {
@@ -77,7 +76,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
             return then()
         }
         val slide = TargetBasedAnimation(way(to, step, further), Float.VectorConverter, place.toFloat(), to.toFloat(), speed)
-        val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, MOVE * MS)
+        val length = if (each == null) slide.durationNanos else maxOf(slide.durationNanos, MOVE_DURATION.inWholeNanoseconds)
 
         plan = Plan(slide, length, each ?: {}, then)
         began = lastFrame
@@ -108,7 +107,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         place = plan.slide.getValueFromNanos(time).roundToInt()
         speed = plan.slide.getVelocityVectorFromNanos(time).value
         Trace.setCounter(name, place.toLong())
-        plan.each(Move.transform((time / (MOVE * MS).toFloat()).coerceIn(0f, 1f)))
+        plan.each(MoveEasing.transform((time / MOVE_DURATION.inWholeNanoseconds.toFloat()).coerceIn(0f, 1f)))
 
         if (time < plan.length) return
         this.plan = null
@@ -123,7 +122,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
     }
 
     /** For a single press */
-    private fun once(): FiniteAnimationSpec<Float> = tween(MOVE, easing = Move)
+    private fun once(): FiniteAnimationSpec<Float> = moveSpec()
 
     /**
      * For a held key: one [step] for every repeat, at an even speed. It hardly changes when a repeat comes a frame early or late,

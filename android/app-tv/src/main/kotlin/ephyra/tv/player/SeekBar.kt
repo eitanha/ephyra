@@ -40,10 +40,10 @@ import ephyra.shared.features.player.RemainingTime
 import ephyra.shared.features.player.SeekPreview
 import ephyra.shared.features.player.SeekPreviewImage
 import ephyra.shared.features.player.centeredAbove
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.drawProgressLine
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.drawProgressBar
 import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.milliseconds
@@ -104,7 +104,7 @@ private fun Time(time: String, mark: Float) = Label(
     time,
     TextStyles.SeekTime,
     Colors.Text,
-    lines = 1,
+    maxLines = 1,
     modifier = Modifier
         .centeredAbove(mark, gap = 6.dp)
         .background(Colors.Panel, CircleShape)
@@ -118,7 +118,7 @@ private fun DrawScope.bar(mark: Float, old: Float?, focused: Boolean) {
     val top = center.y - height / 2
     val at = size.width * mark.coerceIn(0f, 1f)
 
-    drawProgressLine(mark, Offset(0f, top), Size(size.width, height))
+    drawProgressBar(mark, Offset(0f, top), Size(size.width, height))
     if (old != null) {
         val tick = Size(2.dp.toPx(), 11.dp.toPx())
         drawRoundRect(Colors.Text.copy(alpha = .7f), Offset(size.width * old - tick.width / 2, center.y - tick.height / 2), tick, CornerRadius(1.dp.toPx()))

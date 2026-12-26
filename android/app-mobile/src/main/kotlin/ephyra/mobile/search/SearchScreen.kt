@@ -42,10 +42,10 @@ import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.features.search.SearchResults
 import ephyra.shared.features.search.SearchViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 /** Finds movies and series by their name, while the user types it. A tablet has the [bar] over it, and a phone has [back] */
 @Composable

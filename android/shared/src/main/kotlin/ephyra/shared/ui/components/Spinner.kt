@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.ui.components
 
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.animateFloat
@@ -15,19 +15,20 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.unit.Dp
+import ephyra.shared.ui.theme.Colors
 
 /** While something takes its time */
 @Composable
-fun Spinner(side: Dp, modifier: Modifier = Modifier) {
-    val turning = rememberInfiniteTransition()
-    val angle by turning.animateFloat(0f, 360f, infiniteRepeatable(tween(1_000, easing = LinearEasing)))
+fun Spinner(size: Dp, modifier: Modifier = Modifier) {
+    val transition = rememberInfiniteTransition()
+    val angle by transition.animateFloat(0f, 360f, infiniteRepeatable(tween(1_000, easing = LinearEasing)))
 
     Spacer(
-        modifier.size(side).drawBehind {
-            val line = Stroke(size.width / 10, cap = StrokeCap.Round)
-            inset(size.width / 8) {
-                drawCircle(Colors.Secondary.copy(alpha = .3f), style = line)
-                drawArc(Colors.Secondary, angle - 90f, sweepAngle = 90f, useCenter = false, style = line)
+        modifier.size(size).drawBehind {
+            val stroke = Stroke(this.size.width / 10, cap = StrokeCap.Round)
+            inset(this.size.width / 8) {
+                drawCircle(Colors.Secondary.copy(alpha = .3f), style = stroke)
+                drawArc(Colors.Secondary, angle - 90f, sweepAngle = 90f, useCenter = false, style = stroke)
             }
         },
     )

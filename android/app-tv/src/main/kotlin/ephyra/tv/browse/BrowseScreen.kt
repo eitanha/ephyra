@@ -20,8 +20,8 @@ import ephyra.shared.features.UiState
 import ephyra.shared.features.browse.BrowseFilter
 import ephyra.shared.features.browse.BrowseFormatter
 import ephyra.shared.features.browse.BrowseViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
 import ephyra.tv.components.PrimaryButton

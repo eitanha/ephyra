@@ -2,7 +2,6 @@ package ephyra.tv.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.clickable
@@ -29,25 +28,24 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.MOVE
-import ephyra.shared.look.Move
-import ephyra.shared.look.fade
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
+import ephyra.shared.ui.theme.moveSpec
 import ephyra.tv.components.pill
 import ephyra.tv.ui.TextStyles
 
 /** Shows when the intro starts, also without the controls. It makes room for them, so it is never over the bar */
 @Composable
 fun SkipIntro(controls: ControlsState, modifier: Modifier = Modifier) {
-    val bottom by animateDpAsState(if (controls.shown) 148.dp else 36.dp, tween(MOVE, easing = Move))
+    val bottom by animateDpAsState(if (controls.shown) 148.dp else 36.dp, moveSpec())
 
     AnimatedVisibility(
         controls.offersSkip,
         modifier.offset { IntOffset(0, -bottom.roundToPx()) }.padding(end = 40.dp),
-        enter = fadeIn(fade()),
-        exit = fadeOut(fade()),
+        enter = fadeIn(fadeSpec()),
+        exit = fadeOut(fadeSpec()),
     ) {
         SkipButton(controls)
     }
@@ -81,6 +79,6 @@ private fun SkipButton(controls: ControlsState) {
         Alignment.CenterVertically,
     ) {
         Icon(Shared.drawable.ic_skip, Colors.OnPrimary)
-        Label(stringResource(Shared.string.player_skip_intro), TextStyles.PlayerButton, Colors.OnPrimary, lines = 1)
+        Label(stringResource(Shared.string.player_skip_intro), TextStyles.PlayerButton, Colors.OnPrimary, maxLines = 1)
     }
 }

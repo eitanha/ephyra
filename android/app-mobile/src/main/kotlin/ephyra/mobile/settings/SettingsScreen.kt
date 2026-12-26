@@ -43,10 +43,10 @@ import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.features.settings.SettingsViewModel
 import ephyra.shared.features.signin.ManageUserViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** What the settings are about */
 private enum class Group(@StringRes val title: Int, @DrawableRes val icon: Int) {
@@ -68,7 +68,7 @@ fun SettingsScreen(
 
     var group by rememberSaveable { mutableStateOf(Group.Playback) } // The one that a wide screen shows
 
-    WhenDone(user.takeIf { it.isSignedOut }) { switchUser() }
+    NavigationEffect(user.takeIf { it.isSignedOut }) { switchUser() }
 
     val lines: @Composable (Group) -> Unit = { group ->
         when (group) {
@@ -88,7 +88,7 @@ fun SettingsScreen(
 private fun PhoneContent(lines: @Composable (Group) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pageEdges(TITLE_BAR + 8.dp)), Arrangement.spacedBy(28.dp)) {
         for (group in Group.entries) Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Label(stringResource(group.title), TextStyles.GroupTitle, Colors.Detail, lines = 1, Modifier.semantics { heading() })
+            Label(stringResource(group.title), TextStyles.GroupTitle, Colors.Detail, maxLines = 1, Modifier.semantics { heading() })
             lines(group)
         }
     }
@@ -97,13 +97,13 @@ private fun PhoneContent(lines: @Composable (Group) -> Unit) {
 @Composable
 private fun WideContent(current: Group, choose: (Group) -> Unit, lines: @Composable (Group) -> Unit) {
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(pageEdges(sizes().bar + 28.dp)), Arrangement.spacedBy(28.dp)) {
-        Label(stringResource(R.string.settings_title), TextStyles.LargePageTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+        Label(stringResource(R.string.settings_title), TextStyles.LargePageTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
         Row(horizontalArrangement = Arrangement.spacedBy(56.dp)) {
             Column(Modifier.width(220.dp), Arrangement.spacedBy(4.dp)) {
                 for (group in Group.entries) GroupTab(group, group == current) { choose(group) }
             }
             Column(Modifier.weight(1f, fill = false).widthIn(max = 800.dp), Arrangement.spacedBy(8.dp)) {
-                Label(stringResource(current.title), TextStyles.LargeSectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+                Label(stringResource(current.title), TextStyles.LargeSectionTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
                 lines(current)
             }
         }
@@ -127,6 +127,6 @@ private fun GroupTab(group: Group, current: Boolean, choose: () -> Unit) {
         Alignment.CenterVertically,
     ) {
         Icon(group.icon, color, Modifier.size(22.dp))
-        Label(stringResource(group.title), TextStyles.SettingName, color, lines = 1)
+        Label(stringResource(group.title), TextStyles.SettingName, color, maxLines = 1)
     }
 }

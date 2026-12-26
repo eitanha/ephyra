@@ -7,9 +7,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration
 
 /** The time that is left after [position]. It always has the width of the longest one, or the bar beside it would move under the finger */
@@ -22,7 +22,7 @@ fun RemainingTime(duration: Duration, position: Duration, style: TextStyle) {
         formatTimestamp((duration - position).coerceAtLeast(Duration.ZERO)),
         style.copy(textAlign = TextAlign.End),
         Colors.Text,
-        lines = 1,
+        maxLines = 1,
         modifier = Modifier.width(width),
     )
 }

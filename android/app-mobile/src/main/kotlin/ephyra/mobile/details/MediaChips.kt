@@ -32,11 +32,11 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.AboutFormatter
 import ephyra.shared.features.details.SelectedMedia
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.rememberTrackFormatter
+import ephyra.shared.ui.theme.Colors
 
 /** What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version */
 @Composable
@@ -107,7 +107,7 @@ private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
     Panel(open, stringResource(Shared.string.track_video), texts.format(video), close) {
         Column(Modifier.padding(top = 4.dp, bottom = 14.dp), Arrangement.spacedBy(10.dp)) {
             for ((name, value) in facts) Row {
-                Label(name, TextStyles.Fact, Colors.Detail, lines = 1, Modifier.width(128.dp))
+                Label(name, TextStyles.Fact, Colors.Detail, maxLines = 1, Modifier.width(128.dp))
                 Label(value, TextStyles.Fact, Colors.Text)
             }
         }

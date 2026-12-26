@@ -1,7 +1,6 @@
 package ephyra.mobile.components
 
 import androidx.compose.animation.core.animate
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -31,9 +30,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
-import ephyra.shared.look.Colors
-import ephyra.shared.look.MOVE
-import ephyra.shared.look.Move
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.moveSpec
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
@@ -87,5 +85,5 @@ private class Leaving(private val whole: Float, private val scope: CoroutineScop
     }
 
     private suspend fun settle() =
-        animate(gone, if (gone < whole / 2) 0f else whole, animationSpec = tween(MOVE, easing = Move)) { value, _ -> gone = value }
+        animate(gone, if (gone < whole / 2) 0f else whole, animationSpec = moveSpec()) { value, _ -> gone = value }
 }

@@ -6,7 +6,7 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R
-import ephyra.shared.navigation.OpenScreens
+import ephyra.shared.navigation.Navigator
 import kotlin.time.Duration
 import kotlinx.serialization.Serializable
 
@@ -48,16 +48,16 @@ fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 data class SelectedTracks(val audio: Int?, val subtitles: Int?)
 
 /** Another title, such as one that is similar. Back then shows a title from its top again, and other pages where the user was */
-fun OpenScreens.openDetails(from: Destination, itemId: ItemId) =
-    open(from, Destination.Details(itemId), startsAgain = from is Destination.Details)
+fun Navigator.openDetails(from: Destination, itemId: ItemId) =
+    navigate(from, Destination.Details(itemId), resetFrom = from is Destination.Details)
 
 /** A series and its episodes take each other's place, so Back leaves them all at once */
-fun OpenScreens.replaceInSeries(from: Destination.Details, itemId: ItemId) = replace(from, by = Destination.Details(itemId))
+fun Navigator.replaceInSeries(from: Destination.Details, itemId: ItemId) = replace(from, Destination.Details(itemId))
 
-fun OpenScreens.openPlayer(from: Destination, request: PlaybackRequest) = open(from, request.toDestination())
+fun Navigator.openPlayer(from: Destination, request: PlaybackRequest) = navigate(from, request.toDestination())
 
 /** The pages of the bar all lie on Home, so Back always ends there */
-fun OpenScreens.openTab(from: Destination, tab: Tab) = openOnFirst(
+fun Navigator.openTab(from: Destination, tab: Tab) = navigateFromRoot(
     from,
     when (tab) {
         Tab.Home -> Destination.Home

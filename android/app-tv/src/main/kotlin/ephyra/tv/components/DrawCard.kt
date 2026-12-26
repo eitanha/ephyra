@@ -22,8 +22,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.toSize
 import androidx.compose.ui.util.lerp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.drawProgressLine
+import ephyra.shared.ui.components.drawProgressBar
+import ephyra.shared.ui.theme.Colors
 
 /** How much bigger the picture of the card with the remote is */
 private const val GROWN = 1.05f
@@ -117,7 +117,7 @@ private fun DrawScope.drawProgress(watched: Float, picture: Size) {
 
     val line = Size(picture.width - 12.dp.toPx(), 2.5.dp.toPx())
     val at = Offset(6.dp.toPx(), picture.height - 6.dp.toPx() - line.height)
-    drawProgressLine(watched, at, line)
+    drawProgressBar(watched, at, line)
 }
 
 /** Around the picture and not over it, with a [gap] to it */

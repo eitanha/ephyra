@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import ephyra.shared.look.inter
+import ephyra.shared.ui.theme.inter
 
 /** The design's text styles, by their role. Whoever uses one gives it a color */
 object TextStyles {
@@ -56,11 +56,11 @@ object TextStyles {
 
     val PlayerTitle = inter(18.sp, 22.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp)
     val LargePlayerTitle = inter(22.sp, 28.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp)
-    val PlayerDetail = inter(13.sp, 16.sp, FontWeight.Medium, time = true)
-    val LargePlayerDetail = inter(15.sp, 20.sp, FontWeight.Medium, time = true)
-    val PlayerTime = inter(14.sp, 18.sp, FontWeight.Medium, time = true)
-    val SeekTime = inter(13.sp, 17.sp, FontWeight.SemiBold, time = true)
-    val PlayerSign = inter(14.sp, 18.sp, FontWeight.SemiBold, time = true)
+    val PlayerDetail = inter(13.sp, 16.sp, FontWeight.Medium, hasTabularDigits = true)
+    val LargePlayerDetail = inter(15.sp, 20.sp, FontWeight.Medium, hasTabularDigits = true)
+    val PlayerTime = inter(14.sp, 18.sp, FontWeight.Medium, hasTabularDigits = true)
+    val SeekTime = inter(13.sp, 17.sp, FontWeight.SemiBold, hasTabularDigits = true)
+    val PlayerSign = inter(14.sp, 18.sp, FontWeight.SemiBold, hasTabularDigits = true)
     val SkipNumber = inter(12.sp, 12.sp, FontWeight.Bold)
 
     val Eyebrow = inter(12.sp, 16.sp, FontWeight.SemiBold).copy(letterSpacing = 1.4.sp)
@@ -78,13 +78,13 @@ object TextStyles {
     val UserServer = inter(14.sp, 18.sp)
     val AvatarLetter = inter(38.sp, 38.sp, FontWeight.SemiBold)
     val ServerName = inter(16.sp, 21.sp, FontWeight.Medium)
-    val ServerDetail = inter(14.sp, 18.sp, time = true)
+    val ServerDetail = inter(14.sp, 18.sp, hasTabularDigits = true)
 
     val FieldLabel = inter(14.sp, 18.sp, FontWeight.Medium)
     val FieldText = inter(16.sp, 22.sp)
     val FieldHint = inter(14.sp, 20.sp)
-    val CodeDigit = inter(30.sp, 36.sp, FontWeight.SemiBold, time = true)
-    val Status = inter(14.sp, 18.sp, time = true)
+    val CodeDigit = inter(30.sp, 36.sp, FontWeight.SemiBold, hasTabularDigits = true)
+    val Status = inter(14.sp, 18.sp, hasTabularDigits = true)
 
     val LargeButton = inter(16.sp, 20.sp, FontWeight.Medium)
     val MediumButton = inter(15.sp, 20.sp, FontWeight.Medium)

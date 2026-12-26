@@ -28,12 +28,12 @@ import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.initials
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.components.RemoteImage
 import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 
 /** A tablet has room for what it is about. On the page of an episode, that one [is the current][isCurrent] one, with a line around it */
 @Composable
@@ -66,7 +66,7 @@ fun PersonCard(person: Person, role: String) {
 
     Column(Modifier.width(look.picture.width), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
         Box(Modifier.size(look.picture).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
-            Label(initials(person.name), TextStyles.Initials, Colors.Detail, lines = 1)
+            Label(initials(person.name), TextStyles.Initials, Colors.Detail, maxLines = 1)
             person.image?.let { RemoteImage(it, look.picture, Modifier.fillMaxSize(), transformation = look.change) }
         }
         Column(
@@ -74,8 +74,8 @@ fun PersonCard(person: Person, role: String) {
             Arrangement.spacedBy(2.dp),
             Alignment.CenterHorizontally,
         ) {
-            Label(person.name, look.title, Colors.Text, lines = 2)
-            Label(role, TextStyles.PersonRole, Colors.Detail, lines = 1)
+            Label(person.name, look.title, Colors.Text, maxLines = 2)
+            Label(role, TextStyles.PersonRole, Colors.Detail, maxLines = 1)
         }
     }
 }

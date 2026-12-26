@@ -32,8 +32,8 @@ import ephyra.shared.features.HomeRowType
 import ephyra.shared.features.browse.BrowseFormatter
 import ephyra.shared.features.browse.SeeAllViewModel
 import ephyra.shared.features.filter
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** All of what a row of Home shows the start of. A phone has the name of the row in place of the [bar] */
 @Composable
@@ -59,7 +59,7 @@ fun SeeAllScreen(
     val top = sizes().seeAllTop(wide)
     val edges = pageEdges(top)
     val header = @Composable {
-        if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, lines = 1)
+        if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, maxLines = 1)
     }
 
     BarPage(if (wide) bar else ({ TitleBar(title, back) }), top) {

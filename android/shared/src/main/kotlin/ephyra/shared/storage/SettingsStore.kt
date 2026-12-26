@@ -1,4 +1,4 @@
-package ephyra.shared.settings
+package ephyra.shared.storage
 
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences

@@ -16,18 +16,18 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ManageUserState
 import ephyra.shared.features.signin.ManageUserViewModel
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.displayAddress
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 @Composable
 fun ManageScreen(viewModel: ManageUserViewModel, back: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.takeIf { it.isSignedOut }) { back() }
+    NavigationEffect(state.takeIf { it.isSignedOut }) { back() }
     ManageContent(state, viewModel::signOut, back)
 }
 
@@ -48,6 +48,6 @@ private fun Who(account: Account, place: Int) {
     Avatar(account, place, LargeAvatar)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Title(account.name)
-        Label("${account.server.name} · ${account.server.displayAddress()}", TextStyles.ServerDetail, Colors.Faint, lines = 1)
+        Label("${account.server.name} · ${account.server.displayAddress()}", TextStyles.ServerDetail, Colors.Faint, maxLines = 1)
     }
 }

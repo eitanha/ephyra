@@ -31,8 +31,8 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.shared.R as Shared
 import ephyra.shared.features.tab
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** What is over the posters: which there are, how many, and their order. A tablet also has the name of the page */
 @Composable
@@ -56,7 +56,7 @@ fun BrowseHeader(
         Column(Modifier.padding(top = 4.dp), Arrangement.spacedBy(12.dp)) {
             genres()
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Label(count.orEmpty(), TextStyles.PageDetail, Colors.Detail, lines = 1, Modifier.weight(1f))
+                Label(count.orEmpty(), TextStyles.PageDetail, Colors.Detail, maxLines = 1, Modifier.weight(1f))
                 SortButton(sort, sortText, chooseSort)
             }
         }
@@ -71,8 +71,8 @@ fun Density.browseHeader(isWide: Boolean, sizes: Sizes) =
 @Composable
 fun PageTitle(title: String, detail: String?, modifier: Modifier = Modifier) {
     Column(modifier, Arrangement.spacedBy(6.dp)) {
-        Label(title, TextStyles.LargePageTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
-        Label(detail.orEmpty(), TextStyles.LargePageDetail, Colors.Detail, lines = 1)
+        Label(title, TextStyles.LargePageTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
+        Label(detail.orEmpty(), TextStyles.LargePageDetail, Colors.Detail, maxLines = 1)
     }
 }
 

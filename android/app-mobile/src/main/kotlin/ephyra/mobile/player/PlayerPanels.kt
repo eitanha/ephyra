@@ -27,8 +27,8 @@ import ephyra.mobile.components.Sheet
 import ephyra.mobile.components.SheetFrame
 import ephyra.mobile.components.audioOptions
 import ephyra.mobile.components.subtitlesOptions
-import ephyra.shared.look.Colors
-import ephyra.shared.look.fade
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import java.text.NumberFormat
 
 private val Speeds = listOf(.5f, .75f, 1f, 1.25f, 1.5f, 1.75f, 2f)
@@ -45,7 +45,7 @@ fun PlayerPanels(
     select: (PlaybackSelection) -> Unit,
     list: @Composable () -> Unit,
 ) {
-    AnimatedVisibility(controls.panel != null, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+    AnimatedVisibility(controls.panel != null, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) {
         Spacer(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .6f)))
     }
     Opening(controls.panel == PlayerPanel.List) { shown ->
@@ -92,7 +92,7 @@ private fun Corner(shown: MutableTransitionState<Boolean>, close: () -> Unit, ca
     AnimatedVisibility(
         shown,
         Modifier.align(Alignment.BottomEnd).padding(playerEdges()).padding(bottom = 88.dp),
-        fadeIn(fade()),
-        fadeOut(fade()),
+        fadeIn(fadeSpec()),
+        fadeOut(fadeSpec()),
     ) { card() }
 }

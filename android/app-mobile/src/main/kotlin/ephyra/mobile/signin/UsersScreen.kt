@@ -26,9 +26,9 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.UsersViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** [addUser] gets the servers to sign in to. [addServer] replaces this page while there is none */
 @Composable
@@ -43,7 +43,7 @@ fun UsersScreen(
 
     Page(state, viewModel::retry) { users ->
         when {
-            users.servers.isEmpty() -> WhenDone(users) { addServer() }
+            users.servers.isEmpty() -> NavigationEffect(users) { addServer() }
             else -> UsersContent(users.accounts, open, manage, addUser = { addUser(users.servers) })
         }
     }

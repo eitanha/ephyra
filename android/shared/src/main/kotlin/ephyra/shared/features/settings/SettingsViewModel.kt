@@ -3,8 +3,8 @@ package ephyra.shared.features.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import ephyra.shared.core.Log
-import ephyra.shared.settings.Settings
-import ephyra.shared.settings.SettingsStore
+import ephyra.shared.storage.Settings
+import ephyra.shared.storage.SettingsStore
 import java.io.IOException
 import kotlin.time.Duration
 import kotlinx.coroutines.flow.SharingStarted

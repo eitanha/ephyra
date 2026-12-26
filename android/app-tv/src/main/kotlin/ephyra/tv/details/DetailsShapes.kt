@@ -8,7 +8,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.softLight
+import ephyra.shared.ui.components.drawSoftLight
 import ephyra.tv.components.Shapes
 
 private val Texts = listOf(
@@ -29,6 +29,6 @@ private val Cards = List(8) { DpRect((48 + 122 * it).dp, 518.dp, (158 + 122 * it
 /** Details while it loads. It looks like a movie's page, since it does not know yet what it will show */
 @Composable
 fun DetailsShapes() {
-    Spacer(Modifier.fillMaxSize().drawBehind { softLight(Offset(size.width * .74f, size.height * .2f), size.width * .42f, size.height * .56f) })
+    Spacer(Modifier.fillMaxSize().drawBehind { drawSoftLight(Offset(size.width * .74f, size.height * .2f), size.width * .42f, size.height * .56f) })
     Shapes(Texts, Cards, Buttons)
 }

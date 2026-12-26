@@ -41,9 +41,9 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.onOk
 
@@ -138,7 +138,7 @@ private fun DrawScope.box(focused: Boolean, wrong: Boolean) {
     val corner = 6.dp.toPx()
     val (line, color) = when {
         focused -> 1.5.dp to Colors.Focus
-        wrong -> 1.5.dp to Colors.FieldProblem
+        wrong -> 1.5.dp to Colors.FieldError
         else -> .5.dp to Colors.FieldLine
     }
 
@@ -155,7 +155,7 @@ private fun Problem(text: String) {
         Arrangement.spacedBy(5.dp),
         Alignment.CenterVertically,
     ) {
-        Icon(Shared.drawable.ic_problem, Colors.Problem)
-        Label(text, TextStyles.FieldHint, Colors.Problem)
+        Icon(Shared.drawable.ic_problem, Colors.Error)
+        Label(text, TextStyles.FieldHint, Colors.Error)
     }
 }

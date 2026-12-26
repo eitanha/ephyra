@@ -21,8 +21,8 @@ import ephyra.mobile.ui.sideEdges
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.AboutFormatter
 import ephyra.shared.features.details.Fact
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** The rest of what the server knows */
 @Composable
@@ -42,6 +42,6 @@ fun AboutSection(details: Details, version: MediaVersion?) {
 
 @Composable
 private fun FactText(fact: Fact, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
-    Label(fact.name, TextStyles.FactName, Colors.Detail, lines = 1)
+    Label(fact.name, TextStyles.FactName, Colors.Detail, maxLines = 1)
     Label(fact.value, TextStyles.Fact, Colors.CardDetail)
 }

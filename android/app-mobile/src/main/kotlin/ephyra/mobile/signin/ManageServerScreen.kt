@@ -20,19 +20,19 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ManageServerState
 import ephyra.shared.features.signin.ManageServerViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.displayAddress
 import ephyra.shared.ui.format.joinLocalized
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 @Composable
 fun ManageServerScreen(viewModel: ManageServerViewModel, back: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.takeIf { it.isDeleted }) { back() }
+    NavigationEffect(state.takeIf { it.isDeleted }) { back() }
     BackHandler(state.isDeleting) {} // The list would still have the server. It takes two seconds at most
     ManageServerContent(state, viewModel::delete, back = { if (!state.isDeleting) back() })
 }
@@ -58,6 +58,6 @@ private fun Which(server: Server) {
     Icon(Shared.drawable.ic_server, Colors.Label, Modifier.size(48.dp))
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Title(server.name)
-        Label(server.displayAddress(), TextStyles.ServerDetail, Colors.Faint, lines = 1)
+        Label(server.displayAddress(), TextStyles.ServerDetail, Colors.Faint, maxLines = 1)
     }
 }

@@ -18,7 +18,7 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 
 /** Of a line that can be pressed, in a list or a panel */
 val LineShape = RoundedCornerShape(10.dp)

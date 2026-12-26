@@ -17,7 +17,6 @@ import android.util.TypedValue
 import android.view.View
 import androidx.annotation.OptIn
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
@@ -33,8 +32,7 @@ import androidx.media3.common.text.Cue
 import androidx.media3.common.text.CueGroup
 import androidx.media3.common.util.UnstableApi
 import ephyra.shared.R
-import ephyra.shared.look.MOVE
-import ephyra.shared.look.Move
+import ephyra.shared.ui.theme.moveSpec
 
 /** The size of the letters and what is free below them, as parts of the player's height, and the least size of the letters */
 private const val TEXT_SIZE = .05f
@@ -62,7 +60,7 @@ data class SubtitleArea(val controlsHeight: Dp, val areControlsVisible: Boolean,
 /** The texts of plain subtitles as the design wants them, which Media3 cannot draw. For the whole player, not only the picture */
 @Composable
 fun TextSubtitles(player: Player, area: SubtitleArea, modifier: Modifier = Modifier) {
-    val raisedFraction by animateFloatAsState(if (area.areControlsVisible) 1f else 0f, tween(MOVE, easing = Move))
+    val raisedFraction by animateFloatAsState(if (area.areControlsVisible) 1f else 0f, moveSpec())
     val controlsHeight = with(LocalDensity.current) { area.controlsHeight.toPx() }
 
     AndroidView(

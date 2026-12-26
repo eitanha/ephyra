@@ -13,7 +13,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
-import ephyra.shared.look.fade
+import ephyra.shared.ui.theme.fadeSpec
 
 /**
  * Shows [content] over the page while it is [open], and has the remote for as long. Back closes it, and the remote is where it was.
@@ -31,6 +31,6 @@ fun FadingPopup(open: Boolean, place: PopupPositionProvider, close: () -> Unit, 
     }
 
     Popup(place, close, PopupProperties(focusable = open)) {
-        AnimatedVisibility(shown, handsOn, enter = fadeIn(fade()), exit = fadeOut(fade())) { content() }
+        AnimatedVisibility(shown, handsOn, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) { content() }
     }
 }

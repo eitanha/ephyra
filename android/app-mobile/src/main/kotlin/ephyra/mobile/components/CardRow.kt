@@ -21,8 +21,8 @@ import ephyra.mobile.ui.press
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /**
  * A title with a row of cards that scrolls. [seeAll] is null when these are all. The cards have no keys, so a row that the user did
@@ -54,13 +54,13 @@ fun <T> CardRow(items: List<T>, state: LazyListState = rememberLazyListState(), 
 @Composable
 fun SectionTitle(title: String, seeAll: (() -> Unit)? = null, modifier: Modifier = Modifier) {
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
-        Label(title, sizes().sectionTitle, Colors.Text, lines = 1, Modifier.weight(1f).semantics { heading() })
+        Label(title, sizes().sectionTitle, Colors.Text, maxLines = 1, Modifier.weight(1f).semantics { heading() })
         if (seeAll != null) {
             Label(
                 stringResource(Shared.string.browse_see_all),
                 TextStyles.SeeAll,
                 Colors.Secondary,
-                lines = 1,
+                maxLines = 1,
                 Modifier.press(seeAll).padding(horizontal = 8.dp, vertical = 4.dp),
             )
         }

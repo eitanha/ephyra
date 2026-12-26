@@ -19,10 +19,10 @@ import ephyra.core.CoreException
 import ephyra.core.Item
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.unplayableText
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles

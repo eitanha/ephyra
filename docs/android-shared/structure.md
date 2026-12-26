@@ -223,11 +223,12 @@ The screens differ, but the design is one, and so are the rules for what the use
 | Folder | Holds |
 | --- | --- |
 | `ui/format/` | What the user reads about an item and its tracks, such as "S5 · E9 · 31 min left". What only one page says is beside that page, such as `DetailsFormatter` in `features/details/`. The texts themselves are in `strings.xml` |
-| `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `RemoteImage`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
+| `ui/theme/` | The design's colours, its font, and how long everything takes to move |
+| `ui/components/` | The small parts that draw one thing: `Label`, `Icon`, `RemoteImage`, `TitleLogo`, `Avatar`, `ProgressBar`, `Spinner`, and the wave of light over a page that loads. The icons themselves, the logo and the app's icon are in `res/` |
 | `playback/` | Besides [the player itself](#player): `VideoSurface`, which is the picture, and `TextSubtitles` over it |
 | `features/player/` | `SeekPreviewImage`, `RemainingTime` beside the bar, and which chapter plays |
 | `images/` | [Coil](#images) for both apps, and the requests for what a page [shows first](#the-first-screen) |
-| `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
+| `navigation/` | `Navigator`, `NavigationHost` and `NavigationEffect`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `features/signin/SignInDestination.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `features/Destination.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
 
@@ -451,7 +452,7 @@ class ResolvingNetworkClient(
 }
 ```
 
-- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `RetryingNetworkClient`, a decorator around `ResolvingNetworkClient`, does this when the connection fails or the server has a problem (500 or higher), and each try goes to the address the core has at that moment. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture. A logo is not repeated either: its title takes its place at once, and would otherwise be missing during the pauses. The `Image` does not say that it is a logo, so what asks for it does: `Name`, which draws one, and `Context.logo`, which loads one ahead.
+- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `RetryingNetworkClient`, a decorator around `ResolvingNetworkClient`, does this when the connection fails or the server has a problem (500 or higher), and each try goes to the address the core has at that moment. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture. A logo is not repeated either: its title takes its place at once, and would otherwise be missing during the pauses. The `Image` does not say that it is a logo, so what asks for it does: `TitleLogo`, which draws one, and `Context.logo`, which loads one ahead.
 - **Only pictures are stored.** Coil would also store a 404, and never ask again, so a picture that was missing for a minute would be missing for good. `OnlyPictures` leaves those out.
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
@@ -471,7 +472,7 @@ class ResolvingNetworkClient(
 
 ## Storage
 
-- **Access tokens:** one small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data. If the file can never be opened again, because it is broken or its key is lost, it counts as empty, the key is made anew, and the users sign in again. Any other problem of the Keystore can pass, so then the call fails and nothing is written. Otherwise one bad moment would sign out everyone on the TV.
+- **Access tokens:** `EncryptedTokenStore`, one small encrypted file. The key that opens it is in the Android Keystore, which stores keys, not data. If the file can never be opened again, because it is broken or its key is lost, it counts as empty, a new key is made, and the users sign in again. Any other problem of the Keystore can pass, so then the call fails and nothing is written. Otherwise one bad moment would sign out everyone on the TV.
 - **Not in Android's backups:** the token file and the core's databases are in `noBackupFilesDir`. The Keystore's key is never backed up, so a restored token could not be read.
 - **[Device id](../core/servers.md#device-id):** `ANDROID_ID`, which survives reinstalling the app. Builds signed with the same key share it, so a test build that runs next to the released app is signed with another key.
 - **App settings:** `SettingsStore`, on DataStore. They are the device's, and hold for everyone who uses the app on it. `SettingsViewModel` is for the page that shows and changes them. So far that is how far a skip goes, and whether the next episode starts by itself. Only the mobile app reads them, since the TV app has no Settings yet.

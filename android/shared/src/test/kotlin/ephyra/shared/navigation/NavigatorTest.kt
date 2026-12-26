@@ -5,42 +5,42 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
 
-class OpenScreensTest {
+class NavigatorTest {
     private data class Screen(val name: String) : NavKey
 
     private val home = Screen("home")
     private val movies = Screen("movies")
     private val movie = Screen("movie")
-    private val open = OpenScreens(mutableListOf(*firstVisits(home)))
+    private val navigator = Navigator(mutableListOf(*initialEntries(home)))
 
     @Test
     fun `a screen that is opened again is a new visit`() {
-        open.open(home, movie)
+        navigator.navigate(home, movie)
         val before = visit()
-        open.close(movie)
-        open.open(home, movie)
+        navigator.goBack(movie)
+        navigator.navigate(home, movie)
         assertNotEquals(before, visit())
 
         val replaced = visit()
-        open.replace(movie, by = movies)
-        open.replace(movies, by = movie)
+        navigator.replace(movie, movies)
+        navigator.replace(movies, movie)
         assertNotEquals(replaced, visit())
     }
 
     @Test
     fun `Back returns to the same visit`() {
         val before = visit()
-        open.open(home, movie)
-        open.close(movie)
+        navigator.navigate(home, movie)
+        navigator.goBack(movie)
         assertEquals(before, visit())
     }
 
     @Test
     fun `Back returns to a new visit of a screen that starts again`() {
-        open.open(home, movies)
+        navigator.navigate(home, movies)
         val before = visit()
-        open.open(movies, movie, startsAgain = true)
-        open.close(movie)
+        navigator.navigate(movies, movie, resetFrom = true)
+        navigator.goBack(movie)
         assertOpen(home, movies)
         assertNotEquals(before, visit())
     }
@@ -48,65 +48,65 @@ class OpenScreensTest {
     @Test
     fun `the first one starts again only when it is what opens`() {
         val before = visit()
-        open.open(home, movie)
-        open.openOnFirst(movie, movies)
+        navigator.navigate(home, movie)
+        navigator.navigateFromRoot(movie, movies)
         assertOpen(home, movies)
-        assertEquals(before, open.list.first().number)
+        assertEquals(before, navigator.entries.first().id)
 
-        open.openOnFirst(movies, home)
+        navigator.navigateFromRoot(movies, home)
         assertOpen(home)
         assertNotEquals(before, visit())
     }
 
     @Test
     fun `a second press on a screen that was left already does nothing`() {
-        open.open(home, movies)
-        open.open(home, movie)
+        navigator.navigate(home, movies)
+        navigator.navigate(home, movie)
         assertOpen(home, movies)
 
-        open.open(movies, movie)
-        open.close(movie)
-        open.close(movie)
-        open.replace(movie, by = home)
+        navigator.navigate(movies, movie)
+        navigator.goBack(movie)
+        navigator.goBack(movie)
+        navigator.replace(movie, home)
         assertOpen(home, movies)
     }
 
     @Test
     fun `opening what the user sees does nothing`() {
-        open.open(home, movie)
-        val before = open.list.toList()
+        navigator.navigate(home, movie)
+        val before = navigator.entries.toList()
 
-        open.open(movie, movie, startsAgain = true)
-        open.replace(movie, by = movie)
-        open.openOnFirst(movie, movie)
+        navigator.navigate(movie, movie, resetFrom = true)
+        navigator.replace(movie, movie)
+        navigator.navigateFromRoot(movie, movie)
 
-        assertEquals(before, open.list)
+        assertEquals(before, navigator.entries)
     }
 
     @Test
     fun `the first one never closes`() {
-        open.close(home)
+        navigator.goBack(home)
         assertOpen(home)
     }
 
     @Test
     fun `returning to a screen closes what was opened after it, and it is the same visit`() {
-        open.open(home, movies)
+        navigator.navigate(home, movies)
         val before = visit()
-        open.open(movies, movie)
-        open.open(movie, Screen("other"))
-        open.returnTo(Screen("other"), movies)
+        navigator.navigate(movies, movie)
+        navigator.navigate(movie, Screen("other"))
+        navigator.popTo(Screen("other"), movies)
         assertOpen(home, movies)
         assertEquals(before, visit())
     }
 
     @Test
     fun `returning to a screen that is not open puts it in the place of this one`() {
-        open.open(home, movie)
-        open.returnTo(movie, movies)
+        navigator.navigate(home, movie)
+        navigator.popTo(movie, movies)
         assertOpen(home, movies)
     }
 
-    private fun visit() = open.list.last().number
-    private fun assertOpen(vararg screens: Screen) = assertEquals(screens.toList(), open.list.map { it.screen })
+    private fun visit() = navigator.entries.last().id
+    private fun assertOpen(vararg screens: Screen) = assertEquals(screens.toList(), navigator.entries.map { it.destination })
 }

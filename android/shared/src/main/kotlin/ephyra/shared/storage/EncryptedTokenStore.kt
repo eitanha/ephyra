@@ -11,30 +11,18 @@ import java.security.GeneralSecurityException
 import java.util.Properties
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
-import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-
-/** What the tokens are encrypted with */
-interface TokenKey {
-    fun get(): SecretKey
-
-    /** Whether it can never be used again. Any other [problem] can pass */
-    fun isLost(problem: GeneralSecurityException): Boolean
-
-    /** Makes a new one. What the old one encrypted cannot be read any more */
-    fun renew()
-}
 
 /**
  * Keeps the access tokens in one encrypted file.
  *
- * When that can never be read again, it counts as empty, so the users sign in again. [unreadable] hears why. Any other problem
+ * When that can never be read again, it counts as empty, so the users sign in again. [onUnreadable] hears why. Any other problem
  * fails the call before it writes, so the tokens are still there the next time.
  */
-class TokenStore(
+class EncryptedTokenStore(
     private val file: File,
-    private val key: TokenKey,
-    private val unreadable: (GeneralSecurityException) -> Unit,
+    private val key: EncryptionKey,
+    private val onUnreadable: (GeneralSecurityException) -> Unit,
 ) : SecretStore {
     @Synchronized
     override fun get(key: String): String? = read().getProperty(key)
@@ -53,12 +41,12 @@ class TokenStore(
 
     private fun content(): ByteArray = try {
         decrypt(file.readBytes())
-    } catch (problem: GeneralSecurityException) {
+    } catch (error: GeneralSecurityException) {
         when {
-            key.isLost(problem) -> key.renew()
-            problem !is AEADBadTagException -> throw CoreException.Internal("the tokens cannot be read now: $problem")
+            key.isLost(error) -> key.regenerate()
+            error !is AEADBadTagException -> throw CoreException.Internal("the tokens cannot be read now: $error")
         }
-        unreadable(problem)
+        onUnreadable(error)
         ByteArray(0)
     }
 

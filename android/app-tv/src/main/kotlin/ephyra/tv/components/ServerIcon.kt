@@ -7,8 +7,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import ephyra.shared.R
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.theme.Colors
 
 /**
  * A server, with a dot at its corner: purple when it [answers], and grey when it does not. Null means that nobody knows yet, and has no

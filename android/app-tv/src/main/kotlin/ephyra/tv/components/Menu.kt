@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
@@ -94,8 +94,8 @@ fun Panel(open: Boolean, title: String, detail: String, close: () -> Unit, atRig
             Arrangement.spacedBy(8.dp),
         ) {
             Row(Modifier.padding(horizontal = 10.dp)) {
-                Label(title, TextStyles.MenuTitle, Colors.Text, lines = 1, modifier = Modifier.weight(1f).alignByBaseline())
-                Label(detail, TextStyles.MenuDetail, Colors.Detail, lines = 1, modifier = Modifier.alignByBaseline())
+                Label(title, TextStyles.MenuTitle, Colors.Text, maxLines = 1, modifier = Modifier.weight(1f).alignByBaseline())
+                Label(detail, TextStyles.MenuDetail, Colors.Detail, maxLines = 1, modifier = Modifier.alignByBaseline())
             }
             Box(Modifier.verticalScroll(rememberScrollState())) { content() }
         }
@@ -119,8 +119,8 @@ private fun Choice(line: MenuLine, selected: Boolean, choose: () -> Unit, modifi
         Alignment.CenterVertically,
     ) {
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Label(line.text, TextStyles.MenuLine, Colors.Text, lines = 1)
-            line.detail?.let { Label(it, TextStyles.CardLine, Colors.Secondary, lines = 1) }
+            Label(line.text, TextStyles.MenuLine, Colors.Text, maxLines = 1)
+            line.detail?.let { Label(it, TextStyles.CardLine, Colors.Secondary, maxLines = 1) }
         }
         if (selected) Selected()
     }
@@ -134,7 +134,7 @@ private fun Selected() {
         Alignment.CenterVertically,
     ) {
         Icon(Shared.drawable.ic_check, Colors.OnText, Modifier.size(10.dp))
-        Label(stringResource(Shared.string.menu_selected), TextStyles.MenuSelected, Colors.OnText, lines = 1)
+        Label(stringResource(Shared.string.menu_selected), TextStyles.MenuSelected, Colors.OnText, maxLines = 1)
     }
 }
 

@@ -10,8 +10,8 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.mobile.ui.TextStyles
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** How high a [TitleBar] is */
 val TITLE_BAR = 60.dp
@@ -21,6 +21,6 @@ val TITLE_BAR = 60.dp
 fun TitleBar(title: String, back: () -> Unit) {
     Row(Modifier.fillMaxSize(), Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
         BackButton(back)
-        Label(title, TextStyles.SectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+        Label(title, TextStyles.SectionTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
     }
 }

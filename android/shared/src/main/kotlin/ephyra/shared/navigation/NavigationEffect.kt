@@ -5,10 +5,10 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.rememberUpdatedState
 
-/** Leaves the page by itself, once it has what it was opened for */
+/** Goes on by itself once the page has the [result] it was opened for */
 @Composable
-fun <T : Any> WhenDone(result: T?, leave: (T) -> Unit) {
-    val latest by rememberUpdatedState(leave)
+fun <T : Any> NavigationEffect(result: T?, navigate: (T) -> Unit) {
+    val latest by rememberUpdatedState(navigate)
 
     LaunchedEffect(result) {
         if (result != null) latest(result)

@@ -31,9 +31,9 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.shared.R as Shared
 import ephyra.shared.features.browse.BrowseFilter
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Notice
 import ephyra.tv.components.outline
@@ -90,8 +90,8 @@ fun BrowseHeader(
 fun SeeAllHeader(title: String, count: String?, scrolled: () -> Int, modifier: Modifier = Modifier, end: @Composable () -> Unit) {
     Row(modifier.header(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         Row(Modifier.weight(1f).scrollsAway(scrolled).padding(start = 48.dp), Arrangement.spacedBy(10.dp)) {
-            Label(title, TextStyles.ListTitle, Colors.Text, lines = 1, modifier = Modifier.alignByBaseline().semantics { heading() })
-            if (count != null) Label(count, TextStyles.Facts, Colors.Detail, lines = 1, modifier = Modifier.alignByBaseline())
+            Label(title, TextStyles.ListTitle, Colors.Text, maxLines = 1, modifier = Modifier.alignByBaseline().semantics { heading() })
+            if (count != null) Label(count, TextStyles.Facts, Colors.Detail, maxLines = 1, modifier = Modifier.alignByBaseline())
         }
         end()
     }
@@ -131,5 +131,5 @@ fun SortButton(text: String, press: () -> Unit, modifier: Modifier = Modifier) {
 @Composable
 private fun Sorted(text: String, color: Color) {
     Icon(Shared.drawable.ic_sort, color)
-    Label(text, TextStyles.Status, color, lines = 1)
+    Label(text, TextStyles.Status, color, maxLines = 1)
 }

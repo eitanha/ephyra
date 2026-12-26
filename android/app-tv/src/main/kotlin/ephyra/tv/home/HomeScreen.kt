@@ -29,8 +29,8 @@ import ephyra.shared.features.HomeRowType
 import ephyra.shared.features.home.Featured
 import ephyra.shared.features.home.HomeRow
 import ephyra.shared.features.home.HomeViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page

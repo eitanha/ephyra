@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.ui.theme
 
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -14,15 +14,15 @@ private val Inter = FontFamily(
     Font(R.font.inter_bold, FontWeight.Bold),
 )
 
-/** What the design turns on in Inter: its own forms of some letters, and for a [time] digits that are all as wide, so that nothing moves */
-private const val LETTERS = "'cv11', 'ss01'"
-private const val TIME = "$LETTERS, 'tnum'"
+/** What the design turns on in Inter: its own forms of some letters, and for a time digits that are all as wide, so that nothing moves */
+private const val LETTER_FORMS = "'cv11', 'ss01'"
+private const val TABULAR_DIGITS = "$LETTER_FORMS, 'tnum'"
 
 /** A text style in the design's font. Each app has its own, named by their role */
-fun inter(size: TextUnit, line: TextUnit, weight: FontWeight = FontWeight.Normal, time: Boolean = false) = TextStyle(
+fun inter(size: TextUnit, lineHeight: TextUnit, weight: FontWeight = FontWeight.Normal, hasTabularDigits: Boolean = false) = TextStyle(
     fontSize = size,
-    lineHeight = line,
+    lineHeight = lineHeight,
     fontWeight = weight,
     fontFamily = Inter,
-    fontFeatureSettings = if (time) TIME else LETTERS,
+    fontFeatureSettings = if (hasTabularDigits) TABULAR_DIGITS else LETTER_FORMS,
 )

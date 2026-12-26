@@ -36,8 +36,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.LetGo
 import ephyra.tv.ui.Motion
 import ephyra.tv.ui.Parts

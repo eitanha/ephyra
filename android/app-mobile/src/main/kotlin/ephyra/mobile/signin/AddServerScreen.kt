@@ -19,7 +19,7 @@ import ephyra.shared.features.signin.AddServerState
 import ephyra.shared.features.signin.AddServerViewModel
 import ephyra.shared.features.signin.buttonText
 import ephyra.shared.features.signin.errorText
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
 import ephyra.shared.ui.format.text
 
 private val AddressKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
@@ -29,7 +29,7 @@ private val AddressKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboa
 fun AddServerScreen(viewModel: AddServerViewModel, added: (Server) -> Unit, back: (() -> Unit)?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone((state as? AddServerState.Added)?.server, added)
+    NavigationEffect((state as? AddServerState.Added)?.server, added)
     AddServerContent(state, viewModel::connect, back)
 }
 

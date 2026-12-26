@@ -30,8 +30,8 @@ import ephyra.shared.features.tab
 import ephyra.shared.features.toDestination
 import ephyra.shared.features.toPlaybackRequest
 import ephyra.shared.features.toRowType
-import ephyra.shared.navigation.Pages
-import ephyra.shared.navigation.rememberOpenScreens
+import ephyra.shared.navigation.NavigationHost
+import ephyra.shared.navigation.rememberNavigator
 import ephyra.shared.playback.VideoPlayer
 import ephyra.tv.browse.BrowseScreen
 import ephyra.tv.browse.SeeAllScreen
@@ -51,7 +51,7 @@ fun Screens(
     switchUser: () -> Unit,
     signIn: () -> Unit,
 ) {
-    val open = rememberOpenScreens(Destination.Home)
+    val navigator = rememberNavigator(Destination.Home)
     val library = user.session.library
     val retry = user.retry
     val pictures = rememberFirstPictures()
@@ -60,26 +60,26 @@ fun Screens(
     @Composable
     fun UserBar(page: Destination, current: Tab, down: FocusRequester, modifier: Modifier) {
         val viewer by user.currentUser.collectAsStateWithLifecycle()
-        Bar(viewer, current, { open.openTab(page, it) }, switchUser, down, modifier)
+        Bar(viewer, current, { navigator.openTab(page, it) }, switchUser, down, modifier)
     }
 
-    Pages(open, NoMovement) {
+    NavigationHost(navigator, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel { HomeViewModel(HomeLoader(library), retry, pictures::home) },
                 bar = { down, modifier -> UserBar(page, Tab.Home, down, modifier) },
-                play = { open.openPlayer(page, PlaybackRequest(it.id)) },
-                open = { open.openDetails(page, it.id) },
-                seeAll = { row -> if (row is HomeRowType.ByKind) open.open(page, row.toDestination()) },
+                play = { navigator.openPlayer(page, PlaybackRequest(it.id)) },
+                open = { navigator.openDetails(page, it.id) },
+                seeAll = { row -> if (row is HomeRowType.ByKind) navigator.navigate(page, row.toDestination()) },
                 signIn,
             )
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
                 viewModel { DetailsViewModel(library, page.itemId, retry, pictures::details) },
-                play = { open.openPlayer(page, it) },
-                open = { open.openDetails(page, it) },
-                openInSeries = { open.replaceInSeries(page, it) },
+                play = { navigator.openPlayer(page, it) },
+                open = { navigator.openDetails(page, it) },
+                openInSeries = { navigator.replaceInSeries(page, it) },
                 signIn,
             )
         }
@@ -89,8 +89,8 @@ fun Screens(
                     val previews = seekPreviews(user.session, previewWidth)
                     PlayerViewModel(user.session, page.toPlaybackRequest(), videoPlayer(), previews, createSavedStateHandle())
                 },
-                playNext = { open.replace(page, by = Destination.Player(it)) },
-                leave = { open.close(page) },
+                playNext = { navigator.replace(page, Destination.Player(it)) },
+                leave = { navigator.goBack(page) },
                 signIn,
             )
         }
@@ -99,7 +99,7 @@ fun Screens(
                 viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry, pictures::posters) },
                 page.kind,
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
-                open = { open.openDetails(page, it) },
+                open = { navigator.openDetails(page, it) },
                 signIn,
             )
         }
@@ -108,7 +108,7 @@ fun Screens(
                 viewModel { SeeAllViewModel(library, page.toRowType().filter(), retry, pictures::posters) },
                 page.toRowType(),
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
-                open = { open.openDetails(page, it) },
+                open = { navigator.openDetails(page, it) },
                 signIn,
             )
         }

@@ -34,9 +34,9 @@ import ephyra.shared.features.player.RemainingTime
 import ephyra.shared.features.player.SeekPreview
 import ephyra.shared.features.player.SeekPreviewImage
 import ephyra.shared.features.player.centeredAbove
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration.Companion.milliseconds
 
 /** Where the film is, and the time that is left. A finger on it moves its mark, and lifting it goes on from there. [preview] shows what is at the mark */
@@ -92,7 +92,7 @@ private fun Time(time: String, mark: Float) = Label(
     time,
     TextStyles.SeekTime,
     Colors.Text,
-    lines = 1,
+    maxLines = 1,
     Modifier
         .centeredAbove(mark, gap = 2.dp)
         .background(Colors.Panel, CircleShape)
@@ -107,7 +107,7 @@ private fun DrawScope.bar(mark: Float, old: Float?) {
     val corner = CornerRadius(height / 2)
     val at = size.width * mark
 
-    drawRoundRect(Colors.ProgressLine, Offset(0f, top), Size(size.width, height), corner)
+    drawRoundRect(Colors.ProgressTrack, Offset(0f, top), Size(size.width, height), corner)
     drawRoundRect(Colors.Progress, Offset(0f, top), Size(at, height), corner)
     if (old == null) return
 

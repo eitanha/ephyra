@@ -29,12 +29,12 @@ import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.SeekPreview
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.fade
 import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import ephyra.tv.R
 import ephyra.tv.components.IconButton
 import ephyra.tv.ui.TextStyles
@@ -62,7 +62,7 @@ fun Controls(
     next: (() -> Unit)?,
     leave: () -> Unit,
 ) {
-    val shown by animateFloatAsState(if (controls.shown && !controls.inList) 1f else 0f, fade())
+    val shown by animateFloatAsState(if (controls.shown && !controls.inList) 1f else 0f, fadeSpec())
 
     Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown }, Arrangement.SpaceBetween) {
         TopBar(now.item) {
@@ -110,8 +110,8 @@ private fun TopBar(item: Item, exit: @Composable () -> Unit) {
     ) {
         exit()
         Column(Modifier.weight(1f).padding(start = 24.dp), Arrangement.spacedBy(2.dp), Alignment.End) {
-            Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, lines = 1)
-            if (episode != null) Label(joinParts(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, lines = 1)
+            Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, maxLines = 1)
+            if (episode != null) Label(joinParts(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, maxLines = 1)
         }
     }
 }

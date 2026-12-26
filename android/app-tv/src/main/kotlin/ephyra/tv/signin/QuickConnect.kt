@@ -21,11 +21,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.QuickConnectState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Spinner
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.Spinner
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import kotlin.time.Duration
@@ -55,7 +55,7 @@ fun QuickConnect(state: QuickConnectState, modifier: Modifier = Modifier) {
             }
             is QuickConnectState.Failed -> {
                 Code("")
-                Label(stringResource(state.error.text()), TextStyles.FieldHint, Colors.Problem)
+                Label(stringResource(state.error.text()), TextStyles.FieldHint, Colors.Error)
             }
             else -> Code("")
         }

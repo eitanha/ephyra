@@ -23,11 +23,11 @@ import ephyra.core.VideoTrack
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.AboutFormatter
 import ephyra.shared.features.details.SelectedMedia
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.rememberTrackFormatter
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Menu
@@ -117,8 +117,8 @@ private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
             Arrangement.spacedBy(6.dp),
         ) {
             for ((name, value) in facts) Row {
-                Label(name, TextStyles.MenuDetail, Colors.Detail, lines = 1, modifier = Modifier.width(100.dp))
-                Label(value, TextStyles.MenuDetail, Colors.Text, lines = 1)
+                Label(name, TextStyles.MenuDetail, Colors.Detail, maxLines = 1, modifier = Modifier.width(100.dp))
+                Label(value, TextStyles.MenuDetail, Colors.Text, maxLines = 1)
             }
         }
     }

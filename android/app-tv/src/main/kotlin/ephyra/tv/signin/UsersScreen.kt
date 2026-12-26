@@ -23,9 +23,9 @@ import ephyra.core.Server
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.SignInChoices
 import ephyra.shared.features.signin.UsersViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.Page
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
@@ -44,7 +44,7 @@ fun UsersScreen(
 
     Page(state, viewModel::retry, loading = { Opening() }) { users ->
         when {
-            users.servers.isEmpty() -> WhenDone(users) { addServer() }
+            users.servers.isEmpty() -> NavigationEffect(users) { addServer() }
             else -> UsersContent(users, open, manage, addUser = { addUser(users.servers) })
         }
     }

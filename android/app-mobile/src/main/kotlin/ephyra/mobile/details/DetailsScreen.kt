@@ -43,7 +43,7 @@ import ephyra.shared.features.details.DetailsPage
 import ephyra.shared.features.details.DetailsSection
 import ephyra.shared.features.details.DetailsViewModel
 import ephyra.shared.features.details.sections
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration
 
 /** What the user can do on the page. [openInSeries] is for its series or one of its episodes, and [open] for another title */

@@ -32,16 +32,16 @@ import ephyra.shared.features.UiState
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.PlayerViewModel
 import ephyra.shared.features.player.SeekPreview
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Spinner
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
 import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.playback.VideoSurface
 import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.playback.subtitles.SubtitleArea
 import ephyra.shared.playback.subtitles.TextSubtitles
-import ephyra.shared.settings.Settings
+import ephyra.shared.storage.Settings
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Spinner
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration
 import kotlin.time.toKotlinDuration
 
@@ -61,7 +61,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean
     val small = isInSmallWindow()
 
     // A small window has no room for the page behind the player, so it keeps the end of the film
-    WhenDone(now?.takeIf { it.hasEnded && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
+    NavigationEffect(now?.takeIf { it.hasEnded && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
     SmallWindow(viewModel.player, plays = !leaves && error == null && now?.hasEnded == false && !status.isPaused, settings.skipInterval)
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {

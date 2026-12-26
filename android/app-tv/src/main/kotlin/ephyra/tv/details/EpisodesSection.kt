@@ -20,8 +20,8 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.SeasonEpisodes
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.DetailsSection
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SeasonChips
 import ephyra.tv.components.SectionTitle
@@ -64,6 +64,6 @@ private fun Seasons(episodes: SeasonEpisodes, texts: DetailsFormatter, choose: (
     Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(stringResource(Shared.string.details_episodes))
         SeasonChips(episodes, choose, modifier.weight(1f))
-        episodes.episodes?.let { Label(texts.episodeCount(it), TextStyles.Status, Colors.Secondary, lines = 1) }
+        episodes.episodes?.let { Label(texts.episodeCount(it), TextStyles.Status, Colors.Secondary, maxLines = 1) }
     }
 }

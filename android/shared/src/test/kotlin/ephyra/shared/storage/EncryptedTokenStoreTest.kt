@@ -13,7 +13,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
 
-class TokenStoreTest {
+class EncryptedTokenStoreTest {
     @get:Rule val folder = TemporaryFolder()
 
     private var key = Key()
@@ -78,18 +78,18 @@ class TokenStoreTest {
         assertEquals("secret-1", store().get("home/alice"))
     }
 
-    private fun store() = TokenStore(file, key, { unreadable++ })
+    private fun store() = EncryptedTokenStore(file, key, { unreadable++ })
 
     private class KeyLost : GeneralSecurityException()
 
-    private class Key : TokenKey {
+    private class Key : EncryptionKey {
         private var key = new()
         var problem: GeneralSecurityException? = null
 
         override fun get() = problem?.let { throw it } ?: key
-        override fun isLost(problem: GeneralSecurityException) = problem is KeyLost
+        override fun isLost(error: GeneralSecurityException) = problem is KeyLost
 
-        override fun renew() {
+        override fun regenerate() {
             problem = null
             key = new()
         }

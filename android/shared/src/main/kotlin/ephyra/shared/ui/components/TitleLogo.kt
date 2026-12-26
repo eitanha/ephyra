@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.ui.components
 
 import android.content.Context
 import androidx.compose.foundation.layout.Arrangement
@@ -28,30 +28,30 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
 import coil3.request.ImageRequest
 import ephyra.core.Image
-import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.theme.Colors
 
 /**
- * The logo of a movie or series, or its [name] when there is none or it cannot be loaded. A [tight] logo is only as high as its picture
- * needs, up to [size], and has no height until it is there. [done] when the logo is there, and also when it could not be loaded
+ * The logo of a movie or series, or its [name] when there is none or it cannot be loaded. With [wrapHeight] a logo is only as high as its
+ * picture needs, up to [size], and has no height until it is there. [onReady] when the logo is there, and also when it could not be loaded
  */
 @Composable
-fun Name(
+fun TitleLogo(
     name: String,
     logo: Image?,
     size: DpSize,
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = Colors.Text,
-    tight: Boolean = false,
-    done: () -> Unit = {},
+    wrapHeight: Boolean = false,
+    onReady: () -> Unit = {},
 ) {
-    var failed by remember(logo) { mutableStateOf(false) }
+    var hasFailed by remember(logo) { mutableStateOf(false) }
 
-    if (logo == null || failed) {
-        return Label(name, style, color, lines = 2, modifier = modifier.semantics { heading() })
+    if (logo == null || hasFailed) {
+        return Label(name, style, color, maxLines = 2, modifier = modifier.semantics { heading() })
     }
-    val space = if (tight) Modifier.width(size.width).heightIn(max = size.height) else Modifier.size(size)
-    val described = space.semantics {
+    val bounds = if (wrapHeight) Modifier.width(size.width).heightIn(max = size.height) else Modifier.size(size)
+    val described = bounds.semantics {
         contentDescription = name
         heading()
     }
@@ -62,21 +62,21 @@ fun Name(
         ContentScale.Fit,
         Alignment.BottomStart,
         shouldRetry = false,
-        onLoaded = done,
-        onFailed = { failed = true; done() },
+        onLoaded = onReady,
+        onFailed = { hasFailed = true; onReady() },
     )
 }
 
 /**
- * A [Name] with a [label] right above it, whatever the shape of the logo. That is known once the logo is there, so the label waits for it.
+ * A [TitleLogo] with a [label] right above it, whatever the shape of the logo. That is known once the logo is there, so the label waits for it.
  * Only its drawing does: so a logo that was loaded ahead has its label in the same frame
  */
 @Composable
-fun LabeledName(name: String, logo: Image?, size: DpSize, style: TextStyle, space: Dp, label: @Composable () -> Unit) {
-    var known by remember(logo) { mutableStateOf(logo == null) }
+fun LabeledTitleLogo(name: String, logo: Image?, size: DpSize, style: TextStyle, spacing: Dp, label: @Composable () -> Unit) {
+    var isReady by remember(logo) { mutableStateOf(logo == null) }
 
-    Column(verticalArrangement = Arrangement.spacedBy(space)) {
-        Box(Modifier.drawWithContent { if (known) drawContent() }) { label() }
-        Name(name, logo, size, style, tight = true, done = { known = true })
+    Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
+        Box(Modifier.drawWithContent { if (isReady) drawContent() }) { label() }
+        TitleLogo(name, logo, size, style, wrapHeight = true, onReady = { isReady = true })
     }
 }

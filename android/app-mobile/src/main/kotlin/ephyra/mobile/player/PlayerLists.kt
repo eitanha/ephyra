@@ -35,14 +35,14 @@ import ephyra.shared.features.UiState
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.currentIndex
 import ephyra.shared.features.player.progress
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.formatTimestamp
 import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.progress
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.toJavaDuration
 import kotlin.time.toKotlinDuration
 
@@ -111,13 +111,13 @@ fun EpisodesList(
 @Composable
 private fun Header(title: String, beside: @Composable () -> Unit) {
     Row(Modifier.padding(playerEdges()).heightIn(min = 44.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-        Label(title, TextStyles.SectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+        Label(title, TextStyles.SectionTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
         beside()
     }
 }
 
 @Composable
-private fun Name(text: String) = Label(text, TextStyles.PanelDetail, Colors.Detail, lines = 1)
+private fun Name(text: String) = Label(text, TextStyles.PanelDetail, Colors.Detail, maxLines = 1)
 
 @Composable
 private fun <T> Cards(items: List<T>, first: Int, card: @Composable (Int, T) -> Unit) {

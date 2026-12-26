@@ -30,8 +30,8 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.SeasonEpisodes
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.DetailsSection
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 private val UnderHeader = 16.dp
 
@@ -69,7 +69,7 @@ private fun PhoneHeader(episodes: SeasonEpisodes, count: String, choose: (ItemId
                 )
             }
         }
-        Label(count, TextStyles.PageDetail, Colors.Detail, lines = 1)
+        Label(count, TextStyles.PageDetail, Colors.Detail, maxLines = 1)
     }
 }
 
@@ -78,10 +78,10 @@ private fun WideHeader(episodes: SeasonEpisodes, count: String, choose: (ItemId)
     Row(Modifier.padding(sideEdges()), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
         Title()
         SeasonChips(episodes, choose, Modifier.weight(1f))
-        Label(count, TextStyles.LargeFacts, Colors.Detail, lines = 1)
+        Label(count, TextStyles.LargeFacts, Colors.Detail, maxLines = 1)
     }
 }
 
 @Composable
 private fun Title() =
-    Label(stringResource(Shared.string.details_episodes), sizes().sectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+    Label(stringResource(Shared.string.details_episodes), sizes().sectionTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })

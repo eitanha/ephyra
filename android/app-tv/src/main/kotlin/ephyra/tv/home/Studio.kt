@@ -22,9 +22,9 @@ import ephyra.shared.images.ImageDispatcher
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.loadBitmap
 import ephyra.shared.images.logoRequest
-import ephyra.shared.look.Colors
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles

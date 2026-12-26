@@ -15,8 +15,8 @@ import ephyra.shared.features.signin.UsersViewModel
 import ephyra.shared.features.signin.openAddUser
 import ephyra.shared.features.signin.openServerSelection
 import ephyra.shared.features.signin.openSignIn
-import ephyra.shared.navigation.Pages
-import ephyra.shared.navigation.rememberOpenScreens
+import ephyra.shared.navigation.NavigationHost
+import ephyra.shared.navigation.rememberNavigator
 import ephyra.tv.signin.AddServerScreen
 import ephyra.tv.signin.ManageScreen
 import ephyra.tv.signin.ManageServerScreen
@@ -34,36 +34,36 @@ fun SignInScreens(
     signedIn: (Account) -> Unit,
     leave: () -> Unit,
 ) {
-    val open = rememberOpenScreens(*start.toTypedArray())
-    fun close(page: SignInDestination) = if (open.isOnly(page)) leave() else open.close(page)
+    val navigator = rememberNavigator(*start.toTypedArray())
+    fun close(page: SignInDestination) = if (navigator.isOnly(page)) leave() else navigator.goBack(page)
 
-    Pages(open, NoMovement) {
+    NavigationHost(navigator, NoMovement) {
         entry<SignInDestination.Users> { page ->
             UsersScreen(
                 viewModel { UsersViewModel(accounts, servers) },
                 signedIn,
-                manage = { open.open(page, SignInDestination.ManageUser(it.id)) },
-                addUser = { open.openAddUser(page, it) },
-                addServer = { open.replace(page, by = SignInDestination.AddServer) },
+                manage = { navigator.navigate(page, SignInDestination.ManageUser(it.id)) },
+                addUser = { navigator.openAddUser(page, it) },
+                addServer = { navigator.replace(page, SignInDestination.AddServer) },
             )
         }
         entry<SignInDestination.SelectServer> { page ->
             ServersScreen(
                 viewModel { ServersViewModel(servers) },
-                choose = { open.open(page, SignInDestination.SignIn(it.id)) },
-                manage = { open.open(page, SignInDestination.ManageServer(it.id)) },
-                addServer = { open.open(page, SignInDestination.AddServer) },
+                choose = { navigator.navigate(page, SignInDestination.SignIn(it.id)) },
+                manage = { navigator.navigate(page, SignInDestination.ManageServer(it.id)) },
+                addServer = { navigator.navigate(page, SignInDestination.AddServer) },
                 back = { close(page) },
             )
         }
         entry<SignInDestination.AddServer> { page ->
-            AddServerScreen(viewModel { AddServerViewModel(servers) }, added = { open.openSignIn(page, it.id) }, cancel = { close(page) })
+            AddServerScreen(viewModel { AddServerViewModel(servers) }, added = { navigator.openSignIn(page, it.id) }, cancel = { close(page) })
         }
         entry<SignInDestination.SignIn> { page ->
             SignInScreen(
                 viewModel { SignInViewModel(accounts, servers, page.serverId) },
                 signedIn,
-                changeServer = { open.openServerSelection(page) },
+                changeServer = { navigator.openServerSelection(page) },
             )
         }
         entry<SignInDestination.ManageUser> { page ->

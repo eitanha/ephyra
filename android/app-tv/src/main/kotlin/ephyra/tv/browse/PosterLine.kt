@@ -19,7 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.drawCard
 

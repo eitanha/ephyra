@@ -29,10 +29,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import ephyra.core.Account
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.AvatarSizes
 import ephyra.tv.components.ButtonSize
 import ephyra.tv.ui.TextStyles
@@ -94,8 +94,8 @@ private fun Tile(
             },
         )
         Column(Modifier.widthIn(max = 120.dp), Arrangement.spacedBy(2.dp), Alignment.CenterHorizontally) {
-            Label(name, TextStyles.UserName, if (focused) Colors.Focus else Colors.Label, lines = 1)
-            if (server != null) Label(server, TextStyles.Status, Colors.Faint, lines = 1)
+            Label(name, TextStyles.UserName, if (focused) Colors.Focus else Colors.Label, maxLines = 1)
+            if (server != null) Label(server, TextStyles.Status, Colors.Faint, maxLines = 1)
         }
     }
 }

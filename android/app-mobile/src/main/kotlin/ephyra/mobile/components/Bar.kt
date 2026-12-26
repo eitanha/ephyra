@@ -36,10 +36,10 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.CurrentUser
 import ephyra.shared.features.Tab
 import ephyra.shared.features.UiState
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.AvatarSize
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.AvatarSize
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 private val PhoneAvatar = AvatarSize(32.dp, TextStyles.BarLetter)
 private val TabletAvatar = AvatarSize(36.dp, TextStyles.LargeBarLetter)
@@ -89,7 +89,7 @@ private fun ServerName(server: Server, offline: Boolean) {
         Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp), Alignment.Center) { ServerIcon(answers = !offline, modifier = Modifier.size(18.dp)) }
-        Label(server.name, TextStyles.BarServer, Colors.Text, lines = 1)
+        Label(server.name, TextStyles.BarServer, Colors.Text, maxLines = 1)
     }
 }
 
@@ -118,7 +118,7 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit) {
         Alignment.Center,
     ) {
         val style = if (wide) TextStyles.LargeBarTab else TextStyles.BarTab
-        Label(stringResource(tab.title), style, if (current) Colors.OnText else Colors.Secondary, lines = 1)
+        Label(stringResource(tab.title), style, if (current) Colors.OnText else Colors.Secondary, maxLines = 1)
     }
 }
 

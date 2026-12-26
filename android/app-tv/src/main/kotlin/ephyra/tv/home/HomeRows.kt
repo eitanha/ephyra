@@ -34,7 +34,7 @@ import androidx.compose.ui.util.lerp
 import ephyra.core.Item
 import ephyra.shared.features.HomeRowType
 import ephyra.shared.features.home.HomeRow
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.Places
 import ephyra.tv.ui.Remote
 import kotlin.math.abs

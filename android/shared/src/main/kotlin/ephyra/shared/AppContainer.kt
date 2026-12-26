@@ -26,42 +26,42 @@ import ephyra.shared.playback.ExoPlayerBackend
 import ephyra.shared.playback.PlayerLog
 import ephyra.shared.playback.VideoPlayer
 import ephyra.shared.playback.subtitles.AssSubtitles
-import ephyra.shared.settings.SettingsStore
+import ephyra.shared.storage.EncryptedTokenStore
 import ephyra.shared.storage.KeystoreKey
-import ephyra.shared.storage.TokenStore
-import ephyra.shared.storage.thisDevice
+import ephyra.shared.storage.SettingsStore
+import ephyra.shared.storage.deviceInfo
 import okhttp3.OkHttpClient
 
 /** Creates what both apps use, and connects it. The only place that names concrete types */
 @OptIn(UnstableApi::class)
-class Wiring(private val context: Context, development: Boolean) {
+class AppContainer(private val context: Context, isDevelopment: Boolean) {
     private val folder = context.noBackupFilesDir
-    private val http by lazy(::OkHttpClient)
+    private val httpClient by lazy(::OkHttpClient)
 
     init {
-        Log.start(folder, development)
+        Log.start(folder, isDevelopment)
         Certificates.useAndroid(context)
         androidx.media3.common.util.Log.setLogger(PlayerLog)
     }
 
     val client = Client(
-        secrets = TokenStore(
+        secrets = EncryptedTokenStore(
             folder.resolve("tokens"),
             key = KeystoreKey("tokens"),
-            unreadable = { Log.warn("tokens", "the file cannot be read: $it") },
+            onUnreadable = { Log.warn("tokens", "the file cannot be read: $it") },
         ),
         folder = folder.path,
-        device = thisDevice(context),
+        device = context.deviceInfo(),
     )
     val servers = Servers(client.servers())
     val accounts = Accounts(client.accounts())
-    val settings by lazy {
+    val settingsStore by lazy {
         SettingsStore(
             PreferenceDataStoreFactory.create(ReplaceFileCorruptionHandler { emptyPreferences() }) { context.preferencesDataStoreFile("settings") },
         )
     }
-    val pictures = createImageLoader(context, client.images()) { http.asNetworkClient() }
-    private val probe = CapabilityProbe(context)
+    val imageLoader = createImageLoader(context, client.images()) { httpClient.asNetworkClient() }
+    private val capabilityProbe = CapabilityProbe(context)
 
     /** The pictures over the bar while the user seeks, drawn [width] pixels wide */
     fun seekPreviewLoader(session: Session, width: Int): SeekPreviewLoader {
@@ -71,14 +71,14 @@ class Wiring(private val context: Context, development: Boolean) {
 
         return SeekPreviewLoader(
             width,
-            downloadSheet = { previews, index -> pictures.downloadSheet(context, sheet(previews, index)) },
-            loadSheet = { previews, index -> pictures.loadSheet(context, sheet(previews, index)) },
+            downloadSheet = { previews, index -> imageLoader.downloadSheet(context, sheet(previews, index)) },
+            loadSheet = { previews, index -> imageLoader.loadSheet(context, sheet(previews, index)) },
         )
     }
 
     /** A new one for each time something plays, so none keeps a decoder while nothing does */
     fun createVideoPlayer(): VideoPlayer {
         val assSubtitles = AssSubtitles(context)
-        return ExoPlayerBackend(ExoPlayerBackend.createPlayer(context, assSubtitles), http, probe, assSubtitles)
+        return ExoPlayerBackend(ExoPlayerBackend.createPlayer(context, assSubtitles), httpClient, capabilityProbe, assSubtitles)
     }
 }

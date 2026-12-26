@@ -7,8 +7,8 @@
 These parts of the [TV's UI guide](../android-tv/ui-guide.md) hold here too:
 
 - [Keep the control flow simple](../android-tv/ui-guide.md#keep-the-control-flow-simple), the most important one.
-- [Screens](../android-tv/ui-guide.md#screens): a screen connects a view model to a page, `Page` shows the four states, and `WhenDone` leaves by itself.
-- [Moving between screens](../android-tv/ui-guide.md#moving-between-screens): `OpenScreens`, visits, ids and not items, and a test for every rule about Back.
+- [Screens](../android-tv/ui-guide.md#screens): a screen connects a view model to a page, `Page` shows the four states, and `NavigationEffect` leaves by itself.
+- [Moving between screens](../android-tv/ui-guide.md#moving-between-screens): `Navigator`, its entries, ids and not items, and a test for every rule about Back.
 
 What it says about the remote, focus and drawing cards does not.
 
@@ -69,4 +69,4 @@ Modifier.press(play, color = Colors.OnPrimary)
 - **An icon gets its size from whoever uses it,** with `Modifier.size`, since the icons are shared with the TV.
 - **What the user reads is in `strings.xml`:** the shared one when the TV app says it too, and otherwise the app's own.
 - **Heights that hold a text are the least height,** with `heightIn(min = …)`, so that large text of the user's own setting still fits.
-- **One screen fades into the next** in `MOVE` milliseconds, with `Fading`.
+- **One screen fades into the next** in `MOVE_DURATION`, with `Fading`.

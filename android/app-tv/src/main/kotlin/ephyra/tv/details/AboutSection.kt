@@ -17,8 +17,8 @@ import ephyra.core.MediaVersion
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.AboutFormatter
 import ephyra.shared.features.details.Fact
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.SectionTitle
 import ephyra.tv.ui.TextStyles
 
@@ -41,6 +41,6 @@ fun AboutSection(details: Details, version: MediaVersion?) {
 
 @Composable
 private fun FactText(fact: Fact, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(3.dp)) {
-    Label(fact.name, TextStyles.FactName, Colors.Detail, lines = 1)
-    Label(fact.value, TextStyles.Fact, Colors.CardDetail, lines = 2)
+    Label(fact.name, TextStyles.FactName, Colors.Detail, maxLines = 1)
+    Label(fact.value, TextStyles.Fact, Colors.CardDetail, maxLines = 2)
 }

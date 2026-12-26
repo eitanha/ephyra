@@ -29,9 +29,9 @@ import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.typeAtOnce
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 private val Shape = RoundedCornerShape(12.dp)
 private val Keyboard = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search)
@@ -65,7 +65,7 @@ private fun Around(text: TextFieldState, input: @Composable () -> Unit) {
     ) {
         Icon(R.drawable.ic_search, Colors.Secondary, Modifier.size(20.dp))
         Box(Modifier.weight(1f)) {
-            if (empty) Label(stringResource(R.string.search_field), TextStyles.FieldText, Colors.Faint, lines = 1)
+            if (empty) Label(stringResource(R.string.search_field), TextStyles.FieldText, Colors.Faint, maxLines = 1)
             input()
         }
         if (!empty) {

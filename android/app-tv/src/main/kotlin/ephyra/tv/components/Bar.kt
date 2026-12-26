@@ -38,9 +38,9 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.CurrentUser
 import ephyra.shared.features.Tab
 import ephyra.shared.features.UiState
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersAt
@@ -117,7 +117,7 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit, modifier: Modif
             stringResource(tab.title),
             if (bright) TextStyles.CurrentTab else TextStyles.Tab,
             if (bright) Colors.Focus else Colors.Secondary,
-            lines = 1,
+            maxLines = 1,
         )
     }
 }
@@ -132,7 +132,7 @@ private fun ServerName(server: Server, offline: Boolean) {
         Alignment.CenterVertically,
     ) {
         ServerIcon(answers = !offline)
-        Label(server.name, TextStyles.ServerName, Colors.Label, lines = 1)
+        Label(server.name, TextStyles.ServerName, Colors.Label, maxLines = 1)
     }
 }
 

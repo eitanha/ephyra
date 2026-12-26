@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.ui.components
 
 import android.graphics.Bitmap
 import android.graphics.BitmapShader
@@ -19,23 +19,24 @@ import ephyra.shared.images.toHardwareBitmap
  * the face. So it is narrower, and at the sides its edges go on in mirror image. That is only seen around the middle of the
  * circle, where the background is.
  */
-object HeadAndShoulders : Transformation() {
+object PortraitCrop : Transformation() {
+    /** Of the portrait, as a part of the circle */
     private const val WIDTH = .82f
 
     override val cacheKey = "head and shoulders"
 
     override suspend fun transform(input: Bitmap, size: Size): Bitmap {
-        val circle = size.width.pxOrElse { input.width }
-        val scale = maxOf(circle * WIDTH / input.width, circle.toFloat() / input.height)
-        val place = Matrix().apply {
+        val diameter = size.width.pxOrElse { input.width }
+        val scale = maxOf(diameter * WIDTH / input.width, diameter.toFloat() / input.height)
+        val matrix = Matrix().apply {
             setScale(scale, scale)
-            postTranslate((circle - input.width * scale) / 2, 0f)
+            postTranslate((diameter - input.width * scale) / 2, 0f)
         }
-        val portrait = BitmapShader(input, Shader.TileMode.MIRROR, Shader.TileMode.CLAMP).apply { setLocalMatrix(place) }
+        val portrait = BitmapShader(input, Shader.TileMode.MIRROR, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = portrait }
 
-        val picture = createBitmap(circle, circle)
-        Canvas(picture).drawCircle(circle / 2f, circle / 2f, circle / 2f, paint)
+        val picture = createBitmap(diameter, diameter)
+        Canvas(picture).drawCircle(diameter / 2f, diameter / 2f, diameter / 2f, paint)
         return picture.toHardwareBitmap()
     }
 }

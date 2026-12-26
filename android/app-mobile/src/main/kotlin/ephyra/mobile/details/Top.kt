@@ -46,13 +46,13 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.DetailsPage
 import ephyra.shared.images.logoRequest
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Name
-import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.ProgressBar
+import ephyra.shared.ui.components.TitleLogo
 import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 
 /** What the item is, and its buttons, at the bottom of its picture or at the left of a wide one */
 @Composable
@@ -124,10 +124,10 @@ private fun Names(item: Item) {
     val wide = isWide()
     val title = if (wide) TextStyles.LargeItemTitle else TextStyles.DetailsTitle
 
-    if (item.kind != Kind.EPISODE) return Name(item.name, item.logo, logoSize(wide), title)
+    if (item.kind != Kind.EPISODE) return TitleLogo(item.name, item.logo, logoSize(wide), title)
 
-    item.seriesName?.let { Name(it, item.logo, logoSize(wide, ofSeries = true), TextStyles.SeriesName, color = Colors.Description) }
-    Label(item.name, title, Colors.Text, lines = 3, Modifier.semantics { heading() })
+    item.seriesName?.let { TitleLogo(it, item.logo, logoSize(wide, ofSeries = true), TextStyles.SeriesName, color = Colors.Description) }
+    Label(item.name, title, Colors.Text, maxLines = 3, Modifier.semantics { heading() })
 }
 
 /** The room for a logo. Over the name of an episode is the smaller one [of its series][ofSeries] */
@@ -144,7 +144,7 @@ private fun Facts(facts: String, score: String?) {
         Label(if (score == null || facts.isEmpty()) facts else "$facts · ", style, Colors.Label)
         if (score != null) Row(Modifier, Arrangement.spacedBy(4.dp), Alignment.CenterVertically) {
             Icon(Shared.drawable.ic_star, Colors.Label, Modifier.size(12.dp))
-            Label(score, style, Colors.Label, lines = 1)
+            Label(score, style, Colors.Label, maxLines = 1)
         }
     }
 }
@@ -165,7 +165,7 @@ private fun PhoneButtons(page: DetailsPage, texts: DetailsFormatter, actions: De
     }
     if (next != null && next.isStarted) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-            ProgressLine(next.progress(), Modifier.weight(1f).height(4.dp))
+            ProgressBar(next.progress(), Modifier.weight(1f).height(4.dp))
             Left(next, withName = item.kind == Kind.SERIES, texts)
         }
     }
@@ -178,8 +178,8 @@ private fun Left(next: Item, withName: Boolean, texts: DetailsFormatter) {
     val left = texts.remaining(next).orEmpty()
 
     Row(Modifier.widthIn(max = 220.dp)) {
-        if (withName) Label(next.name, TextStyles.Facts, Colors.Label, lines = 1, Modifier.weight(1f, fill = false))
-        Label(if (withName) " · $left" else left, TextStyles.Facts, Colors.Label, lines = 1)
+        if (withName) Label(next.name, TextStyles.Facts, Colors.Label, maxLines = 1, Modifier.weight(1f, fill = false))
+        Label(if (withName) " · $left" else left, TextStyles.Facts, Colors.Label, maxLines = 1)
     }
 }
 
@@ -195,8 +195,8 @@ private fun WideButtons(page: DetailsPage, texts: DetailsFormatter, actions: Det
         item.seriesId?.let { SeriesButton(it, actions, ButtonSize.Large) }
         if (next != null && next.isStarted) {
             Column(Modifier.padding(start = 8.dp), Arrangement.spacedBy(8.dp)) {
-                ProgressLine(next.progress(), Modifier.size(150.dp, 4.dp))
-                Label(texts.progress(item, next), TextStyles.Facts, Colors.Label, lines = 1)
+                ProgressBar(next.progress(), Modifier.size(150.dp, 4.dp))
+                Label(texts.progress(item, next), TextStyles.Facts, Colors.Label, maxLines = 1)
             }
         }
     }

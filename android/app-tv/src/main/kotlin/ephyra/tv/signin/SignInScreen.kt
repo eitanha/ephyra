@@ -24,9 +24,9 @@ import ephyra.core.Server
 import ephyra.shared.features.signin.QuickConnectState
 import ephyra.shared.features.signin.SignInState
 import ephyra.shared.features.signin.SignInViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
@@ -34,7 +34,7 @@ import ephyra.tv.ui.TextStyles
 fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServer: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.account, open)
+    NavigationEffect(state.account, open)
     SignInContent(state, viewModel::signIn, changeServer)
 }
 
@@ -63,7 +63,7 @@ private fun Title(server: Server, answers: Boolean?) {
             TextStyles.FormTitle,
             Colors.Text,
             modifier = Modifier.semantics { heading() },
-            lines = 1,
+            maxLines = 1,
         )
         ServerLine(server, answers)
     }

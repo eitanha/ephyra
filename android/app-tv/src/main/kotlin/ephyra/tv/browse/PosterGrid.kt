@@ -42,8 +42,8 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Sort
 import ephyra.shared.features.browse.BrowseFormatter
-import ephyra.shared.look.Colors
 import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardStudio
 import ephyra.tv.components.rememberCardStudio
 import ephyra.tv.ui.Place

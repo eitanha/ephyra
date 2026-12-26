@@ -22,13 +22,13 @@ import ephyra.core.Server
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ManageServerState
 import ephyra.shared.features.signin.ManageServerViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.displayAddress
 import ephyra.shared.ui.format.joinLocalized
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -38,7 +38,7 @@ import ephyra.tv.ui.startFocus
 fun ManageServerScreen(viewModel: ManageServerViewModel, done: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.takeIf { it.isDeleted }) { done() }
+    NavigationEffect(state.takeIf { it.isDeleted }) { done() }
     BackHandler(state.isDeleting) {} // The list would still have the server. It takes two seconds at most
     ManageServerContent(state, viewModel::delete, done = { if (!state.isDeleting) done() })
 }
@@ -54,7 +54,7 @@ fun ManageServerContent(state: ManageServerState, delete: () -> Unit, done: () -
                 val also = stringResource(Shared.string.server_delete_users, state.userNames.joinLocalized(LocalResources.current))
                 Label(also, TextStyles.FieldHint.copy(textAlign = TextAlign.Center), Colors.Secondary)
             }
-            state.error?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Problem) }
+            state.error?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Error) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(stringResource(Shared.string.manage_done), done, modifier = Modifier.fillMaxWidth().startFocus())
@@ -68,7 +68,7 @@ fun ManageServerContent(state: ManageServerState, delete: () -> Unit, done: () -
 private fun Which(server: Server) {
     Column(verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Icon(Shared.drawable.ic_server, Colors.Label, Modifier.size(32.dp))
-        Label(server.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, lines = 1)
-        Label(server.displayAddress(), TextStyles.ServerDetail, Colors.Secondary, lines = 1)
+        Label(server.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, maxLines = 1)
+        Label(server.displayAddress(), TextStyles.ServerDetail, Colors.Secondary, maxLines = 1)
     }
 }

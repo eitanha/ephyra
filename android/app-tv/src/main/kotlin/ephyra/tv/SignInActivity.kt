@@ -7,8 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import ephyra.core.Account
+import ephyra.shared.appContainer
 import ephyra.shared.features.signin.SignInDestination
-import ephyra.shared.wiring
 
 /** Where the app starts: who is watching, and signing in */
 class SignInActivity : ComponentActivity() {
@@ -18,7 +18,7 @@ class SignInActivity : ComponentActivity() {
         val server = intent.getStringExtra(SERVER)
         val start = listOfNotNull(SignInDestination.Users, server?.let(SignInDestination::SignIn))
 
-        setContent { SignInScreens(wiring.accounts, wiring.servers, start, ::open, leave = ::finish) }
+        setContent { SignInScreens(appContainer.accounts, appContainer.servers, start, ::open, leave = ::finish) }
     }
 
     private fun open(account: Account) {

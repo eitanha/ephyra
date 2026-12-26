@@ -24,10 +24,10 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.NowPlaying
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.rememberTrackFormatter
+import ephyra.shared.ui.theme.Colors
 
 /** Under the bar: the episodes or the chapters, and what the film plays with. Each opens its panel */
 @Composable
@@ -82,7 +82,7 @@ private fun PlayerPill(@DrawableRes icon: Int, text: String, press: () -> Unit, 
     ) {
         Icon(icon, Colors.OnGlass, Modifier.size(18.dp))
         if (!isWide()) return@Row
-        Label(text, TextStyles.MediumButton, Colors.OnGlass, lines = 1, Modifier.clearAndSetSemantics {})
+        Label(text, TextStyles.MediumButton, Colors.OnGlass, maxLines = 1, Modifier.clearAndSetSemantics {})
         if (opens) Icon(Shared.drawable.ic_down, Colors.OnGlass, Modifier.size(18.dp))
     }
 }

@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
@@ -34,13 +34,13 @@ object Colors {
     val Faint = Color(0xFF7D7D84)
     val Accent = Color(0xFFAA5CC3)
     val Off = Color(0xFF606066)
-    val Problem = Color(0xFFF2A0A6)
+    val Error = Color(0xFFF2A0A6)
     val Eyebrow = Color(0xFFC990DD)
     val Description = Color(0xFFC9C9CD)
     val CardDetail = Color(0xFFE4E4E6)
 
     val Progress = Color(0xFFB768D1)
-    val ProgressLine = Color.White.copy(alpha = .28f)
+    val ProgressTrack = Color.White.copy(alpha = .28f)
 
     val Focus = Color.White
     val FocusHalo = Color.White.copy(alpha = .28f)
@@ -96,7 +96,7 @@ object Colors {
     val Field = Color.White.copy(alpha = .07f)
     val FieldLine = Color.White.copy(alpha = .06f)
     val FieldInUse = Color.White.copy(alpha = .1f)
-    val FieldProblem = Color(0xFFD9707A)
+    val FieldError = Color(0xFFD9707A)
 }
 
 /** The grounds of the avatars, each with the color of its letter */

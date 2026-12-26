@@ -25,10 +25,10 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.NowPlaying
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
 import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import kotlin.time.Duration
 
 /** Plays and pauses, skips, and goes to the other episodes, which a movie does not have. In split screen they are closer together */
@@ -111,7 +111,7 @@ fun SkipSign(interval: Duration, side: Dp) = Box(contentAlignment = Alignment.Ce
         "${interval.absoluteValue.inWholeSeconds}",
         TextStyles.SkipNumber.copy(fontSize = number, lineHeight = number),
         Colors.Text,
-        lines = 1,
+        maxLines = 1,
         Modifier.offset(y = side * .03f).clearAndSetSemantics {},
     )
 }

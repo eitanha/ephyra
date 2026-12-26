@@ -30,11 +30,11 @@ import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ServerStatus
 import ephyra.shared.features.signin.ServersViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.displayAddress
+import ephyra.shared.ui.theme.Colors
 
 /** The servers that were added before, to sign in to one of them. Without any it leads [back] by itself */
 @Composable
@@ -49,7 +49,7 @@ fun ServersScreen(
 
     Page(state, viewModel::retry) { servers ->
         when {
-            servers.isEmpty() -> WhenDone(servers) { back() }
+            servers.isEmpty() -> NavigationEffect(servers) { back() }
             else -> ServersContent(servers, choose, manage, addServer, back)
         }
     }

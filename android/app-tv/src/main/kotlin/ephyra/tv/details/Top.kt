@@ -26,13 +26,13 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.DetailsPage
 import ephyra.shared.images.logoRequest
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Name
-import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.ProgressBar
+import ephyra.shared.ui.components.TitleLogo
 import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
 import ephyra.tv.components.PrimaryButton
@@ -68,28 +68,28 @@ fun Top(
     ) {
         if (item.kind == Kind.EPISODE) EpisodeNames(item) else ItemName(item)
         Facts(texts.facts(page.details), page.details.score?.let(texts::score))
-        item.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 3) }
+        item.overview?.let { Label(it, TextStyles.Description, Colors.Description, maxLines = 3) }
         TopButtons(page, texts, choose.mark, play, open, row(0).padding(start = 4.dp, top = 6.dp))
         if (file != null) MediaRow(page.details.versions, file, choose, row(1).padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun ItemName(item: Item) = Name(item.name, item.logo, LogoSize, TextStyles.DetailsTitle, Modifier.padding(bottom = 6.dp))
+private fun ItemName(item: Item) = TitleLogo(item.name, item.logo, LogoSize, TextStyles.DetailsTitle, Modifier.padding(bottom = 6.dp))
 
 @Composable
 private fun EpisodeNames(item: Item) {
-    item.seriesName?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
-    Label(item.name, TextStyles.EpisodeTitle, Colors.Text, lines = 2, modifier = Modifier.semantics { heading() })
+    item.seriesName?.let { TitleLogo(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
+    Label(item.name, TextStyles.EpisodeTitle, Colors.Text, maxLines = 2, modifier = Modifier.semantics { heading() })
 }
 
 @Composable
 private fun Facts(facts: String, score: String?) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Label(if (score == null || facts.isEmpty()) facts else "$facts · ", TextStyles.Facts, Colors.Label, lines = 1)
+    Label(if (score == null || facts.isEmpty()) facts else "$facts · ", TextStyles.Facts, Colors.Label, maxLines = 1)
     if (score == null) return@Row
 
     Icon(Shared.drawable.ic_star, Colors.Label)
-    Label(score, TextStyles.Facts, Colors.Label, lines = 1, modifier = Modifier.padding(start = 3.dp))
+    Label(score, TextStyles.Facts, Colors.Label, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
 }
 
 @Composable
@@ -136,7 +136,7 @@ private fun TopButtons(
 @Composable
 private fun Progress(item: Item, text: String) {
     Column(Modifier.padding(start = 6.dp), Arrangement.spacedBy(6.dp)) {
-        ProgressLine(item.progress(), Modifier.size(120.dp, 2.5.dp))
-        Label(text, TextStyles.Status, Colors.Label, lines = 1)
+        ProgressBar(item.progress(), Modifier.size(120.dp, 2.5.dp))
+        Label(text, TextStyles.Status, Colors.Label, maxLines = 1)
     }
 }

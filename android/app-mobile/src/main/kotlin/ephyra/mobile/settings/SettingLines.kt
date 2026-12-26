@@ -1,8 +1,8 @@
 package ephyra.mobile.settings
 
 import androidx.annotation.DrawableRes
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -40,12 +40,12 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ManageUserState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.MOVE
-import ephyra.shared.settings.Settings
+import ephyra.shared.storage.Settings
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.moveSpec
 import kotlin.time.Duration
 import kotlin.time.Duration.Companion.seconds
 
@@ -58,7 +58,7 @@ fun PlaybackLines(settings: Settings, chooseSkip: (Duration) -> Unit, choosePlay
     Line(stringResource(R.string.settings_skip), stringResource(R.string.settings_skip_detail), { skips = true }) {
         Box {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(skipName(settings.skipInterval), TextStyles.SettingValue, Colors.Secondary, lines = 1)
+                Label(skipName(settings.skipInterval), TextStyles.SettingValue, Colors.Secondary, maxLines = 1)
                 Icon(Shared.drawable.ic_right, Colors.Secondary, Modifier.size(17.dp))
             }
             OptionsPanel(skips, skipOptions(settings.skipInterval, chooseSkip)) { skips = false }
@@ -136,7 +136,7 @@ private fun Leads() = Icon(Shared.drawable.ic_right, Colors.Secondary, Modifier.
 /** Only shows it. The whole line is what the user presses */
 @Composable
 private fun Switch(on: Boolean) {
-    val knob by animateDpAsState(if (on) 23.dp else 3.dp, tween(MOVE), label = "switch")
+    val knob by animateDpAsState(if (on) 23.dp else 3.dp, moveSpec(FastOutSlowInEasing), label = "switch")
 
     Box(Modifier.size(50.dp, 30.dp).background(if (on) Colors.Accent else Colors.SwitchOff, CircleShape), Alignment.CenterStart) {
         Spacer(Modifier.offset { IntOffset(knob.roundToPx(), 0) }.size(24.dp).background(if (on) Colors.OnSwitch else Colors.Label, CircleShape))

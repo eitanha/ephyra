@@ -39,11 +39,11 @@ import ephyra.core.Server
 import ephyra.shared.R as Shared
 import ephyra.shared.features.signin.ServerStatus
 import ephyra.shared.features.signin.ServersViewModel
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.displayAddress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
 import ephyra.tv.components.ServerIcon
@@ -69,7 +69,7 @@ fun ServersScreen(
 
     Page(state, viewModel::retry) { servers ->
         when {
-            servers.isEmpty() -> WhenDone(servers) { back() }
+            servers.isEmpty() -> NavigationEffect(servers) { back() }
             else -> ServersContent(servers, choose, manage, addServer)
         }
     }
@@ -149,8 +149,8 @@ private fun ServerChoice(known: ServerStatus, choose: () -> Unit, modifier: Modi
             Modifier.size(15.dp),
         )
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
-            Label(if (off) stringResource(Shared.string.servers_off) else known.server.displayAddress(), TextStyles.Status, Colors.Secondary, lines = 1)
+            Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, maxLines = 1)
+            Label(if (off) stringResource(Shared.string.servers_off) else known.server.displayAddress(), TextStyles.Status, Colors.Secondary, maxLines = 1)
         }
         Icon(Shared.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
     }

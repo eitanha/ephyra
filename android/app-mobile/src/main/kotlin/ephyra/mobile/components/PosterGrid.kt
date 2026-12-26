@@ -43,9 +43,9 @@ import ephyra.mobile.ui.CardLook
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.sizes
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.rememberWave
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.rememberShimmerState
+import ephyra.shared.ui.theme.Colors
 import kotlinx.coroutines.flow.filterNotNull
 
 /** How many posters before the end the list gets longer */
@@ -99,12 +99,12 @@ fun UnderHeader(header: @Composable () -> Unit, edges: PaddingValues, content: @
 /** While they load. As many as fill a screen */
 @Composable
 fun PosterShapes() {
-    val wave = rememberWave()
+    val shimmer = rememberShimmerState()
 
     Columns(PaddingValues()) { columns, look ->
         Column(verticalArrangement = Arrangement.spacedBy(sizes().betweenLines)) {
             repeat(4) {
-                Row(horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) { repeat(columns) { CardShape(wave, look) } }
+                Row(horizontalArrangement = Arrangement.spacedBy(sizes().betweenCards)) { repeat(columns) { CardShape(shimmer, look) } }
             }
         }
     }
@@ -127,7 +127,7 @@ private val OverHeading = 8.dp
 
 @Composable
 private fun Heading(text: String) {
-    Label(text, TextStyles.Heading, Colors.Text, lines = 1, Modifier.padding(top = OverHeading).semantics { heading() })
+    Label(text, TextStyles.Heading, Colors.Text, maxLines = 1, Modifier.padding(top = OverHeading).semantics { heading() })
 }
 
 /** How high it is */
@@ -154,7 +154,7 @@ private fun BoxScope.Badge(unwatched: Int) {
             .padding(horizontal = 5.dp)
             .clearAndSetSemantics { contentDescription = says },
         Alignment.Center,
-    ) { Label("$unwatched", TextStyles.Badge, Colors.OnPrimary, lines = 1) }
+    ) { Label("$unwatched", TextStyles.Badge, Colors.OnPrimary, maxLines = 1) }
 }
 
 /** Once for each length of the list */

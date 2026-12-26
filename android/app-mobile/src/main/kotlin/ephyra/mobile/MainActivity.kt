@@ -11,13 +11,13 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ephyra.core.Account
 import ephyra.mobile.ui.drawBehindBars
+import ephyra.shared.appContainer
 import ephyra.shared.features.SessionViewModel
-import ephyra.shared.wiring
 
 /** Everything one signed-in user sees. Another user gets another one, so closing it closes their session */
 class MainActivity : ComponentActivity() {
     private val user: SessionViewModel by viewModels {
-        viewModelFactory { initializer { SessionViewModel(wiring.client, wiring.accounts, createSavedStateHandle()) } }
+        viewModelFactory { initializer { SessionViewModel(appContainer.client, appContainer.accounts, createSavedStateHandle()) } }
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -29,7 +29,7 @@ class MainActivity : ComponentActivity() {
             switchUser = { leaveTo(SignInActivity.users(this)) },
             signIn = { leaveTo(SignInActivity.signIn(this, server)) },
         )
-        setContent { Screens(user, wiring, leave) }
+        setContent { Screens(user, appContainer, leave) }
     }
 
     private fun leaveTo(signIn: Intent) {

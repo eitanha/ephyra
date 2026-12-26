@@ -41,11 +41,11 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.home.Featured
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.logoRequest
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.LabeledName
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.LabeledTitleLogo
 import ephyra.shared.ui.components.RemoteImage
 import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Cropped
@@ -122,11 +122,11 @@ fun Featured(
         modifier.focusGroup().padding(start = 76.dp, top = 64.dp).size(360.dp, 352.dp),
         Arrangement.spacedBy(Space, Alignment.Bottom),
     ) {
-        LabeledName(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
-            Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+        LabeledTitleLogo(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+            Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, maxLines = 1)
         }
-        if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
-        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
+        if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, maxLines = 1)
+        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, maxLines = 2, modifier = Modifier.width(320.dp)) }
 
         Buttons(items.playButton(featured.playItem), { play(featured.playItem) }, { open(about) }, down)
     }

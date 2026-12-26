@@ -3,7 +3,7 @@ package ephyra.tv.ui
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.sp
-import ephyra.shared.look.inter
+import ephyra.shared.ui.theme.inter
 
 /** The design's text styles, by their role. Whoever uses one gives it a color */
 object TextStyles {
@@ -12,7 +12,7 @@ object TextStyles {
     val SectionTitle = inter(14.sp, 17.sp, FontWeight.SemiBold)
     val Body = inter(11.sp, 16.sp)
     val Status = inter(10.sp, 12.sp)
-    val Countdown = inter(9.sp, 11.sp, time = true)
+    val Countdown = inter(9.sp, 11.sp, hasTabularDigits = true)
     val CodeDigit = inter(24.sp, 28.sp, FontWeight.SemiBold)
 
     val ListTitle = inter(20.sp, 24.sp, FontWeight.SemiBold).copy(letterSpacing = (-.4).sp)
@@ -48,9 +48,9 @@ object TextStyles {
 
     val PlayerTitle = inter(16.sp, 20.sp, FontWeight.SemiBold)
     val PlayerSubtitle = inter(14.sp, 18.sp, FontWeight.Medium)
-    val PlayerTime = inter(13.sp, 16.sp, FontWeight.Medium, time = true)
+    val PlayerTime = inter(13.sp, 16.sp, FontWeight.Medium, hasTabularDigits = true)
     val PlayerButton = PlayerSubtitle
-    val SeekTime = inter(14.sp, 18.sp, FontWeight.SemiBold, time = true)
+    val SeekTime = inter(14.sp, 18.sp, FontWeight.SemiBold, hasTabularDigits = true)
     val Paused = inter(15.sp, 20.sp, FontWeight.SemiBold)
     val PausedEpisode = inter(22.sp, 28.sp, FontWeight.SemiBold).copy(letterSpacing = (-.3).sp)
     val ProblemTitle = inter(24.sp, 29.sp, FontWeight.SemiBold).copy(letterSpacing = (-.2).sp, textAlign = TextAlign.Center)

@@ -20,9 +20,9 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** Says what is chosen, and opens the [list] to choose from */
 @Composable
@@ -39,7 +39,7 @@ fun DropButton(text: String, list: OptionList, @DrawableRes icon: Int? = null, g
             Alignment.CenterVertically,
         ) {
             if (icon != null) Icon(icon, Colors.OnGlass, Modifier.size(16.dp))
-            Label(text, if (isWide()) TextStyles.LargeBarTab else TextStyles.BarTab, Colors.OnGlass, lines = 1, Modifier.weight(1f, fill = false))
+            Label(text, if (isWide()) TextStyles.LargeBarTab else TextStyles.BarTab, Colors.OnGlass, maxLines = 1, Modifier.weight(1f, fill = false))
             Icon(Shared.drawable.ic_down, Colors.OnGlass, Modifier.size(14.dp))
         }
         OptionsPanel(open, list) { open = false }

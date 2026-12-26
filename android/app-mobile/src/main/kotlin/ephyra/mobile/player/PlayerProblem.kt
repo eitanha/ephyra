@@ -23,10 +23,10 @@ import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.features.player.unplayableText
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 /** In the place of a film that cannot play, or that stopped. [item] is null when not even that is known */
 @Composable

@@ -14,7 +14,7 @@ import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
 import ephyra.shared.images.toHardwareBitmap
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 
 /** How dark a picture gets on the way from one side to the other: how far along, from 0 to 1, and how much of the ground covers it */
 class Shade(val across: Boolean, vararg val stops: Pair<Float, Float>)

@@ -12,7 +12,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.HeadAndShoulders
+import ephyra.shared.ui.components.PortraitCrop
 
 /**
  * The sizes of the design that a phone and a tablet do not share. [edge] is the space beside a page, and [section] the one between
@@ -55,7 +55,7 @@ private val Phone = Sizes(
     wideCard = wideLook(240.dp, TextStyles.CardTitle),
     episode = wideLook(240.dp, TextStyles.CardTitle),
     chapter = wideLook(200.dp, TextStyles.CardTitle),
-    person = CardLook(DpSize(96.dp, 96.dp), TextStyles.PersonName, HeadAndShoulders),
+    person = CardLook(DpSize(96.dp, 96.dp), TextStyles.PersonName, PortraitCrop),
     extra = wideLook(240.dp, TextStyles.CardTitle),
     gridCard = 100.dp,
     betweenLines = 20.dp,
@@ -75,7 +75,7 @@ private val Tablet = Sizes(
     wideCard = wideLook(276.dp, TextStyles.LargeCardTitle),
     episode = wideLook(300.dp, TextStyles.LargeCardTitle),
     chapter = wideLook(240.dp, TextStyles.LargeCardTitle),
-    person = CardLook(DpSize(128.dp, 128.dp), TextStyles.PersonName, HeadAndShoulders),
+    person = CardLook(DpSize(128.dp, 128.dp), TextStyles.PersonName, PortraitCrop),
     extra = wideLook(300.dp, TextStyles.LargeCardTitle),
     gridCard = 160.dp,
     betweenLines = 28.dp,

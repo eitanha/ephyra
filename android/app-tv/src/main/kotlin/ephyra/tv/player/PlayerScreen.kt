@@ -25,15 +25,15 @@ import ephyra.shared.features.UiState
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.PlayerViewModel
 import ephyra.shared.features.player.SeekPreview
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Spinner
-import ephyra.shared.look.fade
-import ephyra.shared.navigation.WhenDone
+import ephyra.shared.navigation.NavigationEffect
 import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.playback.VideoSurface
 import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.playback.subtitles.SubtitleArea
 import ephyra.shared.playback.subtitles.TextSubtitles
+import ephyra.shared.ui.components.Spinner
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import kotlin.time.Duration
 import kotlin.time.toKotlinDuration
 
@@ -47,7 +47,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
     val actions = PlayerActions(viewModel::select, viewModel::updateSeekPosition, playNext, leave)
     val (now, error) = state
 
-    WhenDone(now?.takeIf { it.hasEnded }) { leave() }
+    NavigationEffect(now?.takeIf { it.hasEnded }) { leave() }
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
             error != null -> PlayerProblem(now?.item, error, viewModel::retry, leave, signIn)
@@ -104,7 +104,7 @@ fun PlayerContent(
         VideoSurface(player, assSubtitles, isPlaying = !status.isPaused, controls.seeking, Modifier.fillMaxSize())
         TextSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
         if (status.isBuffering) Spinner(44.dp, Modifier.align(Alignment.Center))
-        AnimatedVisibility(status.isPaused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+        AnimatedVisibility(status.isPaused && controls.shown && !controls.seeking && !controls.inList, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) {
             PausedInfo(now.item)
         }
         Controls(controls, now, status, tracks, preview, actions.select, next, actions.leave)

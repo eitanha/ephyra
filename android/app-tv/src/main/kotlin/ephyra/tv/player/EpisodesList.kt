@@ -22,12 +22,12 @@ import ephyra.core.ItemId
 import ephyra.shared.R as Shared
 import ephyra.shared.features.SeasonEpisodes
 import ephyra.shared.features.UiState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.progress
 import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SeasonChips
