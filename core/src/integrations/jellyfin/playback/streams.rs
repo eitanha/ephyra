@@ -3,20 +3,20 @@ use std::{collections::HashMap, sync::Arc};
 use async_trait::async_trait;
 use url::Url;
 
-use super::{
-    Requests,
-    api::{self, links, playback},
-    profile::{BITRATE, profile},
-};
+use super::profile::{BITRATE, profile};
 use crate::{
     Error,
     account::Credentials,
-    playback::{Capabilities, Chosen, Method, Stream, Streams, SubtitleFile, SubtitleFormat, Subtitles, Wanted},
+    integrations::jellyfin::{
+        Requests,
+        api::{self, links},
+    },
+    playback::{self, Capabilities, Chosen, Method, Stream, SubtitleFile, SubtitleFormat, Subtitles, Wanted},
     server::Addresses,
 };
 
 /// Asks for streams over HTTP
-pub struct ServerStreams {
+pub struct Streams {
     pub api: api::Client,
     pub requests: Arc<Requests>,
     pub credentials: Arc<dyn Credentials>,
@@ -24,12 +24,12 @@ pub struct ServerStreams {
 }
 
 #[async_trait]
-impl Streams for ServerStreams {
+impl playback::Streams for Streams {
     async fn choose(&self, wanted: &Wanted, player: &Capabilities) -> Result<Chosen, Error> {
         let (server, token) = self.credentials.get().await?;
-        let request = playback::info(
+        let request = api::playback::info(
             &wanted.item.0,
-            &playback::Wanted {
+            &api::playback::Wanted {
                 media_source_id: &wanted.version,
                 audio_stream_index: wanted.tracks.audio,
                 subtitle_stream_index: wanted.tracks.subtitles.map_or(-1, i64::from),
@@ -48,7 +48,7 @@ impl Streams for ServerStreams {
 
     async fn release(&self, id: &str) -> Result<(), Error> {
         let (server, token) = self.credentials.get().await?;
-        self.requests.send(&server, Some(&token), playback::stop_encoding(self.api.device_id(), id)).await
+        self.requests.send(&server, Some(&token), api::playback::stop_encoding(self.api.device_id(), id)).await
     }
 }
 

@@ -6,13 +6,13 @@ use super::{Report, Reports};
 use crate::Error;
 
 /// Says when a playback has changed what the server knows, so that open pages ask again
-pub struct Announced {
+pub struct WithRefresh {
     pub reports: Arc<dyn Reports>,
     pub changed: Arc<dyn Fn() + Send + Sync>,
 }
 
 #[async_trait]
-impl Reports for Announced {
+impl Reports for WithRefresh {
     async fn start(&self, report: &Report) -> Result<(), Error> {
         self.reports.start(report).await
     }

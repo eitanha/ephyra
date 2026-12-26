@@ -24,47 +24,19 @@ pub struct Session {
 
 impl Session {
     /// Returns at once, so that whoever asked for it always has the session to stop. What goes wrong while it is `starting`
-    /// comes out of `finished`. From then on it takes the calls and the events one at a time, a stop before everything else
+    /// comes out of `finished`
     pub(super) fn start(
         starting: impl Future<Output = Result<(Playing, Reporter), Error>> + Send + 'static,
         player: Arc<dyn PlayerBackend>,
         runtime: &Runtime,
     ) -> Arc<Self> {
-        let (selected, mut selections) = mpsc::unbounded_channel();
+        let (selected, selections) = mpsc::unbounded_channel();
         let (finish, finished) = watch::channel(None);
         let (report, reported) = watch::channel(None);
         let stop = CancellationToken::new();
-        let stopped = stop.clone();
 
-        runtime.spawn(async move {
-            let started = select! {
-                biased;
-                () = stopped.cancelled() => Ok(None),
-                started = starting => started.map(Some),
-            };
-            let (mut playing, reporter) = match started {
-                Ok(Some(started)) => started,
-                // The server never heard of it, so there is nothing to report
-                nothing => {
-                    finish.send_replace(Some(nothing.map(drop)));
-                    report.send_replace(Some(Ok(())));
-                    return;
-                }
-            };
-            let latest = playing.report();
-            let play = async move {
-                let end = select! {
-                    biased;
-                    () = stopped.cancelled() => Ok(()),
-                    end = playing.run(&mut selections) => end,
-                };
-                player.stop();
-                finish.send_replace(Some(end));
-                // `playing` ends here, which is what the reporter waits for
-            };
-            let ((), last) = join(play, reporter.run(latest)).await;
-            report.send_replace(Some(last));
-        });
+        let work = Work { player, selections, stopped: stop.clone(), finish, report };
+        runtime.spawn(work.run(starting));
         Arc::new(Self { selected, stop: stop.clone(), _stop_when_dropped: stop.drop_guard(), finished, reported })
     }
 }
@@ -85,6 +57,54 @@ impl Session {
     pub async fn stop(&self) -> Result<(), Error> {
         self.stop.cancel();
         outcome(&self.reported).await
+    }
+}
+
+/// What a session does in the background. It says how that went through the two channels
+struct Work {
+    player: Arc<dyn PlayerBackend>,
+    selections: mpsc::UnboundedReceiver<Selection>,
+    stopped: CancellationToken,
+    finish: watch::Sender<Outcome>,
+    report: watch::Sender<Outcome>,
+}
+
+impl Work {
+    async fn run(self, starting: impl Future<Output = Result<(Playing, Reporter), Error>>) {
+        match unless(&self.stopped, starting).await {
+            Some(Ok((playing, reporter))) => self.play(playing, reporter).await,
+            Some(Err(error)) => self.never_started(Err(error)),
+            None => self.never_started(Ok(())),
+        }
+    }
+
+    /// The server never heard of it, so there is nothing to report
+    fn never_started(self, end: Result<(), Error>) {
+        self.finish.send_replace(Some(end));
+        self.report.send_replace(Some(Ok(())));
+    }
+
+    /// Takes the calls and the events one at a time, a stop before everything else, and reports until after the end
+    async fn play(self, mut playing: Playing, reporter: Reporter) {
+        let Self { player, mut selections, stopped, finish, report } = self;
+        let latest = playing.report();
+        let play = async move {
+            let end = unless(&stopped, playing.run(&mut selections)).await;
+            player.stop();
+            finish.send_replace(Some(end.unwrap_or(Ok(()))));
+            // `playing` ends here, which is what the reporter waits for
+        };
+        let ((), last) = join(play, reporter.run(latest)).await;
+        report.send_replace(Some(last));
+    }
+}
+
+/// None when it was `stopped` first, also when both are true at once
+async fn unless<T>(stopped: &CancellationToken, work: impl Future<Output = T>) -> Option<T> {
+    select! {
+        biased;
+        () = stopped.cancelled() => None,
+        done = work => Some(done),
     }
 }
 

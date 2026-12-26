@@ -2,23 +2,23 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{
-    Requests,
-    api::{self, PlayMethod, playback},
-};
 use crate::{
     Error,
     account::Credentials,
-    playback::{Method, Report, Reports},
+    integrations::jellyfin::{
+        Requests,
+        api::{self, PlayMethod},
+    },
+    playback::{self, Method, Report},
 };
 
 /// Reports over HTTP
-pub struct ServerReports {
+pub struct Reports {
     pub requests: Arc<Requests>,
     pub credentials: Arc<dyn Credentials>,
 }
 
-impl ServerReports {
+impl Reports {
     async fn send(&self, request: api::Request<()>) -> Result<(), Error> {
         let (server, token) = self.credentials.get().await?;
         self.requests.send(&server, Some(&token), request).await
@@ -26,22 +26,22 @@ impl ServerReports {
 }
 
 #[async_trait]
-impl Reports for ServerReports {
+impl playback::Reports for Reports {
     async fn start(&self, report: &Report) -> Result<(), Error> {
-        self.send(playback::started(&in_jellyfins_words(report))).await
+        self.send(api::playback::started(&in_jellyfins_words(report))).await
     }
 
     async fn progress(&self, report: &Report) -> Result<(), Error> {
-        self.send(playback::progressed(&in_jellyfins_words(report))).await
+        self.send(api::playback::progressed(&in_jellyfins_words(report))).await
     }
 
     async fn stop(&self, report: &Report) -> Result<(), Error> {
-        self.send(playback::stopped(&in_jellyfins_words(report))).await
+        self.send(api::playback::stopped(&in_jellyfins_words(report))).await
     }
 }
 
-fn in_jellyfins_words(report: &Report) -> playback::Report<'_> {
-    playback::Report {
+fn in_jellyfins_words(report: &Report) -> api::playback::Report<'_> {
+    api::playback::Report {
         item_id: &report.item.0,
         media_source_id: &report.version,
         play_session_id: &report.stream,

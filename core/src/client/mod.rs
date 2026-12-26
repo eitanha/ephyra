@@ -19,11 +19,11 @@ use crate::{
     account::{self, Accounts, Auth, OpenAccount, SavedAccounts, SecretStore, SignIn, SignOut, Tokens},
     cache::{self, Cache, Stores},
     integrations::jellyfin::{
-        self, ImageFinder, Requests, ServerFinder, ServerReports, ServerStreams, SheetFinder,
+        self, Requests,
         api::{self, Identity},
     },
     library::WithCaching,
-    playback::{Announced, Starter},
+    playback::{Starter, WithRefresh},
     runtime::Runtime,
     server::{self, Addresses, Connection, Logged, Reachable, Servers},
 };
@@ -61,9 +61,9 @@ impl Client {
         let stored = databases::cache(Path::new(&folder), runtime.clone());
         let answers: Stores = Arc::new(move |account| Arc::new(cache::SqliteStore::new(stored.clone(), account)));
 
-        let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(api.clone(), runtime.clone()))));
+        let finder = Arc::new(Logged::new(Arc::new(jellyfin::ServerFinder::new(api.clone(), runtime.clone()))));
         let addresses = Arc::new(Reachable::new(finder.clone(), known.clone()));
-        let images = Arc::new(Images::new(Arc::new(ImageFinder::new(addresses.clone()))));
+        let images = Arc::new(Images::new(Arc::new(jellyfin::ImageFinder::new(addresses.clone()))));
         let connection = Connection::new(addresses.clone(), runtime.clone());
         let requests = Arc::new(Requests::new(api.clone(), connection));
         let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
@@ -107,14 +107,14 @@ impl Client {
         let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
         let library = Arc::new(WithCaching::new(Arc::new(server), cache.clone()));
 
-        let streams = ServerStreams {
+        let streams = jellyfin::Streams {
             api: self.api.clone(),
             requests: self.requests.clone(),
             credentials: account.clone(),
             addresses: self.addresses.clone(),
         };
-        let reports = ServerReports { requests: self.requests.clone(), credentials: account.clone() };
-        let reports = Announced { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) };
+        let reports = jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() };
+        let reports = WithRefresh { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) };
         let playbacks = Starter::new(
             library.clone(),
             Arc::new(streams),
@@ -123,8 +123,11 @@ impl Client {
             Arc::new(SystemTime::now),
         );
 
-        let sheets =
-            SheetFinder { api: self.api.clone(), credentials: account.clone(), addresses: self.addresses.clone() };
+        let sheets = jellyfin::SheetFinder {
+            api: self.api.clone(),
+            credentials: account.clone(),
+            addresses: self.addresses.clone(),
+        };
 
         Arc::new(Session {
             library: Arc::new(Library::new(library, self.runtime.clone())),

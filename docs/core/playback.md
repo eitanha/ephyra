@@ -81,7 +81,7 @@ pub struct Capabilities {
 }
 ```
 
-- **Only facts about the device.** What Jellyfin calls them, and what follows from them, is in `jellyfin`: a screen with HDR10 also shows Dolby Vision that has an HDR10 layer.
+- **Only facts about the device.** What Jellyfin calls them, and what follows from them, is in `integrations/jellyfin/playback/profile.rs`: a screen with HDR10 also shows Dolby Vision that has an HDR10 layer.
 - **Lists are in the order the player prefers.** When the server has to convert, it converts to the first.
 
 ## Choosing a stream
@@ -130,7 +130,7 @@ The core reports the start, the progress and the stop, so the user can resume on
 - **Nothing is reported after the stop.** A progress report that arrives after it moves the resume point back.
 - **The stop is always reported:** it is a [command](calls.md#calls-that-stop), sent also when the page closes without calling `stop()`, and [retried](errors.md#retries). It also ends the server's transcoding.
 - **It stops trying when the position can be old:** after 5 minutes (provisional), or when the item plays again on this device. The time is read from the clock, since a TV that sleeps would otherwise go on trying when it wakes up, and undo what was watched on a phone meanwhile.
-- **After the stop, every [stored answer is out of date](caching.md),** so the open page shows the new resume point. `Announced`, a decorator around `Reports`, calls the function that `client` gives it for this.
+- **After the stop, every [stored answer is out of date](caching.md),** so the open page shows the new resume point. `WithRefresh`, a decorator around `Reports`, calls the function that `client` gives it for this.
 - **If the app is killed,** the last progress report is the resume point.
 
 ## Components
@@ -139,9 +139,9 @@ The core reports the start, the progress and the stop, so the user can resume on
 | --- | --- |
 | `Starter` | Starts a playback: works out what to play, from where, and with which tracks |
 | `Session` | Coordinates one playback. Takes calls and events one at a time, a stop first |
-| `Streams` | Asks the server for a stream, and lets go of one |
+| `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
 | `Reporter` | Decides when to report, and in what order |
-| `Reports` | Sends one report |
+| `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
 
 ## Playback info overlay
 
