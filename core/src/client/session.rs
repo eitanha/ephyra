@@ -4,8 +4,8 @@ use super::Library;
 use crate::{
     Error,
     account::{Account, Auth, Book, Credentials, Opened},
-    image::{Sheet, Sheets},
-    media::{ItemId, Previews},
+    image::{Previews, Sheet, SheetFinder},
+    media::ItemId,
     playback::{self, PlayerBackend, Starter},
 };
 
@@ -14,7 +14,7 @@ use crate::{
 pub struct Session {
     pub(super) library: Arc<Library>,
     pub(super) playbacks: Starter,
-    pub(super) sheets: Arc<dyn Sheets>,
+    pub(super) sheets: Arc<dyn SheetFinder>,
     pub(super) auth: Arc<dyn Auth>,
     pub(super) book: Arc<Book>,
     pub(super) opened: Arc<Opened>,

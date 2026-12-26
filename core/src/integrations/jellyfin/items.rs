@@ -1,8 +1,13 @@
 //! Turns Jellyfin's items into ours.
 
-use super::{api, ms, number, versions::version};
+use super::{
+    api,
+    images::{self, ImageKind},
+    ms, number,
+    versions::version,
+};
 use crate::{
-    image::{self, Image},
+    image::Image,
     media::{Airing, Chapter, Details, Extra, ExtraKind, Intro, Item, ItemId, Job, Kind, Person},
 };
 
@@ -110,19 +115,18 @@ fn last_year(json: &api::Item) -> Option<u32> {
 /// An episode's main picture is a wide one, so it shows its series' poster
 fn poster(json: &api::Item, kind: Kind, server: &str) -> Option<Image> {
     let own = json.image_tags.primary.as_ref().filter(|_| kind != Kind::Episode);
-    picture(server, image::Kind::Poster, Some(&json.id), own).or_else(|| {
-        picture(server, image::Kind::Poster, json.series_id.as_ref(), json.series_primary_image_tag.as_ref())
-    })
+    picture(server, ImageKind::Poster, Some(&json.id), own)
+        .or_else(|| picture(server, ImageKind::Poster, json.series_id.as_ref(), json.series_primary_image_tag.as_ref()))
 }
 
 fn backdrop(json: &api::Item, kind: Kind, server: &str) -> Option<Image> {
     let own = match kind {
-        Kind::Episode => picture(server, image::Kind::Poster, Some(&json.id), json.image_tags.primary.as_ref()),
-        _ => picture(server, image::Kind::Backdrop, Some(&json.id), first(json.backdrop_image_tags.as_ref())),
+        Kind::Episode => picture(server, ImageKind::Poster, Some(&json.id), json.image_tags.primary.as_ref()),
+        _ => picture(server, ImageKind::Backdrop, Some(&json.id), first(json.backdrop_image_tags.as_ref())),
     };
     let parent = || {
         let tag = first(json.parent_backdrop_image_tags.as_ref());
-        picture(server, image::Kind::Backdrop, json.parent_backdrop_item_id.as_ref(), tag)
+        picture(server, ImageKind::Backdrop, json.parent_backdrop_item_id.as_ref(), tag)
     };
     own.or_else(parent)
 }
@@ -130,13 +134,13 @@ fn backdrop(json: &api::Item, kind: Kind, server: &str) -> Option<Image> {
 fn logo(json: &api::Item, server: &str) -> Option<Image> {
     let parent = || {
         let (of, tag) = (json.parent_logo_item_id.as_ref(), json.parent_logo_image_tag.as_ref());
-        picture(server, image::Kind::Logo, of, tag)
+        picture(server, ImageKind::Logo, of, tag)
     };
-    picture(server, image::Kind::Logo, Some(&json.id), json.image_tags.logo.as_ref()).or_else(parent)
+    picture(server, ImageKind::Logo, Some(&json.id), json.image_tags.logo.as_ref()).or_else(parent)
 }
 
 fn chapter(json: api::Chapter, server: &str, of: &String, index: usize) -> Chapter {
-    let kind = image::Kind::Chapter { index: index as u32 };
+    let kind = ImageKind::Chapter { index };
     Chapter {
         name: json.name.unwrap_or_default(),
         start_ms: ms(Some(json.start_position_ticks)).unwrap_or_default(),
@@ -146,7 +150,7 @@ fn chapter(json: api::Chapter, server: &str, of: &String, index: usize) -> Chapt
 
 fn extra(json: api::Extra, server: &str) -> Extra {
     Extra {
-        picture: picture(server, image::Kind::Poster, Some(&json.id), json.image_tags.primary.as_ref()),
+        picture: picture(server, ImageKind::Poster, Some(&json.id), json.image_tags.primary.as_ref()),
         id: ItemId(json.id),
         name: json.name.unwrap_or_default(),
         kind: extra_kind(json.extra_type.as_deref().unwrap_or_default()),
@@ -185,7 +189,7 @@ fn people(all: Vec<api::Person>, server: &str) -> Vec<Person> {
 
 fn person(json: api::Person, server: &str) -> Person {
     Person {
-        picture: picture(server, image::Kind::Poster, Some(&json.id), json.primary_image_tag.as_ref()),
+        picture: picture(server, ImageKind::Poster, Some(&json.id), json.primary_image_tag.as_ref()),
         name: json.name.unwrap_or_default(),
         jobs: json.kind.as_deref().and_then(job).into_iter().collect(),
         role: json.role.filter(|role| !role.is_empty() && is_acting(json.kind.as_deref())),
@@ -219,8 +223,8 @@ fn day(date: Option<&String>) -> Option<String> {
     date?.get(..10).map(Into::into)
 }
 
-fn picture(server: &str, kind: image::Kind, of: Option<&String>, tag: Option<&String>) -> Option<Image> {
-    Some(Image { server: server.into(), of: of?.clone(), kind, tag: tag?.clone() })
+fn picture(server: &str, kind: ImageKind, of: Option<&String>, tag: Option<&String>) -> Option<Image> {
+    Some(images::Image { server: server.into(), of: of?.clone(), kind, tag: tag?.clone() }.into())
 }
 
 fn first(tags: Option<&Vec<String>>) -> Option<&String> {

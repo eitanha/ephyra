@@ -5,7 +5,7 @@ mod common;
 use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
-    image::{self, Image},
+    image::Image,
     media::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
 };
 use futures_util::{FutureExt, future::join};
@@ -23,8 +23,8 @@ const SERIES: &str = r#"{"Items":[
 
 const EMPTY: &str = r#"{"Items":[]}"#;
 
-fn picture(of: &str, kind: image::Kind, tag: &str) -> Option<Image> {
-    Some(Image { server: SERVER.into(), of: of.into(), kind, tag: tag.into() })
+fn picture(id: &str) -> Option<Image> {
+    Some(Image { server: SERVER.into(), id: id.into() })
 }
 
 async fn find(jellyfin: &Jellyfin, query: Query) -> Vec<Item> {
@@ -50,9 +50,9 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         genres: vec![],
         seasons: None,
         length_ms: Some(48 * 60_000),
-        poster: picture("s1", image::Kind::Poster, "a1"),
-        backdrop: picture("e8", image::Kind::Poster, "d4"),
-        logo: picture("s1", image::Kind::Logo, "b2"),
+        poster: picture("Items/s1/Images/Primary?tag=a1"),
+        backdrop: picture("Items/e8/Images/Primary?tag=d4"),
+        logo: picture("Items/s1/Images/Logo?tag=b2"),
         series: Some("Breaking Bad".into()),
         series_id: Some(ItemId("s1".into())),
         season_id: Some(ItemId("n5".into())),
@@ -74,7 +74,7 @@ async fn an_episode_without_a_picture_shows_the_backdrop_of_its_series() {
 
     let items = find(&jellyfin, Query::ContinueWatching).await;
 
-    assert_eq!(items[0].backdrop, picture("s1", image::Kind::Backdrop, "c3"));
+    assert_eq!(items[0].backdrop, picture("Items/s1/Images/Backdrop?tag=c3"));
 }
 
 #[tokio::test]
@@ -261,7 +261,7 @@ async fn details_have_the_people_too() {
     let details = library.details(ItemId("m1".into())).await.unwrap();
 
     assert_eq!(details.item.name, "Harbor");
-    assert_eq!(details.people[0].picture, picture("p1", image::Kind::Poster, "9a"));
+    assert_eq!(details.people[0].picture, picture("Items/p1/Images/Primary?tag=9a"));
     assert_eq!((&details.people[0].role, details.people[1].role.as_deref()), (&None, Some("The captain")));
 }
 
@@ -283,7 +283,7 @@ async fn a_picture_comes_from_the_address_that_works() {
     let client = tv.start();
     let server = jellyfin.add_to(&client).await;
 
-    let url = client.images().url(picture("s1", image::Kind::Logo, "b2").unwrap(), 241).await.unwrap();
+    let url = client.images().url(picture("Items/s1/Images/Logo?tag=b2").unwrap(), 241).await.unwrap();
 
     let address = &server.addresses[0];
     assert_eq!(url, format!("{address}/Items/s1/Images/Logo?tag=b2&format=webp&maxWidth=241"));

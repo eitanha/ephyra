@@ -26,6 +26,16 @@ pub fn file(server: &Url, item: &str, source: &str, play_session: &str) -> Url {
     url
 }
 
+/// A picture as wide as it is drawn. `image` is its place on the server with its tag, such as
+/// `Items/a7/Images/Primary?tag=3f`
+pub fn image(server: &Url, image: &str, width: u32) -> Url {
+    let (path, query) = image.split_once('?').unwrap_or((image, ""));
+    let mut url = on(server, &format!("/{path}"));
+    url.set_query(Some(query));
+    url.query_pairs_mut().append_pair("format", "webp").append_pair("maxWidth", &width.to_string());
+    url
+}
+
 /// One sheet of the small pictures of a video. The first is 0
 pub fn trickplay(server: &Url, source: &str, width: u32, sheet: u32) -> Url {
     on(server, &format!("/Videos/{source}/Trickplay/{width}/{sheet}.jpg"))
@@ -61,6 +71,18 @@ mod tests {
         assert_eq!(info.as_str(), "https://example.com/jellyfin/System/Info/Public");
         assert_eq!(server(&info, "/System/Info/Public"), Some(home()));
         assert_eq!(server(&info, "/Users"), None);
+    }
+
+    #[test]
+    fn a_picture_has_the_size_it_is_drawn_at() {
+        assert_eq!(
+            image(&home(), "Items/a7/Images/Backdrop?tag=3f", 672).as_str(),
+            "https://example.com/jellyfin/Items/a7/Images/Backdrop?tag=3f&format=webp&maxWidth=672"
+        );
+        assert_eq!(
+            image(&home(), "UserImage?userId=a7&tag=3f", 672).as_str(),
+            "https://example.com/jellyfin/UserImage?userId=a7&tag=3f&format=webp&maxWidth=672"
+        );
     }
 
     #[test]

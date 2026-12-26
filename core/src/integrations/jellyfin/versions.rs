@@ -3,7 +3,10 @@
 use std::collections::HashMap;
 
 use super::{api, number};
-use crate::media::{AudioTrack, Previews, Range, SubtitleTrack, Version, VideoTrack};
+use crate::{
+    image::Previews,
+    media::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack},
+};
 
 /// `server` is who sent it
 pub fn version(source: api::MediaSource, server: &str, trickplay: &api::Trickplay) -> Version {

@@ -8,11 +8,11 @@ use tokio_util::task::AbortOnDropHandle;
 use super::{
     Requests,
     api::{self, quick_connect, users},
+    images::{Image, ImageKind},
 };
 use crate::{
     Error,
     account::{Auth, Code, Codes, Options, Proof, SignedIn, User},
-    image::{self, Image},
     runtime::Runtime,
 };
 
@@ -91,6 +91,6 @@ impl Codes for ServerAuth {
 
 /// As the core knows them. `server` is who sent it
 fn user(user: api::User, server: &str) -> User {
-    let picture = |tag| Image { server: server.into(), of: user.id.clone(), kind: image::Kind::User, tag };
+    let picture = |tag| Image { server: server.into(), of: user.id.clone(), kind: ImageKind::User, tag }.into();
     User { picture: user.primary_image_tag.map(picture), id: user.id, name: user.name }
 }

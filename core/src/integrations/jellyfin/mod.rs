@@ -2,6 +2,7 @@
 
 pub mod api;
 mod auth;
+mod images;
 mod items;
 mod library;
 mod problem;
@@ -9,16 +10,15 @@ mod profile;
 mod reports;
 mod requests;
 mod servers;
-mod sheets;
 mod streams;
 mod versions;
 
 pub use auth::ServerAuth;
+pub use images::{ImageFinder, SheetFinder};
 pub use library::ServerLibrary;
 pub use reports::ServerReports;
 pub use requests::Requests;
 pub use servers::ServerFinder;
-pub use sheets::ServerSheets;
 pub use streams::ServerStreams;
 
 /// Milliseconds. A time below zero is one the server does not have

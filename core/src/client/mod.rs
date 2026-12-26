@@ -2,12 +2,14 @@
 
 mod databases;
 mod device;
+mod images;
 mod library;
 mod session;
 
 use std::{path::Path, sync::Arc, time::SystemTime};
 
 pub use device::Device;
+pub use images::Images;
 pub use library::Library;
 pub use session::Session;
 use tokio::runtime::Handle;
@@ -16,9 +18,8 @@ use crate::{
     Error,
     account::{self, Accounts, Book, Exit, Opened, SecretStore, Tokens},
     cache::{self, Cache, Cached, Stores},
-    image::Images,
     integrations::jellyfin::{
-        Requests, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerSheets, ServerStreams,
+        ImageFinder, Requests, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerStreams, SheetFinder,
         api::{self, Identity},
     },
     playback::{Announced, Starter},
@@ -61,7 +62,7 @@ impl Client {
 
         let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(api.clone(), runtime.clone()))));
         let addresses = Arc::new(Reachable::new(finder.clone(), known.clone()));
-        let images = Arc::new(Images::new(addresses.clone()));
+        let images = Arc::new(Images::new(Arc::new(ImageFinder::new(addresses.clone()))));
         let connection = Connection::new(addresses.clone(), runtime.clone());
         let requests = Arc::new(Requests::new(api.clone(), connection));
         let auth = Arc::new(ServerAuth { requests: requests.clone(), runtime: runtime.clone() });
@@ -111,7 +112,7 @@ impl Client {
         );
 
         let sheets =
-            ServerSheets { api: self.api.clone(), credentials: opened.clone(), addresses: self.addresses.clone() };
+            SheetFinder { api: self.api.clone(), credentials: opened.clone(), addresses: self.addresses.clone() };
 
         Arc::new(Session {
             library: Arc::new(Library::new(library, self.runtime.clone())),

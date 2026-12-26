@@ -15,7 +15,7 @@ static EPHYRA: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
 /// The tables of `cache.db`. A change to them, or to the JSON in them that old text would be misread as, needs a new
 /// version
-const CACHE: Schema = Schema::Disposable { version: 1, tables: cache::TABLES };
+const CACHE: Schema = Schema::Disposable { version: 2, tables: cache::TABLES };
 
 /// The servers and accounts of this device
 pub fn ephyra(folder: &Path, runtime: Runtime) -> Database {
@@ -51,7 +51,8 @@ mod tests {
         ) STRICT;
         INSERT INTO server VALUES ('1', 'Home');
         INSERT INTO address VALUES ('1', 'http://home.lan:8096'), ('1', 'https://example.com');
-        INSERT INTO account VALUES ('1/a', '1', 'alice', NULL);
+        INSERT INTO account VALUES
+            ('1/a', '1', 'alice', '{\"server\":\"1\",\"of\":\"a\",\"kind\":\"User\",\"tag\":\"3f\"}');
         PRAGMA user_version = 2;
     ";
 
@@ -101,6 +102,7 @@ mod tests {
 
         runtime.handle().block_on(async {
             assert_eq!(servers.all().await.unwrap(), [home()]);
+            // Without the picture, which was written in another way then. The first page asks the server for it
             assert_eq!(accounts.all().await.unwrap(), [account("1/a", "alice", home())]);
         });
     }

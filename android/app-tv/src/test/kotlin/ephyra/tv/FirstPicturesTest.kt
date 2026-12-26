@@ -8,7 +8,6 @@ import androidx.compose.ui.unit.dp
 import coil3.size.Size
 import ephyra.core.Details
 import ephyra.core.Image
-import ephyra.core.ImageKind
 import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Sort
@@ -64,11 +63,11 @@ class FirstPicturesTest {
         context.request(image, DpSize(width.dp, height.dp), density, change = CardLook.Poster.change)
 }
 
-private fun picture(of: String, kind: ImageKind) = Image(server = "home", of = of, kind = kind, tag = "t")
+private fun picture(id: String) = Image(server = "home", id = id)
 
 private fun item(id: String, kind: Kind = Kind.MOVIE, year: UInt? = null) = Item(
     id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasons = null,
-    lengthMs = null, poster = picture(id, ImageKind.Poster), backdrop = picture(id, ImageKind.Backdrop), logo = null, series = null,
+    lengthMs = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, series = null,
     seriesId = null, seasonId = null, season = null, episode = null, watched = false, unwatched = null, favorite = false, positionMs = 0UL,
 )
 

@@ -98,7 +98,10 @@ async fn a_new_name_and_picture_on_the_server_are_remembered() {
 
     let session = tv.start().open(account.id);
     let remembered = session.remembered_account().await.unwrap();
-    assert_eq!((remembered.name.as_str(), remembered.picture.unwrap().tag.as_str()), ("Alice B", "4d"));
+    assert_eq!(
+        (remembered.name.as_str(), remembered.picture.unwrap().id.as_str()),
+        ("Alice B", "UserImage?userId=a1&tag=4d")
+    );
 }
 
 #[tokio::test]

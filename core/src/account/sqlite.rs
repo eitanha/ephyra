@@ -97,12 +97,7 @@ mod tests {
     use include_dir::{Dir, include_dir};
 
     use super::*;
-    use crate::{
-        database::Schema,
-        image::{self, Image},
-        runtime::Runtime,
-        server::Store as _,
-    };
+    use crate::{database::Schema, image::Image, runtime::Runtime, server::Store as _};
 
     static MIGRATIONS: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
@@ -112,7 +107,7 @@ mod tests {
     }
 
     fn account(id: &str, name: &str, server: Server) -> Account {
-        let picture = Image { server: server.id.clone(), of: name.into(), kind: image::Kind::User, tag: "3f".into() };
+        let picture = Image { server: server.id.clone(), id: format!("{name}?tag=3f") };
         Account { id: id.into(), name: name.into(), picture: Some(picture), server }
     }
 

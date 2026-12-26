@@ -10,13 +10,6 @@ const HTTP_PORT: u16 = 8096;
 const HTTPS_PORT: u16 = 8920;
 
 impl Address {
-    /// The address of something on this server
-    pub(crate) fn join(&self, path: &str) -> Url {
-        let mut url = self.0.clone();
-        url.set_path(&format!("{}{path}", self.0.path().trim_end_matches('/')));
-        url
-    }
-
     pub(crate) fn url(&self) -> &Url {
         &self.0
     }

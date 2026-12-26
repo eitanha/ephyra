@@ -425,7 +425,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Three small parts connect it to the core:
 
-- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, written out with fixed names, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
+- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
 - **`SheetPicture`,** a sheet of [previews](#pictures-while-seeking), with a key of its own. It asks the session where the sheet is.
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
