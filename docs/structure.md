@@ -106,6 +106,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 - Video is decoded in hardware on every platform, and no app uses a web view.
 - UI threads never wait on the core, and the core never waits on a UI thread: calls in either direction only queue work.
 - No data leaves the device except calls to the user's own server.
+- Ephyra is under the [GPL-3.0](../LICENSE). A library is only added when its license fits: MIT, BSD, ISC, Apache-2.0, MPL-2.0 and LGPL do.
 - The repo holds no secrets. Signing keys are on the computer that builds releases, with their passwords in its Keychain, and they are CI secrets too. Each user's access token is in the device's secure storage.
 
 ## Stable and nightly
@@ -115,11 +116,11 @@ Both Android apps come in two versions, which can be installed next to each othe
 | | Stable | Nightly |
 | --- | --- | --- |
 | **App id** | `ephyra.tv`, `ephyra.mobile` | The same with `.nightly` |
-| **In the launcher** | Ephyra, on black | Ephyra Nightly, on [another color](../android/shared/src/nightly/res/values/nightly.xml) |
+| **In the launcher** | Ephyra | [Ephyra Nightly](../android/shared/src/nightly/res/values/nightly.xml), with the same icon |
 | **Version** | Raised by hand for each release | The stable one and the commit, such as `0.1.0-beta.1-nightly.f9a79ba` |
-| **Built with** | `android/release/release.sh stable`, or by CI from a version tag | `android/release/release.sh nightly`, or by CI once a day when `main` has changed |
+| **Built with** | `release/release.sh stable`, or by CI from a version tag | `release/release.sh nightly`, or by CI once a day when `main` has changed |
 | **On GitHub** | A release for each version | One pre-release, `nightly`, which is replaced each time |
-| **Key** | The release key | One of its own, from `create-nightly-key.sh` |
+| **Key** | The release key | One of its own |
 
 - **They are installed by hand.** Neither looks for updates.
 - **An update only installs with the same key,** so both keys need a backup.
@@ -164,12 +165,12 @@ ephyra/
 ├─ android/                 Gradle build
 │  ├─ shared/               Android shared layer (Kotlin library, ephyra-ffi-kotlin)
 │  ├─ app-tv/               Android TV UI
-│  ├─ app-mobile/           Android mobile UI
-│  └─ release/              Scripts that build and sign both apps here, as stable or nightly
+│  └─ app-mobile/           Android mobile UI
 ├─ desktop/                 CMake build
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
 ├─ mock-server/             A made-up Jellyfin server, to run and measure the apps with (Python)
+├─ release/                 Scripts that build and sign the apps, as stable or nightly
 ├─ docs/                    this file, and one folder per component
 └─ .github/workflows/       CI: on every push that is not only about docs, all tests, clippy and lint, and the release builds of both Android apps. On a version tag, a draft release with both apps, signed. Once a day, the nightly
 ```

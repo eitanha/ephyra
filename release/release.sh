@@ -7,15 +7,15 @@
 # Each has its own key, which has to stay the same for an update to install. It comes from the home folder and
 # the Keychain, or from RELEASE_KEYSTORE_FILE and RELEASE_KEYSTORE_PASSWORD, as in CI.
 set -euo pipefail
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../android"
 
 fail() { echo "$1" >&2; exit 1; }
 
 version=$(sed -n 's/.*versionName = "\(.*\)"/\1/p' app-tv/build.gradle.kts)
 commit=$(git rev-parse --short HEAD)
 case "${1:-}" in
-  stable) type=release task=Release key=ephyra-release.jks item="Ephyra release key" missing="Restore it from your backup: with a new key, everyone has to reinstall the app." ;;
-  nightly) type=nightly task=Nightly key=ephyra-nightly.jks item="Ephyra nightly key" missing="Create it with create-nightly-key.sh." ;;
+  stable) type=release task=Release key=ephyra-release.jks item="Ephyra release key" ;;
+  nightly) type=nightly task=Nightly key=ephyra-nightly.jks item="Ephyra nightly key" ;;
   *) fail "Usage: release.sh stable|nightly" ;;
 esac
 
@@ -25,6 +25,7 @@ if [ "$1" = stable ] && released=$(git rev-parse -q --verify "refs/tags/v$versio
 fi
 
 if [ -z "${RELEASE_KEYSTORE_FILE:-}" ]; then
+  missing="Restore it from your backup: with a new key, everyone has to reinstall the app."
   RELEASE_KEYSTORE_FILE="$HOME/$key"
   [ -e "$RELEASE_KEYSTORE_FILE" ] || fail "$RELEASE_KEYSTORE_FILE is missing. $missing"
   RELEASE_KEYSTORE_PASSWORD=$(security find-generic-password -a ephyra -s "$item" -w) || fail "The Keychain has no \"$item\". $missing"

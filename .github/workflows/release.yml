@@ -1,6 +1,5 @@
-# To release: raise versionName and versionCode in both apps, and the version in Cargo.toml. Once that is
-# on main, push a tag with "v" and the versionName, such as v0.1.0-beta.1. This makes a draft release with
-# both apps, to check and publish by hand. A version with "-" is a pre-release.
+# A tag such as v0.1.0-beta.1 makes a draft release with both apps, to check and publish by hand. A version
+# with "-" is a pre-release. How to release: .claude/skills/release/SKILL.md
 name: Release
 
 on:
