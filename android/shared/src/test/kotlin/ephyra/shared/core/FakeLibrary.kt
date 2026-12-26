@@ -10,6 +10,7 @@ import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.core.MediaVersion
 import ephyra.core.Query
+import java.time.Duration
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 
@@ -59,9 +60,9 @@ class FakeLibrary : CoreLibraryInterface {
 
 fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null, season: Item? = null) = Item(
     id = id, kind = kind, name = id, overview = null, year = null, lastYear = null, rating = null,
-    genres = genres.toList(), seasonCount = null, durationMs = null, poster = null, backdrop = null, logo = null,
+    genres = genres.toList(), seasonCount = null, duration = null, poster = null, backdrop = null, logo = null,
     seriesName = of?.name, seriesId = of?.id, seasonId = season?.id, seasonNumber = null, episodeNumber = null,
-    watched = false, unwatchedCount = null, favorite = false, positionMs = 0UL,
+    watched = false, unwatchedCount = null, favorite = false, position = Duration.ZERO,
 )
 
 fun details(of: Item, versions: List<MediaVersion> = emptyList()) = Details(

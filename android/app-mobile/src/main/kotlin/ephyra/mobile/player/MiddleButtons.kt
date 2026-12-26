@@ -29,7 +29,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.playback.PlayerStatus
-import kotlin.math.absoluteValue
+import kotlin.time.Duration
 
 /** Plays and pauses, skips, and goes to the other episodes, which a movie does not have. In split screen they are closer together */
 @Composable
@@ -37,7 +37,7 @@ fun MiddleButtons(
     controls: ControlsState,
     now: NowPlaying,
     status: PlayerStatus,
-    skipSeconds: Int,
+    skipInterval: Duration,
     play: (ItemId) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -50,11 +50,11 @@ fun MiddleButtons(
             PlayerIcon(R.drawable.ic_previous, stringResource(R.string.player_previous), size) { before() }
             Gap()
         }
-        SkipButton(-skipSeconds, R.plurals.player_back) { controls.skip(-skipSeconds) }
+        SkipButton(-skipInterval, R.plurals.player_back) { controls.skip(-skipInterval) }
         Gap()
         PlayOrPause(status, controls::playOrPause)
         Gap()
-        SkipButton(skipSeconds, R.plurals.player_forward) { controls.skip(skipSeconds) }
+        SkipButton(skipInterval, R.plurals.player_forward) { controls.skip(skipInterval) }
         if (isEpisode) {
             Gap()
             NextButton(now, play)
@@ -89,26 +89,26 @@ private fun PlayOrPause(status: PlayerStatus, press: () -> Unit) {
 private fun PlayerIcon(icon: Int, says: String, size: IconSize, press: () -> Unit) =
     IconButton(icon, says, press, side = size.button, iconSide = size.icon)
 
-/** An arrow around the number of seconds, which is less than nothing for back */
+/** An arrow around the seconds of the [interval], which is less than nothing for back */
 @Composable
-private fun SkipButton(seconds: Int, @PluralsRes says: Int, skip: () -> Unit) {
+private fun SkipButton(interval: Duration, @PluralsRes says: Int, skip: () -> Unit) {
     val size = playerSizes().skip
-    val count = seconds.absoluteValue
+    val count = interval.absoluteValue.inWholeSeconds.toInt()
     val name = pluralStringResource(says, count, count)
 
     Box(Modifier.size(size.button).press(skip).semantics { contentDescription = name }, Alignment.Center) {
-        SkipSign(seconds, size.icon)
+        SkipSign(interval, size.icon)
     }
 }
 
 /** The number is a part of the picture, so it does not grow with the user's text */
 @Composable
-fun SkipSign(seconds: Int, side: Dp) = Box(contentAlignment = Alignment.Center) {
+fun SkipSign(interval: Duration, side: Dp) = Box(contentAlignment = Alignment.Center) {
     val number = with(LocalDensity.current) { (side * .34f).toSp() }
 
-    Icon(if (seconds < 0) R.drawable.ic_skip_back else R.drawable.ic_skip_forward, Colors.Text, Modifier.size(side))
+    Icon(if (interval.isNegative()) R.drawable.ic_skip_back else R.drawable.ic_skip_forward, Colors.Text, Modifier.size(side))
     Label(
-        "${seconds.absoluteValue}",
+        "${interval.absoluteValue.inWholeSeconds}",
         TextStyles.SkipNumber.copy(fontSize = number, lineHeight = number),
         Colors.Text,
         lines = 1,

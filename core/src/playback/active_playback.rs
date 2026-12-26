@@ -46,7 +46,7 @@ impl ActivePlayback {
             tracks: request.tracks,
             stream_id: selected.id.clone(),
             method: selected.method,
-            position_ms: start.position_ms,
+            position: start.position,
             paused: start.paused,
         });
         let (sender, events) = EventSender::new();
@@ -78,7 +78,7 @@ impl ActivePlayback {
             match event {
                 Event::Playing => self.report.send_modify(|report| report.paused = false),
                 Event::Paused => self.report.send_modify(|report| report.paused = true),
-                Event::Position { ms } => self.report.send_modify(|report| report.position_ms = ms),
+                Event::Position { position } => self.report.send_modify(|report| report.position = position),
                 Event::Ended => return Ok(()),
                 Event::Failed { detail } => return Err(self.playback_error(detail).await),
             }
@@ -133,7 +133,7 @@ impl ActivePlayback {
         let (sender, events) = EventSender::new();
         let start = {
             let report = self.report.borrow();
-            Start { position_ms: report.position_ms, paused: report.paused }
+            Start { position: report.position, paused: report.paused }
         };
         self.player.load(selected.stream.clone(), start, sender);
 

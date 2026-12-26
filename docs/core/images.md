@@ -59,7 +59,7 @@ pub struct Previews {
     pub columns: u32,           // how many are next to each other on a sheet
     pub rows: u32,
     pub count: u32,             // of the whole video
-    pub interval_ms: u32,
+    pub interval: Duration,
 }
 ```
 

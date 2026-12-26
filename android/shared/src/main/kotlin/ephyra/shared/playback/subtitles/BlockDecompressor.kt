@@ -4,10 +4,10 @@ import java.util.zip.DataFormatException
 import java.util.zip.Inflater
 
 /** The biggest block that is unpacked, in bytes. Provisional */
-internal const val MAX_BLOCK_BYTES = 1024 * 1024
+internal const val MAX_BLOCK_SIZE = 1024 * 1024
 
 /** What most blocks need, in bytes */
-private const val INITIAL_BLOCK_BYTES = 32 * 1024
+private const val INITIAL_BLOCK_SIZE = 32 * 1024
 
 /** The bits that are set in a block with several pieces. Subtitles come one by one */
 private const val LACING_FLAGS = 0b110
@@ -17,7 +17,7 @@ private const val END_OF_INPUT = -1
 /** Unpacks blocks of an MKV that are compressed with zlib, one after the other in the same memory */
 internal class BlockDecompressor {
     private val inflater = Inflater()
-    private var block = ByteArray(INITIAL_BLOCK_BYTES)
+    private var block = ByteArray(INITIAL_BLOCK_SIZE)
     private var size = 0
     private var position = 0
 
@@ -52,8 +52,8 @@ internal class BlockDecompressor {
     private fun inflate(start: Int): Int? {
         var end = start
         while (!inflater.finished()) {
-            if (end == MAX_BLOCK_BYTES) return null
-            if (end == block.size) block = block.copyOf(minOf(2 * end, MAX_BLOCK_BYTES))
+            if (end == MAX_BLOCK_SIZE) return null
+            if (end == block.size) block = block.copyOf(minOf(2 * end, MAX_BLOCK_SIZE))
 
             val more = inflater.inflate(block, end, block.size - end)
             if (more == 0 && !inflater.finished()) return null // It was cut off

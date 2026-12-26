@@ -1,6 +1,7 @@
 package ephyra.shared.settings
 
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -14,12 +15,12 @@ class SettingsStoreTest {
     @Test
     fun `a new app has its own settings, and a change stays`() = runBlocking {
         val store = store()
-        assertEquals(Settings(skipSeconds = 10, isAutoplayEnabled = true), store.settings.first())
+        assertEquals(Settings(skipInterval = 10.seconds, isAutoplayEnabled = true), store.settings.first())
 
-        store.update { it.copy(skipSeconds = 30) }
+        store.update { it.copy(skipInterval = 30.seconds) }
         store.update { it.copy(isAutoplayEnabled = false) }
 
-        assertEquals(Settings(skipSeconds = 30, isAutoplayEnabled = false), store.settings.first())
+        assertEquals(Settings(skipInterval = 30.seconds, isAutoplayEnabled = false), store.settings.first())
     }
 
     private fun store() = SettingsStore(PreferenceDataStoreFactory.create { folder.root.resolve("settings.preferences_pb") })

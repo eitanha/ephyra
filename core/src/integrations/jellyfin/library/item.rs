@@ -1,6 +1,6 @@
 //! Turns Jellyfin's items into ours.
 
-use super::{details::airing, ticks_to_ms, to_u32};
+use super::{details::airing, to_u32};
 use crate::{
     image::Image,
     integrations::jellyfin::{
@@ -39,7 +39,7 @@ pub fn item(json: api::Item, server_id: &str) -> Option<Item> {
         year: to_u32(json.production_year),
         rating: json.official_rating,
         genres: json.genres.unwrap_or_default(),
-        duration_ms: ticks_to_ms(json.run_time_ticks),
+        duration: json.run_time.and_then(api::Ticks::duration),
         poster,
         backdrop,
         logo,
@@ -51,7 +51,7 @@ pub fn item(json: api::Item, server_id: &str) -> Option<Item> {
         watched: json.user_data.played,
         unwatched_count: to_u32(json.user_data.unplayed_item_count),
         favorite: json.user_data.is_favorite,
-        position_ms: ticks_to_ms(Some(json.user_data.playback_position_ticks)).unwrap_or_default(),
+        position: json.user_data.playback_position.duration().unwrap_or_default(),
     })
 }
 

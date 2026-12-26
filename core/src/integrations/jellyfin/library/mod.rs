@@ -190,12 +190,6 @@ fn kind_name(kind: Kind) -> &'static str {
     }
 }
 
-/// Milliseconds. A time below zero is one the server does not have
-fn ticks_to_ms(ticks: Option<i64>) -> Option<u64> {
-    let ticks = u64::try_from(ticks?).ok()?;
-    Some(ticks / api::TICKS_PER_MS)
-}
-
 /// A number that makes no sense, such as a year below zero, is one the server does not have
 fn to_u32(number: Option<i64>) -> Option<u32> {
     number?.try_into().ok()

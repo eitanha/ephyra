@@ -25,10 +25,11 @@ import coil3.request.ImageResult
 import coil3.request.Options
 import coil3.serviceLoaderEnabled
 import ephyra.core.CoreImagesInterface
+import ephyra.shared.ByteSize.Companion.mebibytes
 import ephyra.shared.core.Log
 
 /** Does not grow with the library */
-private const val MEMORY_CACHE_BYTES = 48L * 1024 * 1024
+private val MEMORY_CACHE_SIZE = 48.mebibytes
 
 private const val HTTP_NOT_FOUND = 404
 
@@ -47,7 +48,7 @@ fun createImageLoader(context: Context, images: CoreImagesInterface, createHttpC
             add(Fetcher.Factory<PreviewSheetImage> { sheet, options, loader -> fetchers.createFetcher(sheet.key, options, loader, resolve = sheet.resolve) })
         }
         .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).build() }
-        .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_CACHE_BYTES).build() }
+        .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_CACHE_SIZE.inWholeBytes).build() }
         // Not the look into its memory, so that a picture that is there shows in the first frame
         .fetcherCoroutineContext(ImageDispatcher)
         .decoderCoroutineContext(ImageDispatcher)

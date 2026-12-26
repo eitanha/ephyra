@@ -7,6 +7,7 @@ import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R
 import ephyra.shared.navigation.OpenScreens
+import kotlin.time.Duration
 import kotlinx.serialization.Serializable
 
 /**
@@ -22,7 +23,7 @@ interface Destination : NavKey {
         val itemId: String,
         val versionId: String? = null,
         val tracks: SelectedTracks? = null,
-        val startMs: Long? = null,
+        val start: Duration? = null,
     ) : Destination
 
     /** All movies, or all shows */
@@ -73,12 +74,12 @@ fun PlaybackRequest.toDestination() = Destination.Player(
     itemId,
     versionId,
     tracks?.let { SelectedTracks(it.audio?.toInt(), it.subtitles?.toInt()) },
-    startMs?.toLong(),
+    start,
 )
 
 fun Destination.Player.toPlaybackRequest() = PlaybackRequest(
     itemId,
     versionId,
     tracks?.let { PlaybackTracks(it.audio?.toUInt(), it.subtitles?.toUInt()) },
-    startMs?.toULong(),
+    start,
 )

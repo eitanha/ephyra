@@ -87,7 +87,7 @@ async fn wait_for_restart(started_items: &mut broadcast::Receiver<ItemId>, item_
 
 /// The next one to send: at once when more than the position changes. None when the playback is over
 async fn next_report(sent: &Report, latest: &mut watch::Receiver<Report>) -> Option<Report> {
-    let changed = |now: &Report| Report { position_ms: sent.position_ms, ..now.clone() } != *sent;
+    let changed = |now: &Report| Report { position: sent.position, ..now.clone() } != *sent;
 
     let _ = timeout(REPORT_INTERVAL, latest.wait_for(changed)).await;
     // It fails once the playback is over
@@ -108,7 +108,7 @@ mod tests {
         playback::{Method, Tracks},
     };
 
-    /// Writes down what was reported, and after how many seconds
+    /// Writes down what was reported, after how many seconds and at which second of the video
     struct Server {
         start: Instant,
         heard: Mutex<Vec<(u64, &'static str, u64)>>,
@@ -122,7 +122,7 @@ mod tests {
         }
 
         fn hear(&self, what: &'static str, report: &Report) {
-            self.heard.lock().unwrap().push((self.start.elapsed().as_secs(), what, report.position_ms));
+            self.heard.lock().unwrap().push((self.start.elapsed().as_secs(), what, report.position.as_secs()));
         }
 
         fn heard(&self) -> Vec<(u64, &'static str, u64)> {
@@ -161,7 +161,7 @@ mod tests {
             tracks: Tracks::default(),
             stream_id: "s1".into(),
             method: Method::Direct,
-            position_ms: 0,
+            position: Duration::ZERO,
             paused: false,
         }
     }
@@ -176,10 +176,10 @@ mod tests {
         Arc::new(move || SystemTime::UNIX_EPOCH + start.elapsed())
     }
 
-    async fn play_for(report: &watch::Sender<Report>, seconds: u64) {
-        for _ in 0..seconds {
+    async fn play_for(report: &watch::Sender<Report>, duration: Duration) {
+        for _ in 0..duration.as_secs() {
             sleep(Duration::from_secs(1)).await;
-            report.send_modify(|report| report.position_ms += 1000);
+            report.send_modify(|report| report.position += Duration::from_secs(1));
         }
     }
 
@@ -189,15 +189,15 @@ mod tests {
         let (report, latest) = watch::channel(report());
         let reporting = tokio::spawn(reporter(&server).run(latest));
 
-        play_for(&report, 15).await;
+        play_for(&report, Duration::from_secs(15)).await;
         report.send_modify(|report| report.paused = true);
         sleep(Duration::from_secs(3)).await;
         drop(report);
 
         assert_eq!(reporting.await.unwrap(), Ok(()));
-        let expected = [(0, "start", 0), (10, "progress", 9000), (15, "progress", 15_000), (18, "stop", 15_000)];
+        let expected = [(0, "start", 0), (10, "progress", 9), (15, "progress", 15), (18, "stop", 15)];
         let mut heard = server.heard();
-        heard[1].2 = 9000; // The tenth second and the report are at the same moment
+        heard[1].2 = 9; // The tenth second and the report are at the same moment
         assert_eq!(heard, expected);
     }
 
@@ -210,11 +210,11 @@ mod tests {
         sleep(Duration::from_secs(1)).await;
         report.send_modify(|report| report.paused = true);
         sleep(Duration::from_millis(100)).await;
-        report.send_modify(|report| (report.paused, report.position_ms) = (false, 7000));
+        report.send_modify(|report| (report.paused, report.position) = (false, Duration::from_secs(7)));
         drop(report);
         reporting.await.unwrap().unwrap();
 
-        assert_eq!(server.heard().last(), Some(&(3, "stop", 7000)));
+        assert_eq!(server.heard().last(), Some(&(3, "stop", 7)));
     }
 
     #[tokio::test(start_paused = true)]

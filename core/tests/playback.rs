@@ -191,7 +191,7 @@ async fn a_file_has_previews_which_need_the_users_token() {
 
     let widths: Vec<_> = previews.iter().map(|one| one.width).collect();
     assert_eq!(widths, [320, 640], "the narrowest first, and without the empty one");
-    assert_eq!((previews[0].columns, previews[0].count, previews[0].interval_ms), (10, 732, 10_000));
+    assert_eq!((previews[0].columns, previews[0].count, previews[0].interval), (10, 732, Duration::from_secs(10)));
     assert_eq!(sheet.url, format!("{}/Videos/v1/Trickplay/320/2.jpg", evening.jellyfin.0.uri()));
     assert!(sheet.headers["authorization"].contains(TOKEN) && !format!("{sheet:?}").contains(TOKEN));
 }
@@ -206,10 +206,10 @@ async fn a_movie_has_its_people_its_chapters_and_its_extras() {
         details.people.iter().map(|one| (one.name.as_str(), one.role.as_deref(), &*one.jobs)).collect();
     let vince = ("Vince Gilligan", None, [Job::Director, Job::Writer].as_slice());
     assert_eq!(people, [("Aaron Paul", Some("Jesse Pinkman"), [].as_slice()), vince]);
-    let chapters: Vec<_> = details.chapters.iter().map(|one| (one.start_ms, one.image.is_some())).collect();
-    assert_eq!(chapters, [(0, true), (872_000, false)]);
-    let extras: Vec<_> = details.extras.iter().map(|one| (one.id.0.as_str(), one.kind, one.duration_ms)).collect();
-    assert_eq!(extras, [("t1", ExtraKind::Trailer, Some(120_000)), ("t2", ExtraKind::Other, None)]);
+    let chapters: Vec<_> = details.chapters.iter().map(|one| (one.start, one.image.is_some())).collect();
+    assert_eq!(chapters, [(Duration::ZERO, true), (Duration::from_secs(872), false)]);
+    let extras: Vec<_> = details.extras.iter().map(|one| (one.id.0.as_str(), one.kind, one.duration)).collect();
+    assert_eq!(extras, [("t1", ExtraKind::Trailer, Some(Duration::from_mins(2))), ("t2", ExtraKind::Other, None)]);
     assert!(evening.jellyfin.requests("/Items/m1/SpecialFeatures").await.is_empty(), "it has none");
 }
 
@@ -221,7 +221,7 @@ async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
 
     let (stream, start) = evening.player.last();
     let home = evening.jellyfin.0.uri();
-    assert_eq!(start, Start { position_ms: 48 * 60_000, paused: false });
+    assert_eq!(start, Start { position: Duration::from_mins(48), paused: false });
     assert_eq!(stream.url, format!("{home}/Videos/m1/stream?static=true&mediaSourceId=v1&playSessionId=play-1"));
     assert!(stream.headers["authorization"].contains(TOKEN));
     assert_eq!((stream.audio.as_slice(), stream.tracks), ([1, 2].as_slice(), tracks(1, Some(3))));
@@ -240,14 +240,14 @@ async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
 async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
     let evening = Evening::new(DIRECT).await;
     let library = evening.session.library();
-    let playback = evening.play(Config { start_ms: Some(0), ..Config::default() }).await;
+    let playback = evening.play(Config { start: Some(Duration::ZERO), ..Config::default() }).await;
     let version = library.version();
     eventually("a report of the start", async || !evening.sent("/Sessions/Playing").await.is_empty()).await;
 
-    evening.player.send(Event::Position { ms: 5000 });
+    evening.player.send(Event::Position { position: Duration::from_secs(5) });
     evening.player.send(Event::Paused);
     eventually("a report of the pause", async || !evening.sent("/Sessions/Playing/Progress").await.is_empty()).await;
-    evening.player.send(Event::Position { ms: 9000 });
+    evening.player.send(Event::Position { position: Duration::from_secs(9) });
     // Events and the stop come from different threads
     tokio::time::sleep(Duration::from_millis(50)).await;
     playback.stop().await.unwrap();
@@ -295,7 +295,7 @@ async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position()
     let evening = Evening::new(DIRECT).await;
     let playback = evening.play(Config::default()).await;
     let old = evening.player.loaded.lock().unwrap()[0].2.clone();
-    evening.player.send(Event::Position { ms: 60_000 });
+    evening.player.send(Event::Position { position: Duration::from_mins(1) });
     tokio::time::sleep(Duration::from_millis(50)).await;
 
     evening.change(json(TRANSCODED)).await;
@@ -305,7 +305,7 @@ async fn sound_that_the_player_cannot_play_is_converted_from_the_same_position()
     let (stream, start) = evening.player.last();
     let home = evening.jellyfin.0.uri();
     let url = format!("{home}/videos/m1/master.m3u8?MediaSourceId=v1&PlaySessionId=play-2&VideoCodec=h264");
-    assert_eq!((stream.url, start), (url, Start { position_ms: 60_000, paused: false }));
+    assert_eq!((stream.url, start), (url, Start { position: Duration::from_mins(1), paused: false }));
     assert!(stream.audio.is_empty());
 
     old.send(Event::Failed { detail: "too late".into() });
@@ -397,11 +397,11 @@ async fn another_stream_goes_on_with_what_happened_while_the_server_was_asked() 
     evening.change(slow(TRANSCODED)).await;
     playback.select(Selection::Audio(2));
     eventually("a question", async || evening.sent("/Items/m1/PlaybackInfo").await.len() == 2).await;
-    evening.player.send(Event::Position { ms: 64_000 });
+    evening.player.send(Event::Position { position: Duration::from_secs(64) });
     evening.player.send(Event::Paused);
     eventually("a new stream", async || evening.player.loads() == 2).await;
 
-    assert_eq!(evening.player.last().1, Start { position_ms: 64_000, paused: true });
+    assert_eq!(evening.player.last().1, Start { position: Duration::from_secs(64), paused: true });
 }
 
 #[tokio::test]
@@ -421,9 +421,10 @@ async fn a_selection_builds_on_the_one_that_still_waits() {
 async fn a_paused_film_opens_paused() {
     let evening = Evening::new(DIRECT).await;
 
-    let _playback = evening.play(Config { start_ms: Some(5000), paused: true, ..Config::default() }).await;
+    let _playback =
+        evening.play(Config { start: Some(Duration::from_secs(5)), paused: true, ..Config::default() }).await;
 
-    assert_eq!(evening.player.last().1, Start { position_ms: 5000, paused: true });
+    assert_eq!(evening.player.last().1, Start { position: Duration::from_secs(5), paused: true });
     eventually("a report", async || !evening.sent("/Sessions/Playing").await.is_empty()).await;
     assert_eq!(evening.sent("/Sessions/Playing").await[0]["IsPaused"], true);
 }

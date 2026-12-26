@@ -2,7 +2,7 @@ use async_trait::async_trait;
 use rusqlite::OptionalExtension;
 
 use super::Store;
-use crate::database::Database;
+use crate::{byte_size::ByteSize, database::Database};
 
 pub const TABLES: &str = "
     CREATE TABLE answer (
@@ -15,8 +15,8 @@ pub const TABLES: &str = "
     ) STRICT;
 ";
 
-/// How much text to keep for one account, in bytes. Provisional
-const MAX_BYTES: i64 = 16 * 1024 * 1024;
+/// How much text to keep for one account. Provisional
+const MAX_SIZE: ByteSize = ByteSize::from_mebibytes(16);
 
 /// Keeps the answers of one account in a database
 pub struct SqliteStore {
@@ -57,7 +57,7 @@ impl Store for SqliteStore {
                         SELECT id, sum(size) OVER (ORDER BY id DESC) AS total FROM answer WHERE account = ?1
                     ) WHERE total > ?2
                 )",
-                (&account_id, MAX_BYTES),
+                (&account_id, MAX_SIZE.as_bytes() as i64),
             )
         });
         // Logged already. Without a stored answer the page comes from the server
@@ -115,7 +115,7 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         let runtime = Runtime::start().unwrap();
         let alice = of("alice", &database(&folder, &runtime));
-        let big = "a".repeat(MAX_BYTES as usize / 2 - 10);
+        let big = "a".repeat(MAX_SIZE.as_bytes() as usize / 2 - 10);
 
         runtime.handle().block_on(async {
             alice.put("first", &big).await;

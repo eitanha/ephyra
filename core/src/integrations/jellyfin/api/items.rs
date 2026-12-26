@@ -3,7 +3,7 @@
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{MediaSource, Params, Request, Trickplay};
+use super::{MediaSource, Params, Request, Ticks, Trickplay};
 
 pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
@@ -98,8 +98,10 @@ pub struct Segments {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Segment {
-    pub start_ticks: i64,
-    pub end_ticks: i64,
+    #[serde(rename = "StartTicks")]
+    pub start: Ticks,
+    #[serde(rename = "EndTicks")]
+    pub end: Ticks,
 }
 
 #[derive(Deserialize)]
@@ -116,7 +118,8 @@ pub struct Item {
     pub official_rating: Option<String>,
     pub genres: Option<Vec<String>>,
     pub child_count: Option<i64>,
-    pub run_time_ticks: Option<i64>,
+    #[serde(rename = "RunTimeTicks")]
+    pub run_time: Option<Ticks>,
 
     #[serde(default)]
     pub image_tags: ImageTags,
@@ -150,7 +153,8 @@ pub struct UserData {
     pub played: bool,
     pub is_favorite: bool,
     pub unplayed_item_count: Option<i64>,
-    pub playback_position_ticks: i64,
+    #[serde(rename = "PlaybackPositionTicks")]
+    pub playback_position: Ticks,
 }
 
 /// An item with everything that only its own page needs
@@ -190,7 +194,8 @@ pub struct Person {
 #[serde(rename_all = "PascalCase")]
 pub struct Chapter {
     pub name: Option<String>,
-    pub start_position_ticks: i64,
+    #[serde(rename = "StartPositionTicks")]
+    pub start_position: Ticks,
     pub image_tag: Option<String>,
 }
 
@@ -200,7 +205,8 @@ pub struct Extra {
     pub id: String,
     pub name: Option<String>,
     pub extra_type: Option<String>,
-    pub run_time_ticks: Option<i64>,
+    #[serde(rename = "RunTimeTicks")]
+    pub run_time: Option<Ticks>,
     #[serde(default)]
     pub image_tags: ImageTags,
 }

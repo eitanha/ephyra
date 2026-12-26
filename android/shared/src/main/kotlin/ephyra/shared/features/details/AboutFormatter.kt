@@ -119,10 +119,10 @@ class AboutFormatter(private val resources: Resources) {
         return resources.getString(R.string.video_fps, exact.format(rate))
     }
 
-    private fun bitrate(bits: UInt) = resources.getString(R.string.video_mbps, numbers.format(bits.toLong() / 1e6))
+    private fun bitrate(bitrate: UInt) = resources.getString(R.string.video_mbps, numbers.format(bitrate.toLong() / 1e6))
 
-    private fun size(bytes: ULong): String {
-        val gigabytes = bytes.toLong() / 1e9
+    private fun size(size: ULong): String {
+        val gigabytes = size.toLong() / 1e9
         return when {
             gigabytes >= 1 -> resources.getString(R.string.file_gb, numbers.format(gigabytes))
             else -> resources.getString(R.string.file_mb, numbers.format((gigabytes * 1000).roundToInt()))

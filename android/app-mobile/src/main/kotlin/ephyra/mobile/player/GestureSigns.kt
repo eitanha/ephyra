@@ -52,14 +52,14 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.fade
 import java.text.NumberFormat
-import kotlin.math.absoluteValue
+import kotlin.time.Duration
 
 /** What the fingers on the film do right now */
 @Composable
-fun GestureSigns(gestures: Gestures, skipSeconds: Int) {
+fun GestureSigns(gestures: Gestures, skipInterval: Duration) {
     WhileThere(gestures.level) { LevelSign(it) }
     Ripples(gestures.ripple)
-    WhileThere(gestures.skipped) { Skipped(it, skipSeconds) }
+    WhileThere(gestures.skipped) { Skipped(it, skipInterval) }
     WhileThere(gestures.fastSpeed) { FastSign(it) }
 }
 
@@ -151,8 +151,8 @@ private fun Ripple(ripple: SkipRipple) {
 }
 
 @Composable
-private fun BoxScope.Skipped(seconds: Int, skipSeconds: Int) {
-    val back = seconds < 0
+private fun BoxScope.Skipped(skipped: Duration, skipInterval: Duration) {
+    val back = skipped.isNegative()
 
     Spacer(Modifier.fillMaxSize().background(Colors.Skipped, SkipPart(if (back) Side.Left else Side.Right)))
     Column(
@@ -160,9 +160,9 @@ private fun BoxScope.Skipped(seconds: Int, skipSeconds: Int) {
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        SkipSign(if (back) -skipSeconds else skipSeconds, 44.dp)
+        SkipSign(if (back) -skipInterval else skipInterval, 44.dp)
         Label(
-            stringResource(if (back) R.string.player_skipped_back else R.string.player_skipped, seconds.absoluteValue),
+            stringResource(if (back) R.string.player_skipped_back else R.string.player_skipped, skipped.absoluteValue.inWholeSeconds),
             TextStyles.PlayerSign,
             Colors.Text,
             lines = 1,

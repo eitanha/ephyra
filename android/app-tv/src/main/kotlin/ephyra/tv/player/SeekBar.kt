@@ -45,18 +45,20 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.drawProgressLine
 import ephyra.shared.ui.format.formatTimestamp
 import ephyra.tv.ui.TextStyles
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 val PreviewSize = DpSize(256.dp, 144.dp)
 
 /** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */
 @Composable
-fun SeekBar(controls: ControlsState, lengthMs: Long, preview: SeekPreview?, modifier: Modifier = Modifier) {
+fun SeekBar(controls: ControlsState, length: Duration, preview: SeekPreview?, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val name = stringResource(Shared.string.player_position)
-    val whole = lengthMs.coerceAtLeast(1).toFloat()
-    val mark = controls.markMs / whole
-    val time = formatTimestamp(controls.markMs)
+    val whole = length.coerceAtLeast(1.milliseconds)
+    val mark = (controls.markPosition / whole).toFloat()
+    val time = formatTimestamp(controls.markPosition)
 
     Row(modifier, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         Box(
@@ -69,7 +71,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: SeekPreview?, modi
                     down = controls.playButton
                 }
                 .seeks(controls)
-                .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }, focused) }
+                .drawBehind { bar(mark, old = (controls.position / whole).toFloat().takeIf { controls.seeking }, focused) }
                 .clickable(remote, indication = null, onClick = controls::playOrPause)
                 .semantics {
                     contentDescription = name
@@ -79,7 +81,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: SeekPreview?, modi
             if (controls.seeking) Time(time, mark)
             if (controls.seeking && preview != null) SeekPreviewImage(preview, PreviewSize, Modifier.centeredAbove(mark, gap = 40.dp))
         }
-        RemainingTime(lengthMs, controls.markMs, TextStyles.PlayerTime)
+        RemainingTime(length, controls.markPosition, TextStyles.PlayerTime)
     }
 }
 

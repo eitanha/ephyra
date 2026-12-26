@@ -2,7 +2,7 @@
 
 use super::{
     item::{image, item},
-    ticks_to_ms, to_u32,
+    to_u32,
     version::version,
 };
 use crate::{
@@ -49,7 +49,7 @@ fn chapter(json: api::Chapter, server_id: &str, owner_id: &String, index: usize)
     let kind = ImageKind::Chapter { index };
     Chapter {
         name: json.name.unwrap_or_default(),
-        start_ms: ticks_to_ms(Some(json.start_position_ticks)).unwrap_or_default(),
+        start: json.start_position.duration().unwrap_or_default(),
         image: image(server_id, kind, Some(owner_id), json.image_tag.as_ref()),
     }
 }
@@ -60,7 +60,7 @@ fn extra(json: api::Extra, server_id: &str) -> Extra {
         id: ItemId(json.id),
         name: json.name.unwrap_or_default(),
         kind: extra_kind(json.extra_type.as_deref().unwrap_or_default()),
-        duration_ms: ticks_to_ms(json.run_time_ticks),
+        duration: json.run_time.and_then(api::Ticks::duration),
     }
 }
 

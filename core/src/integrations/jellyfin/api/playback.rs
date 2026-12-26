@@ -4,7 +4,7 @@ use reqwest::Method;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use super::{MediaSource, Request};
+use super::{MediaSource, Request, Ticks};
 
 /// What to play, and what the player can do
 #[derive(Serialize)]
@@ -46,7 +46,8 @@ pub struct Report<'a> {
     pub audio_stream_index: Option<u32>,
     /// -1 for none
     pub subtitle_stream_index: i64,
-    pub position_ticks: u64,
+    #[serde(rename = "PositionTicks")]
+    pub position: Ticks,
     pub is_paused: bool,
     pub can_seek: bool,
 }

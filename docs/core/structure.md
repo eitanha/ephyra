@@ -84,7 +84,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 ```
 
 - **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.
-- **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Only the files around it turn them into ours.
+- **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Its times are `Ticks`, which become a `Duration` in whole milliseconds, as players count. Only the files around it turn them into ours.
 
 ### Interfaces
 

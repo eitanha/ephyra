@@ -1,8 +1,8 @@
 //! Turns Jellyfin's files of an item into ours.
 
-use std::collections::HashMap;
+use std::{collections::HashMap, time::Duration};
 
-use super::{ticks_to_ms, to_u32};
+use super::to_u32;
 use crate::{
     image::Previews,
     integrations::jellyfin::api,
@@ -45,7 +45,7 @@ fn previews(sheets: &api::TrickplayInfo, server_id: &str, version_id: &str) -> O
         columns: positive(sheets.tile_width)?,
         rows: positive(sheets.tile_height)?,
         count: positive(sheets.thumbnail_count)?,
-        interval_ms: positive(sheets.interval)?,
+        interval: Duration::from_millis(positive(sheets.interval)?.into()),
     })
 }
 
@@ -96,5 +96,5 @@ fn range(name: &str) -> Range {
 }
 
 pub fn intro(segment: &api::Segment) -> Option<Intro> {
-    Some(Intro { start_ms: ticks_to_ms(Some(segment.start_ticks))?, end_ms: ticks_to_ms(Some(segment.end_ticks))? })
+    Some(Intro { start: segment.start.duration()?, end: segment.end.duration()? })
 }

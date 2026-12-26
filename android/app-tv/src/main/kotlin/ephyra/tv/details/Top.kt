@@ -31,6 +31,7 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
@@ -127,7 +128,7 @@ private fun TopButtons(
                 modifier = Modifier.part(2),
             )
             if (series != null) GlassButton(stringResource(Shared.string.details_series), { open(series) }, modifier = Modifier.part(3))
-            if (next != null && next.positionMs > 0UL) Progress(next, texts.progress(item, next))
+            if (next != null && next.isStarted) Progress(next, texts.progress(item, next))
         }
     }
 }

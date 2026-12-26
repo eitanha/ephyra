@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use super::Tracks;
 
 /// What a caller can choose about a playback. What it leaves out follows from the item and the user's account
@@ -6,7 +8,7 @@ use super::Tracks;
 pub struct Config {
     /// Where the user stopped the last time, by default
     #[cfg_attr(feature = "uniffi", uniffi(default))]
-    pub start_ms: Option<u64>,
+    pub start: Option<Duration>,
     /// Only opens it, for a user who had paused it
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub paused: bool,

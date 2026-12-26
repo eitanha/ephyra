@@ -40,6 +40,8 @@ import ephyra.tv.components.IconButton
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersFromAbove
 import ephyra.tv.ui.startFocus
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 private val Above = Brush.verticalGradient(listOf(Colors.Film.copy(alpha = .7f), Color.Transparent))
 private val Below = Brush.verticalGradient(
@@ -80,7 +82,7 @@ fun Controls(
                     controls::playOrPause,
                     Modifier.focusRequester(controls.playButton).startFocus().seeks(controls),
                 )
-                SeekBar(controls, status.durationMs ?: now.item.durationMs?.toLong() ?: 0, preview)
+                SeekBar(controls, status.duration ?: now.item.duration?.toKotlinDuration() ?: Duration.ZERO, preview)
             }
             Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)

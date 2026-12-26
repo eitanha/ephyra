@@ -39,7 +39,7 @@ class BlockDecompressorTest {
             HEADER,
             byteArrayOf(0),
             byteArrayOf(HEADER[0], 0, 0, 0b010) + zlib(content(40)),
-            HEADER + zlib(content(MAX_BLOCK_BYTES + 1)),
+            HEADER + zlib(content(MAX_BLOCK_SIZE + 1)),
         )
 
         for (block in broken) assertNull(unpacker.decompress(block, block.size))

@@ -32,7 +32,7 @@ pub trait PlayerBackend: Send + Sync {
 }
 
 pub struct Start {
-    pub position_ms: u64,
+    pub position: Duration,
     pub paused: bool,                       // otherwise it plays as soon as it can
 }
 
@@ -53,7 +53,7 @@ pub struct Tracks {
 pub enum Event {
     Playing,
     Paused,
-    Position { ms: u64 },
+    Position { position: Duration },
     Ended,
     Failed { detail: String },   // the detail is only for the log
 }

@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.lerp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.graphics.withTranslation
@@ -35,10 +36,10 @@ import ephyra.shared.R
 import ephyra.shared.look.MOVE
 import ephyra.shared.look.Move
 
-/** The size of the letters and what is free below them, as parts of the player's height, and the least size in sp */
+/** The size of the letters and what is free below them, as parts of the player's height, and the least size of the letters */
 private const val TEXT_SIZE = .05f
 private const val BOTTOM_MARGIN = .07f
-private const val MIN_TEXT_SIZE_SP = 22f
+private val MIN_TEXT_SIZE = 22.sp
 
 /** A window that is higher than this part of its width has black above and below the film, which does not make the letters bigger */
 private const val MAX_HEIGHT_RATIO = 10 / 16f
@@ -118,7 +119,7 @@ private class TextSubtitlesView(context: Context, private val player: Player) : 
 
     /** Measures the texts, so that nothing is left for [onDraw] but to draw them */
     private fun measureTexts() {
-        val minTextSize = if (isInSmallWindow) 1f else TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, MIN_TEXT_SIZE_SP, resources.displayMetrics)
+        val minTextSize = if (isInSmallWindow) 1f else TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, MIN_TEXT_SIZE.value, resources.displayMetrics)
         textPaint.textSize = maxOf(minTextSize, TEXT_SIZE * minOf(height.toFloat(), MAX_HEIGHT_RATIO * width))
         textPaint.setShadowLayer(shadowRadius(SHADOW_BLUR * textPaint.textSize), 0f, 0f, Color.BLACK)
         texts = player.currentCues.cues.filter { !it.text.isNullOrBlank() }.map { Text(it, layout(it)) }

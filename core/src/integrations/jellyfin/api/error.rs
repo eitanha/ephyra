@@ -5,7 +5,7 @@ use reqwest::{Response, StatusCode, header::CONTENT_TYPE};
 use super::tls::UntrustedCertificate;
 
 /// How much of a server's own message is kept
-const MAX_MESSAGE_CHARS: usize = 200;
+const MAX_MESSAGE_LENGTH: usize = 200;
 
 /// Why a request failed. The texts never hold its link, which can have a secret in it
 #[derive(Debug, thiserror::Error)]
@@ -54,7 +54,7 @@ async fn message(response: Response) -> String {
         return String::new();
     }
     let text = response.text().await.unwrap_or_default();
-    text.trim().chars().take(MAX_MESSAGE_CHARS).collect()
+    text.trim().chars().take(MAX_MESSAGE_LENGTH).collect()
 }
 
 /// The whole chain of causes, since the last one says what really happened. The link is left out: it can hold a secret

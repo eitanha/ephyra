@@ -9,6 +9,9 @@ import java.io.IOException
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.CountDownLatch
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import okhttp3.OkHttpClient
 import okhttp3.Protocol
 import okhttp3.Request
@@ -64,7 +67,7 @@ class SubtitleFontLoaderTest {
     @Test
     fun `a film does not wait forever, and a font that is late still arrives`() {
         val answer = CountDownLatch(1)
-        val fonts = fonts(waitMs = 20) { answer.await(); "late" }
+        val fonts = fonts(timeout = 20.milliseconds) { answer.await(); "late" }
 
         fonts.awaitFonts(STYLED)
         assertEquals(listOf("2 of 2 take too long"), problems)
@@ -76,7 +79,7 @@ class SubtitleFontLoaderTest {
     }
 
     /** [answer] is what the server has at an address. Null when it has nothing there */
-    private fun fonts(waitMs: Long = 5000, answer: (Request) -> String?): SubtitleFontLoader {
+    private fun fonts(timeout: Duration = 5.seconds, answer: (Request) -> String?): SubtitleFontLoader {
         val http = OkHttpClient.Builder().addInterceptor { chain ->
             asked += chain.request()
             val body = answer(chain.request())
@@ -88,7 +91,7 @@ class SubtitleFontLoaderTest {
                 .body(body.orEmpty().toResponseBody())
                 .build()
         }.build()
-        return SubtitleFontLoader(http, stream, onFontLoaded = { name, font -> added[name] = font.decodeToString() }, onError = problems::add, waitMs)
+        return SubtitleFontLoader(http, stream, onFontLoaded = { name, font -> added[name] = font.decodeToString() }, onError = problems::add, timeout)
     }
 
     private val stream = PlaybackStream(

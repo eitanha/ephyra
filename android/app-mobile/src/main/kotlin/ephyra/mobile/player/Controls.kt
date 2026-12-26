@@ -39,6 +39,7 @@ import ephyra.shared.look.fade
 import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.joinParts
+import kotlin.time.Duration
 
 private val BetweenCorners = 8.dp
 private val Dark = Colors.Film.copy(alpha = .7f)
@@ -53,7 +54,7 @@ fun Controls(
     status: PlayerStatus,
     tracks: PlaybackTracks?,
     preview: SeekPreview?,
-    skipSeconds: Int,
+    skipInterval: Duration,
     actions: PlayerActions,
 ) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {
     Box(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .45f))) {
@@ -61,7 +62,7 @@ fun Controls(
         TopBar(now.item, actions.leave) { if (tracks != null) CornerButtons(controls) }
         if (tracks == null) return@Box
 
-        if (!controls.seeking) MiddleButtons(controls, now, status, skipSeconds, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
+        if (!controls.seeking) MiddleButtons(controls, now, status, skipInterval, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
         Column(
             Modifier
                 .align(Alignment.BottomCenter)

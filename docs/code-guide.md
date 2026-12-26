@@ -36,11 +36,11 @@ pub struct Session {
 
 ```rust
 // Bad
-fn resume_at(item: &Item) -> Option<u64> {
+fn resume_at(item: &Item) -> Option<Duration> {
     if let Some(progress) = &item.progress {
         if !progress.finished {
-            if progress.position_ms > 0 {
-                return Some(progress.position_ms);
+            if progress.position > Duration::ZERO {
+                return Some(progress.position);
             }
         }
     }
@@ -48,12 +48,12 @@ fn resume_at(item: &Item) -> Option<u64> {
 }
 
 // Good
-fn resume_at(item: &Item) -> Option<u64> {
+fn resume_at(item: &Item) -> Option<Duration> {
     let progress = item.progress.as_ref()?;
-    if progress.finished || progress.position_ms == 0 {
+    if progress.finished || progress.position == Duration::ZERO {
         return None;
     }
-    Some(progress.position_ms)
+    Some(progress.position)
 }
 ```
 
@@ -95,11 +95,11 @@ Required dependencies are arguments to `new`. Everything optional goes in one `C
 ```rust
 // Bad
 let file = log::File::new(folder, 1_000_000, 5, true, None);
-let file = log::File::builder(folder).max_bytes(1_000_000).build();
+let file = log::File::builder(folder).max_size(ByteSize::from_kilobytes(1000)).build();
 
 // Good
 let file = log::File::new(folder, log::file::Config {
-    max_bytes: 1_000_000,
+    max_size: ByteSize::from_kilobytes(1000),
     ..Default::default()
 });
 ```
@@ -179,11 +179,12 @@ let server = (self.connect)(address);
 
 ## Naming
 
-Names are the usual programming terms for what they name, and read fluently where they are used: `library.details(itemId)`, `player.seekTo(positionMs)`.
+Names are the usual programming terms for what they name, and read fluently where they are used: `library.details(itemId)`, `player.seekTo(position)`.
 
 - **Types and values are nouns, actions are verbs:** `SearchResults`, `servers.saved()`, `session.stop()`.
 - **Booleans read as a question, callbacks as an event:** `isOpen`, `onClick`.
-- **Ids and numbers say which id or unit they are:** `serverId`, `remainingMs`.
+- **Ids say what they are the id of:** `serverId`, `itemId`.
+- **A unit is in the type, not in the name:** `position: Duration`, in Rust and in Kotlin.
 - **One thing has one name everywhere,** in every component.
 
 ### Rust

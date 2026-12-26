@@ -21,6 +21,7 @@ import ephyra.shared.features.home.Featured
 import ephyra.shared.features.home.Home
 import ephyra.shared.features.home.HomeRow
 import ephyra.shared.images.imageRequest
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -87,8 +88,8 @@ private fun picture(id: String) = Image(serverId = "home", id = id)
 
 private fun item(id: String, kind: Kind = Kind.MOVIE, year: UInt? = null) = Item(
     id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasonCount = null,
-    durationMs = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, seriesName = null,
-    seriesId = null, seasonId = null, seasonNumber = null, episodeNumber = null, watched = false, unwatchedCount = null, favorite = false, positionMs = 0UL,
+    duration = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, seriesName = null,
+    seriesId = null, seasonId = null, seasonNumber = null, episodeNumber = null, watched = false, unwatchedCount = null, favorite = false, position = Duration.ZERO,
 )
 
 private fun details(of: Item) = Details(

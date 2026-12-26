@@ -2,6 +2,8 @@
 
 mod common;
 
+use std::time::Duration;
+
 use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
@@ -49,7 +51,7 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         rating: Some("TV-MA".into()),
         genres: vec![],
         season_count: None,
-        duration_ms: Some(48 * 60_000),
+        duration: Some(Duration::from_mins(48)),
         poster: image("Items/s1/Images/Primary?tag=a1"),
         backdrop: image("Items/e8/Images/Primary?tag=d4"),
         logo: image("Items/s1/Images/Logo?tag=b2"),
@@ -61,7 +63,7 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         watched: false,
         unwatched_count: None,
         favorite: false,
-        position_ms: 17 * 60_000,
+        position: Duration::from_mins(17),
     };
     assert_eq!(items, [expected]);
 }
@@ -135,8 +137,8 @@ async fn a_list_leaves_out_what_the_app_does_not_know() {
 
     let items = find(&jellyfin, Query::Similar { item_id: ItemId("m2".into()) }).await;
 
-    let facts: Vec<_> = items.iter().map(|item| (item.id.0.as_str(), item.duration_ms, item.position_ms)).collect();
-    assert_eq!(facts, [("m1", None, 0)]);
+    let facts: Vec<_> = items.iter().map(|item| (item.id.0.as_str(), item.duration, item.position)).collect();
+    assert_eq!(facts, [("m1", None, Duration::ZERO)]);
 }
 
 #[tokio::test]
@@ -348,7 +350,10 @@ async fn the_intro_is_what_the_server_marked() {
     jellyfin.answer("GET", "/MediaSegments/e9", json(EMPTY)).await;
     let library = jellyfin.open(&Tv::new().start()).await.library();
 
-    assert_eq!(library.intro("e8".into()).await.unwrap(), Some(Intro { start_ms: 60_123, end_ms: 90_500 }));
+    assert_eq!(
+        library.intro("e8".into()).await.unwrap(),
+        Some(Intro { start: Duration::from_millis(60_123), end: Duration::from_millis(90_500) })
+    );
     assert_eq!(library.intro("e9".into()).await.unwrap(), None);
 
     let request = &jellyfin.requests("/MediaSegments/e8").await[0];

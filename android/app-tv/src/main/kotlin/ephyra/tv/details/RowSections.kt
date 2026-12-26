@@ -19,6 +19,8 @@ import ephyra.tv.components.CardLook
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SectionTitle
 import ephyra.tv.ui.Remote
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 @Composable
 fun SimilarSection(similar: List<Item>, cards: DetailsCards, remote: Remote, open: (ItemId) -> Unit, modifier: Modifier = Modifier) =
@@ -28,9 +30,9 @@ fun SimilarSection(similar: List<Item>, cards: DetailsCards, remote: Remote, ope
 
 /** Each plays from its start */
 @Composable
-fun ChaptersSection(chapters: List<Chapter>, cards: DetailsCards, remote: Remote, play: (ULong) -> Unit, modifier: Modifier = Modifier) =
+fun ChaptersSection(chapters: List<Chapter>, cards: DetailsCards, remote: Remote, play: (Duration) -> Unit, modifier: Modifier = Modifier) =
     RowSection(Shared.string.details_chapters) {
-        CardRow(remember(chapters, cards) { chapters.map(cards::chapter) }, DetailsLooks.Chapter, remote, { play(chapters[it].startMs) }, modifier)
+        CardRow(remember(chapters, cards) { chapters.map(cards::chapter) }, DetailsLooks.Chapter, remote, { play(chapters[it].start.toKotlinDuration()) }, modifier)
     }
 
 @Composable

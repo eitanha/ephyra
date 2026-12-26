@@ -15,6 +15,7 @@ import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.formatTimestamp
 import ephyra.shared.ui.format.joinParts
 import java.text.NumberFormat
+import kotlin.time.toKotlinDuration
 
 /** What the user reads on Details besides About, in their language */
 class DetailsFormatter(private val resources: Resources) {
@@ -60,16 +61,16 @@ class DetailsFormatter(private val resources: Resources) {
         joinParts(resources.getString(R.string.details_this_episode).takeIf { isCurrent }, itemFormatter.remainingDuration(episode))
 
     /** Where the chapter starts, such as "0:14:32" */
-    fun startTime(chapter: Chapter) = formatTimestamp(chapter.startMs.toLong(), withHours = true)
+    fun startTime(chapter: Chapter) = formatTimestamp(chapter.start.toKotlinDuration(), withHours = true)
 
     /** Such as "Trailer · 2 min" */
     fun extraDetail(extra: Extra) =
-        joinParts(resources.getString(extra.kind.label()), extra.durationMs?.let { itemFormatter.duration(it.toLong()) })
+        joinParts(resources.getString(extra.kind.label()), extra.duration?.let { itemFormatter.duration(it.toKotlinDuration()) })
 
     /** Whom they play, or what they did */
     fun role(person: Person) = person.role ?: person.jobs.joinToString { resources.getString(it.label()) }
 
-    private fun duration(item: Item) = item.durationMs?.let { itemFormatter.duration(it.toLong()) }
+    private fun duration(item: Item) = item.duration?.let { itemFormatter.duration(it.toKotlinDuration()) }
 }
 
 @StringRes

@@ -46,20 +46,22 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.MOVE
 import ephyra.shared.settings.Settings
 import ephyra.shared.ui.format.text
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-private val Skips = listOf(5, 10, 15, 20, 30)
+private val Skips = listOf(5.seconds, 10.seconds, 15.seconds, 20.seconds, 30.seconds)
 
 @Composable
-fun PlaybackLines(settings: Settings, chooseSkip: (Int) -> Unit, choosePlayNext: (Boolean) -> Unit) = Column {
+fun PlaybackLines(settings: Settings, chooseSkip: (Duration) -> Unit, choosePlayNext: (Boolean) -> Unit) = Column {
     var skips by remember { mutableStateOf(false) }
 
     Line(stringResource(R.string.settings_skip), stringResource(R.string.settings_skip_detail), { skips = true }) {
         Box {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Label(seconds(settings.skipSeconds), TextStyles.SettingValue, Colors.Secondary, lines = 1)
+                Label(skipName(settings.skipInterval), TextStyles.SettingValue, Colors.Secondary, lines = 1)
                 Icon(Shared.drawable.ic_right, Colors.Secondary, Modifier.size(17.dp))
             }
-            OptionsPanel(skips, skipOptions(settings.skipSeconds, chooseSkip)) { skips = false }
+            OptionsPanel(skips, skipOptions(settings.skipInterval, chooseSkip)) { skips = false }
         }
     }
     Line(
@@ -72,15 +74,18 @@ fun PlaybackLines(settings: Settings, chooseSkip: (Int) -> Unit, choosePlayNext:
 }
 
 @Composable
-private fun skipOptions(current: Int, choose: (Int) -> Unit) = OptionList(
+private fun skipOptions(current: Duration, choose: (Duration) -> Unit) = OptionList(
     stringResource(R.string.settings_skip),
-    Skips.map { Option(seconds(it)) },
+    Skips.map { Option(skipName(it)) },
     selected = Skips.indexOf(current),
     choose = { choose(Skips[it]) },
 )
 
 @Composable
-private fun seconds(count: Int) = pluralStringResource(R.plurals.settings_seconds, count, count)
+private fun skipName(interval: Duration): String {
+    val seconds = interval.inWholeSeconds.toInt()
+    return pluralStringResource(R.plurals.settings_seconds, seconds, seconds)
+}
 
 @Composable
 fun AccountLines(user: ManageUserState, switchUser: () -> Unit, signOut: () -> Unit) = Column {

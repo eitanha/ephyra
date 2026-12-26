@@ -1,4 +1,4 @@
-use std::fmt;
+use std::{fmt, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
@@ -47,7 +47,7 @@ pub struct Item {
     pub genres: Vec<String>,
     /// How many a series has, with its specials
     pub season_count: Option<u32>,
-    pub duration_ms: Option<u64>,
+    pub duration: Option<Duration>,
 
     /// Tall. An episode shows its series'
     pub poster: Option<Image>,
@@ -66,7 +66,8 @@ pub struct Item {
     /// How many episodes are left in a series or season
     pub unwatched_count: Option<u32>,
     pub favorite: bool,
-    pub position_ms: u64,
+    /// Where the user stopped
+    pub position: Duration,
 }
 
 /// What a user can say about an item

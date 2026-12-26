@@ -55,7 +55,7 @@ impl Starter {
             audio: version.default_audio.or_else(|| Some(version.audio.first()?.index)),
             subtitles: version.default_subtitles,
         });
-        let start = Start { position_ms: config.start_ms.unwrap_or(details.item.position_ms), paused: config.paused };
+        let start = Start { position: config.start.unwrap_or(details.item.position), paused: config.paused };
 
         let request = StreamRequest { item_id: item_id.clone(), version_id: version.id.clone(), tracks };
         let selected = self.streams.select(&request, &player.capabilities()).await?;

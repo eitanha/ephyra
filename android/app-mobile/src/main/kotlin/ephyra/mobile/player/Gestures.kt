@@ -17,12 +17,14 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.unit.dp
 import androidx.media3.common.Player
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 import kotlinx.coroutines.delay
 
 private const val HOLD_SPEED = 1.5f
 
-/** How long the page shows what two taps have skipped, in ms. Until then one more tap skips again */
-private const val SHOW_SKIP = 400L
+/** How long the page shows what two taps have skipped. Until then one more tap skips again */
+private val SHOW_SKIP = 400.milliseconds
 
 /** A drag from here may be meant for Android, which has its bars there */
 private val AndroidsEdge = 32.dp
@@ -41,8 +43,8 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
     var level by mutableStateOf<MovedLevel?>(null)
         private set
 
-    /** How many seconds were skipped, and less than nothing for back. Null when that is over */
-    var skipped by mutableStateOf<Int?>(null)
+    /** How much was skipped, and less than nothing for back. Null when that is over */
+    var skipped by mutableStateOf<Duration?>(null)
         private set
 
     /** Of the last tap that skipped. It leaves together with what [skipped] shows */
@@ -75,9 +77,9 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
     }
 
     /** More skips in one direction are counted together. The tap was [at] this place of the film */
-    fun skip(side: Side, at: Offset, seconds: Int) {
-        val by = if (side == Side.Left) -seconds else seconds
-        val before = skipped?.takeIf { it > 0 == by > 0 } ?: 0
+    fun skip(side: Side, at: Offset, interval: Duration) {
+        val by = if (side == Side.Left) -interval else interval
+        val before = skipped?.takeIf { it.isPositive() == by.isPositive() } ?: Duration.ZERO
         controls.hide()
         controls.skip(by)
         skipped = before + by
@@ -110,9 +112,9 @@ class Gestures(private val player: Player, private val controls: ControlsState, 
 }
 
 /** A tap brings and hides the [controls]. All else waits until the film is [open], and stops while the screen is locked */
-fun Modifier.gestures(controls: ControlsState, gestures: Gestures, open: Boolean, skipSeconds: Int): Modifier {
+fun Modifier.gestures(controls: ControlsState, gestures: Gestures, open: Boolean, skipInterval: Duration): Modifier {
     if (!open || controls.locked) return pointerInput(controls) { detectTapGestures { controls.showOrHide() } }
-    return pointerInput(gestures) { drags(gestures) }.pointerInput(controls, gestures, skipSeconds, gestures.skipped != null) { taps(controls, gestures, skipSeconds) }
+    return pointerInput(gestures) { drags(gestures) }.pointerInput(controls, gestures, skipInterval, gestures.skipped != null) { taps(controls, gestures, skipInterval) }
 }
 
 /** Where the finger comes down counts, since a fast one is far from the edge when it becomes a drag */
@@ -124,8 +126,8 @@ private suspend fun PointerInputScope.drags(gestures: Gestures) = detectDragGest
 ) { _, by -> gestures.moveLevel(-by.y / size.height) }
 
 /** After two taps, each further one skips at once and does not wait for a second */
-private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Gestures, skipSeconds: Int) {
-    val skip = { at: Offset -> gestures.skip(side(at), at, skipSeconds) }
+private suspend fun PointerInputScope.taps(controls: ControlsState, gestures: Gestures, skipInterval: Duration) {
+    val skip = { at: Offset -> gestures.skip(side(at), at, skipInterval) }
     val skips = gestures.skipped != null
 
     detectTapGestures(

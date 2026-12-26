@@ -39,7 +39,7 @@ internal class CompressedSubtitleExtractor(
     /** After a lost connection, ExoPlayer goes on in the middle of the block it was in. There is no track number to read there */
     private var isInBlock = false
 
-    private val trackNumberBytes = ByteArray(Long.SIZE_BYTES)
+    private val trackNumberBuffer = ByteArray(Long.SIZE_BYTES)
     private var compressedBlock = ByteArray(0)
     private val decompressedInput = DefaultExtractorInput(DataReader(decompressor::read), 0, C.LENGTH_UNSET.toLong())
 
@@ -87,7 +87,7 @@ internal class CompressedSubtitleExtractor(
 
     /** How big the next block is once it is decompressed. Null when it cannot be */
     private fun decompress(input: ExtractorInput, size: Int): Int? {
-        if (size > MAX_BLOCK_BYTES) {
+        if (size > MAX_BLOCK_SIZE) {
             input.skipFully(size)
             return null
         }
@@ -98,10 +98,10 @@ internal class CompressedSubtitleExtractor(
 
     /** Which track the next block is of. It stays unread */
     private fun peekTrackNumber(input: ExtractorInput): Int {
-        input.peekFully(trackNumberBytes, 0, 1)
-        val length = numberLength(trackNumberBytes[0])
-        input.peekFully(trackNumberBytes, 1, length - 1)
+        input.peekFully(trackNumberBuffer, 0, 1)
+        val length = numberLength(trackNumberBuffer[0])
+        input.peekFully(trackNumberBuffer, 1, length - 1)
         input.resetPeekPosition()
-        return trackNumber(trackNumberBytes)
+        return trackNumber(trackNumberBuffer)
     }
 }

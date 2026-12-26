@@ -1,8 +1,8 @@
-use std::{collections::HashMap, fmt};
+use std::{collections::HashMap, fmt, time::Duration};
 
 use serde::{Deserialize, Serialize};
 
-/// Small pictures of a video, one for each `interval_ms`. They come in sheets of `columns` × `rows`, in the order of a text
+/// Small pictures of a video, one for each `interval`. They come in sheets of `columns` × `rows`, in the order of a text
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "VideoPreviews"))]
 pub struct Previews {
@@ -15,7 +15,7 @@ pub struct Previews {
     pub columns: u32,
     pub rows: u32,
     pub count: u32,
-    pub interval_ms: u32,
+    pub interval: Duration,
 }
 
 /// Where to download one sheet of previews. Only a signed-in user may, unlike with other pictures

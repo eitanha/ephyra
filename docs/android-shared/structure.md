@@ -22,6 +22,8 @@ Connects the core to Android, once, for both the TV and mobile apps, and has wha
 
 The only Kotlin code that calls the generated UniFFI bindings. View models see a `Flow`, suspend functions and plain data classes, never a UniFFI handle.
 
+Times are a `kotlin.time.Duration`. UniFFI makes Java's out of those of the core, so what reads one of a core type calls `toKotlinDuration()` right there. Media3 counts in milliseconds, which only `player.position` and `player.seekTo(position)` in `playback/PlayerPosition.kt` know. Sizes are a `ByteSize`.
+
 ```kotlin
 class Library(
     private val core: CoreLibraryInterface,
@@ -298,7 +300,7 @@ class ExoPlayerBackend(
     override fun load(stream: PlaybackStream, start: PlaybackStart, events: PlayerEventSender) = onMain {
         reporter?.close()
 
-        player.setMediaSource(createMediaSource(stream), start.positionMs.toLong())
+        player.setMediaSource(createMediaSource(stream), start.position.toMillis())
         player.playWhenReady = !start.paused
         reporter = PlayerEventReporter(player, events)
 

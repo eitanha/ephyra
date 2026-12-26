@@ -6,6 +6,7 @@ import ephyra.shared.core.Log
 import ephyra.shared.settings.Settings
 import ephyra.shared.settings.SettingsStore
 import java.io.IOException
+import kotlin.time.Duration
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -15,7 +16,7 @@ class SettingsViewModel(private val store: SettingsStore) : ViewModel() {
     /** Null until they are read */
     val settings: StateFlow<Settings?> = store.settings.stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
-    fun setSkipSeconds(seconds: Int) = update { it.copy(skipSeconds = seconds) }
+    fun setSkipInterval(interval: Duration) = update { it.copy(skipInterval = interval) }
 
     fun setAutoplayEnabled(isEnabled: Boolean) = update { it.copy(isAutoplayEnabled = isEnabled) }
 

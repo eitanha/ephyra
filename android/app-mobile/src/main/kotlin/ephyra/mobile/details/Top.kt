@@ -51,6 +51,7 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
 
 /** What the item is, and its buttons, at the bottom of its picture or at the left of a wide one */
@@ -162,7 +163,7 @@ private fun PhoneButtons(page: DetailsPage, texts: DetailsFormatter, actions: De
         if (next != null) Play(page, next, texts, actions, ButtonSize.Medium, Modifier.weight(1f).heightIn(min = 48.dp))
         Marks(item, actions.mark, side = 48.dp)
     }
-    if (next != null && next.positionMs > 0UL) {
+    if (next != null && next.isStarted) {
         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
             ProgressLine(next.progress(), Modifier.weight(1f).height(4.dp))
             Left(next, withName = item.kind == Kind.SERIES, texts)
@@ -192,7 +193,7 @@ private fun WideButtons(page: DetailsPage, texts: DetailsFormatter, actions: Det
         if (next != null) Play(page, next, texts, actions, ButtonSize.Large)
         Marks(item, actions.mark, side = 52.dp)
         item.seriesId?.let { SeriesButton(it, actions, ButtonSize.Large) }
-        if (next != null && next.positionMs > 0UL) {
+        if (next != null && next.isStarted) {
             Column(Modifier.padding(start = 8.dp), Arrangement.spacedBy(8.dp)) {
                 ProgressLine(next.progress(), Modifier.size(150.dp, 4.dp))
                 Label(texts.progress(item, next), TextStyles.Facts, Colors.Label, lines = 1)

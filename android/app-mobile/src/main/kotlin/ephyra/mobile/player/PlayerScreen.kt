@@ -42,6 +42,8 @@ import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.playback.subtitles.SubtitleArea
 import ephyra.shared.playback.subtitles.TextSubtitles
 import ephyra.shared.settings.Settings
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 /** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place. [leaves] while it fades out */
 @Composable
@@ -60,13 +62,13 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean
 
     // A small window has no room for the page behind the player, so it keeps the end of the film
     WhenDone(now?.takeIf { it.hasEnded && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
-    SmallWindow(viewModel.player, plays = !leaves && error == null && now?.hasEnded == false && !status.isPaused, settings.skipSeconds)
+    SmallWindow(viewModel.player, plays = !leaves && error == null && now?.hasEnded == false && !status.isPaused, settings.skipInterval)
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
             error != null && small -> Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.align(Alignment.Center).size(32.dp))
             error != null -> PlayerProblem(now?.item, error, viewModel::retry, leave, signIn)
             now == null -> Loading(leave)
-            else -> PlayerContent(viewModel.player, viewModel.assSubtitles, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
+            else -> PlayerContent(viewModel.player, viewModel.assSubtitles, now, status, tracks, preview, intro, settings.skipInterval, playsNext, actions) { controls ->
                 PlayerList(viewModel, now, controls, play)
             }
         }
@@ -93,7 +95,7 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
 /** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
 class PlayerActions(
     val select: (PlaybackSelection) -> Unit,
-    val seekingTo: (Long?) -> Unit,
+    val seekingTo: (Duration?) -> Unit,
     val play: (ItemId) -> Unit,
     val declineNext: () -> Unit,
     val leave: () -> Unit,
@@ -109,12 +111,12 @@ private fun PlayerContent(
     tracks: PlaybackTracks?,
     preview: SeekPreview?,
     intro: Intro?,
-    skipSeconds: Int,
+    skipInterval: Duration,
     playsNext: Boolean,
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val length = status.durationMs ?: now.item.durationMs?.toLong()
+    val length = status.duration ?: now.item.duration?.toKotlinDuration()
     val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
     val gestures = rememberGestures(player, controls)
     val name = stringResource(R.string.player_controls)
@@ -126,7 +128,7 @@ private fun PlayerContent(
         Spacer(
             Modifier
                 .fillMaxSize()
-                .gestures(controls, gestures, open = tracks != null, skipSeconds)
+                .gestures(controls, gestures, open = tracks != null, skipInterval)
                 .semantics {
                     contentDescription = name
                     onClick { controls.showOrHide(); true }
@@ -135,8 +137,8 @@ private fun PlayerContent(
         if (status.isBuffering && !now.hasEnded) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
         if (isInSmallWindow()) return@Box
 
-        GestureSigns(gestures, skipSeconds)
-        Controls(controls, now, status, tracks, preview, skipSeconds, actions)
+        GestureSigns(gestures, skipInterval)
+        Controls(controls, now, status, tracks, preview, skipInterval, actions)
         OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
         if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
     }

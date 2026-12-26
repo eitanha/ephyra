@@ -72,7 +72,7 @@ fun SettingsScreen(
 
     val lines: @Composable (Group) -> Unit = { group ->
         when (group) {
-            Group.Playback -> chosen?.let { PlaybackLines(it, settings::setSkipSeconds, settings::setAutoplayEnabled) }
+            Group.Playback -> chosen?.let { PlaybackLines(it, settings::setSkipInterval, settings::setAutoplayEnabled) }
             Group.Account -> AccountLines(user, switchUser, account::signOut)
         }
     }

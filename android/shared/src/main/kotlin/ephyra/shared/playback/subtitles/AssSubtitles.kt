@@ -19,6 +19,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.mkv.MatroskaExtractor
+import ephyra.shared.ByteSize.Companion.mebibytes
 import io.github.peerless2012.ass.AssTexType
 import io.github.peerless2012.ass.media.AssHandler
 import io.github.peerless2012.ass.media.AssHandlerConfig
@@ -26,20 +27,21 @@ import io.github.peerless2012.ass.media.kt.withAssSupport
 import io.github.peerless2012.ass.media.parser.AssSubtitleParserFactory
 import io.github.peerless2012.ass.media.type.AssRenderType
 import io.github.peerless2012.ass.media.widget.AssSubtitleView
+import kotlin.time.Duration.Companion.milliseconds
 
-/** How many drawn letters stay in memory, in MB. The library would keep four times as many, and a TV has little. Provisional */
-private const val GLYPH_CACHE_MB = 32
+/** How many drawn letters stay in memory. The library would keep four times as many, and a TV has little. Provisional */
+private val GLYPH_CACHE_SIZE = 32.mebibytes
 
 /** How often a film that stands still is drawn on. Provisional */
-private const val PAUSED_RENDER_INTERVAL_MS = 100L
+private val PAUSED_RENDER_INTERVAL = 100.milliseconds
 
-/** A time without subtitles, in ms */
-private const val BEFORE_VIDEO_MS = -1L
+/** A time without subtitles */
+private val BEFORE_VIDEO = (-1).milliseconds
 
 /** Draws the styled subtitles (ASS) of one player with libass, over its picture. All others stay with Media3 */
 @OptIn(UnstableApi::class)
 class AssSubtitles(context: Context) {
-    private val libass = AssHandler(AssRenderType.OVERLAY_OPEN_GL, AssHandlerConfig(cacheSize = GLYPH_CACHE_MB))
+    private val libass = AssHandler(AssRenderType.OVERLAY_OPEN_GL, AssHandlerConfig(cacheSize = GLYPH_CACHE_SIZE.inWholeMebibytes.toInt()))
     private val parserFactory = AssSubtitleParserFactory(libass)
 
     init {
@@ -105,12 +107,12 @@ private class AssSubtitleLayer(context: Context, private val player: Player, pri
 
     /** libass only gives what has changed since its last picture, and a new view has none of that. So its last one has to be empty */
     private fun addSubtitleView() {
-        libass.render?.renderFrame(BEFORE_VIDEO_MS, AssTexType.BITMAP_ALPHA, libass.videoColorSpace)
+        libass.render?.renderFrame(BEFORE_VIDEO.inWholeMilliseconds, AssTexType.BITMAP_ALPHA, libass.videoColorSpace)
         addView(AssSubtitleView(context, libass))
     }
 
     override fun run() {
         if (!player.isPlaying) libass.videoTimeCallback?.invoke(player.currentPosition * 1000)
-        postDelayed(this, PAUSED_RENDER_INTERVAL_MS)
+        postDelayed(this, PAUSED_RENDER_INTERVAL.inWholeMilliseconds)
     }
 }

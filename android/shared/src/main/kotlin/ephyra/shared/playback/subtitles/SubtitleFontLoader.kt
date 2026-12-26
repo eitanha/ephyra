@@ -5,6 +5,8 @@ import ephyra.core.SubtitleFormat
 import java.io.IOException
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 import okhttp3.Call
 import okhttp3.Callback
 import okhttp3.Headers.Companion.toHeaders
@@ -15,14 +17,14 @@ import okhttp3.Response
  * Gets the fonts of one [stream] that does not have them inside, and passes each on to [onFontLoaded].
  *
  * They have to be there before the styled subtitles are, since libass keeps the font it first drew a style with. The film waits for
- * that, but not longer than [timeoutMs], which is provisional. For a font that is missing, libass takes one of the device.
+ * that, but not longer than [timeout], which is provisional. For a font that is missing, libass takes one of the device.
  */
 internal class SubtitleFontLoader(
     private val httpClient: Call.Factory,
     private val stream: PlaybackStream,
     private val onFontLoaded: (name: String, font: ByteArray) -> Unit,
     private val onError: (String) -> Unit,
-    private val timeoutMs: Long = 5000,
+    private val timeout: Duration = 5.seconds,
 ) {
     private val assUrls = stream.subtitles.mapNotNull { it.file }.filter { it.format == SubtitleFormat.ASS }.map { it.url }
 
@@ -32,7 +34,7 @@ internal class SubtitleFontLoader(
     /** Called right before the file at [url] is opened, on the thread that loads it */
     fun awaitFonts(url: String) {
         if (url !in assUrls) return
-        val isComplete = remaining.await(timeoutMs, TimeUnit.MILLISECONDS)
+        val isComplete = remaining.await(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)
         if (!isComplete) onError("${remaining.count} of ${stream.fonts.size} take too long")
     }
 

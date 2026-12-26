@@ -13,6 +13,8 @@ import ephyra.mobile.components.WideCard
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.DetailsFormatter
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 @Composable
 fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =
@@ -20,9 +22,9 @@ fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =
 
 /** Each plays from its start */
 @Composable
-fun ChaptersSection(chapters: List<Chapter>, texts: DetailsFormatter, play: (ULong) -> Unit) =
+fun ChaptersSection(chapters: List<Chapter>, texts: DetailsFormatter, play: (Duration) -> Unit) =
     CardRow(stringResource(Shared.string.details_chapters), chapters) {
-        WideCard(it.image, it.name, texts.startTime(it), { play(it.startMs) }, sizes().chapter)
+        WideCard(it.image, it.name, texts.startTime(it), { play(it.start.toKotlinDuration()) }, sizes().chapter)
     }
 
 @Composable

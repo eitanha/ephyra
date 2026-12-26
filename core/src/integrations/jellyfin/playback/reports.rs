@@ -51,7 +51,7 @@ fn to_api_report(report: &Report) -> api::playback::Report<'_> {
         },
         audio_stream_index: report.tracks.audio,
         subtitle_stream_index: report.tracks.subtitles.map_or(-1, i64::from),
-        position_ticks: report.position_ms * api::TICKS_PER_MS,
+        position: report.position.into(),
         is_paused: report.paused,
         can_seek: true,
     }

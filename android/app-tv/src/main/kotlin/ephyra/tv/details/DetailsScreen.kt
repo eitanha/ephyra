@@ -23,6 +23,7 @@ import ephyra.tv.components.Page
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.startFocus
+import kotlin.time.Duration
 
 /** What the user chooses on the page, before they play it */
 class DetailsChoices(
@@ -65,7 +66,7 @@ fun DetailsContent(
     val cards = remember(texts) { DetailsCards(texts) }
     val item = page.details.item
 
-    fun playFrom(startMs: ULong?) = play(PlaybackRequest(item.id, page.media?.version?.id, page.media?.tracks, startMs))
+    fun playFrom(start: Duration?) = play(PlaybackRequest(item.id, page.media?.version?.id, page.media?.tracks, start))
 
     Sections(
         item.topHeight(),
@@ -85,7 +86,7 @@ private fun sections(
     play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
-    playFrom: (ULong) -> Unit,
+    playFrom: (Duration) -> Unit,
 ) = page.sections().map { section ->
     Section { remote, row, below ->
         when (section) {

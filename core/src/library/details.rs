@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use serde::{Deserialize, Serialize};
 
 use super::{Item, ItemId, Version};
@@ -68,7 +70,7 @@ pub enum Job {
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
 pub struct Chapter {
     pub name: String,
-    pub start_ms: u64,
+    pub start: Duration,
     pub image: Option<Image>,
 }
 
@@ -79,7 +81,7 @@ pub struct Extra {
     pub id: ItemId,
     pub name: String,
     pub kind: ExtraKind,
-    pub duration_ms: Option<u64>,
+    pub duration: Option<Duration>,
     pub image: Option<Image>,
 }
 

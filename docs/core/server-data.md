@@ -86,7 +86,7 @@ pub struct Item {
     pub rating: Option<String>,        // for whom it is, such as "TV-MA"
     pub genres: Vec<String>,           // an episode often has none of its own
     pub season_count: Option<u32>,     // in a series, with its specials
-    pub duration_ms: Option<u64>,
+    pub duration: Option<Duration>,
 
     pub poster: Option<Image>,         // tall. An episode shows its series'
     pub backdrop: Option<Image>,       // wide. An episode shows its own picture, or its series' backdrop
@@ -101,7 +101,7 @@ pub struct Item {
     pub watched: bool,
     pub unwatched_count: Option<u32>,  // episodes left in a series or season
     pub favorite: bool,
-    pub position_ms: u64,
+    pub position: Duration,            // where the user stopped
 }
 
 pub struct Details {

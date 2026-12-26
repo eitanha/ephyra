@@ -34,13 +34,15 @@ import ephyra.tv.components.SeasonChips
 import ephyra.tv.ui.Remote
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
+import kotlin.time.Duration
+import kotlin.time.toJavaDuration
 
-/** The seasons of the series, and the episodes of one of them. The remote starts on the one that [plays], which is at [positionMs] */
+/** The seasons of the series, and the episodes of one of them. The remote starts on the one that [plays], which is at [position] */
 @Composable
 fun EpisodesList(
     state: UiState<SeasonEpisodes>,
     plays: Item,
-    positionMs: Long,
+    position: Duration,
     remote: Remote,
     choose: (ItemId) -> Unit,
     play: (ItemId) -> Unit,
@@ -48,7 +50,7 @@ fun EpisodesList(
     val (episodes, error) = state
     val resources = LocalResources.current
     val items = episodes?.episodes.orEmpty()
-    val cards = remember(items, resources) { items.map { card(it, plays, positionMs, resources) } }
+    val cards = remember(items, resources) { items.map { card(it, plays, position, resources) } }
     var inSeasons by remember { mutableStateOf(false) }
 
     SheetHeader(stringResource(Shared.string.details_episodes), plays.seriesName.orEmpty()) {
@@ -67,10 +69,10 @@ fun EpisodesList(
     }
 }
 
-private fun card(episode: Item, plays: Item, positionMs: Long, resources: Resources): CardContent {
+private fun card(episode: Item, plays: Item, position: Duration, resources: Resources): CardContent {
     val texts = ItemFormatter(resources)
     val current = episode.id == plays.id
-    val now = if (current) episode.copy(positionMs = positionMs.toULong()) else episode // The server knows where it was a while ago
+    val now = if (current) episode.copy(position = position.toJavaDuration()) else episode // The server knows where it was a while ago
 
     return CardContent(
         episode.id,

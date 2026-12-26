@@ -9,6 +9,7 @@ import ephyra.core.Person
 import ephyra.shared.features.details.DetailsFormatter
 import ephyra.shared.features.details.initials
 import ephyra.shared.look.HeadAndShoulders
+import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
@@ -42,13 +43,13 @@ class DetailsCards(private val texts: DetailsFormatter) {
             episode.backdrop,
             about = episode.overview.orEmpty(),
             watched = episode.watched,
-            progress = if (episode.positionMs > 0UL) episode.progress() else 0f,
+            progress = if (episode.isStarted) episode.progress() else 0f,
             current = current,
         )
     }
 
     fun similar(item: Item) = CardContent(item.id, item.name, item.year?.toString().orEmpty(), item.poster)
-    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.startTime(chapter), chapter.image)
+    fun chapter(chapter: Chapter) = CardContent("${chapter.start}", chapter.name, texts.startTime(chapter), chapter.image)
     fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extraDetail(extra), extra.image, plays = true)
 
     fun person(person: Person, number: Int) =

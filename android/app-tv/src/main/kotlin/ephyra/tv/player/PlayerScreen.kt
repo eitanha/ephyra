@@ -34,6 +34,8 @@ import ephyra.shared.playback.VideoSurface
 import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.playback.subtitles.SubtitleArea
 import ephyra.shared.playback.subtitles.TextSubtitles
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
@@ -59,13 +61,13 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
 @Composable
 private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: ControlsState, playNext: (ItemId) -> Unit) =
     Sheet(controls.inList, close = { controls.inList = false }) { remote ->
-        val positionMs = remember { controls.positionMs } // As it was when it opened, so that the cards do not change all the time
+        val position = remember { controls.position } // As it was when it opened, so that the cards do not change all the time
 
         if (now.item.seriesId == null) {
-            ChaptersList(now, positionMs, controls.lengthMs() ?: 0, remote, controls::playFrom)
+            ChaptersList(now, position, controls.length() ?: Duration.ZERO, remote, controls::playFrom)
         } else {
             val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
-            EpisodesList(episodes, now.item, positionMs, remote, viewModel::selectSeason) {
+            EpisodesList(episodes, now.item, position, remote, viewModel::selectSeason) {
                 if (it == now.item.id) controls.playFrom(null) else playNext(it)
             }
         }
@@ -74,7 +76,7 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
 /** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
 class PlayerActions(
     val select: (PlaybackSelection) -> Unit,
-    val seekingTo: (Long?) -> Unit,
+    val seekingTo: (Duration?) -> Unit,
     val playNext: (ItemId) -> Unit,
     val leave: () -> Unit,
 )
@@ -92,7 +94,7 @@ fun PlayerContent(
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val length = status.durationMs ?: now.item.durationMs?.toLong()
+    val length = status.duration ?: now.item.duration?.toKotlinDuration()
     val open = tracks != null
     val controls = rememberControls(player, open, status, length, intro, actions.seekingTo)
     val next = now.next?.let { { actions.playNext(it.id) } }

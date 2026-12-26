@@ -39,16 +39,19 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.progress
 import ephyra.shared.ui.format.text
+import kotlin.time.toJavaDuration
+import kotlin.time.toKotlinDuration
 
 /** The chapters of a movie, which start at the one that plays */
 @Composable
 fun ChaptersList(now: NowPlaying, controls: ControlsState) {
     val chapters = now.chapters
-    val positionMs = remember { controls.positionMs } // As it was when it opened, so that the cards do not change all the time
-    val current = chapters.currentIndex(positionMs)
+    val position = remember { controls.position } // As it was when it opened, so that the cards do not change all the time
+    val current = chapters.currentIndex(position)
 
     Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(16.dp)) {
         Header(stringResource(Shared.string.details_chapters)) { Name(now.item.name) }
@@ -56,11 +59,11 @@ fun ChaptersList(now: NowPlaying, controls: ControlsState) {
             PlayerCard(
                 chapter.image,
                 chapter.name,
-                formatTimestamp(chapter.startMs.toLong(), withHours = true),
-                watched = if (index == current) chapters.progress(index, positionMs, controls.lengthMs) else 0f,
+                formatTimestamp(chapter.start.toKotlinDuration(), withHours = true),
+                watched = if (index == current) chapters.progress(index, position, controls.length) else 0f,
                 plays = index == current,
                 isWatched = false,
-            ) { controls.playFrom(chapter.startMs.toLong()) }
+            ) { controls.playFrom(chapter.start.toKotlinDuration()) }
         }
     }
 }
@@ -76,7 +79,7 @@ fun EpisodesList(
 ) {
     val (episodes, error) = state
     val items = episodes?.episodes.orEmpty()
-    val positionMs = remember { controls.positionMs.toULong() }
+    val position = remember { controls.position.toJavaDuration() }
     val resources = LocalResources.current
     val texts = remember(resources) { ItemFormatter(resources) }
 
@@ -87,13 +90,13 @@ fun EpisodesList(
         key(episodes?.loadedSeasonId) { // Another season starts at its own first card
             Cards(items, items.indexOfFirst { it.id == plays.id }.coerceAtLeast(0)) { _, episode ->
                 val isCurrent = episode.id == plays.id
-                val shown = if (isCurrent) episode.copy(positionMs = positionMs) else episode // The server knows where it was a while ago
+                val shown = if (isCurrent) episode.copy(position = position) else episode // The server knows where it was a while ago
 
                 PlayerCard(
                     episode.backdrop,
                     texts.episodeTitle(episode),
                     texts.remainingDuration(shown),
-                    watched = if (shown.positionMs > 0UL) shown.progress() else 0f,
+                    watched = if (shown.isStarted) shown.progress() else 0f,
                     plays = isCurrent,
                     isWatched = episode.watched,
                 ) { if (isCurrent) controls.playFrom(null) else play(episode.id) }

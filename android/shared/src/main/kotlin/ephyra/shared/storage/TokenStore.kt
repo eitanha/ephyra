@@ -80,16 +80,18 @@ class TokenStore(
     }
 
     private fun decrypt(bytes: ByteArray): ByteArray {
-        if (bytes.size < IV_BYTES) throw AEADBadTagException("the file was cut off")
+        if (bytes.size < IV_SIZE) throw AEADBadTagException("the file was cut off")
 
         val cipher = Cipher.getInstance(CIPHER)
-        cipher.init(Cipher.DECRYPT_MODE, key.get(), GCMParameterSpec(TAG_BITS, bytes, 0, IV_BYTES))
-        return cipher.doFinal(bytes, IV_BYTES, bytes.size - IV_BYTES)
+        cipher.init(Cipher.DECRYPT_MODE, key.get(), GCMParameterSpec(TAG_SIZE, bytes, 0, IV_SIZE))
+        return cipher.doFinal(bytes, IV_SIZE, bytes.size - IV_SIZE)
     }
 
     private companion object {
         const val CIPHER = "AES/GCM/NoPadding"
-        const val IV_BYTES = 12
-        const val TAG_BITS = 128
+        const val IV_SIZE = 12
+
+        /** In bits, as Android counts it */
+        const val TAG_SIZE = 128
     }
 }

@@ -44,6 +44,7 @@ import ephyra.shared.features.details.DetailsSection
 import ephyra.shared.features.details.DetailsViewModel
 import ephyra.shared.features.details.sections
 import ephyra.shared.look.Colors
+import kotlin.time.Duration
 
 /** What the user can do on the page. [openInSeries] is for its series or one of its episodes, and [open] for another title */
 class DetailsActions(
@@ -132,7 +133,7 @@ private fun LazyListScope.sections(page: DetailsPage, texts: DetailsFormatter, a
 }
 
 /** What the page plays: the item with the chosen tracks, or a series' next episode */
-fun DetailsPage.choice(startMs: ULong? = null): PlaybackRequest {
+fun DetailsPage.choice(start: Duration? = null): PlaybackRequest {
     val next = playItem?.takeIf { details.item.kind == Kind.SERIES }
-    return if (next != null) PlaybackRequest(next.id) else PlaybackRequest(details.item.id, media?.version?.id, media?.tracks, startMs)
+    return if (next != null) PlaybackRequest(next.id) else PlaybackRequest(details.item.id, media?.version?.id, media?.tracks, start)
 }

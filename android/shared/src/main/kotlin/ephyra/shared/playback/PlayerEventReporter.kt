@@ -5,9 +5,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import ephyra.core.PlayerEvent
 import ephyra.core.PlayerEventSender
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.toJavaDuration
 
 /** How often to say where the player is */
-private const val POSITION_INTERVAL_MS = 1000L
+private val POSITION_INTERVAL = 1.seconds
 
 /** Tells the core what the player does with one stream */
 internal class PlayerEventReporter(private val player: Player, private val events: PlayerEventSender) : Player.Listener {
@@ -41,8 +43,8 @@ internal class PlayerEventReporter(private val player: Player, private val event
 
     private fun tick() {
         reportPosition()
-        handler.postDelayed(::tick, POSITION_INTERVAL_MS)
+        handler.postDelayed(::tick, POSITION_INTERVAL.inWholeMilliseconds)
     }
 
-    private fun reportPosition() = events.send(PlayerEvent.Position(player.currentPosition.coerceAtLeast(0).toULong()))
+    private fun reportPosition() = events.send(PlayerEvent.Position(player.position.toJavaDuration()))
 }

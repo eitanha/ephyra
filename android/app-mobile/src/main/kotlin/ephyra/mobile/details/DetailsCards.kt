@@ -32,6 +32,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.format.isStarted
 import ephyra.shared.ui.format.progress
 
 /** A tablet has room for what it is about. On the page of an episode, that one [is the current][isCurrent] one, with a line around it */
@@ -42,7 +43,7 @@ fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsFormatter, open
     texts.episodeDetail(episode, isCurrent),
     open,
     sizes().episode,
-    watched = if (episode.positionMs > 0UL) episode.progress() else 0f,
+    watched = if (episode.isStarted) episode.progress() else 0f,
     about = if (isWide()) episode.overview.orEmpty() else null,
     modifier = if (isCurrent) Modifier.lineAroundPicture() else Modifier,
 ) {

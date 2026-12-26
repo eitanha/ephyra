@@ -1,3 +1,5 @@
+use std::time::Duration;
+
 use async_trait::async_trait;
 
 use super::{Method, Tracks};
@@ -20,6 +22,6 @@ pub struct Report {
     pub tracks: Tracks,
     pub stream_id: String,
     pub method: Method,
-    pub position_ms: u64,
+    pub position: Duration,
     pub paused: bool,
 }

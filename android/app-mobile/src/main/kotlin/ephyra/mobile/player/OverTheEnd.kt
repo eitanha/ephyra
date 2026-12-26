@@ -40,15 +40,17 @@ import ephyra.shared.look.fade
 import ephyra.shared.ui.format.ItemFormatter
 import ephyra.shared.ui.format.joinParts
 import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-/** How long before the end the next episode is announced, in seconds */
-private const val ANNOUNCE = 15
+/** How long before the end the next episode is announced */
+private val ANNOUNCE = 15.seconds
 
 /** In how many seconds the next one starts, or null while that is not soon. A faster film is there earlier */
-fun nextIn(positionMs: Long, lengthMs: Long, speed: Float): Int? {
-    if (lengthMs <= 0) return null
-    val seconds = ceil((lengthMs - positionMs) / 1_000f / speed).toInt()
-    return seconds.coerceAtLeast(0).takeIf { it <= ANNOUNCE }
+fun nextIn(position: Duration, length: Duration, speed: Float): Int? {
+    if (!length.isPositive()) return null
+    val seconds = ceil((length - position) / 1.seconds / speed).toInt()
+    return seconds.coerceAtLeast(0).takeIf { it.seconds <= ANNOUNCE }
 }
 
 /**
@@ -58,7 +60,7 @@ fun nextIn(positionMs: Long, lengthMs: Long, speed: Float): Int? {
 @Composable
 fun OverTheEnd(controls: ControlsState, next: Item?, actions: PlayerActions, modifier: Modifier = Modifier) {
     val bottom by animateDpAsState(if (controls.shown) playerSizes().over else playerSizes().edge, tween(MOVE, easing = Move), label = "over the end")
-    val seconds by remember(controls) { derivedStateOf { nextIn(controls.positionMs, controls.lengthMs, controls.speed) } }
+    val seconds by remember(controls) { derivedStateOf { nextIn(controls.position, controls.length, controls.speed) } }
     val hasRoom = isBig() || !controls.shown // On a phone the card would cover the buttons in the middle
 
     Box(modifier.offset { IntOffset(0, -bottom.roundToPx()) }.padding(playerEdges())) {

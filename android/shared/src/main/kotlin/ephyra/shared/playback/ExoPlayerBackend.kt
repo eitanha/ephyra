@@ -21,6 +21,7 @@ import ephyra.core.PlaybackTracks
 import ephyra.core.PlayerEventSender
 import ephyra.core.SubtitleFile
 import ephyra.core.SubtitleFormat
+import ephyra.shared.ByteSize.Companion.mebibytes
 import ephyra.shared.core.Log
 import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.playback.subtitles.SubtitleFontLoader
@@ -28,8 +29,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import okhttp3.OkHttpClient
 
-/** How much video waits in memory, in bytes. ExoPlayer would take twice as much, and a TV has little. Provisional */
-private const val BUFFER_BYTES = 64 * 1024 * 1024
+/** How much video waits in memory. ExoPlayer would take twice as much, and a TV has little. Provisional */
+private val BUFFER_SIZE = 64.mebibytes
 
 /** Plays what the core asks for */
 @OptIn(UnstableApi::class)
@@ -50,7 +51,7 @@ class ExoPlayerBackend(
 
     override fun load(stream: PlaybackStream, start: PlaybackStart, events: PlayerEventSender) = onMain {
         closeStream()
-        player.setMediaSource(createMediaSource(stream), start.positionMs.toLong())
+        player.setMediaSource(createMediaSource(stream), start.position.toMillis())
         player.playWhenReady = !start.paused
         reporter = PlayerEventReporter(player, events)
         trackSelector = StreamTrackSelector(player, stream)
@@ -108,7 +109,7 @@ class ExoPlayerBackend(
         /** An ExoPlayer for movies: it asks for the sound, and pauses when another app takes it */
         fun createPlayer(context: Context, assSubtitles: AssSubtitles): ExoPlayer {
             val audioAttributes = AudioAttributes.Builder().setUsage(C.USAGE_MEDIA).setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build()
-            val loadControl = DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER_BYTES).build()
+            val loadControl = DefaultLoadControl.Builder().setTargetBufferBytes(BUFFER_SIZE.inWholeBytes.toInt()).build()
 
             return ExoPlayer.Builder(context, assSubtitles.createRenderersFactory(context))
                 .setLoadControl(loadControl)

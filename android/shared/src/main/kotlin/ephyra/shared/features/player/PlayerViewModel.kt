@@ -23,7 +23,10 @@ import ephyra.shared.features.orElse
 import ephyra.shared.features.seasonEpisodes
 import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.playback.VideoPlayer
+import ephyra.shared.playback.position
 import ephyra.shared.playback.status
+import kotlin.time.Duration
+import kotlin.time.toJavaDuration
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -66,12 +69,12 @@ class PlayerViewModel(
     val nowPlaying = loadAndPlay().asUiState(viewModelScope, retry.requests)
 
     /** Where the user seeks to. Null while they do not */
-    private val seekPositionMs = MutableStateFlow<Long?>(null)
+    private val seekPosition = MutableStateFlow<Duration?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
     val seekPreview = nowPlaying.mapNotNull { it.value?.version }
         .distinctUntilChanged()
-        .flatMapLatest { merge(previewLoader.preview(it, seekPositionMs), downloadPreviews(it)) }
+        .flatMapLatest { merge(previewLoader.preview(it, seekPosition), downloadPreviews(it)) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
 
     /** Only an episode has one. Null as well when the server has not marked it */
@@ -101,8 +104,8 @@ class PlayerViewModel(
     }
 
     /** Null when the user stops seeking */
-    fun updateSeekPosition(positionMs: Long?) {
-        seekPositionMs.value = positionMs
+    fun updateSeekPosition(position: Duration?) {
+        seekPosition.value = position
     }
 
     fun select(selection: PlaybackSelection) {
@@ -116,7 +119,7 @@ class PlayerViewModel(
     /** Waits until the film plays, so that it does not start later */
     private fun downloadPreviews(version: MediaVersion): Flow<Nothing> = flow {
         status.first { !it.isBuffering }
-        previewLoader.downloadSheets(version, player.currentPosition)
+        previewLoader.downloadSheets(version, player.position)
     }
 
     private fun loadAndPlay(): Flow<NowPlaying> = flow {
@@ -129,7 +132,7 @@ class PlayerViewModel(
     /** Whether it has ended. It goes on from the [snapshot], if there is one */
     private fun play(item: Item, snapshot: PlaybackSnapshot?): Flow<Boolean> = flow {
         val config = PlaybackConfig(
-            startMs = snapshot?.positionMs ?: request.startMs,
+            start = (snapshot?.position ?: request.start)?.toJavaDuration(),
             paused = snapshot?.isPaused ?: false,
             versionId = request.versionId,
             tracks = snapshot?.tracks ?: request.tracks,
@@ -145,7 +148,7 @@ class PlayerViewModel(
         val tracks = video.tracks.value
         if (item == null || tracks == null) return savedState.get<Bundle>(SNAPSHOT)?.let(PlaybackSnapshot::fromBundle)
 
-        return PlaybackSnapshot(item.id, player.currentPosition.coerceAtLeast(0).toULong(), !player.playWhenReady, tracks)
+        return PlaybackSnapshot(item.id, player.position, !player.playWhenReady, tracks)
     }
 
     /** Without an answer there is only no button for it. A server older than Jellyfin 10.10 has none */
