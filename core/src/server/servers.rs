@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, stream::FuturesOrdered};
 
-use super::{Address, Finder, Info, Server, Store, Version, reachable};
+use super::{Address, Finder, Info, Server, Store, Version, address_finder};
 use crate::Error;
 
 /// The servers this device knows
@@ -34,7 +34,7 @@ impl Servers {
 
     /// Asks a server that was added before whether it answers now. The problem says why it does not
     pub async fn check(&self, server: String) -> Result<(), Error> {
-        reachable::search(&*self.finder, &*self.store, &server).await.map(drop)
+        address_finder::search(&*self.finder, &*self.store, &server).await.map(drop)
     }
 }
 

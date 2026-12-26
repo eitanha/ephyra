@@ -16,7 +16,7 @@ use crate::Error;
 /// Finds which of a server's addresses works now, by asking all of them who they are.
 ///
 /// Requests made while it looks share one search, and also its failure. The next request after that looks anew.
-pub(crate) struct Reachable {
+pub(crate) struct AddressFinder {
     finder: Arc<dyn Finder>,
     store: Arc<dyn Store>,
     places: Arc<Mutex<Places>>,
@@ -44,7 +44,7 @@ impl Places {
     }
 }
 
-impl Reachable {
+impl AddressFinder {
     pub fn new(finder: Arc<dyn Finder>, store: Arc<dyn Store>) -> Self {
         Self { finder, store, places: Arc::default() }
     }
@@ -71,7 +71,7 @@ impl Reachable {
 }
 
 #[async_trait]
-impl Addresses for Reachable {
+impl Addresses for AddressFinder {
     async fn current(&self, server: &str) -> Result<Address, Error> {
         let search = {
             let mut places = self.places.lock().unwrap();
@@ -171,9 +171,9 @@ mod tests {
         }
     }
 
-    fn reachable(network: Arc<Network>) -> Reachable {
+    fn reachable(network: Arc<Network>) -> AddressFinder {
         let addresses = vec![HOME.parse().unwrap(), PUBLIC.parse().unwrap()];
-        Reachable::new(network, Arc::new(One(Server { id: "1".into(), name: "Home".into(), addresses })))
+        AddressFinder::new(network, Arc::new(One(Server { id: "1".into(), name: "Home".into(), addresses })))
     }
 
     #[tokio::test]

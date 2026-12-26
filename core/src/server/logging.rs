@@ -6,18 +6,18 @@ use super::{Address, Finder, Info};
 use crate::Error;
 
 /// Logs what every address answered
-pub(crate) struct Logged {
+pub(crate) struct WithLogging {
     inner: Arc<dyn Finder>,
 }
 
-impl Logged {
+impl WithLogging {
     pub fn new(inner: Arc<dyn Finder>) -> Self {
         Self { inner }
     }
 }
 
 #[async_trait]
-impl Finder for Logged {
+impl Finder for WithLogging {
     async fn info(&self, address: &Address) -> Result<Info, Error> {
         let answer = self.inner.info(address).await;
 

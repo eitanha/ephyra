@@ -10,8 +10,7 @@
 core/
 ├─ src/          the core's [modules](#modules)
 ├─ migrations/   the tables of `ephyra.db`, one SQL file for each [version](#where-data-lives)
-├─ tests/        integration tests against recorded server responses, with fakes
-└─ cli/          ephyra-cli: drives the core from a terminal, no UI
+└─ tests/        integration tests against recorded server responses, with fakes
 ```
 
 ## The parts
@@ -97,7 +96,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
 | `server::Finder` | Finding servers | `discover`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
 | `server::Store` | Keeping the known servers | `all`, `get`, `save`, `delete` | `server::SqliteStore` |
-| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::Reachable`, over `Finder` and `Store` |
+| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::AddressFinder`, over `Finder` and `Store` |
 | `account::Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
 | `account::Codes` | Quick Connect codes | `request`, `approved` | `jellyfin::Codes` |
 | `account::Credentials` | The server and the token of one account | `get` | `account::OpenAccount`, which reads them once |

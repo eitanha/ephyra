@@ -146,19 +146,19 @@ A component holds only its core logic. Behaviour that wraps a call, such as logg
 
 ```rust
 /// Logs every error, then passes it on
-pub struct Logged {
-    inner: Arc<dyn Library>,
+pub struct WithLogging {
+    inner: Arc<dyn Source>,
 }
 
 #[async_trait]
-impl Library for Logged {
+impl Source for WithLogging {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
         self.inner.find(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
     }
 }
 
 // Where the app is wired
-let library = Logged::new(Arc::new(library));
+let library = WithLogging::new(Arc::new(library));
 ```
 
 In Kotlin, `by` forwards everything the decorator does not change: `class RetryingLibrary(private val inner: Library) : Library by inner`.
@@ -196,6 +196,8 @@ Methods follow the same rule with their receiver: `session.stop()`, not `session
 
 **An interface that keeps data is a `Store`,** in every module: `server::Store`, `account::Store`. What implements it is named after what it is built on, and so is its file: `server::SqliteStore` in `server/sqlite.rs`.
 
+**A [decorator](#decorators) is called `With` and what it adds:** `library::WithCaching`, `server::WithLogging`, `playback::WithRefresh`.
+
 ### Kotlin
 
 Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
@@ -221,4 +223,4 @@ Enums and data types cannot have constructors in Kotlin, so a page writes `Query
 
 ### Both
 
-Name a type for its job, not its pattern: `Logged`, not `ErrorLoggingLibraryDecorator`.
+Name a type for its job, not its pattern: `WithLogging`, not `ErrorLoggingLibraryDecorator`.
