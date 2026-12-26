@@ -51,11 +51,11 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean
     val state by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    val preview by viewModel.seekPreview.collectAsStateWithLifecycle()
+    val preview by viewModel.seekPreview.preview.collectAsStateWithLifecycle()
     val intro by viewModel.intro.collectAsStateWithLifecycle()
     var declined by rememberSaveable { mutableStateOf(false) }
     val playsNext = settings.isAutoplayEnabled && !declined
-    val actions = PlayerActions(viewModel::select, viewModel::updateSeekPosition, play, declineNext = { declined = true }, leave)
+    val actions = PlayerActions(viewModel::select, viewModel.seekPreview::updatePosition, play, declineNext = { declined = true }, leave)
     val (now, error) = state
     val next = now?.next?.takeIf { playsNext }
     val small = isInSmallWindow()
@@ -87,8 +87,8 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
     if (now.item.seriesId == null) {
         ChaptersList(now, controls)
     } else {
-        val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
-        EpisodesList(episodes, now.item, controls, viewModel::selectSeason, play)
+        val episodes by viewModel.episodePicker.episodes.collectAsStateWithLifecycle(UiState())
+        EpisodesList(episodes, now.item, controls, viewModel.episodePicker::selectSeason, play)
     }
 }
 

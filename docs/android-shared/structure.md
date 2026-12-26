@@ -285,6 +285,8 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, savedState: 
 | `PlaybackSnapshot` | Where the user left a film, kept while Android has the app closed |
 | `PlaybackItemLoader` | Finds what to play: the item, its file, and the episode after it |
 | `PlayerViewModel` | Plays that for as long as the page is visible, and knows what the page shows |
+| `SeekPreviewState` | Knows where the user seeks to, and has the picture of that moment |
+| `EpisodePickerState` | Has the seasons of the series that plays, and the episodes of the one the user looks at |
 
 ```kotlin
 /** Plays what the core asks for */
@@ -385,9 +387,9 @@ Many MKV files have subtitles that are compressed with zlib. mkvmerge does this 
 
 ### Pictures while seeking
 
-The page tells the view model where the mark is, with `updateSeekPosition(ms)`, and shows its `seekPreview`. `SeekPreviewLoader` finds it on the [sheets the server has](../core/images.md#previews):
+The page tells the view model's `seekPreview`, a `SeekPreviewState`, where the mark is with `updatePosition(position)`, and shows its `preview`. `SeekPreviewLoader` finds it on the [sheets the server has](../core/images.md#previews):
 
-| `seekPreview` | Means |
+| `preview` | Means |
 | --- | --- |
 | Null | The user does not seek, or there is no picture |
 | A `SeekPreview` without a picture | The first one still loads |

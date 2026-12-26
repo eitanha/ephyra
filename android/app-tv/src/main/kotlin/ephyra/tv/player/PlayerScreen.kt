@@ -42,9 +42,9 @@ fun PlayerScreen(viewModel: PlayerViewModel, playNext: (ItemId) -> Unit, leave: 
     val state by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    val preview by viewModel.seekPreview.collectAsStateWithLifecycle()
+    val preview by viewModel.seekPreview.preview.collectAsStateWithLifecycle()
     val intro by viewModel.intro.collectAsStateWithLifecycle()
-    val actions = PlayerActions(viewModel::select, viewModel::updateSeekPosition, playNext, leave)
+    val actions = PlayerActions(viewModel::select, viewModel.seekPreview::updatePosition, playNext, leave)
     val (now, error) = state
 
     NavigationEffect(now?.takeIf { it.hasEnded }) { leave() }
@@ -66,8 +66,8 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
         if (now.item.seriesId == null) {
             ChaptersList(now, position, controls.length() ?: Duration.ZERO, remote, controls::playFrom)
         } else {
-            val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
-            EpisodesList(episodes, now.item, position, remote, viewModel::selectSeason) {
+            val episodes by viewModel.episodePicker.episodes.collectAsStateWithLifecycle(UiState())
+            EpisodesList(episodes, now.item, position, remote, viewModel.episodePicker::selectSeason) {
                 if (it == now.item.id) controls.playFrom(null) else playNext(it)
             }
         }
