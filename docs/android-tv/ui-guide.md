@@ -8,7 +8,7 @@
 
 **This is the most important rule of this guide.** Anyone should be able to open a screen, read it once from top to bottom, and know what it shows and when.
 
-- **One direction.** The state goes down into the components, and presses come back up through functions such as `open(item)`. Nothing else connects them.
+- **One direction.** The state goes down into the components, and presses come back up through functions such as `onOpen(item)`. Nothing else connects them.
 - **One state per screen,** from its view model. The screen shows it and decides nothing itself.
 - **One place decides what is on the page,** in one `when` at its top. Components below it do not check again whether something is loading or missing.
 - **One job per composable.** If it needs a comment to explain its branches, split it.
@@ -238,7 +238,7 @@ fun Pages(open: OpenScreens, change: ContentTransform, screens: EntryProviderSco
 
 ## Components
 
-A component is a function with the name the design gives it.
+A component is a function. Its name is the usual term for what it is, by the [naming rules](../code-guide.md#naming), and the one of the design when that is such a term.
 
 ```kotlin
 @Composable
