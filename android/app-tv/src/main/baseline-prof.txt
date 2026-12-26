@@ -64170,7 +64170,7 @@ PLephyra/tv/browse/ShownLine;-><init>()V
 PLephyra/tv/browse/ShownLine;->getParts()Lephyra/tv/browse/LineParts;
 PLephyra/tv/browse/ShownLine;->setLine(Lephyra/tv/browse/GridLine;)V
 PLephyra/tv/browse/ShownLine;->setParts(Lephyra/tv/browse/LineParts;)V
-PLephyra/tv/components/AboveButton;-><init>(ZII)V
+PLephyra/tv/components/AboveButton;-><init>(II)V
 PLephyra/tv/components/AtTheLeft;-><init>(F)V
 PLephyra/tv/components/AtTheLeft;->calculateScrollDistance(FFF)F
 PLephyra/tv/components/BackdropKt$$ExternalSyntheticLambda0;-><init>()V
@@ -64433,8 +64433,8 @@ PLephyra/tv/components/IconButtonKt;->iconColor(ZZ)J
 PLephyra/tv/components/MenuKt$$ExternalSyntheticLambda3;-><init>(Ljava/util/List;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;)V
 PLephyra/tv/components/MenuKt$$ExternalSyntheticLambda7;-><init>(Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function2;)V
 PLephyra/tv/components/MenuKt;-><clinit>()V
-PLephyra/tv/components/MenuKt;->Menu(ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZLandroidx/compose/runtime/Composer;II)V
-PLephyra/tv/components/MenuKt;->Panel(ZLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ZLkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;II)V
+PLephyra/tv/components/MenuKt;->Menu(ZLjava/lang/String;Ljava/lang/String;Ljava/util/List;ILkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
+PLephyra/tv/components/MenuKt;->Panel(ZLjava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function2;Landroidx/compose/runtime/Composer;I)V
 PLephyra/tv/components/MenuLine;-><clinit>()V
 PLephyra/tv/components/MenuLine;-><init>(Ljava/lang/String;Ljava/lang/String;)V
 PLephyra/tv/components/MenuLine;-><init>(Ljava/lang/String;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -64450,11 +64450,11 @@ PLephyra/tv/components/SectionTitleKt;->$r8$lambda$vfn2EGZxPbQmJu_UONahWNzRS8Y(L
 PLephyra/tv/components/SectionTitleKt;->SectionTitle$lambda$0$0(Landroidx/compose/ui/semantics/SemanticsPropertyReceiver;)Lkotlin/Unit;
 PLephyra/tv/components/SectionTitleKt;->SectionTitle(Ljava/lang/String;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
 PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda0;-><init>(Lkotlin/jvm/functions/Function1;Ljava/util/List;)V
-PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda1;-><init>(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZII)V
+PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda1;-><init>(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;I)V
 PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda2;-><init>(Lkotlin/jvm/functions/Function1;Ljava/util/List;)V
-PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda3;-><init>(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZII)V
-PLephyra/tv/components/TrackMenusKt;->AudioMenu(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZLandroidx/compose/runtime/Composer;II)V
-PLephyra/tv/components/TrackMenusKt;->SubtitlesMenu(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;ZLandroidx/compose/runtime/Composer;II)V
+PLephyra/tv/components/TrackMenusKt$$ExternalSyntheticLambda3;-><init>(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;I)V
+PLephyra/tv/components/TrackMenusKt;->AudioMenu(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
+PLephyra/tv/components/TrackMenusKt;->SubtitlesMenu(ZLephyra/core/MediaVersion;Lephyra/core/PlaybackTracks;Lkotlin/jvm/functions/Function1;Lkotlin/jvm/functions/Function0;Landroidx/compose/runtime/Composer;I)V
 PLephyra/tv/details/AboutSectionKt$$ExternalSyntheticLambda0;-><init>(Lephyra/core/Details;Lephyra/core/MediaVersion;I)V
 PLephyra/tv/details/AboutSectionKt;->AboutSection(Lephyra/core/Details;Lephyra/core/MediaVersion;Landroidx/compose/runtime/Composer;I)V
 PLephyra/tv/details/AboutSectionKt;->FactText(Lephyra/shared/features/details/Fact;Landroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;I)V

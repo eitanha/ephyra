@@ -52,14 +52,8 @@ class TrackFormatter(private val resources: Resources) {
     /** Such as "English 5.1" */
     fun summary(audio: AudioTrack) = listOfNotNull(language(audio.language), channels(audio)).joinToString(" ")
 
-    /** Such as "English · 5.1" */
-    fun label(audio: AudioTrack) = joinParts(language(audio.language), channels(audio), audio.title)
-
     /** Such as "Dolby Digital+ · 5.1" */
     fun detail(audio: AudioTrack) = joinParts(audioFormat(audio), channels(audio), audio.title)
-
-    /** Such as "English · Forced" */
-    fun label(subtitles: SubtitleTrack) = joinParts(language(subtitles.language), forced(subtitles), subtitles.title)
 
     /** Such as "SRT · External" */
     fun detail(subtitles: SubtitleTrack) =
