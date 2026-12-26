@@ -17,7 +17,6 @@ import androidx.compose.ui.unit.size
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Wave
 import ephyra.shared.look.rememberWave
-import ephyra.shared.texts.line
 
 /** A page while it loads: grey where its content will be, with a wave of light over it. The [buttons] have round ends */
 @Composable

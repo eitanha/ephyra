@@ -23,10 +23,10 @@ import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.features.player.unplayableText
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.cannotPlay
 
 /** In the place of a film that cannot play, or that stopped. [item] is null when not even that is known */
 @Composable
@@ -39,7 +39,7 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
         Alignment.CenterHorizontally,
     ) {
         Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.size(32.dp))
-        Label(stringResource(cannotPlay(item?.kind)), TextStyles.MessageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+        Label(stringResource(unplayableText(item?.kind)), TextStyles.MessageTitle, Colors.Text, modifier = Modifier.semantics { heading() })
         Label(stringResource(error.text()), TextStyles.Message, Colors.Secondary, modifier = Modifier.widthIn(max = 480.dp))
         Row(Modifier.padding(top = 5.dp), Arrangement.spacedBy(12.dp)) {
             PrimaryButton(

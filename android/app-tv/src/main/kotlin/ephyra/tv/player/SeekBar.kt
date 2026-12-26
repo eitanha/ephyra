@@ -36,13 +36,13 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
+import ephyra.shared.features.player.RemainingTime
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.features.player.SeekPreviewImage
+import ephyra.shared.features.player.centeredAbove
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.drawProgressLine
-import ephyra.shared.player.Preview
-import ephyra.shared.player.SeekPicture
-import ephyra.shared.player.TimeLeft
-import ephyra.shared.player.over
 import ephyra.shared.texts.clock
 import ephyra.tv.ui.TextStyles
 
@@ -50,7 +50,7 @@ val PreviewSize = DpSize(256.dp, 144.dp)
 
 /** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */
 @Composable
-fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier: Modifier = Modifier) {
+fun SeekBar(controls: ControlsState, lengthMs: Long, preview: SeekPreview?, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val name = stringResource(Shared.string.player_position)
@@ -77,9 +77,9 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                 },
         ) {
             if (controls.seeking) Time(time, mark)
-            if (controls.seeking && preview != null) SeekPicture(preview, PreviewSize, Modifier.over(mark, gap = 40.dp))
+            if (controls.seeking && preview != null) SeekPreviewImage(preview, PreviewSize, Modifier.centeredAbove(mark, gap = 40.dp))
         }
-        TimeLeft(lengthMs, controls.markMs, TextStyles.PlayerTime)
+        RemainingTime(lengthMs, controls.markMs, TextStyles.PlayerTime)
     }
 }
 
@@ -104,7 +104,7 @@ private fun Time(time: String, mark: Float) = Label(
     Colors.Text,
     lines = 1,
     modifier = Modifier
-        .over(mark, gap = 6.dp)
+        .centeredAbove(mark, gap = 6.dp)
         .background(Colors.Panel, CircleShape)
         .border(1.dp, Colors.PanelLine, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),

@@ -27,12 +27,12 @@ import ephyra.core.Item
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.SeekPreview
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.fade
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlayerStatus
-import ephyra.shared.player.Preview
+import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.line
 import ephyra.tv.R
@@ -55,7 +55,7 @@ fun Controls(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    preview: Preview?,
+    preview: SeekPreview?,
     select: (PlaybackSelection) -> Unit,
     next: (() -> Unit)?,
     leave: () -> Unit,
@@ -76,11 +76,11 @@ fun Controls(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(
-                    plays = !status.paused && !controls.seeking,
+                    plays = !status.isPaused && !controls.seeking,
                     controls::playOrPause,
                     Modifier.focusRequester(controls.playButton).startFocus().seeks(controls),
                 )
-                SeekBar(controls, status.lengthMs ?: now.item.durationMs?.toLong() ?: 0, preview)
+                SeekBar(controls, status.durationMs ?: now.item.durationMs?.toLong() ?: 0, preview)
             }
             Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)

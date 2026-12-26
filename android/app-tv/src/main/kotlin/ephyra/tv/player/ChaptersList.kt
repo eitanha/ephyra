@@ -6,9 +6,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import ephyra.core.Chapter
 import ephyra.shared.R as Shared
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.current
-import ephyra.shared.player.progress
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.currentIndex
+import ephyra.shared.features.player.progress
 import ephyra.shared.texts.clock
 import ephyra.shared.texts.line
 import ephyra.tv.components.CardContent
@@ -20,7 +20,7 @@ import ephyra.tv.ui.startFocus
 @Composable
 fun ChaptersList(now: NowPlaying, positionMs: Long, lengthMs: Long, remote: Remote, playFrom: (Long) -> Unit) {
     val chapters = now.chapters
-    val current = chapters.current(positionMs)
+    val current = chapters.currentIndex(positionMs)
     val playing = stringResource(Shared.string.player_playing)
     val cards = remember(chapters, current, playing) {
         chapters.mapIndexed { index, chapter ->

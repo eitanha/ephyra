@@ -11,9 +11,9 @@ import ephyra.shared.core.Library
 import ephyra.shared.core.Retry
 import ephyra.shared.core.asUiState
 import ephyra.shared.look.FirstScreen
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 
 private const val GENRE = "genre"

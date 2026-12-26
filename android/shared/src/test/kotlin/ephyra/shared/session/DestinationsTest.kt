@@ -1,9 +1,9 @@
 package ephyra.shared.session
 
 import ephyra.core.Kind
+import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.navigation.OpenScreens
 import ephyra.shared.navigation.firstVisits
-import ephyra.shared.player.Choice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Test
@@ -72,8 +72,8 @@ class DestinationsTest {
         open.details(Destination.Home, "a")
         open.details(Destination.Home, "a")
         val movie = page
-        open.play(movie, Choice("a"))
-        open.play(movie, Choice("a"))
+        open.play(movie, PlaybackRequest("a"))
+        open.play(movie, PlaybackRequest("a"))
         open.details(movie, "b")
 
         assertOpen(Destination.Home, movie, Destination.Player("a"))

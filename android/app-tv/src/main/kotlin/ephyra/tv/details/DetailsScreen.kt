@@ -16,7 +16,7 @@ import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.DetailsSection
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.details.sections
-import ephyra.shared.player.Choice
+import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.texts.DetailsTexts
 import ephyra.tv.components.Backdrop
 import ephyra.tv.components.Page
@@ -35,7 +35,7 @@ class DetailsChoices(
 @Composable
 fun DetailsScreen(
     viewModel: DetailsViewModel,
-    play: (Choice) -> Unit,
+    play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     signIn: () -> Unit,
@@ -55,7 +55,7 @@ fun DetailsScreen(
 fun DetailsContent(
     page: DetailsPage,
     choose: DetailsChoices,
-    play: (Choice) -> Unit,
+    play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     modifier: Modifier = Modifier,
@@ -65,7 +65,7 @@ fun DetailsContent(
     val cards = remember(texts) { DetailsCards(texts) }
     val item = page.details.item
 
-    fun playFrom(startMs: ULong?) = play(Choice(item.id, page.file?.version?.id, page.file?.tracks, startMs))
+    fun playFrom(startMs: ULong?) = play(PlaybackRequest(item.id, page.file?.version?.id, page.file?.tracks, startMs))
 
     Sections(
         item.topHeight(),
@@ -73,7 +73,7 @@ fun DetailsContent(
         modifier,
         behind = { gone -> item.backdrop?.let { Backdrop(it, item.shades(), gone) } },
     ) { row ->
-        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.play?.let { play(Choice(it.id)) } else playFrom(null) }, openInSeries, row)
+        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.play?.let { play(PlaybackRequest(it.id)) } else playFrom(null) }, openInSeries, row)
     }
 }
 
@@ -82,7 +82,7 @@ private fun sections(
     texts: DetailsTexts,
     cards: DetailsCards,
     choose: DetailsChoices,
-    play: (Choice) -> Unit,
+    play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     playFrom: (ULong) -> Unit,
@@ -94,7 +94,7 @@ private fun sections(
             is DetailsSection.Similar -> SimilarSection(section.items, cards, remote, open, row(0))
             is DetailsSection.Chapters -> ChaptersSection(section.chapters, cards, remote, playFrom, row(0))
             is DetailsSection.Cast -> CastSection(section.people, cards, remote, row(0))
-            is DetailsSection.Extras -> ExtrasSection(section.extras, cards, remote, { play(Choice(it.id)) }, row(0))
+            is DetailsSection.Extras -> ExtrasSection(section.extras, cards, remote, { play(PlaybackRequest(it.id)) }, row(0))
             DetailsSection.About -> AboutSection(page.details, page.file?.version)
         }
     }

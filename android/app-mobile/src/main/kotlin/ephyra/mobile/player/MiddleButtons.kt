@@ -24,11 +24,11 @@ import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
+import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlayerStatus
+import ephyra.shared.playback.PlayerStatus
 import kotlin.math.absoluteValue
 
 /** Plays and pauses, skips, and goes to the other episodes, which a movie does not have. In split screen they are closer together */
@@ -79,8 +79,8 @@ private fun NextButton(now: NowPlaying, play: (ItemId) -> Unit) {
 private fun PlayOrPause(status: PlayerStatus, press: () -> Unit) {
     val size = playerSizes().play
     when {
-        status.waiting -> Spacer(Modifier.size(size.button))
-        status.paused -> PlayerIcon(Shared.drawable.ic_player_play, stringResource(Shared.string.play), size, press)
+        status.isBuffering -> Spacer(Modifier.size(size.button))
+        status.isPaused -> PlayerIcon(Shared.drawable.ic_player_play, stringResource(Shared.string.play), size, press)
         else -> PlayerIcon(Shared.drawable.ic_player_pause, stringResource(Shared.string.player_pause), size, press)
     }
 }

@@ -31,12 +31,12 @@ import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.goToSmallWindow
 import ephyra.shared.R as Shared
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.SeekPreview
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.fade
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlayerStatus
-import ephyra.shared.player.Preview
+import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.line
 
@@ -52,7 +52,7 @@ fun Controls(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    preview: Preview?,
+    preview: SeekPreview?,
     skipSeconds: Int,
     actions: PlayerActions,
 ) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {

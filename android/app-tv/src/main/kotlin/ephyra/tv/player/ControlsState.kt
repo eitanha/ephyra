@@ -13,7 +13,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.media3.common.Player
 import ephyra.core.Intro
-import ephyra.shared.player.PlayerStatus
+import ephyra.shared.playback.PlayerStatus
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
@@ -177,7 +177,7 @@ fun rememberControls(
 ): ControlsState {
     val latest by rememberUpdatedState(seekingTo)
     val length by rememberUpdatedState(lengthMs)
-    val runs by rememberUpdatedState(!status.paused && !status.waiting)
+    val runs by rememberUpdatedState(!status.isPaused && !status.isBuffering)
     val controls = remember(player) { ControlsState(player, lengthMs = { length }) }
 
     LaunchedEffect(controls) { controls.hideLater { runs } }

@@ -33,11 +33,11 @@ import ephyra.shared.R as Shared
 import ephyra.shared.core.UiState
 import ephyra.shared.core.text
 import ephyra.shared.details.Episodes
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.currentIndex
+import ephyra.shared.features.player.progress
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.current
-import ephyra.shared.player.progress
 import ephyra.shared.texts.ItemTexts
 import ephyra.shared.texts.clock
 import ephyra.shared.texts.line
@@ -48,7 +48,7 @@ import ephyra.shared.texts.progress
 fun ChaptersList(now: NowPlaying, controls: ControlsState) {
     val chapters = now.chapters
     val positionMs = remember { controls.positionMs } // As it was when it opened, so that the cards do not change all the time
-    val current = chapters.current(positionMs)
+    val current = chapters.currentIndex(positionMs)
 
     Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(16.dp)) {
         Header(stringResource(Shared.string.details_chapters)) { Name(now.item.name) }

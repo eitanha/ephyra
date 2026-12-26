@@ -15,16 +15,16 @@ import ephyra.shared.core.Certificates
 import ephyra.shared.core.Log
 import ephyra.shared.core.Servers
 import ephyra.shared.core.Session
+import ephyra.shared.features.player.SeekPreviewLoader
 import ephyra.shared.pictures.SheetPicture
 import ephyra.shared.pictures.download
 import ephyra.shared.pictures.pictureLoader
 import ephyra.shared.pictures.sheet
-import ephyra.shared.player.CapabilityProbe
-import ephyra.shared.player.ExoPlayerBackend
-import ephyra.shared.player.PlayerLog
-import ephyra.shared.player.SeekPreviews
-import ephyra.shared.player.StyledSubtitles
-import ephyra.shared.player.VideoPlayer
+import ephyra.shared.playback.CapabilityProbe
+import ephyra.shared.playback.ExoPlayerBackend
+import ephyra.shared.playback.PlayerLog
+import ephyra.shared.playback.VideoPlayer
+import ephyra.shared.playback.subtitles.AssSubtitles
 import ephyra.shared.settings.SettingsStore
 import ephyra.shared.storage.KeystoreKey
 import ephyra.shared.storage.TokenStore
@@ -63,19 +63,19 @@ class Wiring(private val context: Context, development: Boolean) {
     private val probe = CapabilityProbe(context)
 
     /** The pictures over the bar while the user seeks, drawn [width] pixels wide */
-    fun seekPreviews(session: Session, width: Int): SeekPreviews {
-        fun sheet(of: VideoPreviews, number: Int) = SheetPicture(of, number) { session.sheet(of, number) }
+    fun seekPreviewLoader(session: Session, width: Int): SeekPreviewLoader {
+        fun sheet(previews: VideoPreviews, index: Int) = SheetPicture(previews, index) { session.sheet(previews, index) }
 
-        return SeekPreviews(
+        return SeekPreviewLoader(
             width,
-            download = { of, number -> pictures.download(context, sheet(of, number)) },
-            load = { of, number -> pictures.sheet(context, sheet(of, number)) },
+            downloadSheet = { previews, index -> pictures.download(context, sheet(previews, index)) },
+            loadSheet = { previews, index -> pictures.sheet(context, sheet(previews, index)) },
         )
     }
 
     /** A new one for each time something plays, so none keeps a decoder while nothing does */
-    fun videoPlayer(): VideoPlayer {
-        val styled = StyledSubtitles(context)
-        return ExoPlayerBackend(ExoPlayerBackend.player(context, styled), http, probe, styled)
+    fun createVideoPlayer(): VideoPlayer {
+        val assSubtitles = AssSubtitles(context)
+        return ExoPlayerBackend(ExoPlayerBackend.createPlayer(context, assSubtitles), http, probe, assSubtitles)
     }
 }

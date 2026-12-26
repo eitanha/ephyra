@@ -23,7 +23,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         val server = intent.getStringExtra(SERVER)
 
-        setContent { Screens(user, wiring::videoPlayer, wiring::seekPreviews, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
+        setContent { Screens(user, wiring::createVideoPlayer, wiring::seekPreviewLoader, switchUser = { leaveTo(null) }, signIn = { leaveTo(server) }) }
     }
 
     private fun leaveTo(server: String?) {

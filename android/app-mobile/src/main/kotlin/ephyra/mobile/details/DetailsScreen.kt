@@ -41,8 +41,8 @@ import ephyra.shared.details.DetailsPage
 import ephyra.shared.details.DetailsSection
 import ephyra.shared.details.DetailsViewModel
 import ephyra.shared.details.sections
+import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.look.Colors
-import ephyra.shared.player.Choice
 import ephyra.shared.texts.DetailsTexts
 
 /** What the user can do on the page. [openInSeries] is for its series or one of its episodes, and [open] for another title */
@@ -51,7 +51,7 @@ class DetailsActions(
     val version: (String) -> Unit,
     val select: (PlaybackSelection) -> Unit,
     val mark: (Mark) -> Unit,
-    val play: (Choice) -> Unit,
+    val play: (PlaybackRequest) -> Unit,
     val open: (ItemId) -> Unit,
     val openInSeries: (ItemId) -> Unit,
 )
@@ -59,7 +59,7 @@ class DetailsActions(
 @Composable
 fun DetailsScreen(
     viewModel: DetailsViewModel,
-    play: (Choice) -> Unit,
+    play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     back: () -> Unit,
@@ -126,13 +126,13 @@ private fun LazyListScope.sections(page: DetailsPage, texts: DetailsTexts, actio
         is DetailsSection.Similar -> item("similar") { SimilarSection(section.items, actions.open) }
         is DetailsSection.Chapters -> item("chapters") { ChaptersSection(section.chapters, texts) { actions.play(page.choice(it)) } }
         is DetailsSection.Cast -> item("cast") { CastSection(section.people, texts) }
-        is DetailsSection.Extras -> item("extras") { ExtrasSection(section.extras, texts) { actions.play(Choice(it)) } }
+        is DetailsSection.Extras -> item("extras") { ExtrasSection(section.extras, texts) { actions.play(PlaybackRequest(it)) } }
         DetailsSection.About -> item("about") { AboutSection(page.details, page.file?.version) }
     }
 }
 
 /** What the page plays: the item with the chosen tracks, or a series' next episode */
-fun DetailsPage.choice(startMs: ULong? = null): Choice {
+fun DetailsPage.choice(startMs: ULong? = null): PlaybackRequest {
     val next = play?.takeIf { details.item.kind == Kind.SERIES }
-    return if (next != null) Choice(next.id) else Choice(details.item.id, file?.version?.id, file?.tracks, startMs)
+    return if (next != null) PlaybackRequest(next.id) else PlaybackRequest(details.item.id, file?.version?.id, file?.tracks, startMs)
 }

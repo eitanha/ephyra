@@ -12,16 +12,16 @@ import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.SeeAllViewModel
 import ephyra.shared.core.Session
 import ephyra.shared.details.DetailsViewModel
+import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.player.PlayerViewModel
+import ephyra.shared.features.player.SeekPreviewLoader
 import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.RowTitle
 import ephyra.shared.home.filter
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
-import ephyra.shared.player.Choice
-import ephyra.shared.player.PlayerViewModel
-import ephyra.shared.player.SeekPreviews
-import ephyra.shared.player.VideoPlayer
+import ephyra.shared.playback.VideoPlayer
 import ephyra.shared.session.Destination
 import ephyra.shared.session.SessionViewModel
 import ephyra.shared.session.Tab
@@ -47,7 +47,7 @@ import ephyra.tv.ui.NoMovement
 fun Screens(
     user: SessionViewModel,
     videoPlayer: () -> VideoPlayer,
-    seekPreviews: (Session, width: Int) -> SeekPreviews,
+    seekPreviews: (Session, width: Int) -> SeekPreviewLoader,
     switchUser: () -> Unit,
     signIn: () -> Unit,
 ) {
@@ -68,7 +68,7 @@ fun Screens(
             HomeScreen(
                 viewModel { HomeViewModel(HomeSource(library), retry, pictures::home) },
                 bar = { down, modifier -> UserBar(page, Tab.Home, down, modifier) },
-                play = { open.play(page, Choice(it.id)) },
+                play = { open.play(page, PlaybackRequest(it.id)) },
                 open = { open.details(page, it.id) },
                 seeAll = { row -> if (row is RowTitle.OfKind) open.open(page, row.destination()) },
                 signIn,

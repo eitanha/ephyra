@@ -222,7 +222,7 @@ The screens differ, but the design is one, and so are the rules for what the use
 | --- | --- |
 | `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
 | `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
-| `player/` | Besides [the player itself](#player): `Film`, which is the picture, `PlainSubtitles` over it, `SeekPicture`, `TimeLeft` beside the bar, and which chapter plays |
+| `player/` | Besides [the player itself](#player): `VideoSurface`, which is the picture, `TextSubtitles` over it, `SeekPreviewImage`, `RemainingTime` beside the bar, and which chapter plays |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
@@ -267,18 +267,18 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 | Part | Its one job |
 | --- | --- |
 | `ExoPlayerBackend` | Plays what the core asks for |
-| `StreamTracks` | Finds the server's tracks in one stream, and selects them |
-| `PlainSubtitles` | Draws the texts of [plain subtitles](#plain-subtitles) |
-| `SubtitlePlaces` | Finds where each of them goes |
-| `StyledSubtitles` | Draws [styled subtitles](#styled-subtitles) with libass |
-| `CompressedSubtitles` | Opens MKV files with [compressed subtitles](#compressed-subtitles) |
-| `BlockUnpacker` | Unpacks one piece of them after the other |
-| `StreamFonts` | Gets the fonts for them that a converted stream does not have |
-| `PlayerReporter` | Tells the core what the player does with one stream |
+| `StreamTrackSelector` | Finds the server's tracks in one stream, and selects them |
+| `TextSubtitles` | Draws the texts of [plain subtitles](#plain-subtitles) |
+| `SubtitlePositioner` | Finds where each of them goes |
+| `AssSubtitles` | Draws [styled subtitles](#styled-subtitles) with libass |
+| `CompressedSubtitleExtractor` | Opens MKV files with [compressed subtitles](#compressed-subtitles) |
+| `BlockDecompressor` | Unpacks one piece of them after the other |
+| `SubtitleFontLoader` | Gets the fonts for them that a converted stream does not have |
+| `PlayerEventReporter` | Tells the core what the player does with one stream |
 | `CapabilityProbe` | Says what can be played right now |
-| `SeekPreviews` | Finds the picture of the place the user seeks to |
-| `LeftAt` | Where the user left a film, kept while Android has the app closed |
-| `PlayerSource` | Finds what to play: the item, its file, and the episode after it |
+| `SeekPreviewLoader` | Finds the picture of the place the user seeks to |
+| `PlaybackSnapshot` | Where the user left a film, kept while Android has the app closed |
+| `PlaybackItemLoader` | Finds what to play: the item, its file, and the episode after it |
 | `PlayerViewModel` | Plays that for as long as the page is visible, and knows what the page shows |
 
 ```kotlin
@@ -289,7 +289,7 @@ class ExoPlayerBackend(
     private val probe: CapabilityProbe,
 ) : PlayerBackend {
     private val main = Handler(player.applicationLooper)
-    private var reporter: PlayerReporter? = null
+    private var reporter: PlayerEventReporter? = null
 
     override fun capabilities() = probe.capabilities()
 
@@ -298,7 +298,7 @@ class ExoPlayerBackend(
 
         player.setMediaSource(source(stream), start.positionMs.toLong())
         player.playWhenReady = !start.paused
-        reporter = PlayerReporter(player, events)
+        reporter = PlayerEventReporter(player, events)
 
         player.prepare()
     }
@@ -317,7 +317,7 @@ class ExoPlayerBackend(
 ```
 
 - **ExoPlayer is used only on the main thread.** The core calls from its own threads, so each call is posted there and returns at once. `capabilities()` is the exception: it answers on the caller's thread.
-- **Each stream gets its own `PlayerReporter`,** with the `PlayerEventSender` that came with it. Closing the old one first means it cannot report about the new stream.
+- **Each stream gets its own `PlayerEventReporter`,** with the `PlayerEventSender` that came with it. Closing the old one first means it cannot report about the new stream.
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
@@ -326,8 +326,8 @@ class ExoPlayerBackend(
 - **The episodes before and after the one that plays** come from one request, while it starts to play. Without an answer the page has no buttons for them.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
-- **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTracks` keeps what is wanted, and selects it each time the tracks change.
-- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `LeftAt` is in `SavedStateHandle`, read from the player when Android asks for it.
+- **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTrackSelector` keeps what is wanted, and selects it each time the tracks change.
+- **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `PlaybackSnapshot` is in `SavedStateHandle`, read from the player when Android asks for it.
 - **At most 64 MB of video waits in memory** (provisional). ExoPlayer's own limit is about twice that, and this TV gives an app 256 MB.
 - Decoding is MediaCodec hardware.
 
@@ -335,7 +335,7 @@ class ExoPlayerBackend(
 
 Subtitles without a look of their own, such as SRT and WebVTT, look as [the design](https://claude.ai/artifact/6iXDsSYSCwKi5azox8eq2p) says under "Subtitles": Figtree in white, with one soft black blur behind it, even on all sides, and no box.
 
-- **Our own `PlainSubtitles` draws them, not Media3.** Media3's shadow has a fixed size, and falls to one side. It also measures from the picture, and a wide film would get smaller letters than others. The design measures from the player.
+- **Our own `TextSubtitles` draws them, not Media3.** Media3's shadow has a fixed size, and falls to one side. It also measures from the picture, and a wide film would get smaller letters than others. The design measures from the player.
 - **Media3 still draws subtitles that are pictures,** such as those of a Blu-ray. It gets the texts as well, and draws them invisible.
 - **They lie over what darkens the film behind the controls,** so they stay white. The menus and lists are above them.
 - **Inter stands in for the alphabets Figtree lacks,** such as Cyrillic and Greek. What Inter lacks too, such as Hebrew, comes from the device. Only these subtitles use Figtree, and it is in the app like Inter.
@@ -353,7 +353,7 @@ ASS and its older form, SSA, say how each line looks and where it is: fonts, out
 - **Other films do not pay for it.** libass is loaded when a file has such subtitles, and the layer with its thread is only there while they are selected.
 - **A paused film is drawn on as well,** 10 times a second (provisional). libass-android only draws when the film's time changes, so a jump, or subtitles that are chosen while paused, would not show until the film goes on. On the TV that is common, since OK pauses and shows the controls.
 - **After a jump, a line that began before it can be missing** until the next one. The player reads the file again from the nearest whole picture, and the line is in the part before that. A subtitle file of its own is always read as a whole.
-- **The fonts attached to an MKV are read with the file.** For a [converted stream](../core/playback.md#choosing-a-stream), `StreamFonts` downloads them right before the subtitles, so only when those are selected. libass keeps the font it first drew a style with, so one that comes later would not be used.
+- **The fonts attached to an MKV are read with the file.** For a [converted stream](../core/playback.md#choosing-a-stream), `SubtitleFontLoader` downloads them right before the subtitles, so only when those are selected. libass keeps the font it first drew a style with, so one that comes later would not be used.
 - **A film waits for its fonts, but at most 5 seconds** (provisional). Then a font of the device takes the place of those that are missing.
 - **libass keeps its list of the device's fonts in the app's cache folder.** Without `XDG_CACHE_HOME` it finds no folder to write in, and reads all of them again for each film.
 - **At most 32 MB of drawn letters stay in memory** (provisional). The library's own limit is 128 MB.
@@ -366,7 +366,7 @@ ASS and its older form, SSA, say how each line looks and where it is: fonts, out
 
 ### Compressed subtitles
 
-Many MKV files have subtitles that are compressed with zlib. mkvmerge does this to some kinds of them unless it is told not to. Media3 1.11 refuses the whole file then, also while the subtitles are off. So `CompressedSubtitles` unpacks them before Media3's own reader gets them.
+Many MKV files have subtitles that are compressed with zlib. mkvmerge does this to some kinds of them unless it is told not to. Media3 1.11 refuses the whole file then, also while the subtitles are off. So `CompressedSubtitleExtractor` unpacks them before Media3's own reader gets them.
 
 - **It is for subtitles of every kind:** plain, styled and pictures. After it, they are read as if they had never been compressed.
 - **Other files do not pay for it.** Only the blocks of compressed subtitles are unpacked, with Android's own `Inflater`, always in the same memory, and on the thread that ExoPlayer loads with.
@@ -380,7 +380,7 @@ Many MKV files have subtitles that are compressed with zlib. mkvmerge does this 
 
 ### Pictures while seeking
 
-The page tells the view model where the mark is, with `seekingTo(ms)`, and shows its `preview`. `SeekPreviews` finds it on the [sheets the server has](../core/images.md#previews):
+The page tells the view model where the mark is, with `updateSeekPosition(ms)`, and shows its `seekPreview`. `SeekPreviewLoader` finds it on the [sheets the server has](../core/images.md#previews):
 
 | `preview` | Means |
 | --- | --- |

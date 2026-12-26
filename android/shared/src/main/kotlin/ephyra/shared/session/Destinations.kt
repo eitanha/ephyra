@@ -6,9 +6,9 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R
+import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.home.RowTitle
 import ephyra.shared.navigation.OpenScreens
-import ephyra.shared.player.Choice
 import kotlinx.serialization.Serializable
 
 /**
@@ -55,7 +55,7 @@ fun OpenScreens.details(from: Destination, item: ItemId) =
 /** A series and its episodes take each other's place, so Back leaves them all at once */
 fun OpenScreens.inSeries(from: Destination.Details, item: ItemId) = replace(from, by = Destination.Details(item))
 
-fun OpenScreens.play(from: Destination, choice: Choice) = open(from, choice.destination())
+fun OpenScreens.play(from: Destination, request: PlaybackRequest) = open(from, request.destination())
 
 /** The pages of the bar all lie on Home, so Back always ends there */
 fun OpenScreens.goTo(from: Destination, tab: Tab) = openOnFirst(
@@ -71,14 +71,14 @@ fun RowTitle.OfKind.destination() = Destination.SeeAll(kind, (this as? RowTitle.
 
 fun Destination.SeeAll.row() = if (genre == null) RowTitle.Added(kind) else RowTitle.Genre(genre, kind)
 
-fun Choice.destination() = Destination.Player(
-    item,
-    version,
+fun PlaybackRequest.destination() = Destination.Player(
+    itemId,
+    versionId,
     tracks?.let { Tracks(it.audio?.toInt(), it.subtitles?.toInt()) },
     startMs?.toLong(),
 )
 
-fun Destination.Player.choice() = Choice(
+fun Destination.Player.choice() = PlaybackRequest(
     item,
     version,
     tracks?.let { PlaybackTracks(it.audio?.toUInt(), it.subtitles?.toUInt()) },

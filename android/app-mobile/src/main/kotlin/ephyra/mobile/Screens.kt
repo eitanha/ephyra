@@ -22,13 +22,13 @@ import ephyra.shared.Wiring
 import ephyra.shared.browse.BrowseViewModel
 import ephyra.shared.browse.SeeAllViewModel
 import ephyra.shared.details.DetailsViewModel
+import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.player.PlayerViewModel
 import ephyra.shared.home.HomeSource
 import ephyra.shared.home.HomeViewModel
 import ephyra.shared.home.filter
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
-import ephyra.shared.player.Choice
-import ephyra.shared.player.PlayerViewModel
 import ephyra.shared.search.SearchViewModel
 import ephyra.shared.session.Destination
 import ephyra.shared.session.SessionViewModel
@@ -70,7 +70,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
             HomeScreen(
                 viewModel { HomeViewModel(HomeSource(library), retry) { pictures.home(it) } },
                 bar = { UserBar(page, Tab.Home) },
-                play = { open.play(page, Choice(it.id)) },
+                play = { open.play(page, PlaybackRequest(it.id)) },
                 open = { open.details(page, it.id) },
                 seeAll = { open.open(page, it.destination()) },
                 leave.signIn,
@@ -91,8 +91,8 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
 
             PlayerScreen(
                 viewModel {
-                    val previews = wiring.seekPreviews(user.session, previewWidth)
-                    PlayerViewModel(user.session, page.choice(), wiring.videoPlayer(), previews, createSavedStateHandle())
+                    val previews = wiring.seekPreviewLoader(user.session, previewWidth)
+                    PlayerViewModel(user.session, page.choice(), wiring.createVideoPlayer(), previews, createSavedStateHandle())
                 },
                 settings,
                 leaves = open.last != page,

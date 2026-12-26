@@ -19,10 +19,10 @@ import ephyra.core.CoreException
 import ephyra.core.Item
 import ephyra.shared.R as Shared
 import ephyra.shared.core.text
+import ephyra.shared.features.player.unplayableText
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.cannotPlay
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.TextStyles
@@ -39,7 +39,7 @@ fun PlayerProblem(item: Item?, error: CoreException, tryAgain: () -> Unit, leave
         Alignment.CenterHorizontally,
     ) {
         Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.size(32.dp))
-        Label(stringResource(cannotPlay(item?.kind)), TextStyles.ProblemTitle, Colors.Text, modifier = Modifier.semantics { heading() })
+        Label(stringResource(unplayableText(item?.kind)), TextStyles.ProblemTitle, Colors.Text, modifier = Modifier.semantics { heading() })
         Label(stringResource(error.text()), TextStyles.ProblemText, Colors.Secondary, modifier = Modifier.widthIn(max = 450.dp))
         Row(Modifier.padding(top = 7.dp), Arrangement.spacedBy(13.dp)) {
             PrimaryButton(
