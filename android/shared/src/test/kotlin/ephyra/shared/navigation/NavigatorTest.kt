@@ -39,7 +39,7 @@ class NavigatorTest {
     fun `Back returns to a new visit of a screen that starts again`() {
         navigator.navigate(home, movies)
         val before = visit()
-        navigator.navigate(movies, movie, resetFrom = true)
+        navigator.navigate(movies, movie, shouldResetFrom = true)
         navigator.goBack(movie)
         assertOpen(home, movies)
         assertNotEquals(before, visit())
@@ -76,7 +76,7 @@ class NavigatorTest {
         navigator.navigate(home, movie)
         val before = navigator.entries.toList()
 
-        navigator.navigate(movie, movie, resetFrom = true)
+        navigator.navigate(movie, movie, shouldResetFrom = true)
         navigator.replace(movie, movie)
         navigator.navigateFromRoot(movie, movie)
 

@@ -35,8 +35,8 @@ object PortraitCrop : Transformation() {
         val portrait = BitmapShader(input, Shader.TileMode.MIRROR, Shader.TileMode.CLAMP).apply { setLocalMatrix(matrix) }
         val paint = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG).apply { shader = portrait }
 
-        val picture = createBitmap(diameter, diameter)
-        Canvas(picture).drawCircle(diameter / 2f, diameter / 2f, diameter / 2f, paint)
-        return picture.toHardwareBitmap()
+        val output = createBitmap(diameter, diameter)
+        Canvas(output).drawCircle(diameter / 2f, diameter / 2f, diameter / 2f, paint)
+        return output.toHardwareBitmap()
     }
 }

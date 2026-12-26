@@ -16,7 +16,7 @@ import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.MotionDurationScale
 import androidx.compose.ui.util.lerp
 import ephyra.shared.ui.theme.MOVE_DURATION
-import ephyra.shared.ui.theme.MoveEasing
+import ephyra.shared.ui.theme.MOVE_EASING
 import ephyra.shared.ui.theme.moveSpec
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -107,7 +107,7 @@ class Motion(private val name: String, private val scope: CoroutineScope, privat
         place = plan.slide.getValueFromNanos(time).roundToInt()
         speed = plan.slide.getVelocityVectorFromNanos(time).value
         Trace.setCounter(name, place.toLong())
-        plan.each(MoveEasing.transform((time / MOVE_DURATION.inWholeNanoseconds.toFloat()).coerceIn(0f, 1f)))
+        plan.each(MOVE_EASING.transform((time / MOVE_DURATION.inWholeNanoseconds.toFloat()).coerceIn(0f, 1f)))
 
         if (time < plan.length) return
         this.plan = null

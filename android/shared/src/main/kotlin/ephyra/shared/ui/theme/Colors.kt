@@ -100,7 +100,7 @@ object Colors {
 }
 
 /** The grounds of the avatars, each with the color of its letter */
-val AvatarColors = listOf(
+val AVATAR_COLORS = listOf(
     Color(0xFF4B2F6E) to Color(0xFFE6D4FF),
     Color(0xFF1E4A45) to Color(0xFFC8EFE8),
     Color(0xFF5C2B40) to Color(0xFFFFD5E3),

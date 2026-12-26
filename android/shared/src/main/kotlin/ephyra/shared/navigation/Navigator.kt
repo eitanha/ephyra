@@ -34,9 +34,9 @@ class Navigator(private val backStack: MutableList<BackStackEntry>) {
 
     fun isOnly(destination: NavKey) = entries.singleOrNull()?.destination == destination
 
-    /** Back leads to [from], where the user was in it, or to its beginning with [resetFrom] */
-    fun navigate(from: NavKey, to: NavKey, resetFrom: Boolean = false) = change(from, to) {
-        if (resetFrom) this[lastIndex] = newEntry(from)
+    /** Back leads to [from], where the user was in it, or to its beginning with [shouldResetFrom] */
+    fun navigate(from: NavKey, to: NavKey, shouldResetFrom: Boolean = false) = change(from, to) {
+        if (shouldResetFrom) this[lastIndex] = newEntry(from)
         add(newEntry(to))
     }
 

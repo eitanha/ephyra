@@ -13,7 +13,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import ephyra.core.Account
-import ephyra.shared.ui.theme.AvatarColors
+import ephyra.shared.ui.theme.AVATAR_COLORS
 
 /** How big a user's picture is, and the style of its letter */
 class AvatarSize(val side: Dp, val letterStyle: TextStyle)
@@ -24,7 +24,7 @@ class AvatarSize(val side: Dp, val letterStyle: TextStyle)
  */
 @Composable
 fun Avatar(account: Account, index: Int, size: AvatarSize, modifier: Modifier = Modifier) {
-    val (background, letterColor) = AvatarColors[index % AvatarColors.size]
+    val (background, letterColor) = AVATAR_COLORS[index % AVATAR_COLORS.size]
 
     Box(modifier.size(size.side).background(background, CircleShape), Alignment.Center) {
         Label(firstLetter(account.name), size.letterStyle, letterColor)

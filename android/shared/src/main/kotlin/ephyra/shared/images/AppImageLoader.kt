@@ -50,8 +50,8 @@ fun createImageLoader(context: Context, images: CoreImagesInterface, createHttpC
         .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).build() }
         .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_CACHE_SIZE.inWholeBytes).build() }
         // Not the look into its memory, so that a picture that is there shows in the first frame
-        .fetcherCoroutineContext(ImageDispatcher)
-        .decoderCoroutineContext(ImageDispatcher)
+        .fetcherCoroutineContext(IMAGE_DISPATCHER)
+        .decoderCoroutineContext(IMAGE_DISPATCHER)
         .eventListener(ErrorLogger)
         .build()
 

@@ -7,12 +7,12 @@ import java.io.File
 
 /** Writes to the core's log, so one log holds the whole app's timeline. [source] is the part of the app a line is from */
 object Log {
-    private var development = false
+    private var isDevelopment = false
 
     /** Starts the log, and adds crashes to it */
-    internal fun start(folder: File, development: Boolean) {
-        this.development = development
-        startLog(folder.path, development)
+    internal fun start(folder: File, isDevelopment: Boolean) {
+        this.isDevelopment = isDevelopment
+        startLog(folder.path, isDevelopment)
 
         val usual = Thread.getDefaultUncaughtExceptionHandler()
         Thread.setDefaultUncaughtExceptionHandler { thread, crash ->
@@ -29,6 +29,6 @@ object Log {
 
     /** Only in development builds. The message is not even made in others */
     fun debug(source: String, message: () -> String) {
-        if (development) log(LogLevel.DEBUG, source, message())
+        if (isDevelopment) log(LogLevel.DEBUG, source, message())
     }
 }

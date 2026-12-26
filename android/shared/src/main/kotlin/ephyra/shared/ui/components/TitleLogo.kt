@@ -31,7 +31,7 @@ import ephyra.core.Image
 import ephyra.shared.ui.theme.Colors
 
 /**
- * The logo of a movie or series, or its [name] when there is none or it cannot be loaded. With [wrapHeight] a logo is only as high as its
+ * The logo of a movie or series, or its [name] when there is none or it cannot be loaded. With [shouldWrapHeight] a logo is only as high as its
  * picture needs, up to [size], and has no height until it is there. [onReady] when the logo is there, and also when it could not be loaded
  */
 @Composable
@@ -42,7 +42,7 @@ fun TitleLogo(
     style: TextStyle,
     modifier: Modifier = Modifier,
     color: Color = Colors.Text,
-    wrapHeight: Boolean = false,
+    shouldWrapHeight: Boolean = false,
     onReady: () -> Unit = {},
 ) {
     var hasFailed by remember(logo) { mutableStateOf(false) }
@@ -50,7 +50,7 @@ fun TitleLogo(
     if (logo == null || hasFailed) {
         return Label(name, style, color, maxLines = 2, modifier = modifier.semantics { heading() })
     }
-    val bounds = if (wrapHeight) Modifier.width(size.width).heightIn(max = size.height) else Modifier.size(size)
+    val bounds = if (shouldWrapHeight) Modifier.width(size.width).heightIn(max = size.height) else Modifier.size(size)
     val described = bounds.semantics {
         contentDescription = name
         heading()
@@ -77,6 +77,6 @@ fun LabeledTitleLogo(name: String, logo: Image?, size: DpSize, style: TextStyle,
 
     Column(verticalArrangement = Arrangement.spacedBy(spacing)) {
         Box(Modifier.drawWithContent { if (isReady) drawContent() }) { label() }
-        TitleLogo(name, logo, size, style, wrapHeight = true, onReady = { isReady = true })
+        TitleLogo(name, logo, size, style, shouldWrapHeight = true, onReady = { isReady = true })
     }
 }

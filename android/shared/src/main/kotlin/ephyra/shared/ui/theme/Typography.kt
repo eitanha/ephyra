@@ -7,7 +7,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.TextUnit
 import ephyra.shared.R
 
-private val Inter = FontFamily(
+private val INTER = FontFamily(
     Font(R.font.inter_regular, FontWeight.Normal),
     Font(R.font.inter_medium, FontWeight.Medium),
     Font(R.font.inter_semibold, FontWeight.SemiBold),
@@ -23,6 +23,6 @@ fun inter(size: TextUnit, lineHeight: TextUnit, weight: FontWeight = FontWeight.
     fontSize = size,
     lineHeight = lineHeight,
     fontWeight = weight,
-    fontFamily = Inter,
+    fontFamily = INTER,
     fontFeatureSettings = if (hasTabularDigits) TABULAR_DIGITS else LETTER_FORMS,
 )

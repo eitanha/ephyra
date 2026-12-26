@@ -25,7 +25,7 @@ import coil3.toBitmap
 import ephyra.shared.ui.theme.Colors
 import kotlin.math.roundToInt
 
-private val Shape = RoundedCornerShape(8.dp)
+private val SHAPE = RoundedCornerShape(8.dp)
 
 /** The film at the mark, as big as [size]. Grey until its picture is there */
 @Composable
@@ -35,10 +35,10 @@ fun SeekPreviewImage(preview: SeekPreview, size: DpSize, modifier: Modifier) {
     Spacer(
         modifier
             .size(size)
-            .clip(Shape)
+            .clip(SHAPE)
             .background(Colors.NoPreview)
             .drawBehind { if (image != null) drawCropped(image) }
-            .border(1.dp, Colors.PreviewLine, Shape),
+            .border(1.dp, Colors.PreviewLine, SHAPE),
     )
 }
 

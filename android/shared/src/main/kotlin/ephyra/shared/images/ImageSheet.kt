@@ -35,7 +35,7 @@ suspend fun ImageLoader.downloadSheet(context: Context, sheet: PreviewSheetImage
 /** Opens a sheet of previews, which is downloaded first if it has to be. Null when that fails */
 suspend fun ImageLoader.loadSheet(context: Context, sheet: PreviewSheetImage): ImageSheet? {
     if (!downloadSheet(context, sheet)) return null
-    return withContext(ImageDispatcher) { readFromDisk(sheet)?.let(::decodeSheet) }
+    return withContext(IMAGE_DISPATCHER) { readFromDisk(sheet)?.let(::decodeSheet) }
 }
 
 private fun ImageLoader.readFromDisk(sheet: PreviewSheetImage): ByteArray? =
@@ -50,7 +50,7 @@ private fun decodeSheet(file: ByteArray): ImageSheet? = try {
 
 /** Decodes only the picture that is asked for. The whole sheet takes 23 MB, and too long while a key is held */
 private class EncodedImageSheet(private val decoder: BitmapRegionDecoder) : ImageSheet {
-    override suspend fun crop(left: Int, top: Int, width: Int, height: Int): Image? = withContext(ImageDispatcher) {
+    override suspend fun crop(left: Int, top: Int, width: Int, height: Int): Image? = withContext(IMAGE_DISPATCHER) {
         val region = Rect(left, top, left + width, top + height)
         if (region.intersect(0, 0, decoder.width, decoder.height)) decoder.decodeRegion(region, null)?.asImage() else null
     }

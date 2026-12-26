@@ -24,7 +24,7 @@ fun VideoSurface(player: Player, assSubtitles: AssSubtitles, isPlaying: Boolean,
         PlayerView(context).apply {
             useController = false
             this.player = player
-            subtitleView?.setStyle(InvisibleText)
+            subtitleView?.setStyle(INVISIBLE_TEXT)
             subtitleView?.setApplyEmbeddedStyles(false)
             subtitleView?.addView(assSubtitles.createView(context, player))
         }
@@ -38,5 +38,5 @@ fun VideoSurface(player: Player, assSubtitles: AssSubtitles, isPlaying: Boolean,
 )
 
 /** Media3 gets the texts of [TextSubtitles] as well, and draws them where nobody sees them */
-private val InvisibleText =
+private val INVISIBLE_TEXT =
     CaptionStyleCompat(Color.TRANSPARENT, Color.TRANSPARENT, Color.TRANSPARENT, CaptionStyleCompat.EDGE_TYPE_NONE, Color.TRANSPARENT, null)

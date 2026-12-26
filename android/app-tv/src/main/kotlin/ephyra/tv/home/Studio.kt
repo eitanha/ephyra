@@ -18,7 +18,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
-import ephyra.shared.images.ImageDispatcher
+import ephyra.shared.images.IMAGE_DISPATCHER
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.loadBitmap
 import ephyra.shared.images.logoRequest
@@ -54,12 +54,12 @@ class Studio(
     private val texts: ItemFormatter,
 ) {
     /** A row's title. The biggest it gets is as big as it is measured */
-    suspend fun rowTitle(text: String) = withContext(ImageDispatcher) {
+    suspend fun rowTitle(text: String) = withContext(IMAGE_DISPATCHER) {
         TextPicture(measure(text, TextStyles.SectionTitle.copy(color = Colors.Text), lines = 1))
     }
 
     /** Fills [parts] in, one after the other */
-    suspend fun make(parts: HomeCardParts, withProgress: Boolean) = withContext(ImageDispatcher) {
+    suspend fun make(parts: HomeCardParts, withProgress: Boolean) = withContext(IMAGE_DISPATCHER) {
         when (val card = parts.card) {
             is RowCard.Of -> make(parts, card, withProgress)
             RowCard.SeeAll -> parts.title = title(texts.seeAll)

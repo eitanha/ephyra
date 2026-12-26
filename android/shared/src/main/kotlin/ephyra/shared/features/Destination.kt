@@ -49,7 +49,7 @@ data class SelectedTracks(val audio: Int?, val subtitles: Int?)
 
 /** Another title, such as one that is similar. Back then shows a title from its top again, and other pages where the user was */
 fun Navigator.openDetails(from: Destination, itemId: ItemId) =
-    navigate(from, Destination.Details(itemId), resetFrom = from is Destination.Details)
+    navigate(from, Destination.Details(itemId), shouldResetFrom = from is Destination.Details)
 
 /** A series and its episodes take each other's place, so Back leaves them all at once */
 fun Navigator.replaceInSeries(from: Destination.Details, itemId: ItemId) = replace(from, Destination.Details(itemId))

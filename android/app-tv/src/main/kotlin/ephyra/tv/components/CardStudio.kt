@@ -17,7 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import ephyra.core.Image
-import ephyra.shared.images.ImageDispatcher
+import ephyra.shared.images.IMAGE_DISPATCHER
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.loadBitmap
 import ephyra.tv.ui.TextStyles
@@ -43,7 +43,7 @@ class CardTexts(
 class CardStudio(private val context: Context, private val density: Density, private val measurer: TextMeasurer) {
 
     /** The texts first, since they are quick */
-    suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(ImageDispatcher) {
+    suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(IMAGE_DISPATCHER) {
         for (parts in cards) parts.texts = write(parts.card, look)
         coroutineScope {
             for (parts in cards) launch { parts.picture = parts.card.picture?.let { context.cardPicture(it, look, density).loadBitmap() } }
@@ -51,7 +51,7 @@ class CardStudio(private val context: Context, private val density: Density, pri
     }
 
     /** Null when [text] is */
-    suspend fun heading(text: String?, style: TextStyle) = withContext(ImageDispatcher) { text?.let { measure(it, style) } }
+    suspend fun heading(text: String?, style: TextStyle) = withContext(IMAGE_DISPATCHER) { text?.let { measure(it, style) } }
 
     private fun write(card: CardContent, look: CardLook) = CardTexts(
         title = measure(card.title, look.title, look),

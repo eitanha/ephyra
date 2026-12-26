@@ -42807,7 +42807,7 @@ HSPLephyra/shared/ui/theme/Colors;->getShape-0d7_KjU()J
 HSPLephyra/shared/ui/theme/Colors;->getSurface-0d7_KjU()J
 HSPLephyra/shared/ui/theme/Colors;->getText-0d7_KjU()J
 HSPLephyra/shared/ui/theme/ColorsKt;-><clinit>()V
-HSPLephyra/shared/ui/theme/ColorsKt;->getAvatarColors()Ljava/util/List;
+HSPLephyra/shared/ui/theme/ColorsKt;->getAVATAR_COLORS()Ljava/util/List;
 HSPLephyra/shared/ui/components/GlowKt;->drawGlow(Landroidx/compose/ui/graphics/drawscope/DrawScope;FF)V
 HSPLephyra/shared/ui/components/IconKt$$ExternalSyntheticLambda0;-><init>(IJLandroidx/compose/ui/Modifier;II)V
 HSPLephyra/shared/ui/components/IconKt;->Icon-3IgeMak(IJLandroidx/compose/ui/Modifier;Landroidx/compose/runtime/Composer;II)V
@@ -42883,7 +42883,7 @@ HSPLephyra/shared/images/ImageDispatcherKt;->$r8$lambda$kUT52xwbQogP8DVLEUViHozm
 HSPLephyra/shared/images/ImageDispatcherKt;-><clinit>()V
 HSPLephyra/shared/images/ImageDispatcherKt;->ImageDispatcher$lambda$0$0(Ljava/lang/Runnable;)V
 HSPLephyra/shared/images/ImageDispatcherKt;->ImageDispatcher$lambda$0(Ljava/lang/Runnable;)Ljava/lang/Thread;
-HSPLephyra/shared/images/ImageDispatcherKt;->getImageDispatcher()Lkotlinx/coroutines/CoroutineDispatcher;
+HSPLephyra/shared/images/ImageDispatcherKt;->getIMAGE_DISPATCHER()Lkotlinx/coroutines/CoroutineDispatcher;
 HSPLephyra/shared/images/ImageLocation;-><init>(Ljava/lang/String;Ljava/util/Map;)V
 HSPLephyra/shared/images/ImageLocation;-><init>(Ljava/lang/String;Ljava/util/Map;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 HSPLephyra/shared/images/ImageLocation;->getHeaders()Ljava/util/Map;
@@ -63294,7 +63294,7 @@ PLephyra/shared/ui/components/PortraitCrop;->getCacheKey()Ljava/lang/String;
 PLephyra/shared/ui/components/PortraitCrop;->transform(Landroid/graphics/Bitmap;Lcoil3/size/Size;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 PLephyra/shared/ui/theme/MotionKt;-><clinit>()V
 PLephyra/shared/ui/theme/MotionKt;->fadeSpec()Landroidx/compose/animation/core/FiniteAnimationSpec;
-PLephyra/shared/ui/theme/MotionKt;->getMoveEasing()Landroidx/compose/animation/core/CubicBezierEasing;
+PLephyra/shared/ui/theme/MotionKt;->getMOVE_EASING()Landroidx/compose/animation/core/CubicBezierEasing;
 PLephyra/shared/ui/components/ProgressBarKt$$ExternalSyntheticLambda0;-><init>(F)V
 PLephyra/shared/ui/components/ProgressBarKt$$ExternalSyntheticLambda0;->invoke(Ljava/lang/Object;)Ljava/lang/Object;
 PLephyra/shared/ui/components/ProgressBarKt;->$r8$lambda$E5LZYUhmnLVzCrSTqifExDkdEjg(FLandroidx/compose/ui/graphics/drawscope/DrawScope;)Lkotlin/Unit;

@@ -12,7 +12,7 @@ import ephyra.shared.R
 import java.util.Locale
 
 /** Codecs by the names their makers gave them. The same in every language */
-private val Codecs = mapOf(
+private val CODECS = mapOf(
     "h264" to "H.264", "hevc" to "HEVC", "av1" to "AV1", "vp9" to "VP9", "vp8" to "VP8", "vc1" to "VC-1",
     "mpeg2video" to "MPEG-2", "mpeg4" to "MPEG-4",
     "ac3" to "Dolby Digital", "eac3" to "Dolby Digital+", "truehd" to "Dolby TrueHD", "dts" to "DTS",
@@ -22,7 +22,7 @@ private val Codecs = mapOf(
 )
 
 /** Files may name a language by its English name, which Android does not know: "ger" for "deu" */
-private val Languages = mapOf(
+private val LANGUAGES = mapOf(
     "alb" to "sqi", "arm" to "hye", "baq" to "eus", "bur" to "mya", "chi" to "zho", "cze" to "ces", "dut" to "nld",
     "fre" to "fra", "geo" to "kat", "ger" to "deu", "gre" to "ell", "ice" to "isl", "mac" to "mkd", "mao" to "mri",
     "may" to "msa", "per" to "fas", "rum" to "ron", "slo" to "slk", "tib" to "bod", "wel" to "cym",
@@ -67,7 +67,7 @@ class TrackFormatter(private val resources: Resources) {
 
     fun language(code: String?): String {
         if (code == null || code == "und") return resources.getString(R.string.track_unknown)
-        return Locale.forLanguageTag(Languages[code] ?: code).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
+        return Locale.forLanguageTag(LANGUAGES[code] ?: code).getDisplayLanguage(locale).replaceFirstChar { it.titlecase(locale) }
     }
 
     /** By the width too, because a wide film has fewer lines */
@@ -86,7 +86,7 @@ class TrackFormatter(private val resources: Resources) {
     /** The profile says it better, where there is one: "Dolby TrueHD + Dolby Atmos" */
     private fun audioFormat(audio: AudioTrack) = audio.profile?.takeIf { "Dolby" in it || "DTS" in it } ?: codec(audio.codec)
 
-    private fun codec(name: String) = Codecs[name.lowercase()] ?: name.uppercase()
+    private fun codec(name: String) = CODECS[name.lowercase()] ?: name.uppercase()
 
     private fun channels(audio: AudioTrack) = when (val count = audio.channels?.toInt()) {
         null -> null
