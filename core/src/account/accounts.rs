@@ -1,17 +1,7 @@
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
-use futures_util::future::join_all;
-use tokio::time::timeout;
-
-use super::{Account, Auth, Codes, Options, Proof, QuickConnect, SavedAccounts, SignIn, SignOut};
-use crate::{
-    Error,
-    runtime::Runtime,
-    server::{self, Addresses},
-};
-
-/// How long a server that is being forgotten has to hear who signed out. Provisional
-const HEAR: Duration = Duration::from_secs(2);
+use super::{Account, Auth, Codes, ForgetServer, Options, Proof, QuickConnect, SavedAccounts, SignIn, SignOut};
+use crate::{Error, runtime::Runtime, server};
 
 /// Signing in and out, and who did so on this device
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreAccounts"))]
@@ -19,10 +9,10 @@ pub struct Accounts {
     pub(crate) auth: Arc<dyn Auth>,
     pub(crate) codes: Arc<dyn Codes>,
     pub(crate) servers: Arc<dyn server::Store>,
-    pub(crate) addresses: Arc<dyn Addresses>,
     pub(crate) saved: Arc<SavedAccounts>,
     pub(crate) sign_in: SignIn,
     pub(crate) sign_out: SignOut,
+    pub(crate) forget_server: ForgetServer,
     pub(crate) runtime: Runtime,
 }
 
@@ -59,20 +49,7 @@ impl Accounts {
 
     /// Signs out everyone who is on a server, and forgets the server
     pub async fn forget_server(&self, id: String) -> Result<(), Error> {
-        let (sign_out, saved) = (self.sign_out.clone(), self.saved.clone());
-        let (servers, addresses) = (self.servers.clone(), self.addresses.clone());
-        self.runtime
-            .command(async move {
-                let mut heard = Vec::new();
-                for account in saved.all().await?.iter().filter(|account| account.server.id == id) {
-                    heard.push(sign_out.run(&account.id).await?);
-                }
-                // Before its addresses are gone. One that is off keeps nobody waiting for long
-                let _ = timeout(HEAR, join_all(heard)).await;
-                servers.delete(&id).await?;
-                addresses.forget(&id);
-                Ok(())
-            })
-            .await
+        let forget_server = self.forget_server.clone();
+        self.runtime.command(async move { forget_server.run(&id).await }).await
     }
 }

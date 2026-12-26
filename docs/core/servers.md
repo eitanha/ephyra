@@ -62,6 +62,7 @@ Who does what, in `account`:
 | `Accounts` | What the UIs call. Passes each call on |
 | `SignIn` | Signs a user in on the server, then remembers the account. For a password and for Quick Connect |
 | `SignOut` | Forgets an account and its stored answers, then tells the server |
+| `ForgetServer` | Signs out everyone who is on a server, then forgets the server |
 | `SavedAccounts` | The accounts on this device, each with its token |
 | `OpenAccount` | The account of one `Session`: read once, and [compared with the server](structure.md#client-and-session) |
 | `Auth`, `Codes` | The requests to the server. Implemented in `integrations/jellyfin/accounts.rs` |

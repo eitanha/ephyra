@@ -16,7 +16,7 @@ use tokio::runtime::Handle;
 
 use crate::{
     Error,
-    account::{self, Accounts, Auth, OpenAccount, SavedAccounts, SecretStore, SignIn, SignOut, Tokens},
+    account::{self, Accounts, Auth, ForgetServer, OpenAccount, SavedAccounts, SecretStore, SignIn, SignOut, Tokens},
     cache::{self, Cache, Stores},
     integrations::jellyfin::{
         self, Requests,
@@ -69,19 +69,23 @@ impl Client {
         let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
+        let sign_in = SignIn { auth: auth.clone(), saved: saved.clone(), runtime: runtime.clone() };
+        let sign_out =
+            SignOut { auth: auth.clone(), saved: saved.clone(), answers: answers.clone(), runtime: runtime.clone() };
+        let forget_server = ForgetServer {
+            saved: saved.clone(),
+            sign_out: sign_out.clone(),
+            servers: known.clone(),
+            addresses: addresses.clone(),
+        };
         let accounts = Arc::new(Accounts {
             auth: auth.clone(),
             codes: Arc::new(jellyfin::Codes { requests: requests.clone(), runtime: runtime.clone() }),
             servers: known,
-            addresses: addresses.clone(),
             saved: saved.clone(),
-            sign_in: SignIn { auth: auth.clone(), saved: saved.clone(), runtime: runtime.clone() },
-            sign_out: SignOut {
-                auth: auth.clone(),
-                saved: saved.clone(),
-                answers: answers.clone(),
-                runtime: runtime.clone(),
-            },
+            sign_in,
+            sign_out,
+            forget_server,
             runtime: runtime.clone(),
         });
 
