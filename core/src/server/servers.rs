@@ -2,19 +2,19 @@ use std::sync::Arc;
 
 use futures_util::{StreamExt, stream::FuturesOrdered};
 
-use super::{Address, Finder, Info, Known, Server, Version, reachable};
+use super::{Address, Finder, Info, Server, Store, Version, reachable};
 use crate::Error;
 
 /// The servers this device knows
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreServers"))]
 pub struct Servers {
     finder: Arc<dyn Finder>,
-    known: Arc<dyn Known>,
+    store: Arc<dyn Store>,
 }
 
 impl Servers {
-    pub(crate) fn new(finder: Arc<dyn Finder>, known: Arc<dyn Known>) -> Self {
-        Self { finder, known }
+    pub(crate) fn new(finder: Arc<dyn Finder>, store: Arc<dyn Store>) -> Self {
+        Self { finder, store }
     }
 }
 
@@ -22,19 +22,19 @@ impl Servers {
 impl Servers {
     /// The servers that were added on this device, the first one first
     pub async fn remembered(&self) -> Result<Vec<Server>, Error> {
-        self.known.all().await
+        self.store.all().await
     }
 
     /// Finds the server at an address as a person types it, and remembers it. The scheme and the port can be missing
     pub async fn add(&self, address: String) -> Result<Server, Error> {
         let server = self.find(&address).await?;
-        self.known.save(&server).await?;
+        self.store.save(&server).await?;
         Ok(server)
     }
 
     /// Asks a server that was added before whether it answers now. The problem says why it does not
     pub async fn check(&self, server: String) -> Result<(), Error> {
-        reachable::search(&*self.finder, &*self.known, &server).await.map(drop)
+        reachable::search(&*self.finder, &*self.store, &server).await.map(drop)
     }
 }
 
@@ -100,7 +100,7 @@ mod tests {
     struct Memory(Mutex<Vec<Server>>);
 
     #[async_trait]
-    impl Known for Memory {
+    impl Store for Memory {
         async fn all(&self) -> Result<Vec<Server>, Error> {
             Ok(self.0.lock().unwrap().clone())
         }

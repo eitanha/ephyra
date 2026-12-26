@@ -3,6 +3,7 @@
 pub mod account;
 pub mod cache;
 pub mod client;
+mod database;
 mod error;
 pub mod image;
 mod jellyfin;
@@ -11,7 +12,6 @@ pub mod media;
 pub mod playback;
 mod runtime;
 pub mod server;
-mod store;
 
 pub use error::Error;
 

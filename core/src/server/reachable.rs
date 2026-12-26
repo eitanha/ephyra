@@ -10,7 +10,7 @@ use futures_util::{
     stream::FuturesUnordered,
 };
 
-use super::{Address, Addresses, Finder, Info, Known, Server};
+use super::{Address, Addresses, Finder, Info, Server, Store};
 use crate::Error;
 
 /// Finds which of a server's addresses works now, by asking all of them who they are.
@@ -18,7 +18,7 @@ use crate::Error;
 /// Requests made while it looks share one search, and also its failure. The next request after that looks anew.
 pub(crate) struct Reachable {
     finder: Arc<dyn Finder>,
-    known: Arc<dyn Known>,
+    store: Arc<dyn Store>,
     places: Arc<Mutex<Places>>,
 }
 
@@ -45,8 +45,8 @@ impl Places {
 }
 
 impl Reachable {
-    pub fn new(finder: Arc<dyn Finder>, known: Arc<dyn Known>) -> Self {
-        Self { finder, known, places: Arc::default() }
+    pub fn new(finder: Arc<dyn Finder>, store: Arc<dyn Store>) -> Self {
+        Self { finder, store, places: Arc::default() }
     }
 
     /// The search that is on its way, or a new one
@@ -60,9 +60,9 @@ impl Reachable {
     }
 
     fn look(&self, server: String) -> Answer {
-        let (finder, known, places) = (self.finder.clone(), self.known.clone(), self.places.clone());
+        let (finder, store, places) = (self.finder.clone(), self.store.clone(), self.places.clone());
         let looking = async move {
-            let answer = search(&*finder, &*known, &server).await;
+            let answer = search(&*finder, &*store, &server).await;
             places.lock().unwrap().finish(server, &answer);
             answer
         };
@@ -99,9 +99,8 @@ impl Addresses for Reachable {
 }
 
 /// The first of a known server's addresses to answer. All are asked at once
-pub(super) async fn search(finder: &dyn Finder, known: &dyn Known, id: &str) -> Result<Address, Error> {
-    let server = known.all().await?.into_iter().find(|server| server.id == id);
-    let server = server.ok_or_else(|| Error::NotFound { detail: format!("no server {id} on this device") })?;
+pub(super) async fn search(finder: &dyn Finder, store: &dyn Store, id: &str) -> Result<Address, Error> {
+    let server = store.get(id).await?;
     let mut problem = Error::Unreachable { detail: "the server has no address".into() };
 
     let mut answers: FuturesUnordered<_> = server.addresses.iter().map(|address| finder.info(address)).collect();
@@ -158,7 +157,7 @@ mod tests {
     struct One(Server);
 
     #[async_trait]
-    impl Known for One {
+    impl Store for One {
         async fn all(&self) -> Result<Vec<Server>, Error> {
             Ok(vec![self.0.clone()])
         }

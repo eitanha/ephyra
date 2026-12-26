@@ -7,7 +7,7 @@ use super::{Account, Auth, Book, Codes, Exit, Options, Proof, QuickConnect};
 use crate::{
     Error,
     runtime::Runtime,
-    server::{Addresses, Known, Server},
+    server::{self, Addresses},
 };
 
 /// How long a server that is being forgotten has to hear who signed out. Provisional
@@ -18,7 +18,7 @@ const HEAR: Duration = Duration::from_secs(2);
 pub struct Accounts {
     auth: Arc<dyn Auth>,
     codes: Arc<dyn Codes>,
-    known: Arc<dyn Known>,
+    servers: Arc<dyn server::Store>,
     addresses: Arc<dyn Addresses>,
     book: Arc<Book>,
     exit: Exit,
@@ -29,18 +29,13 @@ impl Accounts {
     pub(crate) fn new(
         auth: Arc<dyn Auth>,
         codes: Arc<dyn Codes>,
-        known: Arc<dyn Known>,
+        servers: Arc<dyn server::Store>,
         addresses: Arc<dyn Addresses>,
         book: Arc<Book>,
         exit: Exit,
         runtime: Runtime,
     ) -> Self {
-        Self { auth, codes, known, addresses, book, exit, runtime }
-    }
-
-    async fn server(&self, id: &str) -> Result<Server, Error> {
-        let server = self.known.all().await?.into_iter().find(|server| server.id == id);
-        server.ok_or_else(|| Error::NotFound { detail: format!("no server {id} on this device") })
+        Self { auth, codes, servers, addresses, book, exit, runtime }
     }
 }
 
@@ -57,7 +52,7 @@ impl Accounts {
 
     pub async fn sign_in(&self, server: String, username: String, password: String) -> Result<Account, Error> {
         let proof = Proof::Password { username, password: password.into() };
-        let server = self.server(&server).await?;
+        let server = self.servers.get(&server).await?;
 
         let (auth, book) = (self.auth.clone(), self.book.clone());
         self.runtime
@@ -69,7 +64,7 @@ impl Accounts {
     }
 
     pub async fn quick_connect(&self, server: String) -> Result<Arc<QuickConnect>, Error> {
-        let server = self.server(&server).await?;
+        let server = self.servers.get(&server).await?;
         let code = self.codes.request(&server.id).await?;
 
         Ok(Arc::new(QuickConnect {
@@ -92,7 +87,7 @@ impl Accounts {
     /// Signs out everyone who is on a server, and forgets the server
     pub async fn forget_server(&self, id: String) -> Result<(), Error> {
         let (exit, book) = (self.exit.clone(), self.book.clone());
-        let (known, addresses) = (self.known.clone(), self.addresses.clone());
+        let (servers, addresses) = (self.servers.clone(), self.addresses.clone());
         self.runtime
             .command(async move {
                 let mut heard = Vec::new();
@@ -101,7 +96,7 @@ impl Accounts {
                 }
                 // Before its addresses are gone. One that is off keeps nobody waiting for long
                 let _ = timeout(HEAR, join_all(heard)).await;
-                known.delete(&id).await?;
+                servers.delete(&id).await?;
                 addresses.forget(&id);
                 Ok(())
             })

@@ -3,14 +3,14 @@ use std::sync::Arc;
 use tokio::task::JoinHandle;
 
 use super::{Auth, Book};
-use crate::{Error, cache::Storages, runtime::Runtime};
+use crate::{Error, cache::Stores, runtime::Runtime};
 
 /// Signs accounts out: on this device first, and then on their server
 #[derive(Clone)]
 pub(crate) struct Exit {
     pub auth: Arc<dyn Auth>,
     pub book: Arc<Book>,
-    pub answers: Storages,
+    pub answers: Stores,
     pub runtime: Runtime,
 }
 

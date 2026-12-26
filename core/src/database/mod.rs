@@ -1,10 +1,14 @@
+//! Opens a SQLite file, upgrades it, and runs jobs in it. Knows no tables. Private to the core.
+
+mod schema;
+
 use std::{
-    fs,
-    path::{Path, PathBuf},
+    path::PathBuf,
     sync::{Arc, Mutex},
 };
 
 use rusqlite::{Connection, ErrorCode, Transaction};
+pub use schema::Schema;
 
 use crate::{Error, runtime::Runtime};
 
@@ -15,33 +19,15 @@ pub struct Database {
     runtime: Runtime,
 }
 
-/// The tables of a file, and what happens to one that has others
-#[derive(Clone, Copy)]
-pub enum Shape {
-    /// One step for each version. An older file gets the steps it misses, and keeps what is in it
-    Steps(&'static [&'static str]),
-    /// For what can be lost: a file of another version, or a broken one, is deleted and made again
-    Disposable { version: u32, tables: &'static str },
-}
-
-impl Shape {
-    /// Deletes a broken file if it can be lost, so that the next job makes a new one
-    fn discard(self, path: &Path) {
-        if let Self::Disposable { .. } = self {
-            delete(path);
-        }
-    }
-}
-
 struct File {
     path: PathBuf,
-    shape: Shape,
+    schema: Schema,
     connection: Mutex<Option<Connection>>,
 }
 
 impl Database {
-    pub fn new(path: PathBuf, shape: Shape, runtime: Runtime) -> Self {
-        Self { file: Arc::new(File { path, shape, connection: Mutex::default() }), runtime }
+    pub fn new(path: PathBuf, schema: Schema, runtime: Runtime) -> Self {
+        Self { file: Arc::new(File { path, schema, connection: Mutex::default() }), runtime }
     }
 
     /// Runs a job in a transaction, so all of its changes happen or none do
@@ -60,13 +46,13 @@ impl File {
         let mut connection = self.connection.lock().unwrap();
         let open = match &mut *connection {
             Some(open) => open,
-            closed => closed.insert(open(&self.path, self.shape)?),
+            closed => closed.insert(self.schema.open(&self.path)?),
         };
 
         let answer = transact(open, job);
         if answer.as_ref().is_err_and(is_broken) {
             *connection = None;
-            self.shape.discard(&self.path);
+            self.schema.discard(&self.path);
         }
         answer
     }
@@ -82,79 +68,25 @@ fn transact<T>(
     Ok(answer)
 }
 
-fn open(path: &Path, shape: Shape) -> rusqlite::Result<Connection> {
-    match shape {
-        Shape::Steps(steps) => keep(path, steps),
-        Shape::Disposable { version, tables } => reuse(path, version).or_else(|_| replace(path, version, tables)),
-    }
-}
-
-fn keep(path: &Path, steps: &[&str]) -> rusqlite::Result<Connection> {
-    let mut connection = Connection::open(path)?;
-    connection.pragma_update(None, "foreign_keys", true)?;
-
-    let done = version(&connection)? as usize;
-    for (index, step) in steps.iter().enumerate().skip(done) {
-        let transaction = connection.transaction()?;
-        transaction.execute_batch(step)?;
-        transaction.pragma_update(None, "user_version", index as u32 + 1)?;
-        transaction.commit()?;
-    }
-    Ok(connection)
-}
-
-/// The file as it is, if it is of this version
-fn reuse(path: &Path, expected: u32) -> rusqlite::Result<Connection> {
-    let connection = Connection::open(path)?;
-    if version(&connection)? != expected {
-        return Err(rusqlite::Error::InvalidQuery);
-    }
-    hurry(connection)
-}
-
-fn replace(path: &Path, version: u32, tables: &str) -> rusqlite::Result<Connection> {
-    delete(path);
-    let connection = Connection::open(path)?;
-    connection.execute_batch(tables)?;
-    connection.pragma_update(None, "user_version", version)?;
-    hurry(connection)
-}
-
-fn delete(path: &Path) {
-    for end in ["", "-wal", "-shm", "-journal"] {
-        // Most of them are not there
-        let _ = fs::remove_file(format!("{}{end}", path.display()));
-    }
-}
-
-/// Writes without waiting for the disk each time. After a power cut the newest answers may be gone
-fn hurry(connection: Connection) -> rusqlite::Result<Connection> {
-    connection.pragma_update(None, "journal_mode", "WAL")?;
-    connection.pragma_update(None, "synchronous", "NORMAL")?;
-    Ok(connection)
-}
-
-fn version(connection: &Connection) -> rusqlite::Result<u32> {
-    connection.pragma_query_value(None, "user_version", |row| row.get(0))
-}
-
 fn is_broken(error: &rusqlite::Error) -> bool {
     matches!(error.sqlite_error_code(), Some(ErrorCode::DatabaseCorrupt | ErrorCode::NotADatabase))
 }
 
 #[cfg(test)]
 mod tests {
-    use super::*;
+    use std::fs;
 
-    const FIRST: &[&str] = &["CREATE TABLE a (value TEXT)"];
-    const SECOND: &[&str] = &["CREATE TABLE a (value TEXT)", "ALTER TABLE a ADD COLUMN more TEXT"];
+    use super::{schema::Step, *};
 
-    fn disposable(version: u32) -> Shape {
-        Shape::Disposable { version, tables: "CREATE TABLE a (value TEXT)" }
+    const FIRST: &[Step] = &[&["CREATE TABLE a (value TEXT);", "CREATE TABLE b (value TEXT);"]];
+    const SECOND: &[Step] = &[FIRST[0], &["ALTER TABLE a ADD COLUMN more TEXT;"]];
+
+    fn disposable(version: u32) -> Schema {
+        Schema::Disposable { version, tables: "CREATE TABLE a (value TEXT)" }
     }
 
-    fn file(folder: &tempfile::TempDir, shape: Shape) -> File {
-        File { path: folder.path().join("test.db"), shape, connection: Mutex::default() }
+    fn file(folder: &tempfile::TempDir, schema: Schema) -> File {
+        File { path: folder.path().join("test.db"), schema, connection: Mutex::default() }
     }
 
     fn add(file: &File) -> rusqlite::Result<usize> {
@@ -168,10 +100,10 @@ mod tests {
     #[test]
     fn a_new_version_keeps_what_was_there() {
         let folder = tempfile::tempdir().unwrap();
-        add(&file(&folder, Shape::Steps(FIRST))).unwrap();
+        add(&file(&folder, Schema::Steps(FIRST))).unwrap();
 
         for _ in 0..2 {
-            let newer = file(&folder, Shape::Steps(SECOND));
+            let newer = file(&folder, Schema::Steps(SECOND));
             let row = newer.run(|database| {
                 database.query_row("SELECT value, more FROM a", (), |row| Ok((row.get(0)?, row.get(1)?)))
             });
@@ -182,7 +114,7 @@ mod tests {
     #[test]
     fn a_job_that_fails_changes_nothing() {
         let folder = tempfile::tempdir().unwrap();
-        let file = file(&folder, Shape::Steps(FIRST));
+        let file = file(&folder, Schema::Steps(FIRST));
 
         let failed = file.run(|database| {
             database.execute("INSERT INTO a VALUES ('half')", ())?;

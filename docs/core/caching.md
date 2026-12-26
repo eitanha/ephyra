@@ -1,6 +1,6 @@
 # Rust core: caching
 
-**Read when:** changing `cache` or `store`, or how a page gets stored data and later changes.
+**Read when:** changing `cache`, or how a page gets stored data and later changes.
 **Covers:** what is stored, when it is out of date, where it is kept, and how open pages learn about changes.
 **The core as a whole:** [structure.md](structure.md).
 
@@ -99,7 +99,7 @@ What pages get from it:
 
 - **Plain calls, no observer.** Each platform combines them in its own idiom: a `Flow` in [Kotlin](../android-shared/structure.md#core-library), a `Feed` on the [desktop](../desktop-ui/structure.md#loading-data).
 - **One cache for everything.** A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`, and so on.
-- **Kept in a [`Storage`](#storage),** which survives a restart, so the first page after a cold start has data to show.
+- **Kept in a [`Store`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
 - **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
 - **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `Cached` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
@@ -112,7 +112,7 @@ Where stored answers are kept is an interface, so it can be swapped in the wirin
 
 ```rust
 #[async_trait]
-pub trait Storage: Send + Sync {
+pub trait Store: Send + Sync {
     async fn get(&self, key: &str) -> Option<String>;
     async fn put(&self, key: &str, value: &str);
     async fn clear(&self);
@@ -121,17 +121,17 @@ pub trait Storage: Send + Sync {
 
 | Implementation | Keeps data |
 | --- | --- |
-| SQLite | On disk. The default |
-| Memory | Until the app closes. Used in tests |
-| `Stacked` | In a list of other storages. Reads ask each in order and fill the ones before the first that answers; writes go to all of them |
+| `SqliteStore` | On disk, in `cache.db`. The default |
+| `MemoryStore` | Until the app closes. Used in tests |
+| `Stacked` | In a list of other stores. Reads ask each in order and fill the ones before the first that answers; writes go to all of them |
 
 ```rust
 Stacked(vec![memory, sqlite])   // fastest first
 ```
 
-- **One storage per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one, `Storages`, to the session and to `account`, which can then clear the answers of a user whose session is not open.
-- **Each storage limits its own size** and removes its oldest answers. SQLite keeps 16 MB of text for each account (provisional).
-- **A storage that fails acts as if it were empty.** It logs the error, and the page comes from the server.
+- **One store per account.** It sees only that account's answers, so `clear()` deletes those and no others. `client` gives the function that creates one, `Stores`, to the session and to `account`, which can then clear the answers of a user whose session is not open.
+- **Each store limits its own size** and removes its oldest answers. SQLite keeps 16 MB of text for each account (provisional).
+- **A store that fails acts as if it were empty.** It logs the error, and the page comes from the server.
 - **`Cache` turns values into text and back,** as JSON. A stored copy it cannot read acts as if it were missing.
 - **SQLite alone comes first.** Memory goes in front of it only if a measurement on the TV shows SQLite is too slow.
 
@@ -156,7 +156,7 @@ The user's own changes and changes from other devices reach a page the same way.
 
 | Decision | Buys | Costs |
 | --- | --- | --- |
-| Cache in the core, read with a plain call, kept behind a `Storage` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
+| Cache in the core, read with a plain call, kept behind a `Store` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
 | Asking the server and storing are separate, joined by `Cached` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
 | Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |

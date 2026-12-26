@@ -2,31 +2,31 @@ use std::sync::Arc;
 
 use secrecy::SecretString;
 
-use super::{Account, Remembered, SignedIn, Tokens, User};
+use super::{Account, SignedIn, Store, Tokens, User};
 use crate::{Error, server::Server};
 
 /// The accounts on this device, each with its token.
 ///
 /// It writes the account first and removes it last, so a token never stays behind without its account.
 pub(crate) struct Book {
-    remembered: Arc<dyn Remembered>,
+    store: Arc<dyn Store>,
     tokens: Tokens,
 }
 
 impl Book {
-    pub fn new(remembered: Arc<dyn Remembered>, tokens: Tokens) -> Self {
-        Self { remembered, tokens }
+    pub fn new(store: Arc<dyn Store>, tokens: Tokens) -> Self {
+        Self { store, tokens }
     }
 
     pub async fn all(&self) -> Result<Vec<Account>, Error> {
-        self.remembered.all().await
+        self.store.all().await
     }
 
     pub async fn add(&self, server: Server, signed_in: SignedIn) -> Result<Account, Error> {
         let User { id, name, picture } = signed_in.user;
         let account = Account { id: format!("{}/{id}", server.id), name, picture, server };
 
-        self.remembered.save(&account).await?;
+        self.store.save(&account).await?;
         self.tokens.put(&account.id, signed_in.token).await?;
         Ok(account)
     }
@@ -47,13 +47,13 @@ impl Book {
         if account == *old {
             return Ok(account);
         }
-        self.remembered.update(&account).await?;
+        self.store.update(&account).await?;
         Ok(account)
     }
 
     pub async fn remove(&self, id: &str) -> Result<(), Error> {
         self.tokens.delete(id).await?;
-        self.remembered.delete(id).await
+        self.store.delete(id).await
     }
 }
 

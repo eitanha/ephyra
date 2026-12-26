@@ -4,6 +4,8 @@ mod address;
 mod logged;
 mod reachable;
 mod servers;
+mod sqlite;
+mod store;
 mod version;
 
 use async_trait::async_trait;
@@ -12,6 +14,8 @@ pub use address::Address;
 pub(crate) use logged::Logged;
 pub(crate) use reachable::Reachable;
 pub use servers::Servers;
+pub(crate) use sqlite::{SqliteStore, TABLES};
+pub use store::Store;
 pub use version::Version;
 
 use crate::Error;
@@ -39,18 +43,6 @@ pub struct Info {
 #[async_trait]
 pub trait Finder: Send + Sync {
     async fn info(&self, address: &Address) -> Result<Info, Error>;
-}
-
-/// Remembers servers
-#[async_trait]
-pub trait Known: Send + Sync {
-    async fn all(&self) -> Result<Vec<Server>, Error>;
-
-    /// Adds the server, or its addresses if it is known already
-    async fn save(&self, server: &Server) -> Result<(), Error>;
-
-    /// Deletes the server and its addresses. Fails while someone is signed in on it
-    async fn delete(&self, id: &str) -> Result<(), Error>;
 }
 
 /// Says where a server is now

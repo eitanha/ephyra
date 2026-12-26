@@ -5,6 +5,8 @@ mod book;
 mod exit;
 mod opened;
 mod quick_connect;
+mod sqlite;
+mod store;
 mod tokens;
 
 use std::time::Duration;
@@ -17,6 +19,8 @@ pub(crate) use book::Book;
 pub(crate) use exit::Exit;
 pub(crate) use opened::Opened;
 pub use quick_connect::QuickConnect;
+pub(crate) use sqlite::{PICTURE, SqliteStore, TABLES};
+pub use store::Store;
 pub(crate) use tokens::Tokens;
 
 use crate::{Error, image::Image, server::Server};
@@ -94,17 +98,6 @@ pub trait Codes: Send + Sync {
     async fn request(&self, server: &str) -> Result<Code, Error>;
     /// Returns once the user has approved the code. `NotFound` when it is too late
     async fn approved(&self, server: &str, code: &Code) -> Result<(), Error>;
-}
-
-/// Remembers accounts
-#[async_trait]
-pub trait Remembered: Send + Sync {
-    async fn all(&self) -> Result<Vec<Account>, Error>;
-    async fn save(&self, account: &Account) -> Result<(), Error>;
-
-    /// Changes the name and the picture of an account that is still remembered
-    async fn update(&self, account: &Account) -> Result<(), Error>;
-    async fn delete(&self, id: &str) -> Result<(), Error>;
 }
 
 /// Keeps access tokens, in the safe place each platform has. Its calls may hold their thread

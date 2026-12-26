@@ -1,5 +1,6 @@
 //! Creates everything in the core and connects it. The only module that names concrete types.
 
+mod databases;
 mod library;
 mod session;
 
@@ -12,8 +13,8 @@ use tokio::runtime::Handle;
 pub use crate::jellyfin::Device;
 use crate::{
     Error,
-    account::{Accounts, Book, Exit, Opened, SecretStore, Tokens},
-    cache::{Cache, Cached, Storages},
+    account::{self, Accounts, Book, Exit, Opened, SecretStore, Tokens},
+    cache::{self, Cache, Cached, Stores},
     image::Images,
     jellyfin::{
         self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerSheets,
@@ -21,8 +22,7 @@ use crate::{
     },
     playback::{Announced, Starter},
     runtime::Runtime,
-    server::{Addresses, Logged, Reachable, Servers},
-    store::{self, Answers, KnownServers, RememberedAccounts},
+    server::{self, Addresses, Logged, Reachable, Servers},
 };
 
 /// The core, as an app sees it. Each app creates one at launch and keeps it for the life of the process
@@ -37,7 +37,7 @@ pub struct Client {
     exchange: Arc<dyn Exchange>,
     auth: Arc<ServerAuth>,
     book: Arc<Book>,
-    answers: Storages,
+    answers: Stores,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export)]
@@ -48,13 +48,13 @@ impl Client {
         let runtime = Runtime::start()?;
         let connections = jellyfin::connections()?;
 
-        let database = store::ephyra(Path::new(&folder), runtime.clone());
-        let known = Arc::new(KnownServers(database.clone()));
-        let book = Arc::new(Book::new(Arc::new(RememberedAccounts(database)), Tokens::new(secrets, runtime.clone())));
+        let database = databases::ephyra(Path::new(&folder), runtime.clone());
+        let known = Arc::new(server::SqliteStore::new(database.clone()));
+        let remembered = Arc::new(account::SqliteStore::new(database, known.clone()));
+        let book = Arc::new(Book::new(remembered, Tokens::new(secrets, runtime.clone())));
 
-        let stored = store::cache(Path::new(&folder), runtime.clone());
-        let answers: Storages =
-            Arc::new(move |account| Arc::new(Answers { database: stored.clone(), account: account.into() }));
+        let stored = databases::cache(Path::new(&folder), runtime.clone());
+        let answers: Stores = Arc::new(move |account| Arc::new(cache::SqliteStore::new(stored.clone(), account)));
 
         let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(connections.clone(), runtime.clone()))));
         let identity = Identity::new(&device);

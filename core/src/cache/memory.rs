@@ -2,20 +2,20 @@ use std::{collections::VecDeque, sync::Mutex};
 
 use async_trait::async_trait;
 
-use super::Storage;
+use super::Store;
 
 /// How many answers to keep. Provisional
 const KEEP: usize = 64;
 
 /// Keeps answers until the app closes, and at most 64 of them
 #[derive(Default)]
-pub struct Memory {
+pub struct MemoryStore {
     /// Each with its name, the oldest first
     answers: Mutex<VecDeque<(String, String)>>,
 }
 
 #[async_trait]
-impl Storage for Memory {
+impl Store for MemoryStore {
     async fn get(&self, key: &str) -> Option<String> {
         let answers = self.answers.lock().unwrap();
         answers.iter().find(|(name, _)| name == key).map(|(_, value)| value.clone())
@@ -44,12 +44,12 @@ mod tests {
 
     #[test]
     fn the_oldest_answer_makes_room() {
-        let memory = Memory::default();
+        let store = MemoryStore::default();
         for number in 0..=KEEP {
-            memory.put(&number.to_string(), "answer").now_or_never().unwrap();
+            store.put(&number.to_string(), "answer").now_or_never().unwrap();
         }
 
-        assert_eq!(memory.get("0").now_or_never().unwrap(), None);
-        assert_eq!(memory.get("1").now_or_never().unwrap().as_deref(), Some("answer"));
+        assert_eq!(store.get("0").now_or_never().unwrap(), None);
+        assert_eq!(store.get("1").now_or_never().unwrap().as_deref(), Some("answer"));
     }
 }

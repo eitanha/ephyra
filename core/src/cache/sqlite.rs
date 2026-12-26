@@ -1,20 +1,37 @@
 use async_trait::async_trait;
 use rusqlite::OptionalExtension;
 
-use super::Database;
-use crate::cache::Storage;
+use super::Store;
+use crate::database::Database;
+
+pub const TABLES: &str = "
+    CREATE TABLE answer (
+        id INTEGER PRIMARY KEY, -- The newest has the highest
+        account TEXT NOT NULL,
+        name TEXT NOT NULL,
+        size INTEGER NOT NULL,
+        value TEXT NOT NULL,
+        UNIQUE (account, name)
+    ) STRICT;
+";
 
 /// How much text to keep for one account, in bytes. Provisional
 const KEEP: i64 = 16 * 1024 * 1024;
 
-/// One account's answers in `cache.db`
-pub struct Answers {
-    pub database: Database,
-    pub account: String,
+/// Keeps the answers of one account in a database
+pub struct SqliteStore {
+    database: Database,
+    account: String,
+}
+
+impl SqliteStore {
+    pub fn new(database: Database, account: &str) -> Self {
+        Self { database, account: account.into() }
+    }
 }
 
 #[async_trait]
-impl Storage for Answers {
+impl Store for SqliteStore {
     async fn get(&self, key: &str) -> Option<String> {
         let (account, key) = (self.account.clone(), key.to_owned());
         let answer = self.database.run(move |database| {
@@ -58,10 +75,15 @@ impl Storage for Answers {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{runtime::Runtime, store::cache};
+    use crate::{database::Schema, runtime::Runtime};
 
-    fn answers(database: &Database, account: &str) -> Answers {
-        Answers { database: database.clone(), account: account.into() }
+    fn database(folder: &tempfile::TempDir, runtime: &Runtime) -> Database {
+        let schema = Schema::Disposable { version: 1, tables: TABLES };
+        Database::new(folder.path().join("test.db"), schema, runtime.clone())
+    }
+
+    fn of(account: &str, database: &Database) -> SqliteStore {
+        SqliteStore::new(database.clone(), account)
     }
 
     #[test]
@@ -69,17 +91,17 @@ mod tests {
         let folder = tempfile::tempdir().unwrap();
         {
             let runtime = Runtime::start().unwrap();
-            let database = cache(folder.path(), runtime.clone());
+            let database = database(&folder, &runtime);
             runtime.handle().block_on(async {
-                answers(&database, "alice").put("movies", "old").await;
-                answers(&database, "alice").put("movies", "new").await;
-                answers(&database, "bob").put("movies", "his").await;
+                of("alice", &database).put("movies", "old").await;
+                of("alice", &database).put("movies", "new").await;
+                of("bob", &database).put("movies", "his").await;
             });
         }
 
         let runtime = Runtime::start().unwrap();
-        let database = cache(folder.path(), runtime.clone());
-        let (alice, bob) = (answers(&database, "alice"), answers(&database, "bob"));
+        let database = database(&folder, &runtime);
+        let (alice, bob) = (of("alice", &database), of("bob", &database));
         runtime.handle().block_on(async {
             assert_eq!(alice.get("movies").await.as_deref(), Some("new"));
             alice.clear().await;
@@ -92,7 +114,7 @@ mod tests {
     fn the_oldest_answers_make_room() {
         let folder = tempfile::tempdir().unwrap();
         let runtime = Runtime::start().unwrap();
-        let alice = answers(&cache(folder.path(), runtime.clone()), "alice");
+        let alice = of("alice", &database(&folder, &runtime));
         let big = "a".repeat(KEEP as usize / 2 - 10);
 
         runtime.handle().block_on(async {
