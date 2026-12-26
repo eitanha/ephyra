@@ -25,6 +25,7 @@ import coil3.request.ImageResult
 import coil3.request.Options
 import coil3.serviceLoaderEnabled
 import ephyra.core.CoreImagesInterface
+import ephyra.core.ImageKind
 import ephyra.shared.core.Log
 
 /** Does not grow with the library */
@@ -42,9 +43,10 @@ fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> Net
             add(Keyer<Picture> { picture, _ -> picture.key })
             add(Keyer<SheetPicture> { sheet, _ -> sheet.key })
             add(Fetcher.Factory<Picture> { picture, options, loader ->
-                downloads.fetcher(picture.key, options, loader) { Download(images.url(picture.image, picture.width.toUInt())) }
+                val again = picture.image.kind != ImageKind.Logo // A title takes its place at once
+                downloads.fetcher(picture.key, options, loader, again) { Download(images.url(picture.image, picture.width.toUInt())) }
             })
-            add(Fetcher.Factory<SheetPicture> { sheet, options, loader -> downloads.fetcher(sheet.key, options, loader, sheet.where) })
+            add(Fetcher.Factory<SheetPicture> { sheet, options, loader -> downloads.fetcher(sheet.key, options, loader, where = sheet.where) })
         }
         .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).build() }
         .memoryCache { MemoryCache.Builder().maxSizeBytes(IN_MEMORY).build() }
@@ -60,10 +62,17 @@ private class Downloads(private val http: Lazy<NetworkClient>) {
     /** So a page that asks for what is still loading ahead waits for that, and does not start again */
     private val together = lazyOf(DeDupeConcurrentRequestStrategy())
 
-    fun fetcher(key: String, options: Options, loader: ImageLoader, where: suspend () -> Download): Fetcher = NetworkFetcher(
+    /** [again] when a download that fails for a moment is repeated */
+    fun fetcher(
+        key: String,
+        options: Options,
+        loader: ImageLoader,
+        again: Boolean = true,
+        where: suspend () -> Download,
+    ): Fetcher = NetworkFetcher(
         url = key,
         options = options.copy(diskCacheKey = key),
-        networkClient = lazy { Retried(ImageClient(http.value, where)) },
+        networkClient = lazy { ImageClient(http.value, where).let { if (again) Retried(it) else it } },
         diskCache = lazy { loader.diskCache },
         cacheStrategy = lazyOf(OnlyPictures),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
