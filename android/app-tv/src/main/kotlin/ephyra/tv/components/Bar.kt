@@ -35,13 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.session.Tab
-import ephyra.shared.session.Viewer
-import ephyra.shared.texts.line
+import ephyra.shared.features.CurrentUser
+import ephyra.shared.features.Tab
+import ephyra.shared.features.UiState
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersAt
@@ -52,7 +51,7 @@ import ephyra.tv.ui.entersAt
  */
 @Composable
 fun Bar(
-    viewer: UiState<Viewer>,
+    viewer: UiState<CurrentUser>,
     current: Tab,
     goTo: (Tab) -> Unit,
     switchUser: () -> Unit,
@@ -80,14 +79,14 @@ fun Bar(
 }
 
 @Composable
-private fun User(viewer: Viewer, switchUser: () -> Unit, modifier: Modifier) {
+private fun User(viewer: CurrentUser, switchUser: () -> Unit, modifier: Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val name = stringResource(R.string.bar_switch_user, viewer.account.name)
 
     Avatar(
         viewer.account,
-        viewer.place,
+        viewer.index,
         AvatarSizes.Bar,
         modifier
             .drawBehind { if (focused) inset(-3.dp.toPx()) { ring() } }
@@ -118,7 +117,7 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit, modifier: Modif
             stringResource(tab.title),
             if (bright) TextStyles.CurrentTab else TextStyles.Tab,
             if (bright) Colors.Focus else Colors.Secondary,
-            lines = 1,
+            maxLines = 1,
         )
     }
 }
@@ -133,7 +132,7 @@ private fun ServerName(server: Server, offline: Boolean) {
         Alignment.CenterVertically,
     ) {
         ServerIcon(answers = !offline)
-        Label(server.name, TextStyles.ServerName, Colors.Label, lines = 1)
+        Label(server.name, TextStyles.ServerName, Colors.Label, maxLines = 1)
     }
 }
 

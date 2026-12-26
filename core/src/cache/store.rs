@@ -11,4 +11,4 @@ pub trait Store: Send + Sync {
 }
 
 /// Gives the store of one account
-pub type Stores = Arc<dyn Fn(&str) -> Arc<dyn Store> + Send + Sync>;
+pub type StoreFactory = Arc<dyn Fn(&str) -> Arc<dyn Store> + Send + Sync>;

@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.theme.Colors
 
 /** For the card of what the page is about, or of what plays. The line is outside of the picture, with a gap */
 fun Modifier.lineAroundPicture() = drawBehind {

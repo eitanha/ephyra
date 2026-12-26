@@ -2,12 +2,14 @@ package ephyra.tv.player
 
 import androidx.media3.common.Player
 import java.lang.reflect.Proxy
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
-/** A film that is at [atMs] for as long as nobody seeks. Everything that is not here fails */
-class FakePlayer(var atMs: Long = 0) : Player by nothing() {
+/** A film that is at [position] for as long as nobody seeks. Everything that is not here fails */
+class FakePlayer(var position: Duration = Duration.ZERO) : Player by nothing() {
     private var plays = true
 
-    override fun getCurrentPosition() = atMs
+    override fun getCurrentPosition() = position.inWholeMilliseconds
     override fun getPlayWhenReady() = plays
     override fun isPlaying() = plays
 
@@ -20,7 +22,7 @@ class FakePlayer(var atMs: Long = 0) : Player by nothing() {
     }
 
     override fun seekTo(positionMs: Long) {
-        atMs = positionMs
+        position = positionMs.milliseconds
     }
 }
 

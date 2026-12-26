@@ -1,11 +1,11 @@
 package ephyra.mobile.ui
 
 import androidx.compose.animation.ContentTransform
-import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
-import ephyra.shared.look.MOVE
+import ephyra.shared.ui.theme.moveSpec
 
 /** From one screen to the next */
-val Fading: ContentTransform = fadeIn(tween(MOVE)) togetherWith fadeOut(tween(MOVE))
+val Fading: ContentTransform = fadeIn(moveSpec(FastOutSlowInEasing)) togetherWith fadeOut(moveSpec(FastOutSlowInEasing))

@@ -41,9 +41,9 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Sort
-import ephyra.shared.look.Colors
-import ephyra.shared.texts.BrowseTexts
-import ephyra.shared.texts.line
+import ephyra.shared.features.browse.BrowseFormatter
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardStudio
 import ephyra.tv.components.rememberCardStudio
 import ephyra.tv.ui.Place
@@ -58,7 +58,7 @@ private const val LAYERS = 5
 /** All posters of a list, and where the remote is in them */
 class GridState(
     private val place: Place,
-    private val texts: BrowseTexts,
+    private val texts: BrowseFormatter,
     private val sizes: GridSizes,
     studio: CardStudio,
     scope: CoroutineScope,
@@ -99,7 +99,7 @@ class GridState(
     }
 
     /** What the user reads about the poster with the remote, for screen readers */
-    fun describe() = selected?.let { line(it.name, texts.card(it)) }.orEmpty()
+    fun describe() = selected?.let { joinParts(it.name, texts.cardDetail(it)) }.orEmpty()
 
     /** Asks for more when the remote is past the middle, so that a held key does not reach the end first */
     suspend fun keepGrowing(more: () -> Unit) = snapshotFlow { shown.size to (motion.selected * 2 >= shown.size) }
@@ -137,7 +137,7 @@ class GridLayer {
 }
 
 @Composable
-fun rememberGrid(texts: BrowseTexts): GridState {
+fun rememberGrid(texts: BrowseFormatter): GridState {
     val density = LocalDensity.current
     val studio = rememberCardStudio()
     val scope = rememberCoroutineScope()

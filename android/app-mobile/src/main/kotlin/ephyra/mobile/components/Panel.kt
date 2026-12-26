@@ -1,8 +1,8 @@
 package ephyra.mobile.components
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.MutableTransitionState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -60,9 +60,9 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.MOVE
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.moveSpec
 
 /**
  * What opens for a button, in whose box it has to be: from the bottom of a phone, and next to the button on a wide screen. Back and a
@@ -86,8 +86,8 @@ fun Panel(open: Boolean, title: String, detail: String?, close: () -> Unit, cont
 @Composable
 private fun PanelTitle(title: String, detail: String?, modifier: Modifier) {
     Row(modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp)) {
-        Label(title, TextStyles.PanelTitle, Colors.Text, lines = 1, Modifier.weight(1f).alignByBaseline().semantics { heading() })
-        if (detail != null) Label(detail, TextStyles.PanelDetail, Colors.Detail, lines = 1, Modifier.alignByBaseline())
+        Label(title, TextStyles.PanelTitle, Colors.Text, maxLines = 1, Modifier.weight(1f).alignByBaseline().semantics { heading() })
+        if (detail != null) Label(detail, TextStyles.PanelDetail, Colors.Detail, maxLines = 1, Modifier.alignByBaseline())
     }
 }
 
@@ -123,8 +123,8 @@ fun SheetFrame(
         AnimatedVisibility(
             shown,
             Modifier.align(Alignment.BottomCenter).statusBarsPadding(),
-            slideInVertically(tween(MOVE)) { it },
-            slideOutVertically(tween(MOVE)) { it },
+            slideInVertically(moveSpec(FastOutSlowInEasing)) { it },
+            slideOutVertically(moveSpec(FastOutSlowInEasing)) { it },
         ) {
             Column(
                 Modifier
@@ -170,7 +170,7 @@ private fun Popover(
     val place = with(LocalDensity.current) { remember { NextToButton(12.dp.roundToPx(), 16.dp.roundToPx()) } }
 
     Popup(place, close, PopupProperties(focusable = shown.targetState)) {
-        AnimatedVisibility(shown, enter = fadeIn(tween(MOVE)), exit = fadeOut(tween(MOVE))) {
+        AnimatedVisibility(shown, enter = fadeIn(moveSpec(FastOutSlowInEasing)), exit = fadeOut(moveSpec(FastOutSlowInEasing))) {
             PopoverCard(title, detail, content)
         }
     }

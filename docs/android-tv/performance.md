@@ -102,12 +102,12 @@ Each key used to cancel the running animation and start another. An animation sp
 Decoding used all four cores, and took them from the threads that put the movement on the screen. Three runs of holding Down had 31 stutters. With two threads of a low priority they had 20, though 2 of those were longer than one frame and none were before.
 
 ```kotlin
-val Background = Executors.newFixedThreadPool(2) { work ->
+val IMAGE_DISPATCHER = Executors.newFixedThreadPool(2) { work ->
     Thread { Process.setThreadPriority(Process.THREAD_PRIORITY_BACKGROUND); work.run() }
 }.asCoroutineDispatcher()
 ```
 
-- **Coil loads and decodes there too,** through `fetcherCoroutineContext` and `decoderCoroutineContext`. It only looks into its memory on the thread that asks, so a picture that is there shows [in the first frame](../android-shared/structure.md#the-first-screen). The cards ask from `Background`. Requests get the application's context, not the activity's, so nothing else of them needs the main thread.
+- **Coil loads and decodes there too,** through `fetcherCoroutineContext` and `decoderCoroutineContext`. It only looks into its memory on the thread that asks, so a picture that is there shows [in the first frame](../android-shared/structure.md#the-first-screen). The cards ask from `IMAGE_DISPATCHER`. Requests get the application's context, not the activity's, so nothing else of them needs the main thread.
 - **The current row loads its visible cards, one before and three after.** The next row loads its visible cards. The row above and the one after the next load as many as they show first. Everything else is dropped, and its loading is cancelled.
 - **Ask for each picture at the biggest size it is drawn:** 672 × 378 pixels for a backdrop in the rows, which takes 1 MB.
 - **Coil's memory cache has a fixed limit of 48 MB.** It does not grow with the library.

@@ -16,13 +16,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.ManageState
-import ephyra.shared.signin.ManageViewModel
+import ephyra.shared.features.signin.ManageUserState
+import ephyra.shared.features.signin.ManageUserViewModel
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.AvatarSizes
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
@@ -30,19 +30,19 @@ import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 
 @Composable
-fun ManageScreen(viewModel: ManageViewModel, done: () -> Unit) {
+fun ManageScreen(viewModel: ManageUserViewModel, done: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.takeIf { it.signedOut }) { done() }
+    NavigationEffect(state.takeIf { it.isSignedOut }) { done() }
     ManageContent(state, viewModel::signOut, done)
 }
 
 @Composable
-fun ManageContent(state: ManageState, signOut: () -> Unit, done: () -> Unit) {
+fun ManageContent(state: ManageUserState, signOut: () -> Unit, done: () -> Unit) {
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(Modifier.width(240.dp), Arrangement.spacedBy(28.dp), Alignment.CenterHorizontally) {
-            state.account?.let { Who(it, state.place) }
-            state.problem?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Problem) }
+            state.account?.let { Who(it, state.index) }
+            state.error?.let { Label(stringResource(it.text()), TextStyles.FieldHint, Colors.Error) }
 
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 PrimaryButton(stringResource(Shared.string.manage_done), done, modifier = Modifier.fillMaxWidth().startFocus())
@@ -56,7 +56,7 @@ fun ManageContent(state: ManageState, signOut: () -> Unit, done: () -> Unit) {
 private fun Who(account: Account, place: Int) {
     Column(verticalArrangement = Arrangement.spacedBy(11.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Avatar(account, place, AvatarSizes.Large)
-        Label(account.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, lines = 1)
+        Label(account.name, TextStyles.FormTitle, Colors.Text, modifier = Modifier.semantics { heading() }, maxLines = 1)
         ServerLine(account.server, answers = null)
     }
 }

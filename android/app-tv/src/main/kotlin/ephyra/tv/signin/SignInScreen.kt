@@ -21,12 +21,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
 import ephyra.core.Server
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.QuickConnectState
-import ephyra.shared.signin.SignInState
-import ephyra.shared.signin.SignInViewModel
+import ephyra.shared.features.signin.QuickConnectState
+import ephyra.shared.features.signin.SignInState
+import ephyra.shared.features.signin.SignInViewModel
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
@@ -34,7 +34,7 @@ import ephyra.tv.ui.TextStyles
 fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServer: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.account, open)
+    NavigationEffect(state.account, open)
     SignInContent(state, viewModel::signIn, changeServer)
 }
 
@@ -42,10 +42,10 @@ fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServ
 fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeServer: () -> Unit) {
     SignInPage(Modifier.background(Colors.Ground)) {
         Column(verticalArrangement = Arrangement.spacedBy(32.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(Modifier.height(51.dp)) { state.server?.let { Title(it, state.answers) } }
+            Box(Modifier.height(51.dp)) { state.server?.let { Title(it, state.isReachable) } }
 
             Row(Modifier.height(IntrinsicSize.Min), Arrangement.spacedBy(36.dp)) {
-                if (state.quickConnect != QuickConnectState.Off) {
+                if (state.quickConnect != QuickConnectState.Disabled) {
                     QuickConnect(state.quickConnect, Modifier.width(260.dp))
                     Or()
                 }
@@ -63,7 +63,7 @@ private fun Title(server: Server, answers: Boolean?) {
             TextStyles.FormTitle,
             Colors.Text,
             modifier = Modifier.semantics { heading() },
-            lines = 1,
+            maxLines = 1,
         )
         ServerLine(server, answers)
     }

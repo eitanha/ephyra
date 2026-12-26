@@ -80,7 +80,7 @@ Each platform has one wiring module, the only code that names concrete types. It
 
 | Platform | Wiring module lives in |
 | --- | --- |
-| Android | The Android shared layer, so both apps use the same wiring |
+| Android | `AppContainer` in the Android shared layer, so both apps use the same wiring |
 | Desktop | `ephyra-desktop`, so its view models never name `ephyra-player` |
 
 ## Screen logic

@@ -18,13 +18,13 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
-import ephyra.shared.look.Colors
-import ephyra.shared.look.load
-import ephyra.shared.look.logo
-import ephyra.shared.look.request
-import ephyra.shared.pictures.Background
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.images.IMAGE_DISPATCHER
+import ephyra.shared.images.imageRequest
+import ephyra.shared.images.loadBitmap
+import ephyra.shared.images.logoRequest
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
@@ -51,15 +51,15 @@ class Studio(
     private val context: Context,
     private val density: Density,
     private val measurer: TextMeasurer,
-    private val texts: ItemTexts,
+    private val texts: ItemFormatter,
 ) {
     /** A row's title. The biggest it gets is as big as it is measured */
-    suspend fun rowTitle(text: String) = withContext(Background) {
+    suspend fun rowTitle(text: String) = withContext(IMAGE_DISPATCHER) {
         TextPicture(measure(text, TextStyles.SectionTitle.copy(color = Colors.Text), lines = 1))
     }
 
     /** Fills [parts] in, one after the other */
-    suspend fun make(parts: HomeCardParts, withProgress: Boolean) = withContext(Background) {
+    suspend fun make(parts: HomeCardParts, withProgress: Boolean) = withContext(IMAGE_DISPATCHER) {
         when (val card = parts.card) {
             is RowCard.Of -> make(parts, card, withProgress)
             RowCard.SeeAll -> parts.title = title(texts.seeAll)
@@ -72,13 +72,13 @@ class Studio(
         parts.about = about(card.about)
         coroutineScope {
             launch { brand(parts, card.item) }
-            launch { parts.picture = context.homeCardPicture(card.item, density)?.load() }
+            launch { parts.picture = context.homeCardPicture(card.item, density)?.loadBitmap() }
         }
     }
 
     /** Its logo. Without one, its title */
     private suspend fun brand(parts: HomeCardParts, item: Item) {
-        parts.logo = item.logo?.let { context.logo(it, OpenLogoBox.atBiggest(density)).load() }
+        parts.logo = item.logo?.let { context.logoRequest(it, OpenLogoBox.atBiggest(density)).loadBitmap() }
         if (parts.logo == null) parts.title = title(texts.title(item))
     }
 
@@ -110,8 +110,8 @@ class Studio(
 
 /** What asks Coil for the picture behind the logo or the title of a card. Null when there is none */
 fun Context.homeCardPicture(item: Item, density: Density) = when (item.ground) {
-    Ground.Backdrop -> item.backdrop?.let { request(it, OpenCard.atBiggest(density), change = UnderLogo) }
-    Ground.Poster -> item.poster?.let { request(it, DpSize(CardWidth, CardHeight).atBiggest(density), change = Poster) }
+    Ground.Backdrop -> item.backdrop?.let { imageRequest(it, OpenCard.atBiggest(density), transformation = UnderLogo) }
+    Ground.Poster -> item.poster?.let { imageRequest(it, DpSize(CardWidth, CardHeight).atBiggest(density), transformation = Poster) }
     Ground.Plain -> null
 }
 
@@ -126,5 +126,5 @@ fun rememberStudio(): Studio {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 0) // Its cache is not made for several threads
 
-    return remember(context, resources, density, measurer) { Studio(context, density, measurer, ItemTexts(resources)) }
+    return remember(context, resources, density, measurer) { Studio(context, density, measurer, ItemFormatter(resources)) }
 }

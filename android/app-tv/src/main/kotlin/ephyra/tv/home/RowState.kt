@@ -8,9 +8,9 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
-import ephyra.shared.look.Colors
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.home.HomeRow
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
@@ -59,16 +59,16 @@ class RowState(
         if (row == this.row) return
 
         this.row = row
-        cards = row.items.zip(row.about, RowCard::Of) + if (row.hasMore) listOf(RowCard.SeeAll) else emptyList()
+        cards = row.items.zip(row.titles, RowCard::Of) + if (row.hasMore) listOf(RowCard.SeeAll) else emptyList()
         parts = parts(cards, before = parts)
         motion.show(cards.size, place.startIn(cards.map { it.key }))
     }
 
     /** Does what the selected card is for */
-    fun press(open: (Item) -> Unit, seeAll: (RowTitle) -> Unit) {
+    fun press(open: (Item) -> Unit, seeAll: (HomeRowType) -> Unit) {
         when (val card = selected) {
             is RowCard.Of -> open(card.item)
-            RowCard.SeeAll -> row?.let { seeAll(it.title) }
+            RowCard.SeeAll -> row?.let { seeAll(it.type) }
             null -> Unit
         }
     }

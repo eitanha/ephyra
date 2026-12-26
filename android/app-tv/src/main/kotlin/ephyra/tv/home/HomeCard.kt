@@ -17,8 +17,8 @@ import androidx.compose.ui.text.drawText
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.lerp
-import ephyra.shared.look.Colors
-import ephyra.shared.look.drawProgressLine
+import ephyra.shared.ui.components.drawProgressBar
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.drawRing
 import kotlin.math.roundToInt
 
@@ -156,7 +156,7 @@ private fun DrawScope.drawWatched(watched: Float, open: Float, width: Float) {
     val inset = lerp(8f, 12f, open).dp.toPx()
     val bar = Size(width - 2 * inset, 2.5.dp.toPx())
     val at = Offset(inset, CardHeight.toPx() - 10.dp.toPx() - bar.height)
-    drawProgressLine(watched, at, bar)
+    drawProgressBar(watched, at, bar)
 }
 
 /** At the right, across from the logo. [up] is how far both are from the bottom */

@@ -14,27 +14,26 @@ import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.height
 import androidx.compose.ui.unit.size
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Wave
-import ephyra.shared.look.rememberWave
-import ephyra.shared.texts.line
+import ephyra.shared.ui.components.ShimmerState
+import ephyra.shared.ui.components.rememberShimmerState
+import ephyra.shared.ui.theme.Colors
 
 /** A page while it loads: grey where its content will be, with a wave of light over it. The [buttons] have round ends */
 @Composable
 fun Shapes(texts: List<DpRect>, cards: List<DpRect> = emptyList(), buttons: List<DpRect> = emptyList(), color: Color = Colors.Loading) {
-    val wave = rememberWave()
+    val shimmer = rememberShimmerState()
 
     Spacer(
         Modifier.fillMaxSize().drawBehind {
-            for (text in texts) shape(text, wave, color, corner = 2.5.dp)
-            for (card in cards) shape(card, wave, color, corner = 6.dp)
-            for (button in buttons) shape(button, wave, color, corner = button.height / 2)
+            for (text in texts) shape(text, shimmer, color, corner = 2.5.dp)
+            for (card in cards) shape(card, shimmer, color, corner = 6.dp)
+            for (button in buttons) shape(button, shimmer, color, corner = button.height / 2)
         },
     )
 }
 
-private fun DrawScope.shape(at: DpRect, wave: Wave, color: Color, corner: Dp) {
+private fun DrawScope.shape(at: DpRect, shimmer: ShimmerState, color: Color, corner: Dp) {
     val place = Offset(at.left.toPx(), at.top.toPx())
-    val alpha = wave.alpha(place.x / size.width, place.y / size.height)
+    val alpha = shimmer.alpha(place.x / size.width, place.y / size.height)
     drawRoundRect(color, place, at.size.toSize(), CornerRadius(corner.toPx()), alpha = alpha)
 }

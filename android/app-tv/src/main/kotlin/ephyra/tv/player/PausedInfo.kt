@@ -19,10 +19,10 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.LabeledName
-import ephyra.shared.texts.ItemTexts
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.LabeledTitleLogo
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
@@ -36,7 +36,7 @@ private val NameHeight = 20.dp + Space + LogoSize.height
 @Composable
 fun PausedInfo(item: Item) {
     val resources = LocalResources.current
-    val episode = remember(item, resources) { ItemTexts(resources).episode(item) }
+    val episode = remember(item, resources) { ItemFormatter(resources).episodeNumber(item) }
 
     Box(
         Modifier.fillMaxSize().background(
@@ -49,14 +49,14 @@ fun PausedInfo(item: Item) {
     ) {
         Column(Modifier.padding(start = 48.dp, top = 128.dp).width(380.dp), Arrangement.spacedBy(Space)) {
             Box(Modifier.heightIn(min = NameHeight), Alignment.BottomStart) {
-                LabeledName(item.series ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
-                    Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, lines = 1)
+                LabeledTitleLogo(item.seriesName ?: item.name, item.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+                    Label(stringResource(R.string.player_paused), TextStyles.Paused, Colors.Secondary, maxLines = 1)
                 }
             }
             if (episode != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Label(episode, TextStyles.Paused, Colors.Secondary, lines = 1)
-                    Label(item.name, TextStyles.PausedEpisode, Colors.Text, lines = 2)
+                    Label(episode, TextStyles.Paused, Colors.Secondary, maxLines = 1)
+                    Label(item.name, TextStyles.PausedEpisode, Colors.Text, maxLines = 2)
                 }
             }
         }

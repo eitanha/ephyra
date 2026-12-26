@@ -2,7 +2,6 @@ package ephyra.mobile.player
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
@@ -32,23 +31,24 @@ import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.MOVE
-import ephyra.shared.look.Move
-import ephyra.shared.look.fade
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
+import ephyra.shared.ui.theme.moveSpec
 import kotlin.math.ceil
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
-/** How long before the end the next episode is announced, in seconds */
-private const val ANNOUNCE = 15
+/** How long before the end the next episode is announced */
+private val ANNOUNCE = 15.seconds
 
 /** In how many seconds the next one starts, or null while that is not soon. A faster film is there earlier */
-fun nextIn(positionMs: Long, lengthMs: Long, speed: Float): Int? {
-    if (lengthMs <= 0) return null
-    val seconds = ceil((lengthMs - positionMs) / 1_000f / speed).toInt()
-    return seconds.coerceAtLeast(0).takeIf { it <= ANNOUNCE }
+fun nextIn(position: Duration, length: Duration, speed: Float): Int? {
+    if (!length.isPositive()) return null
+    val seconds = ceil((length - position) / 1.seconds / speed).toInt()
+    return seconds.coerceAtLeast(0).takeIf { it.seconds <= ANNOUNCE }
 }
 
 /**
@@ -57,12 +57,12 @@ fun nextIn(positionMs: Long, lengthMs: Long, speed: Float): Int? {
  */
 @Composable
 fun OverTheEnd(controls: ControlsState, next: Item?, actions: PlayerActions, modifier: Modifier = Modifier) {
-    val bottom by animateDpAsState(if (controls.shown) playerSizes().over else playerSizes().edge, tween(MOVE, easing = Move), label = "over the end")
-    val seconds by remember(controls) { derivedStateOf { nextIn(controls.positionMs, controls.lengthMs, controls.speed) } }
+    val bottom by animateDpAsState(if (controls.shown) playerSizes().over else playerSizes().edge, moveSpec(), label = "over the end")
+    val seconds by remember(controls) { derivedStateOf { nextIn(controls.position, controls.length, controls.speed) } }
     val hasRoom = isBig() || !controls.shown // On a phone the card would cover the buttons in the middle
 
     Box(modifier.offset { IntOffset(0, -bottom.roundToPx()) }.padding(playerEdges())) {
-        AnimatedVisibility(controls.offersSkip, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+        AnimatedVisibility(controls.offersSkip, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) {
             PrimaryButton(stringResource(Shared.string.player_skip_intro), controls::skipIntro, Shared.drawable.ic_skip, ButtonSize.Medium)
         }
         if (next != null && hasRoom && !controls.seeking && !controls.locked) seconds?.let { UpNext(next, it, { actions.play(next.id) }, actions.declineNext) }
@@ -74,7 +74,7 @@ private val CardShape = RoundedCornerShape(10.dp)
 @Composable
 private fun UpNext(next: Item, seconds: Int, play: () -> Unit, decline: () -> Unit) {
     val resources = LocalResources.current
-    val title = remember(next, resources) { line(ItemTexts(resources).episode(next), next.name) }
+    val title = remember(next, resources) { joinParts(ItemFormatter(resources).episodeNumber(next), next.name) }
 
     Column(
         Modifier
@@ -85,8 +85,8 @@ private fun UpNext(next: Item, seconds: Int, play: () -> Unit, decline: () -> Un
             .padding(16.dp),
         Arrangement.spacedBy(6.dp),
     ) {
-        Label(stringResource(R.string.player_next_in, seconds), TextStyles.PlayerDetail, Colors.Secondary, lines = 1)
-        Label(title, TextStyles.MediumButton, Colors.Text, lines = 1)
+        Label(stringResource(R.string.player_next_in, seconds), TextStyles.PlayerDetail, Colors.Secondary, maxLines = 1)
+        Label(title, TextStyles.MediumButton, Colors.Text, maxLines = 1)
         Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(12.dp)) {
             PrimaryButton(stringResource(R.string.player_play_now), play, size = ButtonSize.Medium, modifier = Modifier.weight(1f))
             GlassButton(stringResource(Shared.string.cancel), decline, size = ButtonSize.Medium, modifier = Modifier.weight(1f))

@@ -4,8 +4,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.home.HomeRow
 import ephyra.tv.ui.Places
 
 /** The place of the first screen, among the names of the rows */
@@ -40,10 +40,10 @@ class RowsState(
         val before = current
         val known = rows.associateBy { it.name }
         rows = new.mapIndexed { index, row ->
-            val name = texts.row(row.title)
+            val name = texts.row(row.type)
             val aside = if (index == 0) Aside.Peeking else Aside.Next
             val state = known[name]?.takeIf { it.aside == aside }
-                ?: RowState(name, row.title == RowTitle.ContinueWatching, aside, places[name], tools)
+                ?: RowState(name, row.type == HomeRowType.ContinueWatching, aside, places[name], tools)
             state.also { it.show(row) }
         }
         page.show(rows.size, place.startIn(listOf(FIRST_SCREEN) + rows.map { it.name }))

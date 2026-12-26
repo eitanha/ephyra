@@ -23,11 +23,10 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.core.text
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.texts.line
+import ephyra.shared.features.UiState
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 

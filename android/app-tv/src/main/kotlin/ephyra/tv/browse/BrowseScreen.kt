@@ -16,12 +16,12 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.shared.R as Shared
-import ephyra.shared.browse.BrowseViewModel
-import ephyra.shared.browse.Browsing
-import ephyra.shared.core.UiState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.texts.BrowseTexts
+import ephyra.shared.features.UiState
+import ephyra.shared.features.browse.BrowseFilter
+import ephyra.shared.features.browse.BrowseFormatter
+import ephyra.shared.features.browse.BrowseViewModel
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.BarPage
 import ephyra.tv.components.Page
 import ephyra.tv.components.PrimaryButton
@@ -47,16 +47,16 @@ fun BrowseScreen(
     open: (ItemId) -> Unit,
     signIn: () -> Unit,
 ) {
-    val browsing by viewModel.browsing.collectAsStateWithLifecycle()
+    val browsing by viewModel.filter.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
-    val list = viewModel.list(browsing)
-    val items by key(browsing.name) { list.items.collectAsStateWithLifecycle() }
-    val count by key(browsing.name) { list.count.collectAsStateWithLifecycle() }
+    val list = viewModel.items(browsing)
+    val items by key(browsing.key) { list.items.collectAsStateWithLifecycle() }
+    val count by key(browsing.key) { list.count.collectAsStateWithLifecycle() }
 
     val resources = LocalResources.current
-    val texts = remember(resources, kind) { BrowseTexts(resources, kind) }
-    val nextSort = { viewModel.chooseSort(browsing.sort.next()) }
-    val actions = BrowseActions(viewModel::chooseGenre, nextSort, list::more, list::tryAgain, open, signIn)
+    val texts = remember(resources, kind) { BrowseFormatter(resources, kind) }
+    val nextSort = { viewModel.selectSort(browsing.sort.next()) }
+    val actions = BrowseActions(viewModel::selectGenre, nextSort, list::loadMore, list::retry, open, signIn)
 
     BrowseContent(browsing, genres.value.orEmpty(), items, count.value, texts, actions, bar)
 }
@@ -67,21 +67,21 @@ private fun Sort.next() = Sort.entries[(ordinal + 1) % Sort.entries.size]
 /** The header is always there. The posters under it start at their top again when the user picks something else */
 @Composable
 fun BrowseContent(
-    browsing: Browsing,
+    browsing: BrowseFilter,
     genres: List<String>,
     items: UiState<List<Item>>,
     count: Int?,
-    texts: BrowseTexts,
+    texts: BrowseFormatter,
     actions: BrowseActions,
     bar: @Composable (FocusRequester, Modifier) -> Unit,
 ) {
     val (header, end) = remember { FocusRequester.createRefs() }
-    val grid = key(browsing.name) { rememberGrid(texts) }
+    val grid = key(browsing.key) { rememberGrid(texts) }
 
     BarPage({ _, modifier -> bar(header, modifier) }) { inBar ->
         BarPage({ down, modifier ->
             BrowseHeader(browsing, genres, actions.chooseGenre, down, grid::scrolled, modifier.focusRequester(header)) {
-                HeaderEnd(items, texts.sorted(browsing.sort, count), actions, down, grid::scrolled, Modifier.focusRequester(end))
+                HeaderEnd(items, texts.summary(browsing.sort, count), actions, down, grid::scrolled, Modifier.focusRequester(end))
             }
         }) { inHeader ->
             /** The end of the header is over the last posters of a line, and the genres over the others */
@@ -101,11 +101,11 @@ fun BrowseContent(
                 val start = Modifier.startFocus { inBar() || inHeader() }
 
                 when {
-                    shown.isNotEmpty() -> key(browsing.name) {
+                    shown.isNotEmpty() -> key(browsing.key) {
                         PosterGrid(grid, shown, browsing.sort, actions.more, actions.open, start, ::leave)
                     }
-                    browsing.genre != null -> NoMatch(texts.noMatch, ::showAll, start)
-                    else -> Nothing(texts.nothing, actions.tryAgain, start)
+                    browsing.genre != null -> NoMatch(texts.noMatches, ::showAll, start)
+                    else -> Nothing(texts.empty, actions.tryAgain, start)
                 }
             }
         }

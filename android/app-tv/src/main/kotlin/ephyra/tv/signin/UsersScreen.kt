@@ -21,11 +21,11 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Account
 import ephyra.core.Server
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.Users
-import ephyra.shared.signin.UsersViewModel
+import ephyra.shared.features.signin.SignInChoices
+import ephyra.shared.features.signin.UsersViewModel
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.Page
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.TextStyles
@@ -40,18 +40,18 @@ fun UsersScreen(
     addUser: (List<Server>) -> Unit,
     addServer: () -> Unit,
 ) {
-    val state by viewModel.users.collectAsStateWithLifecycle()
+    val state by viewModel.choices.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain, loading = { Opening() }) { users ->
+    Page(state, viewModel::retry, loading = { Opening() }) { users ->
         when {
-            users.servers.isEmpty() -> WhenDone(users) { addServer() }
+            users.servers.isEmpty() -> NavigationEffect(users) { addServer() }
             else -> UsersContent(users, open, manage, addUser = { addUser(users.servers) })
         }
     }
 }
 
 @Composable
-fun UsersContent(users: Users, open: (Account) -> Unit, manage: (Account) -> Unit, addUser: () -> Unit) {
+fun UsersContent(users: SignInChoices, open: (Account) -> Unit, manage: (Account) -> Unit, addUser: () -> Unit) {
     SignInPage(Modifier.drawBehind { glow() }) {
         Column(verticalArrangement = Arrangement.spacedBy(40.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Label(stringResource(Shared.string.users_title), TextStyles.PageTitle, Colors.Text, modifier = Modifier.semantics { heading() })

@@ -123,7 +123,7 @@ impl Jellyfin {
     pub async fn open(&self, client: &Client) -> Arc<Session> {
         let server = self.add_to(client).await;
         let account = client.accounts().sign_in(server.id, "alice".into(), "correct".into()).await.unwrap();
-        client.open(account.id)
+        client.open_session(account.id)
     }
 
     pub async fn requests(&self, to: &str) -> Vec<Request> {

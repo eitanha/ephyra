@@ -6,10 +6,11 @@ import ephyra.core.Chapter
 import ephyra.core.Extra
 import ephyra.core.Item
 import ephyra.core.Person
-import ephyra.shared.look.HeadAndShoulders
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.initials
-import ephyra.shared.texts.progress
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.initials
+import ephyra.shared.ui.components.PortraitCrop
+import ephyra.shared.ui.format.isStarted
+import ephyra.shared.ui.format.progress
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
 import ephyra.tv.ui.TextStyles
@@ -26,12 +27,12 @@ object DetailsLooks {
         round = true,
         title = TextStyles.PersonName,
         detail = TextStyles.PersonRole,
-        change = HeadAndShoulders,
+        change = PortraitCrop,
     )
 }
 
 /** What the cards of each section show */
-class DetailsCards(private val texts: DetailsTexts) {
+class DetailsCards(private val texts: DetailsFormatter) {
     /** On the page of an episode, [page], that one has an outline */
     fun episode(episode: Item, page: Item): CardContent {
         val current = episode.id == page.id
@@ -42,15 +43,15 @@ class DetailsCards(private val texts: DetailsTexts) {
             episode.backdrop,
             about = episode.overview.orEmpty(),
             watched = episode.watched,
-            progress = if (episode.positionMs > 0UL) episode.progress() else 0f,
+            progress = if (episode.isStarted) episode.progress() else 0f,
             current = current,
         )
     }
 
     fun similar(item: Item) = CardContent(item.id, item.name, item.year?.toString().orEmpty(), item.poster)
-    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.time(chapter), chapter.picture)
-    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extra(extra), extra.picture, plays = true)
+    fun chapter(chapter: Chapter) = CardContent("${chapter.start}", chapter.name, texts.startTime(chapter), chapter.image)
+    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extraDetail(extra), extra.image, plays = true)
 
     fun person(person: Person, number: Int) =
-        CardContent("$number ${person.name}", person.name, texts.role(person), person.picture, initials(person.name))
+        CardContent("$number ${person.name}", person.name, texts.role(person), person.image, initials(person.name))
 }

@@ -7,7 +7,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.unit.DpRect
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.Shapes
 
 /** Where the parts of Featured will be: the logo is between its texts */

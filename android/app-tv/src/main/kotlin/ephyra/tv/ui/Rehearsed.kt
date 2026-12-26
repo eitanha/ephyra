@@ -5,7 +5,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import ephyra.shared.look.Colors
+import ephyra.shared.ui.theme.Colors
 
 /** Hides a rehearsal. Not one plain color: the GPU would leave out everything that is under that */
 val Curtain = Brush.verticalGradient(listOf(Colors.Ground, Colors.Ground.copy(red = 0f)))

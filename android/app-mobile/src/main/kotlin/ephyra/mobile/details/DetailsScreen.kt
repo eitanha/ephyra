@@ -37,13 +37,14 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.DetailsSection
-import ephyra.shared.details.DetailsViewModel
-import ephyra.shared.details.sections
-import ephyra.shared.look.Colors
-import ephyra.shared.player.Choice
-import ephyra.shared.texts.DetailsTexts
+import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.details.DetailsSection
+import ephyra.shared.features.details.DetailsViewModel
+import ephyra.shared.features.details.sections
+import ephyra.shared.ui.theme.Colors
+import kotlin.time.Duration
 
 /** What the user can do on the page. [openInSeries] is for its series or one of its episodes, and [open] for another title */
 class DetailsActions(
@@ -51,7 +52,7 @@ class DetailsActions(
     val version: (String) -> Unit,
     val select: (PlaybackSelection) -> Unit,
     val mark: (Mark) -> Unit,
-    val play: (Choice) -> Unit,
+    val play: (PlaybackRequest) -> Unit,
     val open: (ItemId) -> Unit,
     val openInSeries: (ItemId) -> Unit,
 )
@@ -59,19 +60,19 @@ class DetailsActions(
 @Composable
 fun DetailsScreen(
     viewModel: DetailsViewModel,
-    play: (Choice) -> Unit,
+    play: (PlaybackRequest) -> Unit,
     open: (ItemId) -> Unit,
     openInSeries: (ItemId) -> Unit,
     back: () -> Unit,
     signIn: () -> Unit,
 ) {
     val state by viewModel.page.collectAsStateWithLifecycle()
-    val actions = with(viewModel) { DetailsActions(::chooseSeason, ::chooseVersion, ::select, ::mark, play, open, openInSeries) }
+    val actions = with(viewModel) { DetailsActions(::selectSeason, ::selectVersion, ::select, ::mark, play, open, openInSeries) }
 
     val scroll = rememberLazyListState()
 
     Box {
-        Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { DetailsContent(it, actions, scroll) }
+        Page(state, viewModel::retry, signIn, loading = { DetailsShapes() }) { DetailsContent(it, actions, scroll) }
         UnderStatusBar(scroll)
         RoundBack(back, Modifier.graphicsLayer { translationY = -scroll.scrolled() })
     }
@@ -107,7 +108,7 @@ private fun RoundBack(back: () -> Unit, modifier: Modifier) = IconButton(
 @Composable
 private fun DetailsContent(page: DetailsPage, actions: DetailsActions, scroll: LazyListState) {
     val resources = LocalResources.current
-    val texts = remember(resources) { DetailsTexts(resources) }
+    val texts = remember(resources) { DetailsFormatter(resources) }
 
     LazyColumn(
         Modifier.fillMaxSize(),
@@ -120,19 +121,19 @@ private fun DetailsContent(page: DetailsPage, actions: DetailsActions, scroll: L
     }
 }
 
-private fun LazyListScope.sections(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) {
+private fun LazyListScope.sections(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
     for (section in page.sections()) when (section) {
         is DetailsSection.Seasons -> item("episodes") { EpisodesSection(section, page.details.item, texts, actions) }
         is DetailsSection.Similar -> item("similar") { SimilarSection(section.items, actions.open) }
         is DetailsSection.Chapters -> item("chapters") { ChaptersSection(section.chapters, texts) { actions.play(page.choice(it)) } }
         is DetailsSection.Cast -> item("cast") { CastSection(section.people, texts) }
-        is DetailsSection.Extras -> item("extras") { ExtrasSection(section.extras, texts) { actions.play(Choice(it)) } }
-        DetailsSection.About -> item("about") { AboutSection(page.details, page.file?.version) }
+        is DetailsSection.Extras -> item("extras") { ExtrasSection(section.extras, texts) { actions.play(PlaybackRequest(it)) } }
+        DetailsSection.About -> item("about") { AboutSection(page.details, page.media?.version) }
     }
 }
 
 /** What the page plays: the item with the chosen tracks, or a series' next episode */
-fun DetailsPage.choice(startMs: ULong? = null): Choice {
-    val next = play?.takeIf { details.item.kind == Kind.SERIES }
-    return if (next != null) Choice(next.id) else Choice(details.item.id, file?.version?.id, file?.tracks, startMs)
+fun DetailsPage.choice(start: Duration? = null): PlaybackRequest {
+    val next = playItem?.takeIf { details.item.kind == Kind.SERIES }
+    return if (next != null) PlaybackRequest(next.id) else PlaybackRequest(details.item.id, media?.version?.id, media?.tracks, start)
 }

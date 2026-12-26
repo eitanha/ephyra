@@ -7,8 +7,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import ephyra.core.Account
 import ephyra.mobile.ui.drawBehindBars
-import ephyra.shared.signin.SignInDestination
-import ephyra.shared.wiring
+import ephyra.shared.appContainer
+import ephyra.shared.features.signin.SignInDestination
 
 /** Where the app starts: who is watching, and signing in */
 class SignInActivity : ComponentActivity() {
@@ -17,7 +17,7 @@ class SignInActivity : ComponentActivity() {
         drawBehindBars()
         val start = listOfNotNull(SignInDestination.Users, intent.getStringExtra(SERVER)?.let { SignInDestination.SignIn(it) })
 
-        setContent { SignInScreens(wiring.accounts, wiring.servers, start, ::open) }
+        setContent { SignInScreens(appContainer.accounts, appContainer.servers, start, ::open) }
     }
 
     private fun open(account: Account) {

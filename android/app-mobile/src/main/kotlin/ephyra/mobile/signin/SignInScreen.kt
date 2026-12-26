@@ -23,18 +23,18 @@ import ephyra.core.Server
 import ephyra.mobile.R
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.QuickConnectState
-import ephyra.shared.signin.SignInState
-import ephyra.shared.signin.SignInViewModel
+import ephyra.shared.features.signin.QuickConnectState
+import ephyra.shared.features.signin.SignInState
+import ephyra.shared.features.signin.SignInViewModel
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 @Composable
 fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServer: () -> Unit, back: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.account, open)
+    NavigationEffect(state.account, open)
     SignInContent(state, viewModel::signIn, changeServer, back)
 }
 
@@ -43,8 +43,8 @@ fun SignInScreen(viewModel: SignInViewModel, open: (Account) -> Unit, changeServ
 fun SignInContent(state: SignInState, signIn: (String, String) -> Unit, changeServer: () -> Unit, back: () -> Unit) {
     var wantsCode by rememberSaveable { mutableStateOf(false) }
     val username = rememberTextFieldState() // Here, so that it is still there after looking at the code
-    val hasCode = state.quickConnect != QuickConnectState.Off
-    val server: @Composable () -> Unit = { ChosenServer(state.server, state.answers, changeServer) }
+    val hasCode = state.quickConnect != QuickConnectState.Disabled
+    val server: @Composable () -> Unit = { ChosenServer(state.server, state.isReachable, changeServer) }
 
     BackHandler(wantsCode && hasCode) { wantsCode = false }
     when {
@@ -64,7 +64,7 @@ private fun ChosenServer(server: Server?, answers: Boolean?, change: () -> Unit)
                 stringResource(R.string.sign_in_change_server),
                 TextStyles.SmallButton,
                 Colors.Text,
-                lines = 1,
+                maxLines = 1,
                 Modifier.press(change).padding(12.dp, 13.dp),
             )
         }

@@ -27,10 +27,10 @@ import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.ripple
 import ephyra.mobile.ui.sizes
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.Picture
-import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.ProgressBar
+import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.theme.Colors
 
 private val Corner = RoundedCornerShape(8.dp)
 
@@ -66,7 +66,7 @@ fun WideCard(
 @Composable
 private fun BoxScope.Watched(part: Float) {
     Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(56.dp).background(UnderLine))
-    ProgressLine(part, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(4.dp))
+    ProgressBar(part, Modifier.align(Alignment.BottomCenter).padding(8.dp).fillMaxWidth().height(4.dp))
 }
 
 private val UnderLine = Brush.verticalGradient(listOf(Colors.Ground.copy(alpha = 0f), Colors.Ground.copy(alpha = .6f)))
@@ -86,12 +86,12 @@ private fun Card(
 
     Column(modifier.width(look.picture.width).press(open, touch), Arrangement.spacedBy(sizes().underPicture)) {
         Box(Modifier.size(look.picture).ripple(touch, Corner).background(Colors.Shape)) {
-            if (picture != null) Picture(picture, look.picture, Modifier.fillMaxSize(), change = look.change)
+            if (picture != null) RemoteImage(picture, look.picture, Modifier.fillMaxSize(), transformation = look.change)
             onPicture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Label(title, look.title, Colors.Text, lines = 1)
-            if (!detail.isNullOrEmpty()) Label(detail, sizes().cardDetail, Colors.Detail, lines = 1)
+            Label(title, look.title, Colors.Text, maxLines = 1)
+            if (!detail.isNullOrEmpty()) Label(detail, sizes().cardDetail, Colors.Detail, maxLines = 1)
         }
         if (about != null) About(about)
     }
@@ -100,4 +100,4 @@ private fun Card(
 /** As high as all of its lines, so that the row does not get higher when a card with more text comes in */
 @Composable
 private fun About(text: String) =
-    Label(text, TextStyles.CardAbout, Colors.Secondary, lines = 2, Modifier.heightIn(min = heightOf(TextStyles.CardAbout, TextStyles.CardAbout)))
+    Label(text, TextStyles.CardAbout, Colors.Secondary, maxLines = 2, Modifier.heightIn(min = heightOf(TextStyles.CardAbout, TextStyles.CardAbout)))

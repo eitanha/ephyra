@@ -1,4 +1,4 @@
-use std::{collections::HashMap, fmt, sync::Arc};
+use std::{collections::HashMap, fmt, sync::Arc, time::Duration};
 
 use tokio::sync::mpsc;
 
@@ -20,7 +20,7 @@ pub trait PlayerBackend: Send + Sync {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "PlaybackStart"))]
 pub struct Start {
-    pub position_ms: u64,
+    pub position: Duration,
     /// Otherwise it plays as soon as it can
     pub paused: bool,
 }
@@ -44,7 +44,7 @@ pub struct Stream {
 
 impl Stream {
     /// Whether the player can show these subtitles, or turn them off, without another stream
-    pub fn has(&self, subtitles: Option<u32>) -> bool {
+    pub fn has_subtitles(&self, subtitles: Option<u32>) -> bool {
         subtitles.is_none_or(|index| self.subtitles.iter().any(|track| track.index == index))
     }
 }
@@ -106,7 +106,7 @@ pub enum Event {
     Paused,
     /// At most once a second, and at once after a jump
     Position {
-        ms: u64,
+        position: Duration,
     },
     Ended,
     /// `detail` is only for the log

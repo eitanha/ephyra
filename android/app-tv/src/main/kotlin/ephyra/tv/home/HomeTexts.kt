@@ -2,18 +2,18 @@ package ephyra.tv.home
 
 import android.content.res.Resources
 import ephyra.core.Item
-import ephyra.shared.home.RowTitle
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.RowTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.features.HomeRowFormatter
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.progress
 import ephyra.tv.R
 
 /** What the user reads on Home, in their language */
 class HomeTexts(private val resources: Resources) {
-    private val items = ItemTexts(resources)
-    private val rows = RowTexts(resources)
+    private val items = ItemFormatter(resources)
+    private val rows = HomeRowFormatter(resources)
 
-    fun row(title: RowTitle) = rows.title(title)
+    fun row(title: HomeRowType) = rows.title(title)
 
     private fun card(card: RowCard, withProgress: Boolean): String = when (card) {
         is RowCard.Of -> item(card.item, withProgress)

@@ -33,13 +33,13 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.AvatarSize
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.session.Tab
-import ephyra.shared.session.Viewer
+import ephyra.shared.features.CurrentUser
+import ephyra.shared.features.Tab
+import ephyra.shared.features.UiState
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.AvatarSize
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 private val PhoneAvatar = AvatarSize(32.dp, TextStyles.BarLetter)
 private val TabletAvatar = AvatarSize(36.dp, TextStyles.LargeBarLetter)
@@ -49,7 +49,7 @@ private val TabletAvatar = AvatarSize(36.dp, TextStyles.LargeBarLetter)
  * a page that no tab leads to.
  */
 @Composable
-fun Bar(viewer: UiState<Viewer>, current: Tab?, searching: Boolean, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
+fun Bar(viewer: UiState<CurrentUser>, current: Tab?, searching: Boolean, goTo: (Tab) -> Unit, search: () -> Unit, user: () -> Unit) {
     when {
         isWide() -> Row(
             Modifier.fillMaxWidth().fillMaxHeight(),
@@ -75,7 +75,7 @@ fun Bar(viewer: UiState<Viewer>, current: Tab?, searching: Boolean, goTo: (Tab) 
 
 /** Empty until it is known, so that nothing moves then */
 @Composable
-private fun ServerName(viewer: UiState<Viewer>, modifier: Modifier) {
+private fun ServerName(viewer: UiState<CurrentUser>, modifier: Modifier) {
     Box(modifier) { viewer.value?.let { ServerName(it.account.server, offline = viewer.error != null) } }
 }
 
@@ -89,7 +89,7 @@ private fun ServerName(server: Server, offline: Boolean) {
         Alignment.CenterVertically,
     ) {
         Box(Modifier.size(24.dp), Alignment.Center) { ServerIcon(answers = !offline, modifier = Modifier.size(18.dp)) }
-        Label(server.name, TextStyles.BarServer, Colors.Text, lines = 1)
+        Label(server.name, TextStyles.BarServer, Colors.Text, maxLines = 1)
     }
 }
 
@@ -118,12 +118,12 @@ private fun BarTab(tab: Tab, current: Boolean, open: () -> Unit) {
         Alignment.Center,
     ) {
         val style = if (wide) TextStyles.LargeBarTab else TextStyles.BarTab
-        Label(stringResource(tab.title), style, if (current) Colors.OnText else Colors.Secondary, lines = 1)
+        Label(stringResource(tab.title), style, if (current) Colors.OnText else Colors.Secondary, maxLines = 1)
     }
 }
 
 @Composable
-private fun Buttons(viewer: UiState<Viewer>, searching: Boolean, search: () -> Unit, user: () -> Unit) {
+private fun Buttons(viewer: UiState<CurrentUser>, searching: Boolean, search: () -> Unit, user: () -> Unit) {
     val (side, avatar) = if (isWide()) 48.dp to TabletAvatar else 44.dp to PhoneAvatar
 
     Row(horizontalArrangement = Arrangement.spacedBy(if (isWide()) 8.dp else 4.dp)) {
@@ -133,10 +133,10 @@ private fun Buttons(viewer: UiState<Viewer>, searching: Boolean, search: () -> U
 }
 
 @Composable
-private fun User(viewer: Viewer, avatar: AvatarSize, press: () -> Unit) {
+private fun User(viewer: CurrentUser, avatar: AvatarSize, press: () -> Unit) {
     val name = stringResource(R.string.bar_user, viewer.account.name)
 
     Box(Modifier.size(48.dp).press(press).clearAndSetSemantics { contentDescription = name }, Alignment.Center) {
-        Avatar(viewer.account, viewer.place, avatar)
+        Avatar(viewer.account, viewer.index, avatar)
     }
 }

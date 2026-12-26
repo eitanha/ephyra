@@ -2,17 +2,17 @@
     <!-- The one of these texts -->
     <string name="language">en</string>
 
-    <string name="problem_unreachable">Can\'t reach the server.</string>
-    <string name="problem_unauthorized">Sign in again to continue.</string>
-    <string name="problem_untrusted_certificate">The server\'s certificate is not trusted.</string>
-    <string name="problem_not_found">This is no longer available.</string>
-    <string name="problem_no_server">There is no Jellyfin server at this address.</string>
-    <string name="problem_wrong_password">Wrong username or password. Try again.</string>
-    <string name="problem_unplayable">This video can\'t be played.</string>
-    <string name="problem_outdated_server">This server is too old. Update it to Jellyfin 10.10 or newer.</string>
-    <string name="problem_forbidden">The server does not allow this.</string>
-    <string name="problem_server">The server had a problem. Try again.</string>
-    <string name="problem_internal">Something went wrong in the app.</string>
+    <string name="error_unreachable">Can\'t reach the server.</string>
+    <string name="error_unauthorized">Sign in again to continue.</string>
+    <string name="error_untrusted_certificate">The server\'s certificate is not trusted.</string>
+    <string name="error_not_found">This is no longer available.</string>
+    <string name="error_no_server">There is no Jellyfin server at this address.</string>
+    <string name="error_wrong_password">Wrong username or password. Try again.</string>
+    <string name="error_unplayable">This video can\'t be played.</string>
+    <string name="error_outdated_server">This server is too old. Update it to Jellyfin 10.10 or newer.</string>
+    <string name="error_forbidden">The server does not allow this.</string>
+    <string name="error_server">The server had a problem. Try again.</string>
+    <string name="error_internal">Something went wrong in the app.</string>
 
     <string name="app_name">Ephyra</string>
 
@@ -190,9 +190,9 @@
     <string name="player_position">Position</string>
     <string name="player_playing">Playing</string>
     <string name="player_skip_intro">Skip intro</string>
-    <string name="player_problem">Can’t play this</string>
-    <string name="player_problem_movie">Can’t play this movie</string>
-    <string name="player_problem_episode">Can’t play this episode</string>
+    <string name="player_error">Can’t play this</string>
+    <string name="player_error_movie">Can’t play this movie</string>
+    <string name="player_error_episode">Can’t play this episode</string>
 
     <string name="back">Back</string>
 

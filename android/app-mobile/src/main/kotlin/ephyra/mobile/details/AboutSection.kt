@@ -19,16 +19,16 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.texts.AboutTexts
-import ephyra.shared.texts.Fact
+import ephyra.shared.features.details.AboutFormatter
+import ephyra.shared.features.details.Fact
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** The rest of what the server knows */
 @Composable
 fun AboutSection(details: Details, version: MediaVersion?) {
     val resources = LocalResources.current
-    val facts = remember(details, version, resources) { AboutTexts(resources).facts(details, version) }
+    val facts = remember(details, version, resources) { AboutFormatter(resources).facts(details, version) }
     val columns = if (isWide()) 4 else 2
 
     Column(Modifier.fillMaxWidth().padding(sideEdges()), Arrangement.spacedBy(20.dp)) {
@@ -42,6 +42,6 @@ fun AboutSection(details: Details, version: MediaVersion?) {
 
 @Composable
 private fun FactText(fact: Fact, modifier: Modifier) = Column(modifier, Arrangement.spacedBy(4.dp)) {
-    Label(fact.name, TextStyles.FactName, Colors.Detail, lines = 1)
+    Label(fact.name, TextStyles.FactName, Colors.Detail, maxLines = 1)
     Label(fact.value, TextStyles.Fact, Colors.CardDetail)
 }

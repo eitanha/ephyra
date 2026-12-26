@@ -13,7 +13,7 @@ use crate::{
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreSession"))]
 pub struct Session {
     pub(super) library: Arc<Library>,
-    pub(super) playbacks: Starter,
+    pub(super) starter: Starter,
     pub(super) sheets: Arc<dyn SheetFinder>,
     pub(super) account: Arc<OpenAccount>,
 }
@@ -24,24 +24,25 @@ impl Session {
         self.library.clone()
     }
 
-    /// Plays an item on the platform's player. It returns at once, and what goes wrong comes out of `finished`
+    /// Plays an item on the platform's player. It returns at once, and what goes wrong comes out of
+    /// `wait_until_finished`
     pub fn play(
         &self,
-        item: ItemId,
+        item_id: ItemId,
         player: Arc<dyn PlayerBackend>,
         config: playback::Config,
     ) -> Arc<playback::Session> {
-        self.playbacks.play(item, player, config)
+        self.starter.play(item_id, player, config)
     }
 
     /// Where to download a sheet of previews. The first is 0
-    pub async fn preview_sheet(&self, previews: Previews, number: u32) -> Result<Sheet, Error> {
-        self.sheets.sheet(&previews, number).await
+    pub async fn preview_sheet(&self, previews: Previews, index: u32) -> Result<Sheet, Error> {
+        self.sheets.sheet(&previews, index).await
     }
 
     /// The account, as this device knows it
-    pub async fn remembered_account(&self) -> Result<Account, Error> {
-        self.account.remembered().await.cloned()
+    pub async fn saved_account(&self) -> Result<Account, Error> {
+        self.account.saved().await.cloned()
     }
 
     /// The account, as the server has it now. `Unauthorized` when the user has to sign in again

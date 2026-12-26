@@ -47,19 +47,19 @@ import ephyra.mobile.R
 import ephyra.mobile.components.glass
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.fade
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import java.text.NumberFormat
-import kotlin.math.absoluteValue
+import kotlin.time.Duration
 
 /** What the fingers on the film do right now */
 @Composable
-fun GestureSigns(gestures: Gestures, skipSeconds: Int) {
+fun GestureSigns(gestures: Gestures, skipInterval: Duration) {
     WhileThere(gestures.level) { LevelSign(it) }
     Ripples(gestures.ripple)
-    WhileThere(gestures.skipped) { Skipped(it, skipSeconds) }
+    WhileThere(gestures.skipped) { Skipped(it, skipInterval) }
     WhileThere(gestures.fastSpeed) { FastSign(it) }
 }
 
@@ -68,7 +68,7 @@ fun GestureSigns(gestures: Gestures, skipSeconds: Int) {
 private fun <T : Any> WhileThere(value: T?, content: @Composable BoxScope.(T) -> Unit) = AnimatedContent(
     value,
     Modifier.fillMaxSize(),
-    transitionSpec = { fadeIn(fade()) togetherWith fadeOut(fade()) },
+    transitionSpec = { fadeIn(fadeSpec()) togetherWith fadeOut(fadeSpec()) },
     contentKey = { it != null },
     label = "gesture",
 ) { shown -> Box(Modifier.fillMaxSize()) { if (shown != null) content(shown) } }
@@ -98,10 +98,10 @@ private fun BoxScope.LevelSign(level: MovedLevel) {
         Alignment.CenterHorizontally,
     ) {
         Icon(level.side.icon(), Colors.Text, Modifier.size(22.dp))
-        Box(Modifier.size(6.dp, 140.dp).clip(CircleShape).background(Colors.ProgressLine), Alignment.BottomCenter) {
+        Box(Modifier.size(6.dp, 140.dp).clip(CircleShape).background(Colors.ProgressTrack), Alignment.BottomCenter) {
             Spacer(Modifier.fillMaxWidth().fillMaxHeight(level.part).background(Colors.Progress, CircleShape))
         }
-        Label(NumberFormat.getPercentInstance().format(level.part), TextStyles.PlayerDetail, Colors.Text, lines = 1)
+        Label(NumberFormat.getPercentInstance().format(level.part), TextStyles.PlayerDetail, Colors.Text, maxLines = 1)
     }
 }
 
@@ -130,7 +130,7 @@ private data class SkipPart(private val side: Side) : Shape {
 private fun Ripples(last: SkipRipple?) = AnimatedContent(
     last,
     Modifier.fillMaxSize(),
-    transitionSpec = { EnterTransition.None togetherWith fadeOut(fade()) },
+    transitionSpec = { EnterTransition.None togetherWith fadeOut(fadeSpec()) },
     label = "ripple",
 ) { ripple -> Box(Modifier.fillMaxSize()) { if (ripple != null) Ripple(ripple) } }
 
@@ -151,8 +151,8 @@ private fun Ripple(ripple: SkipRipple) {
 }
 
 @Composable
-private fun BoxScope.Skipped(seconds: Int, skipSeconds: Int) {
-    val back = seconds < 0
+private fun BoxScope.Skipped(skipped: Duration, skipInterval: Duration) {
+    val back = skipped.isNegative()
 
     Spacer(Modifier.fillMaxSize().background(Colors.Skipped, SkipPart(if (back) Side.Left else Side.Right)))
     Column(
@@ -160,12 +160,12 @@ private fun BoxScope.Skipped(seconds: Int, skipSeconds: Int) {
         Arrangement.spacedBy(8.dp, Alignment.CenterVertically),
         Alignment.CenterHorizontally,
     ) {
-        SkipSign(if (back) -skipSeconds else skipSeconds, 44.dp)
+        SkipSign(if (back) -skipInterval else skipInterval, 44.dp)
         Label(
-            stringResource(if (back) R.string.player_skipped_back else R.string.player_skipped, seconds.absoluteValue),
+            stringResource(if (back) R.string.player_skipped_back else R.string.player_skipped, skipped.absoluteValue.inWholeSeconds),
             TextStyles.PlayerSign,
             Colors.Text,
-            lines = 1,
+            maxLines = 1,
         )
     }
 }
@@ -182,5 +182,5 @@ private fun BoxScope.FastSign(speed: Float) = Row(
     Alignment.CenterVertically,
 ) {
     Icon(R.drawable.ic_fast, Colors.Text, Modifier.size(16.dp))
-    Label(speedText(speed), TextStyles.PlayerDetail, Colors.Text, lines = 1)
+    Label(speedText(speed), TextStyles.PlayerDetail, Colors.Text, maxLines = 1)
 }

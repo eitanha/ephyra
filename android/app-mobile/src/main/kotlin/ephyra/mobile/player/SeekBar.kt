@@ -30,21 +30,22 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.player.Preview
-import ephyra.shared.player.SeekPicture
-import ephyra.shared.player.TimeLeft
-import ephyra.shared.player.over
-import ephyra.shared.texts.clock
+import ephyra.shared.features.player.RemainingTime
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.features.player.SeekPreviewImage
+import ephyra.shared.features.player.centeredAbove
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.theme.Colors
+import kotlin.time.Duration.Companion.milliseconds
 
 /** Where the film is, and the time that is left. A finger on it moves its mark, and lifting it goes on from there. [preview] shows what is at the mark */
 @Composable
-fun SeekBar(controls: ControlsState, preview: Preview?, modifier: Modifier = Modifier) {
+fun SeekBar(controls: ControlsState, preview: SeekPreview?, modifier: Modifier = Modifier) {
     val name = stringResource(Shared.string.player_position)
-    val whole = controls.lengthMs.coerceAtLeast(1).toFloat()
-    val mark = (controls.markMs / whole).coerceIn(0f, 1f)
-    val time = clock(controls.markMs)
+    val whole = controls.length.coerceAtLeast(1.milliseconds)
+    val mark = (controls.markPosition / whole).toFloat().coerceIn(0f, 1f)
+    val time = formatTimestamp(controls.markPosition)
 
     Row(modifier, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(
@@ -52,7 +53,7 @@ fun SeekBar(controls: ControlsState, preview: Preview?, modifier: Modifier = Mod
                 .weight(1f)
                 .height(40.dp)
                 .seeks(controls)
-                .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }) }
+                .drawBehind { bar(mark, old = (controls.position / whole).toFloat().takeIf { controls.seeking }) }
                 .semantics {
                     contentDescription = name
                     stateDescription = time
@@ -65,9 +66,9 @@ fun SeekBar(controls: ControlsState, preview: Preview?, modifier: Modifier = Mod
                 },
         ) {
             if (controls.seeking) Time(time, mark)
-            if (controls.seeking && preview != null) SeekPicture(preview, playerSizes().preview, Modifier.over(mark, gap = 34.dp))
+            if (controls.seeking && preview != null) SeekPreviewImage(preview, playerSizes().preview, Modifier.centeredAbove(mark, gap = 34.dp))
         }
-        TimeLeft(controls.lengthMs, controls.markMs, TextStyles.PlayerTime)
+        RemainingTime(controls.length, controls.markPosition, TextStyles.PlayerTime)
     }
 }
 
@@ -91,9 +92,9 @@ private fun Time(time: String, mark: Float) = Label(
     time,
     TextStyles.SeekTime,
     Colors.Text,
-    lines = 1,
+    maxLines = 1,
     Modifier
-        .over(mark, gap = 2.dp)
+        .centeredAbove(mark, gap = 2.dp)
         .background(Colors.Panel, CircleShape)
         .border(1.dp, Colors.PanelLine, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -106,7 +107,7 @@ private fun DrawScope.bar(mark: Float, old: Float?) {
     val corner = CornerRadius(height / 2)
     val at = size.width * mark
 
-    drawRoundRect(Colors.ProgressLine, Offset(0f, top), Size(size.width, height), corner)
+    drawRoundRect(Colors.ProgressTrack, Offset(0f, top), Size(size.width, height), corner)
     drawRoundRect(Colors.Progress, Offset(0f, top), Size(at, height), corner)
     if (old == null) return
 

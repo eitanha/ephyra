@@ -28,8 +28,8 @@ import ephyra.mobile.components.UnderHeader
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.browse.BrowseViewModel
-import ephyra.shared.texts.BrowseTexts
+import ephyra.shared.features.browse.BrowseFormatter
+import ephyra.shared.features.browse.BrowseViewModel
 
 /** All movies, or all shows */
 @Composable
@@ -40,38 +40,38 @@ fun BrowseScreen(
     open: (ItemId) -> Unit,
     signIn: () -> Unit,
 ) {
-    val browsing by viewModel.browsing.collectAsStateWithLifecycle()
+    val browsing by viewModel.filter.collectAsStateWithLifecycle()
     val genres by viewModel.genres.collectAsStateWithLifecycle()
-    val list = viewModel.list(browsing)
-    val items by key(browsing.name) { list.items.collectAsStateWithLifecycle() }
-    val count by key(browsing.name) { list.count.collectAsStateWithLifecycle() }
+    val list = viewModel.items(browsing)
+    val items by key(browsing.key) { list.items.collectAsStateWithLifecycle() }
+    val count by key(browsing.key) { list.count.collectAsStateWithLifecycle() }
 
     val resources = LocalResources.current
-    val texts = remember(resources, kind) { BrowseTexts(resources, kind) }
+    val texts = remember(resources, kind) { BrowseFormatter(resources, kind) }
     val genreRow = rememberLazyListState() // Here, so that it stays where it is while other posters load
     val top = sizes().bar
     val edges = pageEdges(top)
 
     val header = @Composable {
-        BrowseHeader(kind, count.value?.let(texts::count), browsing.sort, texts::sort, viewModel::chooseSort) {
-            Genres(genres.value.orEmpty(), browsing.genre, viewModel::chooseGenre, genreRow)
+        BrowseHeader(kind, count.value?.let(texts::count), browsing.sort, texts::sortName, viewModel::selectSort) {
+            Genres(genres.value.orEmpty(), browsing.genre, viewModel::selectGenre, genreRow)
         }
     }
 
-    BarPage(bar, shows = browsing.name) {
-        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
+    BarPage(bar, shows = browsing.key) {
+        Page(items, list::retry, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
             when {
-                shown.isNotEmpty() -> key(browsing.name) { // Other posters start at their top
-                    PosterGrid(shown, texts.grid(browsing.sort), list::more, open, edges, header = header)
+                shown.isNotEmpty() -> key(browsing.key) { // Other posters start at their top
+                    PosterGrid(shown, texts.grid(browsing.sort), list::loadMore, open, edges, header = header)
                 }
-                browsing.genre == null -> Nothing(texts.nothing, list::tryAgain)
-                else -> UnderHeader(header, edges) { NoMatch(texts.noMatch) { viewModel.chooseGenre(null) } }
+                browsing.genre == null -> Nothing(texts.empty, list::retry)
+                else -> UnderHeader(header, edges) { NoMatch(texts.noMatches) { viewModel.selectGenre(null) } }
             }
         }
     }
 }
 
-fun BrowseTexts.grid(sort: Sort) = GridTexts(::card) { heading(it, sort) }
+fun BrowseFormatter.grid(sort: Sort) = GridTexts(::cardDetail) { heading(it, sort) }
 
 @Composable
 private fun NoMatch(title: String, showAll: () -> Unit) {

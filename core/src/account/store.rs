@@ -11,5 +11,5 @@ pub trait Store: Send + Sync {
 
     /// Changes the name and the picture of an account that is still here
     async fn update(&self, account: &Account) -> Result<(), Error>;
-    async fn delete(&self, id: &str) -> Result<(), Error>;
+    async fn delete(&self, account_id: &str) -> Result<(), Error>;
 }

@@ -27,19 +27,21 @@ import ephyra.core.Item
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.fade
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlayerStatus
-import ephyra.shared.player.Preview
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
 import ephyra.tv.R
 import ephyra.tv.components.IconButton
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.entersFromAbove
 import ephyra.tv.ui.startFocus
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 private val Above = Brush.verticalGradient(listOf(Colors.Film.copy(alpha = .7f), Color.Transparent))
 private val Below = Brush.verticalGradient(
@@ -55,12 +57,12 @@ fun Controls(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    preview: Preview?,
+    preview: SeekPreview?,
     select: (PlaybackSelection) -> Unit,
     next: (() -> Unit)?,
     leave: () -> Unit,
 ) {
-    val shown by animateFloatAsState(if (controls.shown && !controls.inList) 1f else 0f, fade())
+    val shown by animateFloatAsState(if (controls.shown && !controls.inList) 1f else 0f, fadeSpec())
 
     Column(Modifier.fillMaxSize().graphicsLayer { alpha = shown }, Arrangement.SpaceBetween) {
         TopBar(now.item) {
@@ -76,11 +78,11 @@ fun Controls(
         ) {
             Row(horizontalArrangement = Arrangement.spacedBy(20.dp), verticalAlignment = Alignment.CenterVertically) {
                 PlayButton(
-                    plays = !status.paused && !controls.seeking,
+                    plays = !status.isPaused && !controls.seeking,
                     controls::playOrPause,
                     Modifier.focusRequester(controls.playButton).startFocus().seeks(controls),
                 )
-                SeekBar(controls, status.lengthMs ?: now.item.lengthMs?.toLong() ?: 0, preview)
+                SeekBar(controls, status.duration ?: now.item.duration?.toKotlinDuration() ?: Duration.ZERO, preview)
             }
             Row(Modifier.focusProperties { up = controls.playButton }, Arrangement.spacedBy(14.dp)) {
                 RoundButton(R.drawable.ic_restart, stringResource(R.string.player_restart), controls::restart)
@@ -96,8 +98,8 @@ fun Controls(
 @Composable
 private fun TopBar(item: Item, exit: @Composable () -> Unit) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val episode = texts.episode(item)
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val episode = texts.episodeNumber(item)
 
     Row(
         Modifier
@@ -108,8 +110,8 @@ private fun TopBar(item: Item, exit: @Composable () -> Unit) {
     ) {
         exit()
         Column(Modifier.weight(1f).padding(start = 24.dp), Arrangement.spacedBy(2.dp), Alignment.End) {
-            Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, lines = 1)
-            if (episode != null) Label(line(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, lines = 1)
+            Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, maxLines = 1)
+            if (episode != null) Label(joinParts(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, maxLines = 1)
         }
     }
 }

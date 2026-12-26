@@ -31,14 +31,15 @@ import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.goToSmallWindow
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.fade
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlayerStatus
-import ephyra.shared.player.Preview
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.theme.Colors
+import ephyra.shared.ui.theme.fadeSpec
+import kotlin.time.Duration
 
 private val BetweenCorners = 8.dp
 private val Dark = Colors.Film.copy(alpha = .7f)
@@ -52,16 +53,16 @@ fun Controls(
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    preview: Preview?,
-    skipSeconds: Int,
+    preview: SeekPreview?,
+    skipInterval: Duration,
     actions: PlayerActions,
-) = AnimatedVisibility(controls.shown, enter = fadeIn(fade()), exit = fadeOut(fade())) {
+) = AnimatedVisibility(controls.shown, enter = fadeIn(fadeSpec()), exit = fadeOut(fadeSpec())) {
     Box(Modifier.fillMaxSize().background(Colors.Film.copy(alpha = .45f))) {
         if (controls.locked) return@Box Unlock(controls)
         TopBar(now.item, actions.leave) { if (tracks != null) CornerButtons(controls) }
         if (tracks == null) return@Box
 
-        if (!controls.seeking) MiddleButtons(controls, now, status, skipSeconds, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
+        if (!controls.seeking) MiddleButtons(controls, now, status, skipInterval, actions.play, Modifier.align(Alignment.Center).offset(y = (-8).dp))
         Column(
             Modifier
                 .align(Alignment.BottomCenter)
@@ -131,10 +132,10 @@ fun TopBar(item: Item?, leave: () -> Unit, corner: @Composable () -> Unit = {}) 
 @Composable
 private fun Titles(item: Item) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val episode = texts.episode(item)
-    val detail = if (episode == null) item.year?.toString() else line(episode, item.name)
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val episode = texts.episodeNumber(item)
+    val detail = if (episode == null) item.year?.toString() else joinParts(episode, item.name)
 
-    Label(texts.title(item), playerSizes().title, Colors.Text, lines = 1, Modifier.semantics { heading() })
-    if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, lines = 1)
+    Label(texts.title(item), playerSizes().title, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
+    if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, maxLines = 1)
 }

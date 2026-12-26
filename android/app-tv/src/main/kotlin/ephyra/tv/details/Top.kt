@@ -23,15 +23,16 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Name
-import ephyra.shared.look.ProgressLine
-import ephyra.shared.look.logo
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.images.logoRequest
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.ProgressBar
+import ephyra.shared.ui.components.TitleLogo
+import ephyra.shared.ui.format.isStarted
+import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
 import ephyra.tv.components.PrimaryButton
@@ -43,7 +44,7 @@ private val SeriesLogoSize = DpSize(142.dp, 55.dp)
 
 /** The logo in it, to load ahead */
 fun Context.topLogo(item: Item, density: Density) =
-    item.logo?.let { logo(it, if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize, density) }
+    item.logo?.let { logoRequest(it, if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize, density) }
 
 /**
  * What the item is, and its buttons. It ends at the same height for every item of a kind, however long its texts are.
@@ -52,14 +53,14 @@ fun Context.topLogo(item: Item, density: Density) =
 @Composable
 fun Top(
     page: DetailsPage,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     choose: DetailsChoices,
     play: () -> Unit,
     open: (ItemId) -> Unit,
     row: (Int) -> Modifier,
 ) {
     val item = page.details.item
-    val file = page.file
+    val file = page.media
 
     Column(
         Modifier.fillMaxHeight().padding(start = 48.dp, bottom = if (item.kind == Kind.MOVIE) 27.dp else 30.dp).width(430.dp),
@@ -67,41 +68,41 @@ fun Top(
     ) {
         if (item.kind == Kind.EPISODE) EpisodeNames(item) else ItemName(item)
         Facts(texts.facts(page.details), page.details.score?.let(texts::score))
-        item.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 3) }
+        item.overview?.let { Label(it, TextStyles.Description, Colors.Description, maxLines = 3) }
         TopButtons(page, texts, choose.mark, play, open, row(0).padding(start = 4.dp, top = 6.dp))
         if (file != null) MediaRow(page.details.versions, file, choose, row(1).padding(top = 4.dp))
     }
 }
 
 @Composable
-private fun ItemName(item: Item) = Name(item.name, item.logo, LogoSize, TextStyles.DetailsTitle, Modifier.padding(bottom = 6.dp))
+private fun ItemName(item: Item) = TitleLogo(item.name, item.logo, LogoSize, TextStyles.DetailsTitle, Modifier.padding(bottom = 6.dp))
 
 @Composable
 private fun EpisodeNames(item: Item) {
-    item.series?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
-    Label(item.name, TextStyles.EpisodeTitle, Colors.Text, lines = 2, modifier = Modifier.semantics { heading() })
+    item.seriesName?.let { TitleLogo(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
+    Label(item.name, TextStyles.EpisodeTitle, Colors.Text, maxLines = 2, modifier = Modifier.semantics { heading() })
 }
 
 @Composable
 private fun Facts(facts: String, score: String?) = Row(verticalAlignment = Alignment.CenterVertically) {
-    Label(if (score == null || facts.isEmpty()) facts else "$facts · ", TextStyles.Facts, Colors.Label, lines = 1)
+    Label(if (score == null || facts.isEmpty()) facts else "$facts · ", TextStyles.Facts, Colors.Label, maxLines = 1)
     if (score == null) return@Row
 
     Icon(Shared.drawable.ic_star, Colors.Label)
-    Label(score, TextStyles.Facts, Colors.Label, lines = 1, modifier = Modifier.padding(start = 3.dp))
+    Label(score, TextStyles.Facts, Colors.Label, maxLines = 1, modifier = Modifier.padding(start = 3.dp))
 }
 
 @Composable
 private fun TopButtons(
     page: DetailsPage,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     mark: (Mark) -> Unit,
     play: () -> Unit,
     open: (ItemId) -> Unit,
     modifier: Modifier,
 ) {
     val item = page.details.item
-    val next = page.play
+    val next = page.playItem
     val series = item.seriesId
     val parts = rememberParts(first = if (next == null) 1 else 0)
 
@@ -111,7 +112,7 @@ private fun TopButtons(
             Arrangement.spacedBy(10.dp),
             Alignment.CenterVertically,
         ) {
-            if (next != null) PrimaryButton(texts.play(item, next), play, Shared.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
+            if (next != null) PrimaryButton(texts.playButton(item, next), play, Shared.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
             IconButton(
                 Shared.drawable.ic_check,
                 stringResource(if (item.watched) Shared.string.details_watched else Shared.string.details_mark_watched),
@@ -127,7 +128,7 @@ private fun TopButtons(
                 modifier = Modifier.part(2),
             )
             if (series != null) GlassButton(stringResource(Shared.string.details_series), { open(series) }, modifier = Modifier.part(3))
-            if (next != null && next.positionMs > 0UL) Progress(next, texts.progress(item, next))
+            if (next != null && next.isStarted) Progress(next, texts.progress(item, next))
         }
     }
 }
@@ -135,7 +136,7 @@ private fun TopButtons(
 @Composable
 private fun Progress(item: Item, text: String) {
     Column(Modifier.padding(start = 6.dp), Arrangement.spacedBy(6.dp)) {
-        ProgressLine(item.progress(), Modifier.size(120.dp, 2.5.dp))
-        Label(text, TextStyles.Status, Colors.Label, lines = 1)
+        ProgressBar(item.progress(), Modifier.size(120.dp, 2.5.dp))
+        Label(text, TextStyles.Status, Colors.Label, maxLines = 1)
     }
 }

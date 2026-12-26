@@ -33,13 +33,13 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.mobile.ui.windowSize
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.home.Home
-import ephyra.shared.home.HomeRow
-import ephyra.shared.look.FirstScreen
-import ephyra.shared.look.cardsOnScreen
-import ephyra.shared.look.request
-import ephyra.shared.texts.hasHeadings
+import ephyra.shared.features.browse.hasHeadings
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Home
+import ephyra.shared.features.home.HomeRow
+import ephyra.shared.images.InitialImages
+import ephyra.shared.images.imageRequest
+import ephyra.shared.images.visibleCards
 
 /**
  * The pictures that are on the screen when a page opens, to load them before it is built. They are asked for as the page does it, so
@@ -58,19 +58,19 @@ class FirstPictures(
     private val start get() = edges.calculateStartPadding(direction)
     private val space get() = window.width - start - edges.calculateEndPadding(direction)
 
-    fun home(page: Home): FirstScreen {
-        val about = page.featured?.about ?: return FirstScreen()
+    fun home(page: Home): InitialImages {
+        val about = page.featured?.title ?: return InitialImages()
         val rows = below(edges.calculateTopPadding() + sizes.homeTop + featuredHeight(window), page.rows.map(::row))
-        return FirstScreen(context.featuredPictures(about, space, window, density) + rows.pictures())
+        return InitialImages(context.featuredPictures(about, space, window, density) + rows.pictures())
     }
 
     private fun row(of: HomeRow): PictureRow {
-        val look = sizes.look(of.title)
-        return PictureRow(of.items.map(of.title::picture), look, title, texts(look))
+        val look = sizes.look(of.type)
+        return PictureRow(of.items.map(of.type::picture), look, title, texts(look))
     }
 
     /** Only the top. The sections look in below it, but the user can already play without them */
-    fun details(page: DetailsPage) = FirstScreen(context.topPictures(page.details.item, window, density))
+    fun details(page: DetailsPage) = InitialImages(context.topPictures(page.details.item, window, density))
 
     fun browse(items: List<Item>, sort: Sort) =
         posters(items, sizes.bar + density.browseHeader(window.isWide, sizes), withHeadings = sort.hasHeadings)
@@ -79,7 +79,7 @@ class FirstPictures(
         posters(items, sizes.seeAllTop(window.isWide) + density.seeAllHeader(window.isWide), withHeadings = false)
 
     /** Of a grid that starts below [top]. [With headings][withHeadings], every year starts a new line */
-    private fun posters(items: List<Item>, top: Dp, withHeadings: Boolean): FirstScreen {
+    private fun posters(items: List<Item>, top: Dp, withHeadings: Boolean): InitialImages {
         val columns = sizes.columns(space)
         val look = sizes.gridPoster(space, columns)
         val heading = density.gridHeading() + sizes.betweenLines
@@ -89,7 +89,7 @@ class FirstPictures(
         }
 
         val groups = if (withHeadings) items.groupBy { it.year }.values else listOf(items)
-        return FirstScreen(below(edges.calculateTopPadding() + top, groups.flatMap(::lines), sizes.betweenLines).pictures())
+        return InitialImages(below(edges.calculateTopPadding() + top, groups.flatMap(::lines), sizes.betweenLines).pictures())
     }
 
     private fun below(height: Dp, rows: List<PictureRow>, between: Dp = sizes.section) =
@@ -100,9 +100,9 @@ class FirstPictures(
 
     private fun RowsOnScreen.pictures() = shown.flatMap { row ->
         row.pictures
-            .slice(cardsOnScreen(row.pictures.size, row.look.picture.width, sizes.betweenCards, start, window.width))
+            .slice(visibleCards(row.pictures.size, row.look.picture.width, sizes.betweenCards, start, window.width))
             .filterNotNull()
-            .map { context.request(it, row.look.picture, density, change = row.look.change) }
+            .map { context.imageRequest(it, row.look.picture, density, transformation = row.look.change) }
     }
 }
 

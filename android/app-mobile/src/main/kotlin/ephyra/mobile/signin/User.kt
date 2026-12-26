@@ -27,11 +27,11 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.ripple
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Avatar
-import ephyra.shared.look.AvatarSize
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Avatar
+import ephyra.shared.ui.components.AvatarSize
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** Of a user on Who's watching and on their own page */
 val LargeAvatar = AvatarSize(104.dp, TextStyles.AvatarLetter)
@@ -75,8 +75,8 @@ private fun Tile(name: String, server: String?, press: () -> Unit, modifier: Mod
     ) {
         Box(Modifier.size(LargeAvatar.side).ripple(touch, CircleShape)) { circle() }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            Label(name, TextStyles.UserName, if (server == null) Colors.Label else Colors.Text, lines = 1)
-            if (server != null) Label(server, TextStyles.UserServer, Colors.Faint, lines = 1)
+            Label(name, TextStyles.UserName, if (server == null) Colors.Label else Colors.Text, maxLines = 1)
+            if (server != null) Label(server, TextStyles.UserServer, Colors.Faint, maxLines = 1)
         }
     }
 }

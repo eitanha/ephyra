@@ -20,8 +20,8 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
 
 /** A small choice. Purple when it is [on], which its text says too, and with a white ring while the remote is on it */
@@ -44,8 +44,8 @@ fun Chip(text: String, press: () -> Unit, on: Boolean, height: Dp, modifier: Mod
         Arrangement.spacedBy(5.dp),
         Alignment.CenterVertically,
     ) {
-        Label(text, TextStyles.SmallButton, chipText(on, focused), lines = 1)
-        if (value != null) Label(value, TextStyles.SmallButton, Colors.Secondary, lines = 1)
+        Label(text, TextStyles.SmallButton, chipText(on, focused), maxLines = 1)
+        if (value != null) Label(value, TextStyles.SmallButton, Colors.Secondary, maxLines = 1)
     }
 }
 

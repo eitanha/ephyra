@@ -14,7 +14,7 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextPainter
-import ephyra.shared.look.onGpu
+import ephyra.shared.images.toHardwareBitmap
 import kotlin.math.roundToInt
 
 /**
@@ -40,6 +40,6 @@ class TextPicture(val text: TextLayoutResult, private val scale: Float = 1f) {
         val canvas = Canvas(picture)
         canvas.scale(scale, scale)
         TextPainter.paint(canvas, text)
-        return picture.asAndroidBitmap().onGpu().asImageBitmap()
+        return picture.asAndroidBitmap().toHardwareBitmap().asImageBitmap()
     }
 }

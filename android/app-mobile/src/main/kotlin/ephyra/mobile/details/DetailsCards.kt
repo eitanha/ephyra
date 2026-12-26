@@ -26,23 +26,24 @@ import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.look.Picture
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.initials
-import ephyra.shared.texts.progress
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.initials
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.format.isStarted
+import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.theme.Colors
 
 /** A tablet has room for what it is about. On the page of an episode, that one [is the current][isCurrent] one, with a line around it */
 @Composable
-fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsTexts, open: () -> Unit) = WideCard(
+fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsFormatter, open: () -> Unit) = WideCard(
     episode.backdrop,
     texts.episodeTitle(episode),
     texts.episodeDetail(episode, isCurrent),
     open,
     sizes().episode,
-    watched = if (episode.positionMs > 0UL) episode.progress() else 0f,
+    watched = if (episode.isStarted) episode.progress() else 0f,
     about = if (isWide()) episode.overview.orEmpty() else null,
     modifier = if (isCurrent) Modifier.lineAroundPicture() else Modifier,
 ) {
@@ -65,16 +66,16 @@ fun PersonCard(person: Person, role: String) {
 
     Column(Modifier.width(look.picture.width), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
         Box(Modifier.size(look.picture).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
-            Label(initials(person.name), TextStyles.Initials, Colors.Detail, lines = 1)
-            person.picture?.let { Picture(it, look.picture, Modifier.fillMaxSize(), change = look.change) }
+            Label(initials(person.name), TextStyles.Initials, Colors.Detail, maxLines = 1)
+            person.image?.let { RemoteImage(it, look.picture, Modifier.fillMaxSize(), transformation = look.change) }
         }
         Column(
             Modifier.heightIn(min = heightOf(look.title, look.title, TextStyles.PersonRole)),
             Arrangement.spacedBy(2.dp),
             Alignment.CenterHorizontally,
         ) {
-            Label(person.name, look.title, Colors.Text, lines = 2)
-            Label(role, TextStyles.PersonRole, Colors.Detail, lines = 1)
+            Label(person.name, look.title, Colors.Text, maxLines = 2)
+            Label(role, TextStyles.PersonRole, Colors.Detail, maxLines = 1)
         }
     }
 }

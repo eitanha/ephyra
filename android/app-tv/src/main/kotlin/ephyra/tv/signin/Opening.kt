@@ -19,7 +19,7 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.viewinterop.AndroidView
 import ephyra.shared.R as Shared
-import ephyra.shared.look.MOVE
+import ephyra.shared.ui.theme.MOVE_DURATION
 import ephyra.tv.R
 
 /** How long the app may take to open before the logo shows, in ms. Shown at once, it would only flash */
@@ -30,7 +30,7 @@ private const val WAIT = 200
 fun Opening() {
     val shown = remember { Animatable(0f) }
 
-    LaunchedEffect(shown) { shown.animateTo(1f, tween(MOVE, delayMillis = WAIT)) }
+    LaunchedEffect(shown) { shown.animateTo(1f, tween(MOVE_DURATION.inWholeMilliseconds.toInt(), delayMillis = WAIT)) }
     Box(Modifier.fillMaxSize().graphicsLayer { alpha = shown.value }.drawBehind { glow() }, Alignment.Center) {
         AndroidView(::swimmingLogo)
     }

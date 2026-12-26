@@ -36,27 +36,29 @@ import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.drawProgressLine
-import ephyra.shared.player.Preview
-import ephyra.shared.player.SeekPicture
-import ephyra.shared.player.TimeLeft
-import ephyra.shared.player.over
-import ephyra.shared.texts.clock
+import ephyra.shared.features.player.RemainingTime
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.features.player.SeekPreviewImage
+import ephyra.shared.features.player.centeredAbove
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.drawProgressBar
+import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.TextStyles
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
 
 val PreviewSize = DpSize(256.dp, 144.dp)
 
 /** Where the film is, and the time that is left. Left and Right move its mark, and OK goes on from there. [preview] shows what is at the mark */
 @Composable
-fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier: Modifier = Modifier) {
+fun SeekBar(controls: ControlsState, length: Duration, preview: SeekPreview?, modifier: Modifier = Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
     val name = stringResource(Shared.string.player_position)
-    val whole = lengthMs.coerceAtLeast(1).toFloat()
-    val mark = controls.markMs / whole
-    val time = clock(controls.markMs)
+    val whole = length.coerceAtLeast(1.milliseconds)
+    val mark = (controls.markPosition / whole).toFloat()
+    val time = formatTimestamp(controls.markPosition)
 
     Row(modifier, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         Box(
@@ -69,7 +71,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                     down = controls.playButton
                 }
                 .seeks(controls)
-                .drawBehind { bar(mark, old = (controls.positionMs / whole).takeIf { controls.seeking }, focused) }
+                .drawBehind { bar(mark, old = (controls.position / whole).toFloat().takeIf { controls.seeking }, focused) }
                 .clickable(remote, indication = null, onClick = controls::playOrPause)
                 .semantics {
                     contentDescription = name
@@ -77,9 +79,9 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: Preview?, modifier
                 },
         ) {
             if (controls.seeking) Time(time, mark)
-            if (controls.seeking && preview != null) SeekPicture(preview, PreviewSize, Modifier.over(mark, gap = 40.dp))
+            if (controls.seeking && preview != null) SeekPreviewImage(preview, PreviewSize, Modifier.centeredAbove(mark, gap = 40.dp))
         }
-        TimeLeft(lengthMs, controls.markMs, TextStyles.PlayerTime)
+        RemainingTime(length, controls.markPosition, TextStyles.PlayerTime)
     }
 }
 
@@ -102,9 +104,9 @@ private fun Time(time: String, mark: Float) = Label(
     time,
     TextStyles.SeekTime,
     Colors.Text,
-    lines = 1,
+    maxLines = 1,
     modifier = Modifier
-        .over(mark, gap = 6.dp)
+        .centeredAbove(mark, gap = 6.dp)
         .background(Colors.Panel, CircleShape)
         .border(1.dp, Colors.PanelLine, CircleShape)
         .padding(horizontal = 10.dp, vertical = 4.dp),
@@ -116,7 +118,7 @@ private fun DrawScope.bar(mark: Float, old: Float?, focused: Boolean) {
     val top = center.y - height / 2
     val at = size.width * mark.coerceIn(0f, 1f)
 
-    drawProgressLine(mark, Offset(0f, top), Size(size.width, height))
+    drawProgressBar(mark, Offset(0f, top), Size(size.width, height))
     if (old != null) {
         val tick = Size(2.dp.toPx(), 11.dp.toPx())
         drawRoundRect(Colors.Text.copy(alpha = .7f), Offset(size.width * old - tick.width / 2, center.y - tick.height / 2), tick, CornerRadius(1.dp.toPx()))

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use secrecy::SecretString;
 
-use super::{Account, SignedIn, Store, Tokens, User};
+use super::{Account, SignInResult, Store, Tokens, User};
 use crate::{Error, server::Server};
 
 /// The accounts on this device, each with its token.
@@ -22,28 +22,28 @@ impl SavedAccounts {
         self.store.all().await
     }
 
-    pub async fn add(&self, server: Server, signed_in: SignedIn) -> Result<Account, Error> {
-        let User { id, name, picture } = signed_in.user;
-        let account = Account { id: format!("{}/{id}", server.id), name, picture, server };
+    pub async fn add(&self, server: Server, result: SignInResult) -> Result<Account, Error> {
+        let User { id, name, image } = result.user;
+        let account = Account { id: format!("{}/{id}", server.id), name, image, server };
 
         self.store.save(&account).await?;
-        self.tokens.put(&account.id, signed_in.token).await?;
+        self.tokens.put(&account.id, result.token).await?;
         Ok(account)
     }
 
     /// An account with its token. `Unauthorized` means that the user has to sign in
-    pub async fn open(&self, id: &str) -> Result<(Account, SecretString), Error> {
-        let account = self.all().await?.into_iter().find(|account| account.id == id);
-        let account = account.ok_or_else(|| signed_out("this device does not know the account"))?;
+    pub async fn load(&self, account_id: &str) -> Result<(Account, SecretString), Error> {
+        let account = self.all().await?.into_iter().find(|account| account.id == account_id);
+        let account = account.ok_or_else(|| unauthorized("this device does not know the account"))?;
 
-        let token = self.tokens.get(id).await?.ok_or_else(|| signed_out("the account has no token"))?;
+        let token = self.tokens.get(account_id).await?.ok_or_else(|| unauthorized("the account has no token"))?;
         Ok((account, token))
     }
 
     /// Remembers the name and the picture that the user has now. One who has signed out meanwhile stays forgotten
     pub async fn update(&self, account: &Account, user: User) -> Result<Account, Error> {
         let old = account;
-        let account = Account { name: user.name, picture: user.picture, ..old.clone() };
+        let account = Account { name: user.name, image: user.image, ..old.clone() };
         if account == *old {
             return Ok(account);
         }
@@ -51,12 +51,12 @@ impl SavedAccounts {
         Ok(account)
     }
 
-    pub async fn remove(&self, id: &str) -> Result<(), Error> {
-        self.tokens.delete(id).await?;
-        self.store.delete(id).await
+    pub async fn remove(&self, account_id: &str) -> Result<(), Error> {
+        self.tokens.delete(account_id).await?;
+        self.store.delete(account_id).await
     }
 }
 
-fn signed_out(detail: &str) -> Error {
+fn unauthorized(detail: &str) -> Error {
     Error::Unauthorized { detail: detail.into() }
 }

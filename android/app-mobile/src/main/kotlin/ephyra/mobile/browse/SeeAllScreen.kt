@@ -27,46 +27,46 @@ import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
-import ephyra.shared.browse.SeeAllViewModel
-import ephyra.shared.home.RowTitle
-import ephyra.shared.home.filter
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.texts.BrowseTexts
-import ephyra.shared.texts.RowTexts
+import ephyra.shared.features.HomeRowFormatter
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.browse.BrowseFormatter
+import ephyra.shared.features.browse.SeeAllViewModel
+import ephyra.shared.features.filter
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** All of what a row of Home shows the start of. A phone has the name of the row in place of the [bar] */
 @Composable
 fun SeeAllScreen(
     viewModel: SeeAllViewModel,
-    row: RowTitle.OfKind,
+    row: HomeRowType.ByKind,
     bar: @Composable () -> Unit,
     open: (ItemId) -> Unit,
     back: () -> Unit,
     signIn: () -> Unit,
 ) {
-    val list = viewModel.list
+    val list = viewModel.items
     val items by list.items.collectAsStateWithLifecycle()
     val count by list.count.collectAsStateWithLifecycle()
 
     val resources = LocalResources.current
-    val texts = remember(resources, row) { BrowseTexts(resources, row.kind) }
-    val title = remember(resources, row) { RowTexts(resources).title(row) }
+    val texts = remember(resources, row) { BrowseFormatter(resources, row.kind) }
+    val title = remember(resources, row) { HomeRowFormatter(resources).title(row) }
     val sort = remember(row) { row.filter().sort }
-    val detail = texts.sorted(sort, count.value)
+    val detail = texts.summary(sort, count.value)
 
     val wide = isWide()
     val top = sizes().seeAllTop(wide)
     val edges = pageEdges(top)
     val header = @Composable {
-        if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, lines = 1)
+        if (wide) WideTitle(title, detail, back) else Label(detail, TextStyles.PageDetail, Colors.Detail, maxLines = 1)
     }
 
     BarPage(if (wide) bar else ({ TitleBar(title, back) }), top) {
-        Page(items, list::tryAgain, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
+        Page(items, list::retry, signIn, PaddingValues(top = top), { UnderHeader(header, edges, it) }, { PosterShapes() }) { shown ->
             when {
-                shown.isEmpty() -> Nothing(texts.nothing, list::tryAgain)
-                else -> PosterGrid(shown, texts.grid(sort), list::more, open, edges, header = header)
+                shown.isEmpty() -> Nothing(texts.empty, list::retry)
+                else -> PosterGrid(shown, texts.grid(sort), list::loadMore, open, edges, header = header)
             }
         }
     }

@@ -7,11 +7,11 @@ use crate::Error;
 #[async_trait]
 pub trait Addresses: Send + Sync {
     /// The address that works. Looks for one if there is none yet
-    async fn current(&self, server: &str) -> Result<Address, Error>;
+    async fn current(&self, server_id: &str) -> Result<Address, Error>;
 
     /// The server does not answer at this address any more
-    fn lost(&self, server: &str, address: &Address);
+    fn mark_unreachable(&self, server_id: &str, address: &Address);
 
     /// This device does not know the server any more
-    fn forget(&self, server: &str);
+    fn forget(&self, server_id: &str);
 }

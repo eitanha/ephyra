@@ -18,7 +18,7 @@ impl SqliteStore {
 #[async_trait]
 impl Store for SqliteStore {
     async fn all(&self) -> Result<Vec<Server>, Error> {
-        self.database.run(all).await
+        self.database.run(read_all).await
     }
 
     async fn save(&self, server: &Server) -> Result<(), Error> {
@@ -40,36 +40,36 @@ impl Store for SqliteStore {
             .await
     }
 
-    async fn delete(&self, id: &str) -> Result<(), Error> {
-        let id = id.to_owned();
+    async fn delete(&self, server_id: &str) -> Result<(), Error> {
+        let server_id = server_id.to_owned();
         self.database
             .run(move |database| {
-                database.execute("DELETE FROM address WHERE server = ?", [&id])?;
-                database.execute("DELETE FROM server WHERE id = ?", [&id])
+                database.execute("DELETE FROM address WHERE server = ?", [&server_id])?;
+                database.execute("DELETE FROM server WHERE id = ?", [&server_id])
             })
             .await?;
         Ok(())
     }
 }
 
-fn all(database: &Transaction) -> rusqlite::Result<Vec<Server>> {
+fn read_all(database: &Transaction) -> rusqlite::Result<Vec<Server>> {
     let mut servers = database.prepare("SELECT id, name FROM server ORDER BY rowid")?;
     let servers = servers.query_map((), |row| Ok((row.get(0)?, row.get(1)?)))?;
 
-    servers.map(|server| with_addresses(database, server?)).collect()
+    servers.map(|server| read_server(database, server?)).collect()
 }
 
-fn with_addresses(database: &Transaction, (id, name): (String, String)) -> rusqlite::Result<Server> {
+fn read_server(database: &Transaction, (id, name): (String, String)) -> rusqlite::Result<Server> {
     let mut addresses = database.prepare("SELECT address FROM address WHERE server = ? ORDER BY rowid")?;
-    let addresses = addresses.query_map([&id], address)?.collect::<Result<_, _>>()?;
+    let addresses = addresses.query_map([&id], read_address)?.collect::<Result<_, _>>()?;
 
     Ok(Server { id, name, addresses })
 }
 
-fn address(row: &Row) -> rusqlite::Result<Address> {
+fn read_address(row: &Row) -> rusqlite::Result<Address> {
     let text: String = row.get(0)?;
-    text.parse().map_err(|problem: String| {
-        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, problem.into())
+    text.parse().map_err(|error: String| {
+        rusqlite::Error::FromSqlConversionFailure(0, rusqlite::types::Type::Text, error.into())
     })
 }
 

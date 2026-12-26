@@ -3,13 +3,13 @@
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{MediaSource, Params, Request, Trickplay};
+use super::{MediaSource, Params, Request, Ticks, Trickplay};
 
-pub fn find(params: Params) -> Request<Items> {
+pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
 }
 
-/// The same question as [`find`]. It is only counted when `enableTotalRecordCount` is on
+/// The same question as [`items`]. It is only counted when `enableTotalRecordCount` is on
 pub fn count(params: Params) -> Request<Count> {
     Request::get("/Items").params(params)
 }
@@ -23,46 +23,46 @@ pub fn next_up(params: Params) -> Request<Items> {
     Request::get("/Shows/NextUp").params(params)
 }
 
-pub fn episodes(series: &str, params: Params) -> Request<Items> {
-    Request::get(format!("/Shows/{series}/Episodes")).params(params)
+pub fn episodes(series_id: &str, params: Params) -> Request<Items> {
+    Request::get(format!("/Shows/{series_id}/Episodes")).params(params)
 }
 
-pub fn similar(item: &str, params: Params) -> Request<Items> {
-    Request::get(format!("/Items/{item}/Similar")).params(params)
+pub fn similar(item_id: &str, params: Params) -> Request<Items> {
+    Request::get(format!("/Items/{item_id}/Similar")).params(params)
 }
 
 pub fn genres(params: Params) -> Request<Genres> {
     Request::get("/Genres").params(params)
 }
 
-pub fn details(item: &str) -> Request<ItemDetails> {
-    Request::get(format!("/Items/{item}"))
+pub fn details(item_id: &str) -> Request<ItemDetails> {
+    Request::get(format!("/Items/{item_id}"))
 }
 
-pub fn trailers(item: &str) -> Request<Vec<Extra>> {
-    Request::get(format!("/Items/{item}/LocalTrailers"))
+pub fn trailers(item_id: &str) -> Request<Vec<Extra>> {
+    Request::get(format!("/Items/{item_id}/LocalTrailers"))
 }
 
 /// Every extra that is not a trailer
-pub fn special_features(item: &str) -> Request<Vec<Extra>> {
-    Request::get(format!("/Items/{item}/SpecialFeatures"))
+pub fn special_features(item_id: &str) -> Request<Vec<Extra>> {
+    Request::get(format!("/Items/{item_id}/SpecialFeatures"))
 }
 
 /// Where the intro of a file is. A server older than 10.10 does not know the address
-pub fn intros(source: &str) -> Request<Segments> {
-    Request::get(format!("/MediaSegments/{source}")).params(vec![("includeSegmentTypes", "Intro".into())])
+pub fn intros(source_id: &str) -> Request<Segments> {
+    Request::get(format!("/MediaSegments/{source_id}")).params(vec![("includeSegmentTypes", "Intro".into())])
 }
 
-pub fn set_played(item: &str, on: bool) -> Request<()> {
-    set(on, format!("/UserPlayedItems/{item}"))
+pub fn set_played(item_id: &str, enabled: bool) -> Request<()> {
+    set_flag(enabled, format!("/UserPlayedItems/{item_id}"))
 }
 
-pub fn set_favorite(item: &str, on: bool) -> Request<()> {
-    set(on, format!("/UserFavoriteItems/{item}"))
+pub fn set_favorite(item_id: &str, enabled: bool) -> Request<()> {
+    set_flag(enabled, format!("/UserFavoriteItems/{item_id}"))
 }
 
-fn set(on: bool, path: String) -> Request<()> {
-    Request::command(if on { Method::POST } else { Method::DELETE }, path)
+fn set_flag(enabled: bool, path: String) -> Request<()> {
+    Request::command(if enabled { Method::POST } else { Method::DELETE }, path)
 }
 
 #[derive(Deserialize)]
@@ -98,8 +98,10 @@ pub struct Segments {
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct Segment {
-    pub start_ticks: i64,
-    pub end_ticks: i64,
+    #[serde(rename = "StartTicks")]
+    pub start: Ticks,
+    #[serde(rename = "EndTicks")]
+    pub end: Ticks,
 }
 
 #[derive(Deserialize)]
@@ -116,7 +118,8 @@ pub struct Item {
     pub official_rating: Option<String>,
     pub genres: Option<Vec<String>>,
     pub child_count: Option<i64>,
-    pub run_time_ticks: Option<i64>,
+    #[serde(rename = "RunTimeTicks")]
+    pub run_time: Option<Ticks>,
 
     #[serde(default)]
     pub image_tags: ImageTags,
@@ -150,7 +153,8 @@ pub struct UserData {
     pub played: bool,
     pub is_favorite: bool,
     pub unplayed_item_count: Option<i64>,
-    pub playback_position_ticks: i64,
+    #[serde(rename = "PlaybackPositionTicks")]
+    pub playback_position: Ticks,
 }
 
 /// An item with everything that only its own page needs
@@ -190,7 +194,8 @@ pub struct Person {
 #[serde(rename_all = "PascalCase")]
 pub struct Chapter {
     pub name: Option<String>,
-    pub start_position_ticks: i64,
+    #[serde(rename = "StartPositionTicks")]
+    pub start_position: Ticks,
     pub image_tag: Option<String>,
 }
 
@@ -200,7 +205,8 @@ pub struct Extra {
     pub id: String,
     pub name: Option<String>,
     pub extra_type: Option<String>,
-    pub run_time_ticks: Option<i64>,
+    #[serde(rename = "RunTimeTicks")]
+    pub run_time: Option<Ticks>,
     #[serde(default)]
     pub image_tags: ImageTags,
 }

@@ -8,31 +8,31 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewmodel.compose.viewModel
-import ephyra.shared.browse.BrowseViewModel
-import ephyra.shared.browse.SeeAllViewModel
 import ephyra.shared.core.Session
-import ephyra.shared.details.DetailsViewModel
-import ephyra.shared.home.HomeSource
-import ephyra.shared.home.HomeViewModel
-import ephyra.shared.home.RowTitle
-import ephyra.shared.home.filter
-import ephyra.shared.navigation.Pages
-import ephyra.shared.navigation.rememberOpenScreens
-import ephyra.shared.player.Choice
-import ephyra.shared.player.PlayerViewModel
-import ephyra.shared.player.SeekPreviews
-import ephyra.shared.player.VideoPlayer
-import ephyra.shared.session.Destination
-import ephyra.shared.session.SessionViewModel
-import ephyra.shared.session.Tab
-import ephyra.shared.session.choice
-import ephyra.shared.session.destination
-import ephyra.shared.session.details
-import ephyra.shared.session.goTo
-import ephyra.shared.session.inSeries
-import ephyra.shared.session.play
-import ephyra.shared.session.row
-import ephyra.shared.session.tab
+import ephyra.shared.features.Destination
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.SessionViewModel
+import ephyra.shared.features.Tab
+import ephyra.shared.features.browse.BrowseViewModel
+import ephyra.shared.features.browse.SeeAllViewModel
+import ephyra.shared.features.details.DetailsViewModel
+import ephyra.shared.features.filter
+import ephyra.shared.features.home.HomeLoader
+import ephyra.shared.features.home.HomeViewModel
+import ephyra.shared.features.openDetails
+import ephyra.shared.features.openPlayer
+import ephyra.shared.features.openTab
+import ephyra.shared.features.player.PlayerViewModel
+import ephyra.shared.features.player.SeekPreviewLoader
+import ephyra.shared.features.replaceInSeries
+import ephyra.shared.features.tab
+import ephyra.shared.features.toDestination
+import ephyra.shared.features.toPlaybackRequest
+import ephyra.shared.features.toRowType
+import ephyra.shared.navigation.NavigationHost
+import ephyra.shared.navigation.rememberNavigator
+import ephyra.shared.playback.VideoPlayer
 import ephyra.tv.browse.BrowseScreen
 import ephyra.tv.browse.SeeAllScreen
 import ephyra.tv.components.Bar
@@ -47,39 +47,39 @@ import ephyra.tv.ui.NoMovement
 fun Screens(
     user: SessionViewModel,
     videoPlayer: () -> VideoPlayer,
-    seekPreviews: (Session, width: Int) -> SeekPreviews,
+    seekPreviews: (Session, width: Int) -> SeekPreviewLoader,
     switchUser: () -> Unit,
     signIn: () -> Unit,
 ) {
-    val open = rememberOpenScreens(Destination.Home)
+    val navigator = rememberNavigator(Destination.Home)
     val library = user.session.library
-    val retry = user.session.retry
+    val retry = user.retry
     val pictures = rememberFirstPictures()
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
 
     @Composable
     fun UserBar(page: Destination, current: Tab, down: FocusRequester, modifier: Modifier) {
-        val viewer by user.viewer.collectAsStateWithLifecycle()
-        Bar(viewer, current, { open.goTo(page, it) }, switchUser, down, modifier)
+        val viewer by user.currentUser.collectAsStateWithLifecycle()
+        Bar(viewer, current, { navigator.openTab(page, it) }, switchUser, down, modifier)
     }
 
-    Pages(open, NoMovement) {
+    NavigationHost(navigator, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library), retry, pictures::home) },
+                viewModel { HomeViewModel(HomeLoader(library), retry, pictures::home) },
                 bar = { down, modifier -> UserBar(page, Tab.Home, down, modifier) },
-                play = { open.play(page, Choice(it.id)) },
-                open = { open.details(page, it.id) },
-                seeAll = { row -> if (row is RowTitle.OfKind) open.open(page, row.destination()) },
+                play = { navigator.openPlayer(page, PlaybackRequest(it.id)) },
+                open = { navigator.openDetails(page, it.id) },
+                seeAll = { row -> if (row is HomeRowType.ByKind) navigator.navigate(page, row.toDestination()) },
                 signIn,
             )
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item, retry, pictures::details) },
-                play = { open.play(page, it) },
-                open = { open.details(page, it) },
-                openInSeries = { open.inSeries(page, it) },
+                viewModel { DetailsViewModel(library, page.itemId, retry, pictures::details) },
+                play = { navigator.openPlayer(page, it) },
+                open = { navigator.openDetails(page, it) },
+                openInSeries = { navigator.replaceInSeries(page, it) },
                 signIn,
             )
         }
@@ -87,10 +87,10 @@ fun Screens(
             PlayerScreen(
                 viewModel {
                     val previews = seekPreviews(user.session, previewWidth)
-                    PlayerViewModel(user.session, page.choice(), videoPlayer(), previews, createSavedStateHandle())
+                    PlayerViewModel(user.session, page.toPlaybackRequest(), videoPlayer(), previews, createSavedStateHandle())
                 },
-                playNext = { open.replace(page, by = Destination.Player(it)) },
-                leave = { open.close(page) },
+                playNext = { navigator.replace(page, Destination.Player(it)) },
+                leave = { navigator.goBack(page) },
                 signIn,
             )
         }
@@ -99,16 +99,16 @@ fun Screens(
                 viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry, pictures::posters) },
                 page.kind,
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
-                open = { open.details(page, it) },
+                open = { navigator.openDetails(page, it) },
                 signIn,
             )
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry, pictures::posters) },
-                page.row(),
+                viewModel { SeeAllViewModel(library, page.toRowType().filter(), retry, pictures::posters) },
+                page.toRowType(),
                 bar = { down, modifier -> UserBar(page, page.kind.tab(), down, modifier) },
-                open = { open.details(page, it) },
+                open = { navigator.openDetails(page, it) },
                 signIn,
             )
         }

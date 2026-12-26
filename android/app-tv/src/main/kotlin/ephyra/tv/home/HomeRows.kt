@@ -32,9 +32,9 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.lerp
 import androidx.compose.ui.util.lerp
 import ephyra.core.Item
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
-import ephyra.shared.look.Colors
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.home.HomeRow
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.ui.Places
 import ephyra.tv.ui.Remote
 import kotlin.math.abs
@@ -65,7 +65,7 @@ fun HomeRows(
     state: RowsState,
     texts: HomeTexts,
     open: (Item) -> Unit,
-    seeAll: (RowTitle) -> Unit,
+    seeAll: (HomeRowType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Box(

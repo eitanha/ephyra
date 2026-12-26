@@ -38,14 +38,14 @@ import androidx.compose.ui.unit.width
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.R as Shared
-import ephyra.shared.home.Featured
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.LabeledName
-import ephyra.shared.look.Picture
-import ephyra.shared.look.logo
-import ephyra.shared.look.request
-import ephyra.shared.texts.ItemTexts
+import ephyra.shared.features.home.Featured
+import ephyra.shared.images.imageRequest
+import ephyra.shared.images.logoRequest
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.LabeledTitleLogo
+import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Cropped
@@ -81,14 +81,14 @@ fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
             featuredLine()
         },
     ) {
-        if (image != null) Picture(image, Card.size, Modifier.fillMaxSize(), change = ForText, loaded = { loaded = true; done() }, failed = done)
+        if (image != null) RemoteImage(image, Card.size, Modifier.fillMaxSize(), transformation = ForText, onLoaded = { loaded = true; done() }, onFailed = done)
     }
 }
 
 /** What it shows of the server's pictures, to load ahead */
 fun Context.featuredPictures(about: Item, density: Density) = listOfNotNull(
-    about.backdrop?.let { request(it, Card.size, density, change = ForText) },
-    about.logo?.let { logo(it, LogoSize, density) },
+    about.backdrop?.let { imageRequest(it, Card.size, density, transformation = ForText) },
+    about.logo?.let { logoRequest(it, LogoSize, density) },
 )
 
 /** Along the inside of the picture's edge */
@@ -113,22 +113,22 @@ fun Featured(
     modifier: Modifier = Modifier,
     down: FocusRequester = FocusRequester.Default,
 ) {
-    val about = featured.about
+    val about = featured.title
     val resources = LocalResources.current
-    val items = remember(resources) { ItemTexts(resources) }
+    val items = remember(resources) { ItemFormatter(resources) }
     val facts = remember(about, items) { items.facts(about) }
 
     Column(
         modifier.focusGroup().padding(start = 76.dp, top = 64.dp).size(360.dp, 352.dp),
         Arrangement.spacedBy(Space, Alignment.Bottom),
     ) {
-        LabeledName(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
-            Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+        LabeledTitleLogo(about.name, about.logo, LogoSize, TextStyles.FeaturedTitle, Space) {
+            Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, maxLines = 1)
         }
-        if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
-        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
+        if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, maxLines = 1)
+        about.overview?.let { Label(it, TextStyles.Description, Colors.Description, maxLines = 2, modifier = Modifier.width(320.dp)) }
 
-        Buttons(items.play(featured.play), { play(featured.play) }, { open(about) }, down)
+        Buttons(items.playButton(featured.playItem), { play(featured.playItem) }, { open(about) }, down)
     }
 }
 

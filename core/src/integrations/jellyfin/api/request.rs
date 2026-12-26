@@ -15,7 +15,7 @@ pub struct Request<T> {
     /// They can hold a secret, so they are never logged
     pub(super) params: Params,
     pub(super) body: Option<Value>,
-    pub(super) read: fn(&[u8]) -> serde_json::Result<T>,
+    pub(super) parse: fn(&[u8]) -> serde_json::Result<T>,
 }
 
 impl<T: DeserializeOwned> Request<T> {
@@ -36,8 +36,8 @@ impl Request<()> {
 }
 
 impl<T> Request<T> {
-    fn new(method: Method, path: impl Into<String>, read: fn(&[u8]) -> serde_json::Result<T>) -> Self {
-        Self { method, path: path.into(), params: Vec::new(), body: None, read }
+    fn new(method: Method, path: impl Into<String>, parse: fn(&[u8]) -> serde_json::Result<T>) -> Self {
+        Self { method, path: path.into(), params: Vec::new(), body: None, parse }
     }
 
     pub(super) fn params(self, params: Params) -> Self {

@@ -22,9 +22,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.dp
-import ephyra.shared.home.Featured
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.home.Featured
+import ephyra.shared.features.home.HomeRow
 import ephyra.tv.ui.Curtain
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
@@ -83,7 +83,7 @@ private fun Stage(featured: Featured, first: RowState, next: RowState, step: Int
             .focusProperties { onEnter = { cancelFocusChange() } }
             .focusGroup(),
     ) {
-        FeaturedPicture(featured.about.backdrop, gone = { .5f })
+        FeaturedPicture(featured.title.backdrop, gone = { .5f })
         Box(Modifier.rehearsed(faded = true, between = turn(1))) { Featured(featured, play = {}, open = {}) }
         Spacer(Modifier.padding(top = 300.dp).rehearsed(faded = turn(1), between = turn(2)).drawBehind { drawRow(first, grown()) })
         Spacer(Modifier.rehearsed(faded = turn(2), between = turn(4)).drawBehind { drawRow(next, grown()) })
@@ -103,7 +103,7 @@ private fun rememberActor(row: HomeRow, texts: HomeTexts, aside: Aside): RowStat
 
     val actor = remember {
         val tools = RowTools(scope, Remote(), studio, density, width)
-        RowState(texts.row(row.title), row.title == RowTitle.ContinueWatching, aside, Place(), tools).also { it.show(row) }
+        RowState(texts.row(row.type), row.type == HomeRowType.ContinueWatching, aside, Place(), tools).also { it.show(row) }
     }
     LaunchedEffect(actor) { actor.prepare(actor.motion.visibleCurrent()) }
     return actor

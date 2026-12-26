@@ -7,7 +7,7 @@ import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import coil3.transform.Transformation
 import ephyra.core.Image
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.progress
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.TextStyles
 

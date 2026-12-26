@@ -24,9 +24,9 @@ import androidx.compose.ui.unit.dp
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** How big a button is. [icon] is the side of its icon */
 enum class ButtonSize(val height: Dp, val padding: Dp, val icon: Dp, val text: TextStyle) {
@@ -63,7 +63,7 @@ private fun Pill(text: String, @DrawableRes icon: Int?, size: ButtonSize, color:
         Alignment.CenterVertically,
     ) {
         if (icon != null) Icon(icon, color, Modifier.size(size.icon))
-        Label(text, size.text, color, lines = 1)
+        Label(text, size.text, color, maxLines = 1)
     }
 }
 

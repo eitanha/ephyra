@@ -5,7 +5,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -13,31 +12,36 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.media3.common.Player
 import ephyra.core.Intro
-import ephyra.shared.player.PlayerStatus
+import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.playback.position
+import ephyra.shared.playback.seekTo
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.collectLatest
 
-private const val HIDE_AFTER = 5_000L
+private val HIDE_AFTER = 5.seconds
 
-/** How often the position on the screen is renewed, in ms */
-private const val TICK = 250L
+/** How often the position on the screen is renewed */
+private val TICK = 250.milliseconds
 
 /** So far into an episode, going back starts it again before it goes to the one before it */
-private const val AT_THE_START = 5_000L
+private val AT_THE_START = 5.seconds
 
 /** What the buttons under the bar open */
 enum class PlayerPanel { List, Speed, Audio, Subtitles }
 
 /** The controls over the film: whether they show, where the film is, and what the fingers do. While the user seeks, only [seekTo] moves */
-class ControlsState(private val player: Player, private val length: () -> Long?) {
+class ControlsState(private val player: Player, private val findLength: () -> Duration?) {
     var shown by mutableStateOf(true)
         private set
-    var positionMs by mutableLongStateOf(player.currentPosition)
+    var position by mutableStateOf(player.position)
         private set
-    val lengthMs get() = length() ?: 0
+    val length get() = findLength() ?: Duration.ZERO
 
     /** Where the user seeks to, and null while they do not */
-    var seekTo by mutableStateOf<Long?>(null)
+    var seekTo by mutableStateOf<Duration?>(null)
         private set
     var speed by mutableFloatStateOf(player.playbackParameters.speed)
         private set
@@ -55,7 +59,7 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
     val seeking get() = seekTo != null
 
     /** Where the mark on the bar is */
-    val markMs get() = seekTo ?: positionMs
+    val markPosition get() = seekTo ?: position
 
     val offersSkip get() = intro.to != null && !seeking && !locked
 
@@ -97,20 +101,20 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
     }
 
     /** Forward, or back when it is less than nothing */
-    fun skip(seconds: Int) = goTo(player.currentPosition + seconds * 1_000L)
+    fun skip(interval: Duration) = goTo(player.position + interval)
 
     /** To the start of the episode, unless it is there already. Returns whether it did */
     fun startAgain(): Boolean {
-        if (player.currentPosition < AT_THE_START) return false
-        goTo(0)
+        if (player.position < AT_THE_START) return false
+        goTo(Duration.ZERO)
         return true
     }
 
     /** Moves only the mark on the bar, to a [part] of the film from 0 to 1. The controls can be fading out when the finger comes down */
     fun seek(part: Float) {
-        val length = length() ?: return
+        val length = findLength() ?: return
         shown = true
-        seekTo = (length * part.coerceIn(0f, 1f)).toLong()
+        seekTo = length * part.coerceIn(0f, 1f).toDouble()
     }
 
     /** The film goes on from the mark */
@@ -145,9 +149,9 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
     }
 
     /** Closes the list, and plays from there, or on from where the film is */
-    fun playFrom(ms: Long?) {
+    fun playFrom(position: Duration?) {
         closePanel()
-        ms?.let(::goTo)
+        position?.let(::goTo)
         player.play()
     }
 
@@ -155,7 +159,7 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
 
     suspend fun watchPosition() {
         while (true) {
-            positionMs = player.currentPosition
+            position = player.position
             delay(TICK)
         }
     }
@@ -167,10 +171,10 @@ class ControlsState(private val player: Player, private val length: () -> Long?)
         shown = false
     }
 
-    private fun goTo(ms: Long) {
+    private fun goTo(to: Duration) {
         used++
-        player.seekTo(ms.coerceIn(0, length() ?: Long.MAX_VALUE))
-        positionMs = player.currentPosition
+        player.seekTo(to.coerceIn(Duration.ZERO, findLength() ?: Duration.INFINITE))
+        position = player.position
     }
 }
 
@@ -180,14 +184,14 @@ fun rememberControls(
     player: Player,
     open: Boolean,
     status: PlayerStatus,
-    lengthMs: Long?,
+    length: Duration?,
     intro: Intro?,
-    seekingTo: (Long?) -> Unit,
+    seekingTo: (Duration?) -> Unit,
 ): ControlsState {
     val latest by rememberUpdatedState(seekingTo)
-    val length by rememberUpdatedState(lengthMs)
-    val runs by rememberUpdatedState(open && !status.paused && !status.waiting)
-    val controls = remember(player) { ControlsState(player) { length } }
+    val latestLength by rememberUpdatedState(length)
+    val runs by rememberUpdatedState(open && !status.isPaused && !status.isBuffering)
+    val controls = remember(player) { ControlsState(player) { latestLength } }
 
     LaunchedEffect(controls) { controls.hideLater { runs } }
     LaunchedEffect(controls, open, intro) { if (open && intro != null) controls.watchIntro(intro) }

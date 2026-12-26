@@ -23,10 +23,10 @@ import ephyra.core.CoreException
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.core.text
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.features.UiState
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 /**
  * What every page shows: its content, a problem, or grey shapes while it loads. [signIn] is for pages of a user. A problem that comes
@@ -79,7 +79,7 @@ private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Uni
         Alignment.CenterVertically,
     ) {
         Label(stringResource(error.text()), TextStyles.Notice, Colors.OnGlass, modifier = Modifier.weight(1f, fill = false))
-        Label(text, TextStyles.SmallButton, Colors.Text, lines = 1, Modifier.press(press).padding(12.dp, 9.dp))
+        Label(text, TextStyles.SmallButton, Colors.Text, maxLines = 1, Modifier.press(press).padding(12.dp, 9.dp))
     }
 }
 

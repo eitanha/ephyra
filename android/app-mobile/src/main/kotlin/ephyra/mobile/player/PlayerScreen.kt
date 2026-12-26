@@ -28,45 +28,47 @@ import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
 import ephyra.mobile.ui.isInSmallWindow
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Spinner
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.player.Film
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.PlainSubtitles
-import ephyra.shared.player.PlayerStatus
-import ephyra.shared.player.PlayerViewModel
-import ephyra.shared.player.Preview
-import ephyra.shared.player.StyledSubtitles
-import ephyra.shared.player.SubtitleRoom
-import ephyra.shared.settings.Settings
+import ephyra.shared.features.UiState
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.PlayerViewModel
+import ephyra.shared.features.player.SeekPreview
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.playback.PlayerStatus
+import ephyra.shared.playback.VideoSurface
+import ephyra.shared.playback.subtitles.AssSubtitles
+import ephyra.shared.playback.subtitles.SubtitleArea
+import ephyra.shared.playback.subtitles.TextSubtitles
+import ephyra.shared.storage.Settings
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Spinner
+import ephyra.shared.ui.theme.Colors
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 /** Plays something, and then the next episode if the [settings] say so. [play] plays another one in its place. [leaves] while it fades out */
 @Composable
 fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean, play: (ItemId) -> Unit, leave: () -> Unit, signIn: () -> Unit) {
-    val state by viewModel.now.collectAsStateWithLifecycle()
+    val state by viewModel.nowPlaying.collectAsStateWithLifecycle()
     val status by viewModel.status.collectAsStateWithLifecycle()
     val tracks by viewModel.tracks.collectAsStateWithLifecycle()
-    val preview by viewModel.preview.collectAsStateWithLifecycle()
+    val preview by viewModel.seekPreview.preview.collectAsStateWithLifecycle()
     val intro by viewModel.intro.collectAsStateWithLifecycle()
     var declined by rememberSaveable { mutableStateOf(false) }
-    val playsNext = settings.playNext && !declined
-    val actions = PlayerActions(viewModel::select, viewModel::seekingTo, play, declineNext = { declined = true }, leave)
+    val playsNext = settings.isAutoplayEnabled && !declined
+    val actions = PlayerActions(viewModel::select, viewModel.seekPreview::updatePosition, play, declineNext = { declined = true }, leave)
     val (now, error) = state
     val next = now?.next?.takeIf { playsNext }
     val small = isInSmallWindow()
 
     // A small window has no room for the page behind the player, so it keeps the end of the film
-    WhenDone(now?.takeIf { it.ended && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
-    SmallWindow(viewModel.player, plays = !leaves && error == null && now?.ended == false && !status.paused, settings.skipSeconds)
+    NavigationEffect(now?.takeIf { it.hasEnded && (next != null || !small) }) { if (next != null) play(next.id) else leave() }
+    SmallWindow(viewModel.player, plays = !leaves && error == null && now?.hasEnded == false && !status.isPaused, settings.skipInterval)
     Box(Modifier.fillMaxSize().background(Colors.Film)) {
         when {
             error != null && small -> Icon(Shared.drawable.ic_problem, Colors.Detail, Modifier.align(Alignment.Center).size(32.dp))
-            error != null -> PlayerProblem(now?.item, error, viewModel::tryAgain, leave, signIn)
+            error != null -> PlayerProblem(now?.item, error, viewModel::retry, leave, signIn)
             now == null -> Loading(leave)
-            else -> PlayerContent(viewModel.player, viewModel.styled, now, status, tracks, preview, intro, settings.skipSeconds, playsNext, actions) { controls ->
+            else -> PlayerContent(viewModel.player, viewModel.assSubtitles, now, status, tracks, preview, intro, settings.skipInterval, playsNext, actions) { controls ->
                 PlayerList(viewModel, now, controls, play)
             }
         }
@@ -85,15 +87,15 @@ private fun PlayerList(viewModel: PlayerViewModel, now: NowPlaying, controls: Co
     if (now.item.seriesId == null) {
         ChaptersList(now, controls)
     } else {
-        val episodes by viewModel.episodes.collectAsStateWithLifecycle(UiState())
-        EpisodesList(episodes, now.item, controls, viewModel::chooseSeason, play)
+        val episodes by viewModel.episodePicker.episodes.collectAsStateWithLifecycle(UiState())
+        EpisodesList(episodes, now.item, controls, viewModel.episodePicker::selectSeason, play)
     }
 }
 
 /** What the user can do on the page. [seekingTo] gets where the mark is, and null when it goes away */
 class PlayerActions(
     val select: (PlaybackSelection) -> Unit,
-    val seekingTo: (Long?) -> Unit,
+    val seekingTo: (Duration?) -> Unit,
     val play: (ItemId) -> Unit,
     val declineNext: () -> Unit,
     val leave: () -> Unit,
@@ -103,40 +105,40 @@ class PlayerActions(
 @Composable
 private fun PlayerContent(
     player: Player,
-    styled: StyledSubtitles,
+    assSubtitles: AssSubtitles,
     now: NowPlaying,
     status: PlayerStatus,
     tracks: PlaybackTracks?,
-    preview: Preview?,
+    preview: SeekPreview?,
     intro: Intro?,
-    skipSeconds: Int,
+    skipInterval: Duration,
     playsNext: Boolean,
     actions: PlayerActions,
     list: @Composable (ControlsState) -> Unit,
 ) {
-    val length = status.lengthMs ?: now.item.lengthMs?.toLong()
+    val length = status.duration ?: now.item.duration?.toKotlinDuration()
     val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
     val gestures = rememberGestures(player, controls)
     val name = stringResource(R.string.player_controls)
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize()) {
-        Film(player, styled, playing = !status.paused && !now.ended, controls.seeking, Modifier.fillMaxSize())
-        PlainSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
+        VideoSurface(player, assSubtitles, isPlaying = !status.isPaused && !now.hasEnded, controls.seeking, Modifier.fillMaxSize())
+        TextSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
         Spacer(
             Modifier
                 .fillMaxSize()
-                .gestures(controls, gestures, open = tracks != null, skipSeconds)
+                .gestures(controls, gestures, open = tracks != null, skipInterval)
                 .semantics {
                     contentDescription = name
                     onClick { controls.showOrHide(); true }
                 },
         )
-        if (status.waiting && !now.ended) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
+        if (status.isBuffering && !now.hasEnded) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
         if (isInSmallWindow()) return@Box
 
-        GestureSigns(gestures, skipSeconds)
-        Controls(controls, now, status, tracks, preview, skipSeconds, actions)
+        GestureSigns(gestures, skipInterval)
+        Controls(controls, now, status, tracks, preview, skipInterval, actions)
         OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
         if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
     }
@@ -144,7 +146,7 @@ private fun PlayerContent(
 
 /** Neither a locked screen nor a small window has controls at the bottom */
 @Composable
-private fun subtitleRoom(controls: ControlsState): SubtitleRoom {
+private fun subtitleRoom(controls: ControlsState): SubtitleArea {
     val small = isInSmallWindow()
-    return SubtitleRoom(playerSizes().high, shown = controls.shown && !controls.locked && !small, controls.seeking, small)
+    return SubtitleArea(playerSizes().high, areControlsVisible = controls.shown && !controls.locked && !small, controls.seeking, small)
 }

@@ -25,8 +25,8 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.PopupPositionProvider
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.FadingPopup
 import ephyra.tv.components.SectionTitle
@@ -64,7 +64,7 @@ fun SheetHeader(title: String, name: String, choices: @Composable RowScope.() ->
     Row(Modifier.height(26.dp).padding(horizontal = SheetMargin), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(title)
         choices()
-        Label(name, TextStyles.Status, Colors.Secondary, lines = 1)
+        Label(name, TextStyles.Status, Colors.Secondary, maxLines = 1)
     }
 
 private object WholeScreen : PopupPositionProvider {

@@ -7,9 +7,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import ephyra.core.Server
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.texts.place
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.displayAddress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.ServerIcon
 import ephyra.tv.ui.TextStyles
 
@@ -18,7 +18,7 @@ import ephyra.tv.ui.TextStyles
 fun ServerLine(server: Server, answers: Boolean?, modifier: Modifier = Modifier) {
     Row(modifier, Arrangement.spacedBy(6.dp), Alignment.CenterVertically) {
         ServerIcon(answers)
-        Label(server.name, TextStyles.ServerName, Colors.Text, lines = 1)
-        Label(server.place(), TextStyles.ServerDetail, Colors.Secondary, lines = 1)
+        Label(server.name, TextStyles.ServerName, Colors.Text, maxLines = 1)
+        Label(server.displayAddress(), TextStyles.ServerDetail, Colors.Secondary, maxLines = 1)
     }
 }

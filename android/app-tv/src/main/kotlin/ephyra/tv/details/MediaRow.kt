@@ -21,13 +21,13 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.MediaVersion
 import ephyra.core.VideoTrack
 import ephyra.shared.R as Shared
-import ephyra.shared.details.ChosenFile
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.texts.AboutTexts
-import ephyra.shared.texts.line
-import ephyra.shared.texts.trackTexts
+import ephyra.shared.features.details.AboutFormatter
+import ephyra.shared.features.details.SelectedMedia
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.format.rememberTrackFormatter
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.Chip
 import ephyra.tv.components.Menu
@@ -41,8 +41,8 @@ import kotlinx.coroutines.flow.map
 
 /** What will play. Audio and Subtitles are menus, and so is Video when there is more than one version */
 @Composable
-fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoices, modifier: Modifier = Modifier) {
-    val texts = trackTexts()
+fun MediaRow(versions: List<MediaVersion>, file: SelectedMedia, choose: DetailsChoices, modifier: Modifier = Modifier) {
+    val texts = rememberTrackFormatter()
     val (version, tracks) = file
     val video = version.video
     val audio = version.audio.find { it.index == tracks.audio }
@@ -61,7 +61,7 @@ fun MediaRow(versions: List<MediaVersion>, file: ChosenFile, choose: DetailsChoi
                 }
             }
             if (version.audio.isNotEmpty()) {
-                val value = audio?.let(texts::short) ?: stringResource(Shared.string.track_unknown)
+                val value = audio?.let(texts::summary) ?: stringResource(Shared.string.track_unknown)
                 Opens(stringResource(Shared.string.track_audio), value, Modifier.part(1)) { open, close ->
                     AudioMenu(open, version, tracks, choose.select, close)
                 }
@@ -90,14 +90,14 @@ private fun Opens(text: String, value: String, modifier: Modifier, panel: @Compo
 @Composable
 private fun VersionMenu(open: Boolean, versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit, close: () -> Unit) {
     val resources = LocalResources.current
-    val texts = trackTexts()
-    val about = remember(resources) { AboutTexts(resources) }
+    val texts = rememberTrackFormatter()
+    val about = remember(resources) { AboutFormatter(resources) }
 
     Menu(
         open,
         stringResource(Shared.string.track_video),
         pluralStringResource(Shared.plurals.track_versions, versions.size, versions.size),
-        versions.map { MenuLine(it.name, line(it.video?.let(texts::format), about.file(it))) },
+        versions.map { MenuLine(it.name, joinParts(it.video?.let(texts::format), about.fileInfo(it))) },
         selected = versions.indexOf(current),
         choose = { choose(versions[it].id) },
         close,
@@ -108,8 +108,8 @@ private fun VersionMenu(open: Boolean, versions: List<MediaVersion>, current: Me
 @Composable
 private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
     val resources = LocalResources.current
-    val texts = trackTexts()
-    val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
+    val texts = rememberTrackFormatter()
+    val facts = remember(video, resources) { AboutFormatter(resources).videoFacts(video, texts) }
 
     Panel(open, stringResource(Shared.string.track_video), texts.format(video), close) {
         Column(
@@ -117,8 +117,8 @@ private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
             Arrangement.spacedBy(6.dp),
         ) {
             for ((name, value) in facts) Row {
-                Label(name, TextStyles.MenuDetail, Colors.Detail, lines = 1, modifier = Modifier.width(100.dp))
-                Label(value, TextStyles.MenuDetail, Colors.Text, lines = 1)
+                Label(name, TextStyles.MenuDetail, Colors.Detail, maxLines = 1, modifier = Modifier.width(100.dp))
+                Label(value, TextStyles.MenuDetail, Colors.Text, maxLines = 1)
             }
         }
     }

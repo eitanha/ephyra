@@ -15,7 +15,7 @@ static EPHYRA: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
 /// The tables of `cache.db`. A change to them, or to the JSON in them that old text would be misread as, needs a new
 /// version
-const CACHE: Schema = Schema::Disposable { version: 2, tables: cache::TABLES };
+const CACHE: Schema = Schema::Disposable { version: 3, tables: cache::TABLES };
 
 /// The servers and accounts of this device
 pub fn ephyra(folder: &Path, runtime: Runtime) -> Database {
@@ -37,6 +37,7 @@ mod tests {
     use super::*;
     use crate::{
         account::{self, Account, Store as _},
+        image::Image,
         server::{self, Server, Store as _},
     };
 
@@ -52,7 +53,8 @@ mod tests {
         INSERT INTO server VALUES ('1', 'Home');
         INSERT INTO address VALUES ('1', 'http://home.lan:8096'), ('1', 'https://example.com');
         INSERT INTO account VALUES
-            ('1/a', '1', 'alice', '{\"server\":\"1\",\"of\":\"a\",\"kind\":\"User\",\"tag\":\"3f\"}');
+            ('1/a', '1', 'alice', '{\"server\":\"1\",\"of\":\"a\",\"kind\":\"User\",\"tag\":\"3f\"}'),
+            ('1/b', '1', 'bob', '{\"server\":\"1\",\"id\":\"UserImage?userId=b&tag=3f\"}');
         PRAGMA user_version = 2;
     ";
 
@@ -90,7 +92,7 @@ mod tests {
     }
 
     fn account(id: &str, name: &str, server: Server) -> Account {
-        Account { id: id.into(), name: name.into(), picture: None, server }
+        Account { id: id.into(), name: name.into(), image: None, server }
     }
 
     #[test]
@@ -102,8 +104,10 @@ mod tests {
 
         runtime.handle().block_on(async {
             assert_eq!(servers.all().await.unwrap(), [home()]);
-            // Without the picture, which was written in another way then. The first page asks the server for it
-            assert_eq!(accounts.all().await.unwrap(), [account("1/a", "alice", home())]);
+            // Alice has no picture: it was written in another way at first. The first page asks the server for it
+            let image = Image { server_id: "1".into(), id: "UserImage?userId=b&tag=3f".into() };
+            let bob = Account { image: Some(image), ..account("1/b", "bob", home()) };
+            assert_eq!(accounts.all().await.unwrap(), [account("1/a", "alice", home()), bob]);
         });
     }
 

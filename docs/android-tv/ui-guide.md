@@ -8,7 +8,7 @@
 
 **This is the most important rule of this guide.** Anyone should be able to open a screen, read it once from top to bottom, and know what it shows and when.
 
-- **One direction.** The state goes down into the components, and presses come back up through functions such as `open(item)`. Nothing else connects them.
+- **One direction.** The state goes down into the components, and presses come back up through functions such as `onOpen(item)`. Nothing else connects them.
 - **One state per screen,** from its view model. The screen shows it and decides nothing itself.
 - **One place decides what is on the page,** in one `when` at its top. Components below it do not check again whether something is loading or missing.
 - **One job per composable.** If it needs a comment to explain its branches, split it.
@@ -49,7 +49,7 @@ Lists of cards cannot be this simple, because they have to be [fast](#always-mak
 | **The loop that moves a list sets plain values,** on each layer | A `derivedStateOf` in each card that depends on the scroll position | A third of the main thread's time |
 | **What belongs together is one state,** such as all texts of a card | A state for each text | Each card drawn three times |
 | **[`Motion`](performance.md#each-key-press-stopped-the-movement) moves everything the remote moves,** also from section to section | `animateTo`, `animateScrollToItem` or an animation for each key | The list stood still at each repeat of a held key |
-| **Pictures and texts are made on [`Background`](performance.md#loading-pictures-took-the-processor),** for what is near the screen only | Loading or measuring while drawing or composing | Late frames while pictures load |
+| **Pictures and texts are made on [`IMAGE_DISPATCHER`](performance.md#loading-pictures-took-the-processor),** for what is near the screen only | Loading or measuring while drawing or composing | Late frames while pictures load |
 | **Pictures are cut, rounded and shaded once,** when they load | `clip`, a gradient or a shape over a picture | A layer in every frame |
 | **What moves is read only while drawing,** in `graphicsLayer { }` or `drawBehind` | Reading it while composing | The page built again in every frame |
 | **A page with much on it is built over several frames** when it opens | Everything in the first frame | A freeze when it opens |
@@ -89,7 +89,7 @@ A screen is a function that connects a view model to a page:
 fun DetailsScreen(viewModel: DetailsViewModel, play: (Item) -> Unit, signIn: () -> Unit) {
     val state by viewModel.details.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { details ->
+    Page(state, viewModel::retry, signIn, loading = { DetailsShapes() }) { details ->
         DetailsContent(details, play)
     }
 }
@@ -117,8 +117,8 @@ Every page handles all of these. They follow from its [`UiState`](../android-sha
 @Composable
 fun <T : Any> Page(
     state: UiState<T>,
-    tryAgain: () -> Unit,
-    signIn: () -> Unit = tryAgain,
+    retry: () -> Unit,
+    signIn: () -> Unit = retry,
     notice: PaddingValues? = UnderBar,
     loading: @Composable () -> Unit = {},
     content: @Composable (T) -> Unit,
@@ -128,11 +128,11 @@ fun <T : Any> Page(
 
     when {
         value != null -> Box(Modifier.focusRequester(page).focusGroup()) { content(value) }
-        error != null -> Problem(error, tryAgain, signIn)
+        error != null -> Problem(error, retry, signIn)
         else -> loading()
     }
 
-    if (value != null && error != null && notice != null) Notice(error, page, tryAgain, signIn, Modifier.padding(notice))
+    if (value != null && error != null && notice != null) Notice(error, page, retry, signIn, Modifier.padding(notice))
 }
 ```
 
@@ -144,10 +144,10 @@ fun <T : Any> Page(
 
 ### A page that leaves by itself
 
-Adding a server ends when the server answers, not when a button is pressed. The view model's state says so, and `WhenDone` leaves:
+Adding a server ends when the server answers, not when a button is pressed. The view model's state says so, and `NavigationEffect` leaves:
 
 ```kotlin
-WhenDone((state as? AddServerState.Added)?.server, added)
+NavigationEffect((state as? AddServerState.Added)?.server, added)
 ```
 
 The page has to be closed when it leaves. Otherwise it still has its result when the user comes back, and leaves again.
@@ -160,8 +160,8 @@ Screens do not know each other. A screen calls a function it was given, and `Scr
 @Serializable
 interface Destination : NavKey {
     @Serializable data object Home : Destination
-    @Serializable data class Details(val item: String) : Destination
-    @Serializable data class Player(val item: String) : Destination
+    @Serializable data class Details(val itemId: String) : Destination
+    @Serializable data class Player(val itemId: String) : Destination
 }
 ```
 
@@ -169,19 +169,19 @@ interface Destination : NavKey {
 /** Creates every screen with what it needs, and moves between them */
 @Composable
 fun Screens(library: Library) {
-    val open = rememberOpenScreens(Destination.Home)
+    val navigator = rememberNavigator(Destination.Home)
 
-    Pages(open, NoMovement) {
+    NavigationHost(navigator, NoMovement) {
         entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel = viewModel { HomeViewModel(library) },
-                open = { item -> open.details(page, item.id) },
+                open = { item -> navigator.openDetails(page, item.id) },
             )
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel = viewModel { DetailsViewModel(library, page.item) },
-                play = { choice -> open.play(page, choice) },
+                viewModel = viewModel { DetailsViewModel(library, page.itemId) },
+                play = { request -> navigator.openPlayer(page, request) },
             )
         }
         // ...
@@ -189,56 +189,57 @@ fun Screens(library: Library) {
 }
 ```
 
-`OpenScreens` has the list, and is the only one that changes it. Every change says which page it comes from:
+`Navigator` has the back stack, and is the only one that changes it. Every change says which page it comes from:
 
 ```kotlin
-open.open(page, to)          // Back leads to this page again
-open.replace(page, by = to)  // Back leads to where it would have from this page
-open.returnTo(page, to)      // Goes back to one that is open already, and closes what is after it
-open.close(page)
+navigator.navigate(page, to)          // Back leads to this page again
+navigator.navigateFromRoot(page, to)  // Back leads to the first page
+navigator.replace(page, to)           // Back leads to where it would have from this page
+navigator.popTo(page, to)             // Goes back to one that is open already, and closes what is after it
+navigator.goBack(page)
 ```
 
-- **Never change the list itself.** It is not reachable from a screen, so that these rules hold for every page, also a new one:
+- **Never change the back stack itself.** It is not reachable from a screen, so that these rules hold for every page, also a new one:
   - **A page that is opened starts from its beginning,** also when it was open before. Only Back returns to where the user was.
   - **Only the page that the user sees changes something.** A quick second press still reaches the page that was just left, and would open a second one.
   - **Opening the page that the user sees does nothing.** Otherwise Back would lead to the same page again.
-- **What a page remembers belongs to a `Visit`,** and not to its `Destination`. Every opening is a new `Visit` with its own number, so nothing passes from one to the next: neither the place, nor the view model, nor the focus.
-- **What a move means is in the shared `Destinations.kt`,** and before sign-in in `SignInDestinations.kt`, such as a series and its episodes being one page for Back. A screen only says what the user chose.
-- **Every new rule about Back gets a test,** in `DestinationsTest` or `SignInDestinationsTest`. It needs no device.
+- **What a page remembers belongs to a `BackStackEntry`,** and not to its `Destination`. Every opening is a new entry with its own id, so nothing passes from one to the next: neither the place, nor the view model, nor the focus.
+- **What a move means is in the shared `Destination.kt`,** and before sign-in in `SignInDestination.kt`, such as a series and its episodes being one page for Back. A screen only says what the user chose.
+- **Every new rule about Back gets a test,** in `DestinationTest` or `SignInDestinationTest`. It needs no device.
 
-Both activities show their list with `Pages`, so it is set up once:
+Both activities show their pages with `NavigationHost`, so it is set up once:
 
 ```kotlin
-/** Shows the last of the open screens. Each visit has its own state and view model, and keeps them until it is closed */
+/** Shows the page the [navigator] is at. Each entry has its own state and view model, and keeps them until it is closed */
 @Composable
-fun Pages(open: OpenScreens, change: ContentTransform, screens: EntryProviderScope<NavKey>.() -> Unit) {
-    val screenOf = entryProvider(builder = screens)
+fun NavigationHost(navigator: Navigator, transition: ContentTransform, pages: EntryProviderScope<NavKey>.() -> Unit) {
+    val pageOf = entryProvider(builder = pages)
 
     NavDisplay(
-        backStack = open.list,
-        onBack = { open.close(open.last) },
+        backStack = navigator.entries,
+        onBack = { navigator.goBack(navigator.current) },
         entryDecorators = listOf(
             rememberSaveableStateHolderNavEntryDecorator(),
             rememberViewModelStoreNavEntryDecorator(),
         ),
-        transitionSpec = { change },
-        popTransitionSpec = { change },
-        predictivePopTransitionSpec = { change },
-        entryProvider = { visit ->
-            val screen = screenOf(visit.screen)
-            NavEntry(visit, contentKey = visit.number) { screen.Content() }
+        transitionSpec = { transition },
+        popTransitionSpec = { transition },
+        predictivePopTransitionSpec = { transition },
+        entryProvider = { entry ->
+            val page = pageOf(entry.destination)
+            NavEntry(entry, contentKey = entry.id) { page.Content() }
         },
     )
 }
 ```
 
 - **Pass both decorators, in this order.** The first keeps each page's scroll position and place while another page covers it. The second gives each open page its own view model, and clears it when the page closes.
-- **Pass an id to a screen, never the item.** The list of open screens is saved, so it returns after Android has killed the app. The screen loads the item, so it is always current.
+- **Pass an id to a screen, never the item.** The back stack is saved, so it returns after Android has killed the app. The screen loads the item, so it is always current.
 - **No animation between screens.** It would draw two full pages in every frame.
 
 ## Components
 
-A component is a function with the name the design gives it.
+A component is a function. Its name is the usual term for what it is, by the [naming rules](../code-guide.md#naming), and the one of the design when that is such a term.
 
 ```kotlin
 @Composable
@@ -441,7 +442,7 @@ BasicTextField(
 It belongs to the component, so it is the same on every screen.
 
 - **A card gets a white ring and grows a little.** `drawCard` draws both, and moves the texts out of the ring's way. How much of it shows, from 0 to 1, comes from `Looks`, which each list's motion has. While a key is held the ring goes over at once.
-- **Everything that moves takes `MOVE` milliseconds with the easing `Move`,** both in the shared `look/Movement.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fade()`.
+- **Everything that moves takes `MOVE_DURATION` with `MOVE_EASING`,** both in the shared `ui/theme/Motion.kt`, so a ring, a row and a page move as one. What comes and goes in its place, such as the controls of the player, takes `fadeSpec()`.
 - **Buttons change their colours instead,** and read `remote.collectIsFocusedAsState()`. One that can be on, such as Watched or a season, still shows that with the remote on it.
 - **How much each component grows** is in the design, under "Interaction states: TV".
 

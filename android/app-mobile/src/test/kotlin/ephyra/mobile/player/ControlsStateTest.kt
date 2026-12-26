@@ -1,5 +1,6 @@
 package ephyra.mobile.player
 
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
@@ -7,7 +8,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ControlsStateTest {
-    private val controls = ControlsState(player()) { 60_000 }
+    private val controls = ControlsState(player()) { 60.seconds }
 
     @Test
     fun `Back leaves the player when nothing is open`() = assertFalse(controls.backStays)
@@ -40,7 +41,7 @@ class ControlsStateTest {
         controls.hide()
 
         assertTrue(controls.shown)
-        assertEquals(30_000L, controls.markMs)
+        assertEquals(30.seconds, controls.markPosition)
     }
 
     @Test

@@ -2,10 +2,10 @@ use std::{error::Error as StdError, io};
 
 use reqwest::{Response, StatusCode, header::CONTENT_TYPE};
 
-use super::tls::Refused;
+use super::tls::UntrustedCertificate;
 
 /// How much of a server's own message is kept
-const MESSAGE: usize = 200;
+const MAX_MESSAGE_LENGTH: usize = 200;
 
 /// Why a request failed. The texts never hold its link, which can have a secret in it
 #[derive(Debug, thiserror::Error)]
@@ -15,7 +15,7 @@ pub enum Error {
     NotConnected(String),
     /// The operating system does not trust the server's certificate. The server never saw the request
     #[error(transparent)]
-    Untrusted(Refused),
+    Untrusted(UntrustedCertificate),
     /// The server may have seen the request, but its answer did not come through
     #[error("{0}")]
     Interrupted(String),
@@ -29,20 +29,20 @@ pub enum Error {
 
 impl Error {
     /// The request got no answer, or only a part of it
-    pub(super) fn sending(error: reqwest::Error) -> Self {
-        if let Some(refused) = refused(&error) {
-            return Self::Untrusted(refused.clone());
+    pub(super) fn from_send(error: reqwest::Error) -> Self {
+        if let Some(certificate) = untrusted_certificate(&error) {
+            return Self::Untrusted(certificate.clone());
         }
         if error.is_connect() { Self::NotConnected(causes(error)) } else { Self::Interrupted(causes(error)) }
     }
 
     /// The answer was cut off, or is not what we asked for
-    pub(super) fn reading(error: reqwest::Error) -> Self {
+    pub(super) fn from_read(error: reqwest::Error) -> Self {
         if error.is_decode() { Self::Unreadable(causes(error)) } else { Self::Interrupted(causes(error)) }
     }
 
     /// The server answered that it failed
-    pub(super) async fn answered(response: Response) -> Self {
+    pub(super) async fn from_response(response: Response) -> Self {
         Self::Refused { status: response.status(), message: message(response).await }
     }
 }
@@ -54,7 +54,7 @@ async fn message(response: Response) -> String {
         return String::new();
     }
     let text = response.text().await.unwrap_or_default();
-    text.trim().chars().take(MESSAGE).collect()
+    text.trim().chars().take(MAX_MESSAGE_LENGTH).collect()
 }
 
 /// The whole chain of causes, since the last one says what really happened. The link is left out: it can hold a secret
@@ -71,13 +71,13 @@ fn causes(error: reqwest::Error) -> String {
     text
 }
 
-fn refused<'a>(error: &'a (dyn StdError + 'static)) -> Option<&'a Refused> {
+fn untrusted_certificate<'a>(error: &'a (dyn StdError + 'static)) -> Option<&'a UntrustedCertificate> {
     if let Some(rustls::Error::InvalidCertificate(rustls::CertificateError::Other(other))) = error.downcast_ref() {
         return other.0.downcast_ref();
     }
     // An io::Error holds the TLS error, but leaves it out of its list of causes
     if let Some(inner) = error.downcast_ref::<io::Error>().and_then(io::Error::get_ref) {
-        return refused(inner);
+        return untrusted_certificate(inner);
     }
-    refused(error.source()?)
+    untrusted_certificate(error.source()?)
 }

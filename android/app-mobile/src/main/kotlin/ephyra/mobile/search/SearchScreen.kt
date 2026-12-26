@@ -40,11 +40,12 @@ import ephyra.mobile.ui.belowEdges
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.search.Found
-import ephyra.shared.search.SearchViewModel
-import ephyra.shared.texts.line
+import ephyra.shared.features.search.SearchResults
+import ephyra.shared.features.search.SearchViewModel
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
 
 /** Finds movies and series by their name, while the user types it. A tablet has the [bar] over it, and a phone has [back] */
 @Composable
@@ -56,10 +57,10 @@ fun SearchScreen(
     back: () -> Unit,
     signIn: () -> Unit,
 ) {
-    val found by viewModel.found.collectAsStateWithLifecycle()
+    val found by viewModel.results.collectAsStateWithLifecycle()
     val text = rememberTextFieldState()
 
-    WhenTyped(text, viewModel::type)
+    WhenTyped(text, viewModel::search)
     Column(Modifier.fillMaxSize().background(Colors.Ground).statusBarsPadding()) {
         val wide = isWide()
 
@@ -70,7 +71,7 @@ fun SearchScreen(
         }
         when (val now = found) {
             null -> Start(server)
-            else -> key(now.text) { Results(now, open, signIn) }
+            else -> key(now.query) { Results(now, open, signIn) }
         }
     }
 }
@@ -92,17 +93,17 @@ private fun InPlaceOfResults(text: @Composable () -> Unit) = BoxWithConstraints(
 }
 
 @Composable
-private fun Results(found: Found, open: (ItemId) -> Unit, signIn: () -> Unit) {
-    val items by found.list.items.collectAsStateWithLifecycle()
-    val count by found.list.count.collectAsStateWithLifecycle()
+private fun Results(found: SearchResults, open: (ItemId) -> Unit, signIn: () -> Unit) {
+    val items by found.items.items.collectAsStateWithLifecycle()
+    val count by found.items.count.collectAsStateWithLifecycle()
     val kinds = kindTexts()
 
-    Page(items, found.list::tryAgain, signIn) { shown ->
+    Page(items, found.items::retry, signIn) { shown ->
         when {
             shown.isEmpty() -> InPlaceOfResults {
-                Message(stringResource(R.string.search_nothing, found.text), stringResource(R.string.search_nothing_hint))
+                Message(stringResource(R.string.search_nothing, found.query), stringResource(R.string.search_nothing_hint))
             }
-            else -> PosterGrid(shown, kinds, found.list::more, open, belowEdges()) {
+            else -> PosterGrid(shown, kinds, found.items::loadMore, open, belowEdges()) {
                 Label(count.value?.let { pluralStringResource(R.plurals.search_results, it, it) }.orEmpty(), TextStyles.PageDetail, Colors.Detail)
             }
         }
@@ -116,6 +117,6 @@ private fun kindTexts(): GridTexts {
 
     return remember(resources) {
         fun kind(item: Item) = resources.getString(if (item.kind == Kind.MOVIE) R.string.search_movie else R.string.search_show)
-        GridTexts({ line(kind(it), it.year?.toString()) })
+        GridTexts({ joinParts(kind(it), it.year?.toString()) })
     }
 }

@@ -15,12 +15,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
 import ephyra.mobile.components.PrimaryButton
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.AddServerState
-import ephyra.shared.signin.AddServerViewModel
-import ephyra.shared.texts.button
-import ephyra.shared.texts.problem
+import ephyra.shared.features.signin.AddServerState
+import ephyra.shared.features.signin.AddServerViewModel
+import ephyra.shared.features.signin.buttonText
+import ephyra.shared.features.signin.errorText
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.format.text
 
 private val AddressKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboardType = KeyboardType.Uri, imeAction = ImeAction.Go)
 
@@ -29,7 +29,7 @@ private val AddressKeyboard = KeyboardOptions(autoCorrectEnabled = false, keyboa
 fun AddServerScreen(viewModel: AddServerViewModel, added: (Server) -> Unit, back: (() -> Unit)?) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone((state as? AddServerState.Added)?.server, added)
+    NavigationEffect((state as? AddServerState.Added)?.server, added)
     AddServerContent(state, viewModel::connect, back)
 }
 
@@ -37,7 +37,7 @@ fun AddServerScreen(viewModel: AddServerViewModel, added: (Server) -> Unit, back
 fun AddServerContent(state: AddServerState, connect: (String) -> Unit, back: (() -> Unit)?) {
     val address = rememberTextFieldState()
     val enter = { connect(address.text.toString()) }
-    val button = stringResource(state.button())
+    val button = stringResource(state.buttonText())
 
     SignInPage(back, { PrimaryButton(button, enter, modifier = Modifier.fillMaxWidth()) }) {
         Title(stringResource(Shared.string.add_server_title), Modifier.padding(bottom = 20.dp))
@@ -47,7 +47,7 @@ fun AddServerContent(state: AddServerState, connect: (String) -> Unit, back: (()
             AddressKeyboard,
             enter,
             stringResource(Shared.string.add_server_hint),
-            state.problem()?.let { stringResource(it) },
+            state.errorText()?.let { stringResource(it) },
         )
     }
 }

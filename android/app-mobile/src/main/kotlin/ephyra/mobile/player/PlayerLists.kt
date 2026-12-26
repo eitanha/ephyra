@@ -30,37 +30,40 @@ import ephyra.mobile.components.lineAroundPicture
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.core.text
-import ephyra.shared.details.Episodes
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.player.NowPlaying
-import ephyra.shared.player.current
-import ephyra.shared.player.progress
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.clock
-import ephyra.shared.texts.line
-import ephyra.shared.texts.progress
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.UiState
+import ephyra.shared.features.player.NowPlaying
+import ephyra.shared.features.player.currentIndex
+import ephyra.shared.features.player.progress
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.format.isStarted
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.format.text
+import ephyra.shared.ui.theme.Colors
+import kotlin.time.toJavaDuration
+import kotlin.time.toKotlinDuration
 
 /** The chapters of a movie, which start at the one that plays */
 @Composable
 fun ChaptersList(now: NowPlaying, controls: ControlsState) {
     val chapters = now.chapters
-    val positionMs = remember { controls.positionMs } // As it was when it opened, so that the cards do not change all the time
-    val current = chapters.current(positionMs)
+    val position = remember { controls.position } // As it was when it opened, so that the cards do not change all the time
+    val current = chapters.currentIndex(position)
 
     Column(Modifier.padding(bottom = 10.dp), Arrangement.spacedBy(16.dp)) {
         Header(stringResource(Shared.string.details_chapters)) { Name(now.item.name) }
         Cards(chapters, current) { index, chapter ->
             PlayerCard(
-                chapter.picture,
+                chapter.image,
                 chapter.name,
-                clock(chapter.startMs.toLong(), withHours = true),
-                watched = if (index == current) chapters.progress(index, positionMs, controls.lengthMs) else 0f,
+                formatTimestamp(chapter.start.toKotlinDuration(), withHours = true),
+                watched = if (index == current) chapters.progress(index, position, controls.length) else 0f,
                 plays = index == current,
                 isWatched = false,
-            ) { controls.playFrom(chapter.startMs.toLong()) }
+            ) { controls.playFrom(chapter.start.toKotlinDuration()) }
         }
     }
 }
@@ -68,32 +71,32 @@ fun ChaptersList(now: NowPlaying, controls: ControlsState) {
 /** The seasons of the series, and the episodes of one of them. It starts at the one that [plays] */
 @Composable
 fun EpisodesList(
-    state: UiState<Episodes>,
+    state: UiState<SeasonEpisodes>,
     plays: Item,
     controls: ControlsState,
     choose: (ItemId) -> Unit,
     play: (ItemId) -> Unit,
 ) {
     val (episodes, error) = state
-    val items = episodes?.items.orEmpty()
-    val positionMs = remember { controls.positionMs.toULong() }
+    val items = episodes?.episodes.orEmpty()
+    val position = remember { controls.position.toJavaDuration() }
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
+    val texts = remember(resources) { ItemFormatter(resources) }
 
     Column(Modifier.padding(bottom = 10.dp).heightIn(min = playerSizes().card), Arrangement.spacedBy(16.dp)) {
         Header(stringResource(Shared.string.details_episodes)) {
             if (episodes == null) Spacer(Modifier) else SeasonChips(episodes, choose)
         }
-        key(episodes?.shown) { // Another season starts at its own first card
+        key(episodes?.loadedSeasonId) { // Another season starts at its own first card
             Cards(items, items.indexOfFirst { it.id == plays.id }.coerceAtLeast(0)) { _, episode ->
                 val isCurrent = episode.id == plays.id
-                val shown = if (isCurrent) episode.copy(positionMs = positionMs) else episode // The server knows where it was a while ago
+                val shown = if (isCurrent) episode.copy(position = position) else episode // The server knows where it was a while ago
 
                 PlayerCard(
                     episode.backdrop,
                     texts.episodeTitle(episode),
-                    texts.time(shown),
-                    watched = if (shown.positionMs > 0UL) shown.progress() else 0f,
+                    texts.remainingDuration(shown),
+                    watched = if (shown.isStarted) shown.progress() else 0f,
                     plays = isCurrent,
                     isWatched = episode.watched,
                 ) { if (isCurrent) controls.playFrom(null) else play(episode.id) }
@@ -108,13 +111,13 @@ fun EpisodesList(
 @Composable
 private fun Header(title: String, beside: @Composable () -> Unit) {
     Row(Modifier.padding(playerEdges()).heightIn(min = 44.dp), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
-        Label(title, TextStyles.SectionTitle, Colors.Text, lines = 1, Modifier.semantics { heading() })
+        Label(title, TextStyles.SectionTitle, Colors.Text, maxLines = 1, Modifier.semantics { heading() })
         beside()
     }
 }
 
 @Composable
-private fun Name(text: String) = Label(text, TextStyles.PanelDetail, Colors.Detail, lines = 1)
+private fun Name(text: String) = Label(text, TextStyles.PanelDetail, Colors.Detail, maxLines = 1)
 
 @Composable
 private fun <T> Cards(items: List<T>, first: Int, card: @Composable (Int, T) -> Unit) {
@@ -136,7 +139,7 @@ private fun PlayerCard(
 ) = WideCard(
     picture,
     title,
-    line(stringResource(Shared.string.player_playing).takeIf { plays }, time),
+    joinParts(stringResource(Shared.string.player_playing).takeIf { plays }, time),
     open,
     sizes().wideCard.of(playerSizes().card),
     watched,

@@ -11,6 +11,7 @@ pub mod playback;
 pub mod quick_connect;
 mod request;
 mod sources;
+mod ticks;
 mod tls;
 pub mod users;
 
@@ -21,7 +22,5 @@ pub use items::{Chapter, Extra, Item, ItemDetails, Items, Person, Segment};
 pub use playback::{PlayMethod, PlaybackInfo};
 pub use request::{Params, Request};
 pub use sources::{MediaAttachment, MediaSource, MediaStream, Trickplay, TrickplayInfo};
+pub use ticks::Ticks;
 pub use users::User;
-
-/// Jellyfin counts time in ticks of 100 nanoseconds
-pub const TICKS_PER_MS: u64 = 10_000;

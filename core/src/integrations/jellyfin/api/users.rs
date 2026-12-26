@@ -17,19 +17,19 @@ pub struct User {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
-pub struct SignedIn {
+pub struct AuthenticationResult {
     pub user: User,
     #[serde(deserialize_with = "secret")]
     pub access_token: SecretString,
 }
 
-pub fn sign_in(username: &str, password: &SecretString) -> Request<SignedIn> {
+pub fn sign_in(username: &str, password: &SecretString) -> Request<AuthenticationResult> {
     let body = json!({ "Username": username, "Pw": password.expose_secret() });
     Request::post("/Users/AuthenticateByName").body(body)
 }
 
 /// With the secret of a Quick Connect code that was approved
-pub fn sign_in_with_code(code: &SecretString) -> Request<SignedIn> {
+pub fn sign_in_with_code(code: &SecretString) -> Request<AuthenticationResult> {
     Request::post("/Users/AuthenticateWithQuickConnect").body(json!({ "Secret": code.expose_secret() }))
 }
 

@@ -1,7 +1,7 @@
 package ephyra.tv.components
 
 import androidx.compose.ui.unit.dp
-import ephyra.shared.look.AvatarSize
+import ephyra.shared.ui.components.AvatarSize
 import ephyra.tv.ui.TextStyles
 
 object AvatarSizes {

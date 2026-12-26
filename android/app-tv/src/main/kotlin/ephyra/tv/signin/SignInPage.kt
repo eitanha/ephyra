@@ -12,7 +12,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.look.glow
+import ephyra.shared.ui.components.drawGlow
 import ephyra.tv.ui.aboveKeyboard
 
 /** What every page before sign-in has: the logo at the top, and its [content] in the middle */
@@ -25,4 +25,4 @@ fun SignInPage(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
 }
 
 /** The light behind who is watching */
-fun DrawScope.glow() = glow(wide = .34f, high = .42f)
+fun DrawScope.glow() = drawGlow(widthFraction = .34f, heightFraction = .42f)

@@ -45,13 +45,13 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
-import ephyra.shared.home.Featured
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Label
-import ephyra.shared.look.LabeledName
-import ephyra.shared.look.Wave
-import ephyra.shared.look.logo
-import ephyra.shared.texts.ItemTexts
+import ephyra.shared.features.home.Featured
+import ephyra.shared.images.logoRequest
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.components.LabeledTitleLogo
+import ephyra.shared.ui.components.ShimmerState
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.theme.Colors
 
 private val LogoSize = DpSize(270.dp, 104.dp)
 private val LargeLogoSize = DpSize(320.dp, 124.dp)
@@ -62,24 +62,24 @@ private val LargeSpace = 14.dp
 @Composable
 fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val about = featured.about
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val about = featured.title
     val facts = texts.facts(about)
-    val playText = texts.play(featured.play)
+    val playText = texts.playButton(featured.playItem)
 
     Frame(about.backdrop, modifier) {
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(LargeSpace)) {
                 FeaturedName(about, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace)
-                if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, lines = 1)
-                about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, lines = 3) }
-                WideButtons(playText, { play(featured.play) }, { open(about) })
+                if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, maxLines = 1)
+                about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, maxLines = 3) }
+                WideButtons(playText, { play(featured.playItem) }, { open(about) })
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(Space)) {
                 FeaturedName(about, LogoSize, TextStyles.ItemTitle, Space)
-                if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
-                PhoneButtons(playText, { play(featured.play) }, { open(about) })
+                if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, maxLines = 1)
+                PhoneButtons(playText, { play(featured.playItem) }, { open(about) })
             }
         }
     }
@@ -87,8 +87,8 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
 
 @Composable
 private fun FeaturedName(about: Item, logo: DpSize, style: TextStyle, space: Dp) {
-    LabeledName(about.name, about.logo, logo, style, space) {
-        Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, lines = 1)
+    LabeledTitleLogo(about.name, about.logo, logo, style, space) {
+        Label(stringResource(Shared.string.home_featured).uppercase(), TextStyles.Eyebrow, Colors.Eyebrow, maxLines = 1)
     }
 }
 
@@ -142,35 +142,35 @@ fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600
 /** What it shows of the server's pictures when it is [width] wide, to load ahead */
 fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: Density) = listOfNotNull(
     about.backdrop?.let { backdrop(it, DpSize(width, featuredHeight(window)), if (window.isWide) Wide else Phone, density) },
-    about.logo?.let { logo(it, if (window.isWide) LargeLogoSize else LogoSize, density) },
+    about.logo?.let { logoRequest(it, if (window.isWide) LargeLogoSize else LogoSize, density) },
 )
 
 /** While Home loads */
 @Composable
-fun FeaturedShape(wave: Wave, modifier: Modifier = Modifier) {
+fun FeaturedShape(shimmer: ShimmerState, modifier: Modifier = Modifier) {
     val color = Colors.LoadingOnFeatured
 
     Frame(picture = null, modifier) {
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp), Arrangement.spacedBy(14.dp)) {
-                Shape(wave, Modifier.size(84.dp, 12.dp), color)
-                Shape(wave, Modifier.size(LargeLogoSize), color)
-                Shape(wave, Modifier.size(270.dp, 14.dp), color)
-                Shape(wave, Modifier.size(450.dp, 14.dp), color)
-                Shape(wave, Modifier.size(400.dp, 14.dp), color)
+                Shape(shimmer, Modifier.size(84.dp, 12.dp), color)
+                Shape(shimmer, Modifier.size(LargeLogoSize), color)
+                Shape(shimmer, Modifier.size(270.dp, 14.dp), color)
+                Shape(shimmer, Modifier.size(450.dp, 14.dp), color)
+                Shape(shimmer, Modifier.size(400.dp, 14.dp), color)
                 Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp)) {
-                    ButtonShape(wave, Modifier.size(188.dp, 52.dp), color)
-                    ButtonShape(wave, Modifier.size(138.dp, 52.dp), color)
+                    ButtonShape(shimmer, Modifier.size(188.dp, 52.dp), color)
+                    ButtonShape(shimmer, Modifier.size(138.dp, 52.dp), color)
                 }
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(12.dp)) {
-                Shape(wave, Modifier.size(76.dp, 12.dp), color, corner = 4.dp)
-                Shape(wave, Modifier.size(LogoSize), color, corner = 10.dp)
-                Shape(wave, Modifier.size(250.dp, 13.dp), color)
+                Shape(shimmer, Modifier.size(76.dp, 12.dp), color, corner = 4.dp)
+                Shape(shimmer, Modifier.size(LogoSize), color, corner = 10.dp)
+                Shape(shimmer, Modifier.size(250.dp, 13.dp), color)
                 Row(Modifier.padding(top = 6.dp), Arrangement.spacedBy(10.dp)) {
-                    ButtonShape(wave, Modifier.weight(1f).height(48.dp), color)
-                    ButtonShape(wave, Modifier.size(48.dp, 48.dp), color)
+                    ButtonShape(shimmer, Modifier.weight(1f).height(48.dp), color)
+                    ButtonShape(shimmer, Modifier.size(48.dp, 48.dp), color)
                 }
             }
         }

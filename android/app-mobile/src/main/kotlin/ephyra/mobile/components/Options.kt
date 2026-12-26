@@ -21,9 +21,9 @@ import androidx.compose.ui.unit.dp
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 /** One of several to choose from */
 data class Option(val text: String, val detail: String? = null)
@@ -79,6 +79,6 @@ private fun Selected() {
         Alignment.CenterVertically,
     ) {
         Icon(Shared.drawable.ic_check, Colors.OnText, Modifier.size(12.dp))
-        Label(stringResource(Shared.string.menu_selected), TextStyles.Selected, Colors.OnText, lines = 1)
+        Label(stringResource(Shared.string.menu_selected), TextStyles.Selected, Colors.OnText, maxLines = 1)
     }
 }

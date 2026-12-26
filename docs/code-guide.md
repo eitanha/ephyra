@@ -36,11 +36,11 @@ pub struct Session {
 
 ```rust
 // Bad
-fn resume_at(item: &Item) -> Option<u64> {
+fn resume_at(item: &Item) -> Option<Duration> {
     if let Some(progress) = &item.progress {
         if !progress.finished {
-            if progress.position_ms > 0 {
-                return Some(progress.position_ms);
+            if progress.position > Duration::ZERO {
+                return Some(progress.position);
             }
         }
     }
@@ -48,12 +48,12 @@ fn resume_at(item: &Item) -> Option<u64> {
 }
 
 // Good
-fn resume_at(item: &Item) -> Option<u64> {
+fn resume_at(item: &Item) -> Option<Duration> {
     let progress = item.progress.as_ref()?;
-    if progress.finished || progress.position_ms == 0 {
+    if progress.finished || progress.position == Duration::ZERO {
         return None;
     }
-    Some(progress.position_ms)
+    Some(progress.position)
 }
 ```
 
@@ -77,7 +77,7 @@ pub trait Library: Send + Sync {
 // Good: one general method; a new screen is a new Query value
 #[async_trait]
 pub trait Library: Send + Sync {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
+    async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
 }
 ```
 
@@ -95,11 +95,11 @@ Required dependencies are arguments to `new`. Everything optional goes in one `C
 ```rust
 // Bad
 let file = log::File::new(folder, 1_000_000, 5, true, None);
-let file = log::File::builder(folder).max_bytes(1_000_000).build();
+let file = log::File::builder(folder).max_size(ByteSize::from_kilobytes(1000)).build();
 
 // Good
 let file = log::File::new(folder, log::file::Config {
-    max_bytes: 1_000_000,
+    max_size: ByteSize::from_kilobytes(1000),
     ..Default::default()
 });
 ```
@@ -152,8 +152,8 @@ pub struct WithLogging {
 
 #[async_trait]
 impl Source for WithLogging {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        self.inner.find(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
+    async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        self.inner.items(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
     }
 }
 
@@ -179,7 +179,13 @@ let server = (self.connect)(address);
 
 ## Naming
 
-Names are chosen for how they read where they are used, close to plain English.
+Names are the usual programming terms for what they name, and read fluently where they are used: `library.details(itemId)`, `player.seekTo(position)`.
+
+- **Types and values are nouns, actions are verbs:** `SearchResults`, `servers.saved()`, `session.stop()`.
+- **Booleans read as a question, callbacks as an event:** `isOpen`, `onClick`.
+- **Ids say what they are the id of:** `serverId`, `itemId`.
+- **A unit is in the type, not in the name:** `position: Duration`, in Rust and in Kotlin.
+- **One thing has one name everywhere,** in every component.
 
 ### Rust
 
@@ -194,6 +200,8 @@ A public name and its module are read together, so neither repeats the other. Ca
 
 Methods follow the same rule with their receiver: `session.stop()`, not `session.stop_session()`.
 
+**A boolean field can be an adjective without `is_`,** as is usual in Rust: `start.paused`. A method that answers a question has it: `accounts.is_approved(…)`.
+
 **An interface that keeps data is a `Store`,** in every module: `server::Store`, `account::Store`. What implements it is named after what it is built on, and so is its file: `server::SqliteStore` in `server/sqlite.rs`.
 
 **A [decorator](#decorators) is called `With` and what it adds:** `library::WithCaching`, `server::WithLogging`, `playback::WithRefresh`.
@@ -201,6 +209,10 @@ Methods follow the same rule with their receiver: `session.stop()`, not `session
 ### Kotlin
 
 Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
+
+**A [decorator](#decorators) is called by what it adds and its interface:** `RetryingNetworkClient`.
+
+**A constant is in capitals** and says what it limits: `MAX_ROW_ITEMS`. A composable is a noun in `PascalCase`, like a type.
 
 ### Rust types exported to Kotlin
 
@@ -223,4 +235,4 @@ Enums and data types cannot have constructors in Kotlin, so a page writes `Query
 
 ### Both
 
-Name a type for its job, not its pattern: `WithLogging`, not `ErrorLoggingLibraryDecorator`.
+Name a type for its job, not for the design pattern it follows: `WithLogging`, not `ErrorLoggingLibraryDecorator`.

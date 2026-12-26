@@ -37,13 +37,13 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Server
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
-import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.KnownServer
-import ephyra.shared.signin.ServersViewModel
-import ephyra.shared.texts.place
+import ephyra.shared.features.signin.ServerStatus
+import ephyra.shared.features.signin.ServersViewModel
+import ephyra.shared.navigation.NavigationEffect
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.format.displayAddress
+import ephyra.shared.ui.theme.Colors
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.Page
 import ephyra.tv.components.ServerIcon
@@ -65,18 +65,18 @@ fun ServersScreen(
     addServer: () -> Unit,
     back: () -> Unit,
 ) {
-    val state by viewModel.known.collectAsStateWithLifecycle()
+    val state by viewModel.statuses.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { servers ->
+    Page(state, viewModel::retry) { servers ->
         when {
-            servers.isEmpty() -> WhenDone(servers) { back() }
+            servers.isEmpty() -> NavigationEffect(servers) { back() }
             else -> ServersContent(servers, choose, manage, addServer)
         }
     }
 }
 
 @Composable
-fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, manage: (Server) -> Unit, addServer: () -> Unit) {
+fun ServersContent(servers: List<ServerStatus>, choose: (Server) -> Unit, manage: (Server) -> Unit, addServer: () -> Unit) {
     val place = rememberSaveable(saver = Place.Saver) { Place() }
     val ids = servers.map { it.server.id }
     val start = remember(ids) { place.startIn(ids + ADD_SERVER) }
@@ -95,7 +95,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, manage:
             ) {
                 servers.forEachIndexed { index, known ->
                     key(known.server.id) {
-                        KnownServer(known, choose, manage, Modifier.placed(place, known.server.id, index, start))
+                        ServerStatus(known, choose, manage, Modifier.placed(place, known.server.id, index, start))
                     }
                 }
             }
@@ -112,7 +112,7 @@ fun ServersContent(servers: List<KnownServer>, choose: (Server) -> Unit, manage:
 
 /** A server, with "Manage" beside it while the remote is here */
 @Composable
-private fun KnownServer(known: KnownServer, choose: (Server) -> Unit, manage: (Server) -> Unit, modifier: Modifier) {
+private fun ServerStatus(known: ServerStatus, choose: (Server) -> Unit, manage: (Server) -> Unit, modifier: Modifier) {
     var here by remember { mutableStateOf(false) }
 
     Box(Modifier.fillMaxWidth().onFocusChanged { here = it.hasFocus }) {
@@ -123,10 +123,10 @@ private fun KnownServer(known: KnownServer, choose: (Server) -> Unit, manage: (S
 
 /** One that does not answer can be chosen as well, since it can be back by then */
 @Composable
-private fun ServerChoice(known: KnownServer, choose: () -> Unit, modifier: Modifier) {
+private fun ServerChoice(known: ServerStatus, choose: () -> Unit, modifier: Modifier) {
     val remote = remember { MutableInteractionSource() }
     val focused by remote.collectIsFocusedAsState()
-    val off = known.answers == false
+    val off = known.isReachable == false
 
     Row(
         modifier
@@ -143,14 +143,14 @@ private fun ServerChoice(known: KnownServer, choose: () -> Unit, modifier: Modif
         Alignment.CenterVertically,
     ) {
         ServerIcon(
-            known.answers,
+            known.isReachable,
             if (focused) Colors.Text else Colors.Label,
             ground = if (focused) Colors.PanelFocus.compositeOver(Colors.Ground) else Colors.Ground,
             Modifier.size(15.dp),
         )
         Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
-            Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, lines = 1)
-            Label(if (off) stringResource(Shared.string.servers_off) else known.server.place(), TextStyles.Status, Colors.Secondary, lines = 1)
+            Label(known.server.name, TextStyles.SectionTitle, if (off) Colors.Label else Colors.Text, maxLines = 1)
+            Label(if (off) stringResource(Shared.string.servers_off) else known.server.displayAddress(), TextStyles.Status, Colors.Secondary, maxLines = 1)
         }
         Icon(Shared.drawable.ic_right, if (focused) Colors.Text else Colors.Faint)
     }

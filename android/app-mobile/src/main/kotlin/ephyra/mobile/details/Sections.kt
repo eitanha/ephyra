@@ -12,7 +12,9 @@ import ephyra.mobile.components.PosterCard
 import ephyra.mobile.components.WideCard
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.texts.DetailsTexts
+import ephyra.shared.features.details.DetailsFormatter
+import kotlin.time.Duration
+import kotlin.time.toKotlinDuration
 
 @Composable
 fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =
@@ -20,17 +22,17 @@ fun SimilarSection(similar: List<Item>, open: (ItemId) -> Unit) =
 
 /** Each plays from its start */
 @Composable
-fun ChaptersSection(chapters: List<Chapter>, texts: DetailsTexts, play: (ULong) -> Unit) =
+fun ChaptersSection(chapters: List<Chapter>, texts: DetailsFormatter, play: (Duration) -> Unit) =
     CardRow(stringResource(Shared.string.details_chapters), chapters) {
-        WideCard(it.picture, it.name, texts.time(it), { play(it.startMs) }, sizes().chapter)
+        WideCard(it.image, it.name, texts.startTime(it), { play(it.start.toKotlinDuration()) }, sizes().chapter)
     }
 
 @Composable
-fun CastSection(people: List<Person>, texts: DetailsTexts) =
+fun CastSection(people: List<Person>, texts: DetailsFormatter) =
     CardRow(stringResource(Shared.string.details_cast), people) { PersonCard(it, texts.role(it)) }
 
 @Composable
-fun ExtrasSection(extras: List<Extra>, texts: DetailsTexts, play: (ItemId) -> Unit) =
+fun ExtrasSection(extras: List<Extra>, texts: DetailsFormatter, play: (ItemId) -> Unit) =
     CardRow(stringResource(Shared.string.details_extras), extras) {
-        WideCard(it.picture, it.name, texts.extra(it), { play(it.id) }, sizes().extra) { PlaySign() }
+        WideCard(it.image, it.name, texts.extraDetail(it), { play(it.id) }, sizes().extra) { PlaySign() }
     }

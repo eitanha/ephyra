@@ -14,13 +14,14 @@ import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.Episodes
-import ephyra.shared.home.Featured
-import ephyra.shared.home.Home
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
-import ephyra.shared.look.request
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Featured
+import ephyra.shared.features.home.Home
+import ephyra.shared.features.home.HomeRow
+import ephyra.shared.images.imageRequest
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -37,45 +38,45 @@ class FirstPicturesTest {
     private val harbor = item("harbor", Kind.SERIES)
     private val home = Home(
         Featured(harbor, harbor),
-        listOf(HomeRow(RowTitle.ContinueWatching, movies), HomeRow(RowTitle.Added(Kind.MOVIE), movies)),
+        listOf(HomeRow(HomeRowType.ContinueWatching, movies), HomeRow(HomeRowType.RecentlyAdded(Kind.MOVIE), movies)),
     )
 
     @Test
     fun `Home on a phone has the wide cards of its first row`() =
-        assertEquals(movies.take(2).map { request(it.backdrop, 240.dp, 135.dp) }, phone.home(home).pictures.drop(1))
+        assertEquals(movies.take(2).map { request(it.backdrop, 240.dp, 135.dp) }, phone.home(home).requests.drop(1))
 
     @Test
     fun `Home on a tablet has the posters of the second row too`() {
         val wide = movies.take(3).map { request(it.backdrop, 276.dp, 155.25.dp) }
         val posters = movies.take(5).map { request(it.poster, 160.dp, 240.dp) }
 
-        assertEquals(wide + posters, tablet.home(home).pictures.drop(1))
+        assertEquals(wide + posters, tablet.home(home).requests.drop(1))
     }
 
     @Test
     fun `Home on a phone on its side has only Featured`() =
-        assertEquals(1, pictures(DpSize(914.dp, 412.dp)).home(home).pictures.size)
+        assertEquals(1, pictures(DpSize(914.dp, 412.dp)).home(home).requests.size)
 
     @Test
     fun `Details does not wait for its sections`() {
-        val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
+        val page = DetailsPage(details(harbor), null, SeasonEpisodes.Empty, similar = null)
 
-        assertEquals(1, tablet.details(page).pictures.size)
-        assertEquals(tablet.details(page).pictures, tablet.details(page.copy(similar = movies)).pictures)
+        assertEquals(1, tablet.details(page).requests.size)
+        assertEquals(tablet.details(page).requests, tablet.details(page.copy(similar = movies)).requests)
     }
 
     @Test
     fun `a list has the posters of the lines on the screen`() {
         val width = (412.dp - 32.dp - 24.dp) / 3
 
-        assertEquals(movies.take(9).map { request(it.poster, width, width * 1.5f) }, phone.browse(movies, Sort.NAME).pictures)
-        assertEquals(12, phone.seeAll(movies).pictures.size) // Its bar is lower
+        assertEquals(movies.take(9).map { request(it.poster, width, width * 1.5f) }, phone.browse(movies, Sort.NAME).requests)
+        assertEquals(12, phone.seeAll(movies).requests.size) // Its bar is lower
     }
 
     @Test
-    fun `by year, a line can have a single poster`() = assertEquals(3, phone.browse(movies, Sort.YEAR).pictures.size)
+    fun `by year, a line can have a single poster`() = assertEquals(3, phone.browse(movies, Sort.YEAR).requests.size)
 
-    private fun request(image: Image?, width: Dp, height: Dp) = context.request(image!!, DpSize(width, height), density)
+    private fun request(image: Image?, width: Dp, height: Dp) = context.imageRequest(image!!, DpSize(width, height), density)
 
     private fun pictures(window: DpSize): FirstPictures {
         val sizes = sizes(window.isWide)
@@ -83,16 +84,16 @@ class FirstPicturesTest {
     }
 }
 
-private fun picture(id: String) = Image(server = "home", id = id)
+private fun picture(id: String) = Image(serverId = "home", id = id)
 
 private fun item(id: String, kind: Kind = Kind.MOVIE, year: UInt? = null) = Item(
-    id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasons = null,
-    lengthMs = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, series = null,
-    seriesId = null, seasonId = null, season = null, episode = null, watched = false, unwatched = null, favorite = false, positionMs = 0UL,
+    id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasonCount = null,
+    duration = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, seriesName = null,
+    seriesId = null, seasonId = null, seasonNumber = null, episodeNumber = null, watched = false, unwatchedCount = null, favorite = false, position = Duration.ZERO,
 )
 
 private fun details(of: Item) = Details(
-    item = of, score = null, critics = null, released = null, added = null, airing = null, episodes = null, studios = emptyList(),
+    item = of, score = null, criticScore = null, releaseDate = null, addedDate = null, airing = null, episodeCount = null, studios = emptyList(),
     tags = emptyList(), people = emptyList(), chapters = emptyList(), extras = emptyList(), versions = emptyList(),
 )
 

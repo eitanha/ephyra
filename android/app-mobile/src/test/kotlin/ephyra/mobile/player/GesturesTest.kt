@@ -1,6 +1,7 @@
 package ephyra.mobile.player
 
 import androidx.compose.ui.geometry.Offset
+import kotlin.time.Duration.Companion.seconds
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -8,12 +9,12 @@ import org.junit.Test
 
 class GesturesTest {
     private val player = player()
-    private val gestures = Gestures(player, ControlsState(player) { 60_000 }, emptyMap())
+    private val gestures = Gestures(player, ControlsState(player) { 60.seconds }, emptyMap())
 
     @Test
     fun `the ripple of a skip lasts as long as its sign`() {
         skip(Side.Right)
-        assertEquals(10, gestures.skipped)
+        assertEquals(10.seconds, gestures.skipped)
         assertEquals(Side.Right, gestures.ripple?.side)
 
         gestures.endSkip()
@@ -27,7 +28,7 @@ class GesturesTest {
         val first = gestures.ripple
         skip(Side.Right)
 
-        assertEquals(20, gestures.skipped)
+        assertEquals(20.seconds, gestures.skipped)
         assertNotEquals(first, gestures.ripple)
     }
 
@@ -36,9 +37,9 @@ class GesturesTest {
         skip(Side.Right)
         skip(Side.Left)
 
-        assertEquals(-10, gestures.skipped)
+        assertEquals((-10).seconds, gestures.skipped)
         assertEquals(Side.Left, gestures.ripple?.side)
     }
 
-    private fun skip(side: Side) = gestures.skip(side, Offset.Zero, seconds = 10)
+    private fun skip(side: Side) = gestures.skip(side, Offset.Zero, interval = 10.seconds)
 }

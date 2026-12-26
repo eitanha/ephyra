@@ -40,9 +40,9 @@ import ephyra.mobile.R
 import ephyra.mobile.components.IconButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.look.Colors
-import ephyra.shared.look.Icon
-import ephyra.shared.look.Label
+import ephyra.shared.ui.components.Icon
+import ephyra.shared.ui.components.Label
+import ephyra.shared.ui.theme.Colors
 
 private val Shape = RoundedCornerShape(8.dp)
 private val Style = TextStyles.FieldText.copy(color = Colors.Text)
@@ -130,7 +130,7 @@ private fun action(enter: () -> Unit) = KeyboardActionHandler { enter() }
 private fun box(touch: MutableInteractionSource, wrong: Boolean, end: Dp = 14.dp): TextFieldDecorator {
     val focused by touch.collectIsFocusedAsState()
     val line = when {
-        wrong -> Colors.FieldProblem
+        wrong -> Colors.FieldError
         focused -> Colors.Accent
         else -> Colors.FieldLine
     }
@@ -151,7 +151,7 @@ private fun box(touch: MutableInteractionSource, wrong: Boolean, end: Dp = 14.dp
 @Composable
 fun Problem(text: String) {
     Row(Modifier.semantics { liveRegion = LiveRegionMode.Polite }, Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
-        Icon(Shared.drawable.ic_problem, Colors.Problem, Modifier.size(16.dp))
-        Label(text, TextStyles.FieldHint, Colors.Problem)
+        Icon(Shared.drawable.ic_problem, Colors.Error, Modifier.size(16.dp))
+        Label(text, TextStyles.FieldHint, Colors.Error)
     }
 }
