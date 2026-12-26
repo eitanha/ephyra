@@ -11,4 +11,11 @@ class PictureTest {
 
         assertEquals("home/Items/movie/Images/Primary?tag=3f/200", Picture(poster, 200).key)
     }
+
+    @Test
+    fun `one that is not retried is the same saved picture`() {
+        val logo = Image(server = "home", id = "Items/movie/Images/Logo?tag=3f")
+
+        assertEquals(Picture(logo, 200).key, Picture(logo, 200, retry = false).key)
+    }
 }

@@ -25,7 +25,6 @@ import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.inset
 import androidx.compose.ui.graphics.drawscope.translate
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Density
@@ -44,6 +43,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Picture
+import ephyra.shared.look.logo
 import ephyra.shared.look.request
 import ephyra.shared.texts.ItemTexts
 import ephyra.tv.components.GlassButton
@@ -88,7 +88,7 @@ fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
 /** What it shows of the server's pictures, to load ahead */
 fun Context.featuredPictures(about: Item, density: Density) = listOfNotNull(
     about.backdrop?.let { request(it, Card.size, density, change = ForText) },
-    about.logo?.let { request(it, LogoSize, density, ContentScale.Fit) },
+    about.logo?.let { logo(it, LogoSize, density) },
 )
 
 /** Along the inside of the picture's edge */

@@ -21,7 +21,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -51,7 +50,7 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Wave
-import ephyra.shared.look.request
+import ephyra.shared.look.logo
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
@@ -143,7 +142,7 @@ fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600
 /** What it shows of the server's pictures when it is [width] wide, to load ahead */
 fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: Density) = listOfNotNull(
     about.backdrop?.let { backdrop(it, DpSize(width, featuredHeight(window)), if (window.isWide) Wide else Phone, density) },
-    about.logo?.let { request(it, if (window.isWide) LargeLogoSize else LogoSize, density, ContentScale.Fit) },
+    about.logo?.let { logo(it, if (window.isWide) LargeLogoSize else LogoSize, density) },
 )
 
 /** While Home loads */

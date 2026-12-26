@@ -35,12 +35,15 @@ fun Picture(
     scale: ContentScale = ContentScale.Crop,
     alignment: Alignment = Alignment.Center,
     change: Transformation? = null,
+    retry: Boolean = true,
     loaded: () -> Unit = {},
     failed: () -> Unit = {},
 ) {
     val context = LocalContext.current
     val density = LocalDensity.current
-    val request = remember(image, size, density, scale, change) { context.request(image, size, density, scale, change) }
+    val request = remember(image, size, density, scale, change, retry) {
+        context.request(image, size, density, scale, change, retry)
+    }
 
     AsyncImage(
         request,
@@ -60,7 +63,8 @@ fun Context.request(
     density: Density,
     scale: ContentScale = ContentScale.Crop,
     change: Transformation? = null,
-): ImageRequest = request(image, with(density) { size.toSize().roundToIntSize() }, scale, change)
+    retry: Boolean = true,
+): ImageRequest = request(image, with(density) { size.toSize().roundToIntSize() }, scale, change, retry)
 
 /**
  * The same in pixels. The server is asked for a picture as wide as [width]. The request gets the app's context, so none of the work
@@ -71,9 +75,10 @@ fun Context.request(
     size: IntSize,
     scale: ContentScale = ContentScale.Crop,
     change: Transformation? = null,
+    retry: Boolean = true,
     width: Int = size.width,
 ): ImageRequest = ImageRequest.Builder(applicationContext)
-    .data(Picture(image, width))
+    .data(Picture(image, width, retry))
     .size(size.width, size.height)
     .scale(if (scale == ContentScale.Fit) Scale.FIT else Scale.FILL)
     .precision(Precision.INEXACT) // It is fitted while drawing

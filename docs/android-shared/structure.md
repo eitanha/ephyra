@@ -425,7 +425,7 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Three small parts connect it to the core:
 
-- **`Picture`,** an `Image` and the width it is drawn at. Its key is made of all of that, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
+- **`Picture`,** an `Image`, the width it is drawn at, and whether its download is repeated. Its key is made of the first two, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
 - **`SheetPicture`,** a sheet of [previews](#pictures-while-seeking), with a key of its own. It asks the session where the sheet is.
 - **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
@@ -447,6 +447,7 @@ class ImageClient(
 }
 ```
 
+- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `Retried`, a decorator around `ImageClient`, does this when the connection fails or the server has a problem (500 or higher), and each try goes to the address the core has at that moment. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture. A logo is not repeated either: its title takes its place at once, and would otherwise be missing during the pauses. The `Image` does not say that it is a logo, so what asks for it does: `Name`, which draws one, and `Context.logo`, which loads one ahead.
 - **Only pictures are stored.** Coil would also store a 404, and never ask again, so a picture that was missing for a minute would be missing for good. `OnlyPictures` leaves those out.
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.
