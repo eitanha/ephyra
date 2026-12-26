@@ -2,6 +2,7 @@ name: CI
 
 on:
   push:
+    branches: ["**"] # Not tags: what gets one was tested on main
     paths-ignore: ["docs/**", "**.md", ".claude/**"] # Nothing here is built from them
 
 permissions:
