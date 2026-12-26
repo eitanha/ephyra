@@ -106,7 +106,22 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 - Video is decoded in hardware on every platform, and no app uses a web view.
 - UI threads never wait on the core, and the core never waits on a UI thread: calls in either direction only queue work.
 - No data leaves the device except calls to the user's own server.
-- The repo holds no secrets. Signing keys and store credentials are CI secrets; each user's access token is in the device's secure storage.
+- The repo holds no secrets. Signing keys are on the computer that builds releases, with their passwords in its Keychain, and the stable one is a CI secret too. Each user's access token is in the device's secure storage.
+
+## Stable and nightly
+
+Both Android apps come in two versions, which can be installed next to each other. Each has its own sign-ins and settings.
+
+| | Stable | Nightly |
+| --- | --- | --- |
+| **App id** | `ephyra.tv`, `ephyra.mobile` | The same with `.nightly` |
+| **In the launcher** | Ephyra, on black | Ephyra Nightly, on [another color](../android/shared/src/nightly/res/values/nightly.xml) |
+| **Version** | Raised by hand for each release | The stable one and the commit, such as `0.1.0-beta.1-nightly.f9a79ba` |
+| **Built with** | `android/release/release.sh stable`, or by CI from a version tag | `android/release/release.sh nightly` |
+| **Key** | The release key | One of its own, from `create-nightly-key.sh` |
+
+- **They are installed by hand.** Neither looks for updates.
+- **An update only installs with the same key,** so both keys need a backup.
 
 ## Performance budgets
 
@@ -148,7 +163,8 @@ ephyra/
 ├─ android/                 Gradle build
 │  ├─ shared/               Android shared layer (Kotlin library, ephyra-ffi-kotlin)
 │  ├─ app-tv/               Android TV UI
-│  └─ app-mobile/           Android mobile UI
+│  ├─ app-mobile/           Android mobile UI
+│  └─ release/              Scripts that build and sign both apps here, as stable or nightly
 ├─ desktop/                 CMake build
 │  ├─ ui/                   Desktop UI (QML, ephyra-desktop, main.cpp)
 │  └─ player/               Desktop player (ephyra-player)
