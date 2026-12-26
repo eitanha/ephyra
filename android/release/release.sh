@@ -4,7 +4,8 @@
 # stable   the app itself, with the version in the build files
 # nightly  an app of its own next to it, "Ephyra Nightly", with the commit in its version
 #
-# Each has its own key, which has to stay the same for an update to install.
+# Each has its own key, which has to stay the same for an update to install. It comes from the home folder and
+# the Keychain, or from RELEASE_KEYSTORE_FILE and RELEASE_KEYSTORE_PASSWORD, as in CI.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -23,12 +24,14 @@ if [ "$1" = stable ] && released=$(git rev-parse -q --verify "refs/tags/v$versio
   fail "$version was released from another commit. Raise the version, or check out v$version."
 fi
 
-export RELEASE_KEYSTORE_FILE="$HOME/$key"
-[ -e "$RELEASE_KEYSTORE_FILE" ] || fail "$RELEASE_KEYSTORE_FILE is missing. $missing"
-RELEASE_KEYSTORE_PASSWORD=$(security find-generic-password -a ephyra -s "$item" -w) || fail "The Keychain has no \"$item\". $missing"
-export RELEASE_KEYSTORE_PASSWORD
+if [ -z "${RELEASE_KEYSTORE_FILE:-}" ]; then
+  RELEASE_KEYSTORE_FILE="$HOME/$key"
+  [ -e "$RELEASE_KEYSTORE_FILE" ] || fail "$RELEASE_KEYSTORE_FILE is missing. $missing"
+  RELEASE_KEYSTORE_PASSWORD=$(security find-generic-password -a ephyra -s "$item" -w) || fail "The Keychain has no \"$item\". $missing"
+fi
+export RELEASE_KEYSTORE_FILE RELEASE_KEYSTORE_PASSWORD
 
-# Without the configuration cache, which would keep the password on the disk. CI has already run all of lint
+# Without the configuration cache, which would keep the password on the disk. CI runs all of lint
 ./gradlew ":app-tv:assemble$task" ":app-mobile:assemble$task" -x "lintVital$task" "-Pcommit=$commit" --no-configuration-cache
 
 [ "$1" = stable ] || version="$version-nightly.$commit"
