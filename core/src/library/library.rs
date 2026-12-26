@@ -1,20 +1,11 @@
-//! What items are, how a page asks for them, and marking them.
-
-mod item;
-mod query;
-mod version;
-
 use async_trait::async_trait;
 
-pub use item::{Airing, Chapter, Details, Extra, ExtraKind, Intro, Item, ItemId, Job, Kind, Mark, Person};
-pub use query::{Filter, Query, Sort};
-pub use version::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack};
-
+use super::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query};
 use crate::Error;
 
-/// Finds and marks items
+/// Where the library comes from: finds items and marks them
 #[async_trait]
-pub trait Library: Send + Sync {
+pub trait Source: Send + Sync {
     /// At most `limit` items. A list that is as long may have more
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
     /// How many items there are
@@ -27,9 +18,9 @@ pub trait Library: Send + Sync {
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 
-/// A library that also remembers its answers, and knows when they changed
+/// A source that also remembers its answers, and knows when they changed
 #[async_trait]
-pub trait CachedLibrary: Library {
+pub trait Cached: Source {
     async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>>;
     async fn cached_count(&self, filter: &Filter) -> Option<u32>;
     async fn cached_genres(&self, kind: Kind) -> Option<Vec<String>>;

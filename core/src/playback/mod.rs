@@ -17,7 +17,7 @@ pub(crate) use reporter::Clock;
 pub use session::Session;
 pub(crate) use starter::Starter;
 
-use crate::{Error, media::ItemId};
+use crate::{Error, library::ItemId};
 
 /// What a caller can choose about a playback. What it leaves out follows from the item and the user's account
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

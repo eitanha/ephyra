@@ -14,7 +14,7 @@ use tokio::{
 };
 
 use super::{Report, Reports};
-use crate::{Error, media::ItemId};
+use crate::{Error, library::ItemId};
 
 /// How often to say how far a playback is. Provisional
 const EVERY: Duration = Duration::from_secs(10);
@@ -104,7 +104,7 @@ mod tests {
 
     use super::*;
     use crate::{
-        media::ItemId,
+        library::ItemId,
         playback::{Method, Tracks},
     };
 

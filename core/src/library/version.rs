@@ -21,7 +21,6 @@ pub struct Version {
     pub default_audio: Option<u32>,
     pub default_subtitles: Option<u32>,
     /// Pictures for choosing a place in the video, the narrowest first. Often the server has none
-    #[serde(default)]
     pub previews: Vec<Previews>,
 }
 
@@ -81,4 +80,12 @@ pub struct SubtitleTrack {
     pub forced: bool,
     /// In a file of its own
     pub external: bool,
+}
+
+/// The part of a video with the opening titles
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
+pub struct Intro {
+    pub start_ms: u64,
+    pub end_ms: u64,
 }

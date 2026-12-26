@@ -6,7 +6,7 @@ use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
     image::Image,
-    media::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
+    library::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
 };
 use futures_util::{FutureExt, future::join};
 use wiremock::{Mock, ResponseTemplate, matchers::any};

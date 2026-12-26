@@ -5,7 +5,7 @@ use crate::{
     Error,
     account::{Account, Auth, Book, Credentials, Opened},
     image::{Previews, Sheet, SheetFinder},
-    media::ItemId,
+    library::ItemId,
     playback::{self, PlayerBackend, Starter},
 };
 

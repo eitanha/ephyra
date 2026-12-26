@@ -1,4 +1,4 @@
-use crate::media::Range;
+use crate::library::Range;
 
 /// What a player can play right now. Each list starts with what it prefers
 #[derive(Debug, Clone, PartialEq, Eq)]

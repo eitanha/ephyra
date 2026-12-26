@@ -1,19 +1,19 @@
 # Rust core: server data
 
-**Read when:** changing `media` or `jellyfin`, or showing items on a page.
-**Covers:** the `Library` trait and how it is implemented for Jellyfin, how a page asks for items, what an item holds, big lists, and marking items as watched or favorite.
+**Read when:** changing `library` or its Jellyfin part, or showing items on a page.
+**Covers:** where the library comes from, the `Source` trait and how it is implemented for Jellyfin, how a page asks for items, what an item holds, big lists, and marking items as watched or favorite.
 **The core as a whole:** [structure.md](structure.md).
 
 The server is the source of truth.
 
 ## Library
 
-Everything the app reads or marks goes through one trait, `Library`. It is defined in `media`, and knows nothing about HTTP:
+Everything the app reads or marks goes through one trait, `Source`. It is defined in `library`, and knows nothing about HTTP:
 
 ```rust
-/// Finds and marks items
+/// Where the library comes from: finds items and marks them
 #[async_trait]
-pub trait Library: Send + Sync {
+pub trait Source: Send + Sync {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
     async fn count(&self, filter: &Filter) -> Result<u32, Error>;
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
@@ -25,8 +25,8 @@ pub trait Library: Send + Sync {
 
 | Implementation | What it does |
 | --- | --- |
-| [`ServerLibrary`](#asking-jellyfin), in `integrations/jellyfin/` | Asks the server, and stores nothing |
-| [`Cached`](caching.md) | Takes any `Library` and remembers its answers. This is what pages use |
+| [`jellyfin::Library`](#asking-jellyfin), in `integrations/jellyfin/library/` | Asks the server, and stores nothing |
+| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers. This is what pages use |
 
 ## Asking for items
 
@@ -151,27 +151,27 @@ A big list grows from its start: the first 100 items, then the first 200, then 4
 
 ## Asking Jellyfin
 
-`ServerLibrary` picks the [request](structure.md#requests-to-a-server) for each call, and turns Jellyfin's answer into the core's own types:
+`jellyfin::Library` picks the [request](structure.md#requests-to-a-server) for each call, and turns Jellyfin's answer into the core's own types:
 
 ```rust
 /// One user's library, as the server has it
-pub struct ServerLibrary {
+pub struct Library {
     pub requests: Arc<Requests>,
     pub credentials: Arc<dyn Credentials>,
 }
 
 #[async_trait]
-impl Library for ServerLibrary {
+impl Source for Library {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
         let (server, list) = self.send_to_server(list(query, limit)).await?;    // api::Items
-        Ok(items::list(list, &server))
+        Ok(item::items(list, &server))
     }
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
         let (server, details) = self.send_to_server(api::items::details(&id.0)).await?;
         let extras = self.extras(id, &details).await?;
         let unknown = || Error::Server { detail: format!("{id} is of a kind we do not know") };
-        items::details(details, extras, &server).ok_or_else(unknown)
+        details::details(details, extras, &server).ok_or_else(unknown)
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -217,7 +217,7 @@ fn list(query: &Query, limit: u32) -> Request<api::Items> {
 
 - **`Requests` sends the requests of everything in `integrations/jellyfin/`.** It adds the server's address and the token, turns what went wrong into an [`Error`](errors.md), and logs it. A request that could not connect is [sent once more](errors.md#retries).
 - **`Credentials` say whose library it is:** the server and the token of one account, [read once](structure.md#client-and-session).
-- **`api::Items` and `api::ItemDetails` are Jellyfin's shapes.** `items.rs` turns them into ours; pictures need to know their server.
+- **`api::Items` and `api::ItemDetails` are Jellyfin's shapes.** `item.rs`, `details.rs` and `version.rs`, beside `Library`, turn them into ours, each into the types of the file with that name in `library/`. Pictures need to know their server.
 - **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`. When a server sends another kind anyway, such as a Live TV programme among similar movies, the list leaves it out.
 - **Movies in a collection are listed one by one.** An administrator can choose to group them, and then Jellyfin answers with the collection in their place, unless the request says no.
 - **Episodes without a file are left out.** A server can know about episodes that nobody has downloaded yet. A list of seasons does not leave them out, since Jellyfin counts a season without a folder of its own as one of those, although its episodes have files.
@@ -246,7 +246,7 @@ pub async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
 
 - **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
-- **Showing a mark before the server answers** can be added later as a decorator around `CachedLibrary`, without changing the pages or the platforms.
+- **Showing a mark before the server answers** can be added later as a decorator around `Cached`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Decisions

@@ -3,7 +3,7 @@
 use serde_json::{Value, json};
 
 use crate::{
-    media::Range,
+    library::Range,
     playback::{AudioCodec, Capabilities, Container, SubtitleFormat, VideoCodec, VideoSupport},
 };
 

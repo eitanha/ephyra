@@ -1,3 +1,7 @@
+mod details;
+mod item;
+mod version;
+
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -5,12 +9,11 @@ use async_trait::async_trait;
 use super::{
     Requests,
     api::{self, Params, Request},
-    items,
 };
 use crate::{
     Error,
     account::Credentials,
-    media::{Details, Filter, Intro, Item, ItemId, Kind, Library, Mark, Query, Sort},
+    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort, Source},
 };
 
 /// Without it, a server can be set up to answer with a collection in place of the movies in it
@@ -19,12 +22,12 @@ fn apart() -> (&'static str, String) {
 }
 
 /// One user's library, as the server has it
-pub struct ServerLibrary {
+pub struct Library {
     pub requests: Arc<Requests>,
     pub credentials: Arc<dyn Credentials>,
 }
 
-impl ServerLibrary {
+impl Library {
     async fn send<T: Send + 'static>(&self, request: Request<T>) -> Result<T, Error> {
         Ok(self.send_to_server(request).await?.1)
     }
@@ -55,10 +58,10 @@ impl ServerLibrary {
 }
 
 #[async_trait]
-impl Library for ServerLibrary {
+impl Source for Library {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
         let (server, list) = self.send_to_server(list(query, limit)).await?;
-        Ok(items::list(list, &server))
+        Ok(item::items(list, &server))
     }
 
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
@@ -81,12 +84,12 @@ impl Library for ServerLibrary {
         let (server, details) = self.send_to_server(api::items::details(&id.0)).await?;
         let extras = self.extras(id, &details).await?;
         let unknown = || Error::Server { detail: format!("{id} is of a kind we do not know") };
-        items::details(details, extras, &server).ok_or_else(unknown)
+        details::details(details, extras, &server).ok_or_else(unknown)
     }
 
     async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
         let intros = self.send(api::items::intros(version)).await?;
-        Ok(intros.items.first().and_then(items::intro))
+        Ok(intros.items.first().and_then(version::intro))
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
@@ -181,4 +184,15 @@ fn kind_name(kind: Kind) -> &'static str {
         Kind::Episode => "Episode",
         Kind::Extra => "Video,Trailer,MusicVideo",
     }
+}
+
+/// Milliseconds. A time below zero is one the server does not have
+fn ms(ticks: Option<i64>) -> Option<u64> {
+    let ticks = u64::try_from(ticks?).ok()?;
+    Some(ticks / api::TICKS_PER_MS)
+}
+
+/// A number that makes no sense, such as a year below zero, is one the server does not have
+fn number(json: Option<i64>) -> Option<u32> {
+    json?.try_into().ok()
 }

@@ -17,11 +17,12 @@ use tokio::runtime::Handle;
 use crate::{
     Error,
     account::{self, Accounts, Book, Exit, Opened, SecretStore, Tokens},
-    cache::{self, Cache, Cached, Stores},
+    cache::{self, Cache, Stores},
     integrations::jellyfin::{
-        ImageFinder, Requests, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerStreams, SheetFinder,
+        self, ImageFinder, Requests, ServerAuth, ServerFinder, ServerReports, ServerStreams, SheetFinder,
         api::{self, Identity},
     },
+    library::WithCaching,
     playback::{Announced, Starter},
     runtime::Runtime,
     server::{self, Addresses, Connection, Logged, Reachable, Servers},
@@ -92,8 +93,8 @@ impl Client {
     pub fn open(&self, account: String) -> Arc<Session> {
         let cache = Arc::new(Cache::new((self.answers)(&account)));
         let opened = Arc::new(Opened::new(account, self.book.clone()));
-        let server = ServerLibrary { requests: self.requests.clone(), credentials: opened.clone() };
-        let library = Arc::new(Cached::new(Arc::new(server), cache.clone()));
+        let server = jellyfin::Library { requests: self.requests.clone(), credentials: opened.clone() };
+        let library = Arc::new(WithCaching::new(Arc::new(server), cache.clone()));
 
         let streams = ServerStreams {
             api: self.api.clone(),

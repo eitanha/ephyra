@@ -11,7 +11,7 @@ use common::{Jellyfin, TOKEN, Tv, eventually, json};
 use ephyra_core::{
     Error,
     client::Session,
-    media::{Details, ExtraKind, ItemId, Job, Range},
+    library::{Details, ExtraKind, ItemId, Job, Range},
     playback::{
         self, AudioCodec, AudioSupport, Capabilities, Config, Container, Event, EventSender, PlayerBackend, Selection,
         Start, Stream, SubtitleFormat, Tracks, VideoCodec, VideoSupport,

@@ -8,7 +8,7 @@ use super::{
 };
 use crate::{
     Error,
-    media::{Details, ItemId, Library, Version},
+    library::{Details, ItemId, Source, Version},
     runtime::Runtime,
 };
 
@@ -18,7 +18,7 @@ const STARTED: usize = 16;
 /// Starts playbacks: works out what to play, from where, and with which tracks
 #[derive(Clone)]
 pub struct Starter {
-    library: Arc<dyn Library>,
+    library: Arc<dyn Source>,
     streams: Arc<dyn Streams>,
     reports: Arc<dyn Reports>,
     runtime: Runtime,
@@ -29,7 +29,7 @@ pub struct Starter {
 
 impl Starter {
     pub fn new(
-        library: Arc<dyn Library>,
+        library: Arc<dyn Source>,
         streams: Arc<dyn Streams>,
         reports: Arc<dyn Reports>,
         runtime: Runtime,

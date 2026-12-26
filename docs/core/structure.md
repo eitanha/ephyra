@@ -47,7 +47,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | In `integrations/jellyfin/` | Its one job |
 | --- | --- |
 | `api/` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Knows nothing about Ephyra |
-| `library.rs`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
+| `library/`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
 | `requests.rs`, `problem.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
 
 **Generic modules** could be used by any app.
@@ -61,7 +61,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 
 ### Where something goes
 
-- **What talks to a server is in `integrations`,** in the file of the feature it is for. A feature never imports `integrations`. An integration imports the features whose interfaces it implements.
+- **What talks to a server is in `integrations`,** in the file or folder of the feature it is for. A feature never imports `integrations`. An integration imports the features whose interfaces it implements.
 - **What keeps our own data stays with its interface,** in a file named after what it is built on: `server/sqlite.rs`, `cache/memory.rs`. It is the same for every kind of server. `client` says which database file it is in.
 - **Only those `sqlite.rs` files and `migrations/` mention SQL.** Everything else in a feature uses interfaces, so it is tested with a small fake.
 - **Only `client` names concrete types,** so only `client` imports `integrations`.

@@ -2,10 +2,11 @@
 
 use std::collections::HashMap;
 
-use super::{api, number};
+use super::{ms, number};
 use crate::{
     image::Previews,
-    media::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack},
+    integrations::jellyfin::api,
+    library::{AudioTrack, Intro, Range, SubtitleTrack, Version, VideoTrack},
 };
 
 /// `server` is who sent it
@@ -92,4 +93,8 @@ fn range(name: &str) -> Range {
         _ if name.starts_with("DOVI") && name != "DOVIInvalid" => Range::DolbyVision,
         _ => Range::Sdr,
     }
+}
+
+pub fn intro(segment: &api::Segment) -> Option<Intro> {
+    Some(Intro { start_ms: ms(Some(segment.start_ticks))?, end_ms: ms(Some(segment.end_ticks))? })
 }

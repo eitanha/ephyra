@@ -2,21 +2,21 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{Cache, Key};
+use super::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source};
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Filter, Intro, Item, ItemId, Kind, Library, Mark, Query},
+    cache::{Cache, Key},
 };
 
-/// Any library, with a cache in front of it
-pub struct Cached {
-    library: Arc<dyn Library>,
+/// Any source, with a cache in front of it
+pub struct WithCaching {
+    source: Arc<dyn Source>,
     cache: Arc<Cache>,
 }
 
-impl Cached {
-    pub fn new(library: Arc<dyn Library>, cache: Arc<Cache>) -> Self {
-        Self { library, cache }
+impl WithCaching {
+    pub fn new(source: Arc<dyn Source>, cache: Arc<Cache>) -> Self {
+        Self { source, cache }
     }
 
     /// The stored answer when it is new enough, or else what the server says to `ask`
@@ -83,37 +83,37 @@ impl Key for ItemId {
 }
 
 #[async_trait]
-impl Library for Cached {
+impl Source for WithCaching {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        self.answer(&List { query, limit }, self.library.find(query, limit)).await
+        self.answer(&List { query, limit }, self.source.find(query, limit)).await
     }
 
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
-        self.answer(&Count { filter }, self.library.count(filter)).await
+        self.answer(&Count { filter }, self.source.count(filter)).await
     }
 
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
-        self.answer(&Genres { kind }, self.library.genres(kind)).await
+        self.answer(&Genres { kind }, self.source.genres(kind)).await
     }
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
-        self.answer(id, self.library.details(id)).await
+        self.answer(id, self.source.details(id)).await
     }
 
     /// Not stored: only the player asks for it, which needs the server anyway
     async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
-        self.library.intro(version).await
+        self.source.intro(version).await
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.library.mark(id, mark).await?;
+        self.source.mark(id, mark).await?;
         self.cache.invalidate();
         Ok(())
     }
 }
 
 #[async_trait]
-impl CachedLibrary for Cached {
+impl Cached for WithCaching {
     async fn cached(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
         self.cache.stored(&List { query, limit }).await
     }
