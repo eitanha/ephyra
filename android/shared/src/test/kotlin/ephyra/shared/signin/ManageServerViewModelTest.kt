@@ -62,25 +62,25 @@ class ManageServerViewModelTest {
     private fun manage(server: Server) = ManageServerViewModel(Accounts(core, main), Servers(FakeServers, main), server.id)
 
     private object FakeServers : CoreServersInterface {
-        override suspend fun remembered() = listOf(Home, Cabin)
+        override suspend fun saved() = listOf(Home, Cabin)
         override suspend fun add(address: String) = error("not needed")
-        override suspend fun check(server: String) = error("not needed")
+        override suspend fun checkConnection(serverId: String) = error("not needed")
     }
 
     private class FakeAccounts : CoreAccountsInterface {
         val forgets = CompletableDeferred<Unit>()
         val asked = mutableListOf<String>()
 
-        override suspend fun forgetServer(id: String) {
-            asked += id
+        override suspend fun forgetServer(serverId: String) {
+            asked += serverId
             forgets.await()
         }
 
-        override suspend fun remembered() = listOf("alice", "bob").map { Account("1/$it", it, picture = null, Home) }
-        override suspend fun signInOptions(server: String) = error("not needed")
-        override suspend fun signIn(server: String, username: String, password: String) = error("not needed")
-        override suspend fun quickConnect(server: String) = error("not needed")
-        override suspend fun signOut(id: String) = error("not needed")
+        override suspend fun saved() = listOf("alice", "bob").map { Account("1/$it", it, image = null, Home) }
+        override suspend fun signInOptions(serverId: String) = error("not needed")
+        override suspend fun signIn(serverId: String, username: String, password: String) = error("not needed")
+        override suspend fun startQuickConnect(serverId: String) = error("not needed")
+        override suspend fun signOut(accountId: String) = error("not needed")
     }
 
     private companion object {

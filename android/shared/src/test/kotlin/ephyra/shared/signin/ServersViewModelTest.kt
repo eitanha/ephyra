@@ -44,9 +44,9 @@ class ServersViewModelTest {
         val home = CompletableDeferred<Unit>()
         val cabin = CompletableDeferred<Unit>()
 
-        override suspend fun remembered() = listOf(Home, Cabin)
+        override suspend fun saved() = listOf(Home, Cabin)
         override suspend fun add(address: String) = error("not needed")
-        override suspend fun check(server: String) = if (server == Home.id) home.await() else cabin.await()
+        override suspend fun checkConnection(serverId: String) = if (serverId == Home.id) home.await() else cabin.await()
     }
 
     private companion object {

@@ -57,7 +57,7 @@ class HomeSource(private val library: Library, private val background: Coroutine
 
     private fun goingOn(): Flow<Known<List<Item>>> = combine(
         known(Query.ContinueWatching, LENGTH),
-        known(Query.NextUp(series = null), LENGTH),
+        known(Query.NextUp(seriesId = null), LENGTH),
         known(Query.History, HISTORY),
     ) { started, next, history ->
         Known(goingOn(started.value, next.value, history.value).take(LENGTH), started.error ?: next.error ?: history.error)

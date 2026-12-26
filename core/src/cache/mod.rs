@@ -11,4 +11,4 @@ pub(crate) use cache::Cache;
 pub use key::Key;
 pub use memory::MemoryStore;
 pub(crate) use sqlite::{SqliteStore, TABLES};
-pub use store::{Store, Stores};
+pub use store::{Store, StoreFactory};

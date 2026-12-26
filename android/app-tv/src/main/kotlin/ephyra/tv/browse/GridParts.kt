@@ -55,4 +55,4 @@ class GridParts(private val studio: CardStudio, private val texts: BrowseTexts, 
 }
 
 private fun poster(item: Item, texts: BrowseTexts) =
-    CardContent(item.id, item.name, texts.card(item), item.poster, unwatched = item.unwatched?.toInt() ?: 0)
+    CardContent(item.id, item.name, texts.card(item), item.poster, unwatched = item.unwatchedCount?.toInt() ?: 0)

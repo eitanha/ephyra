@@ -20,12 +20,13 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 | A scheme | That scheme as typed, then with Jellyfin's usual port: 8920 for `https`, 8096 for `http` |
 | Both | Only that |
 
-- **When none works, the user sees the problem that tells the most:** `OutdatedServer`, then `UntrustedCertificate`, `Server`, `NotFound`, and last `Unreachable`. A redirect is followed, and the address it ends at is the one that is kept.
+- **What is about Jellyfin is in its integration:** the table above, `/web`, and the oldest version. `server` asks all of what an address can mean and chooses the answer.
+- **When none works, the user sees the error that tells the most:** `OutdatedServer`, then `UntrustedCertificate`, `Server`, `NotFound`, and last `Unreachable`. A redirect is followed, and the address it ends at is the one that is kept.
 - **Choosing an address:** the core asks every address at once for its server id, and uses the first that answers with the right one. It does this before a session's first request, after an address stopped working, and on `reconnect()`. Requests made meanwhile share one search, and also its failure, so a page knows after one search that the server is away.
 - **An address stopped working** when a request could not connect, got no answer in time, or was answered by something in front of the server, such as a proxy with a 502. What the server itself answers never counts, also not an error.
-- **`servers().check(server)`** asks the same question for a list of servers, without a session: it succeeds when an address answers with the right id, and otherwise says what is wrong. Each call asks anew, and nothing is kept.
+- **`servers().check_connection(server_id)`** asks the same question for a list of servers, without a session: it succeeds when an address answers with the right id, and otherwise says what is wrong. Each call asks anew, and nothing is kept.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
-- **If no address works,** calls return `UntrustedCertificate` if one was refused for its certificate, otherwise `Unreachable`.
+- **If no address works,** calls return `OutdatedServer` or `UntrustedCertificate` if one was refused for that, otherwise `Unreachable`.
 - **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](playback.md#when-playback-fails) from the new address, at the same position.
 
 ## Signing in
@@ -42,18 +43,18 @@ let options = accounts.sign_in_options(server.id).await?;   // Quick Connect on 
 
 let account = accounts.sign_in(server.id, username, password).await?;
 
-let request = accounts.quick_connect(server.id).await?;
-show(request.code());
-let account = request.approved().await?;                    // waits for the approval, then signs in
+let quick_connect = accounts.start_quick_connect(server.id).await?;
+show(quick_connect.code());
+let account = quick_connect.wait_for_approval().await?;     // waits for the approval, then signs in
 ```
 
 - Several servers, and several users per server. Each (server, user) pair is one account with its own access token in `SecretStore`. Signing in to it again replaces its token.
-- **Remembered accounts:** after a sign-in the core keeps the user (id, name, server, picture) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out. The picture is an [`Image`](images.md), updated each time the account is opened.
-- **A Quick Connect code works for 10 minutes.** Jellyfin does not say so in its answer, so the core does, in `request.lasts()`. After that, or when the server has forgotten the code, `approved()` fails with `NotFound`, and the UI asks for a new one. A connection that fails while waiting does not end the wait.
+- **Saved accounts:** after a sign-in the core keeps the user (id, name, server, picture) in SQLite and their access token in `SecretStore`. The password is never stored. The account stays until that user signs out. The picture is an [`Image`](images.md), updated each time the account is opened.
+- **A Quick Connect code works for 10 minutes.** Jellyfin does not say so in its answer, so the core does, in `quick_connect.lifetime()`. After that, or when the server has forgotten the code, `wait_for_approval()` fails with `NotFound`, and the UI asks for a new one. A connection that fails while waiting does not end the wait.
 - **Nothing is saved until the server accepts.** Then the account is saved first and its token second. Signing out goes the other way: the token, the stored answers, then the account, so neither remains without its account.
 - **Launch:** the app always opens the user selection screen. The core does not remember the last used user. The screen lists the users signed in on each server; picking one opens their `Session` with the saved token, with no password and no server check first. So the screen does not say which servers can be reached: the first page does. A revoked token fails with `Unauthorized`, and the UI shows sign-in.
-- **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, none of its pages may still be loading, or their answer would be stored afterwards. An answer about the account itself does no harm: it changes only one that is still remembered. The core then deletes the token, that user's [stored answers](caching.md#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
-- **Forgetting a server:** `accounts().forget_server(id)` signs out everyone who is on it, then deletes the server and its addresses, also the one in use. A search for an address that is still on its way is not kept, so a server that is added again is only asked where the user says it is. It belongs to the accounts, since no account can stay without its server. A sign-out needs an address, so the server first gets 2 seconds (provisional) to hear of all of them. One that is off keeps nobody waiting longer, and then keeps the old sign-ins as above. Nothing else changes on the server.
+- **Sign-out:** `accounts().sign_out(account_id)`, for any saved account, open or not. If its session is open, none of its pages may still be loading, or their answer would be stored afterwards. An answer about the account itself does no harm: it changes only one that is still saved. The core then deletes the token, that user's [stored answers](caching.md#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
+- **Forgetting a server:** `accounts().forget_server(server_id)` signs out everyone who is on it, then deletes the server and its addresses, also the one in use. A search for an address that is still on its way is not kept, so a server that is added again is only asked where the user says it is. It belongs to the accounts, since no account can stay without its server. A sign-out needs an address, so the server first gets 2 seconds (provisional) to hear of all of them. One that is off keeps nobody waiting longer, and then keeps the old sign-ins as above. Nothing else changes on the server.
 
 Who does what, in `account`:
 

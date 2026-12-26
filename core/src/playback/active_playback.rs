@@ -6,51 +6,53 @@ use tokio::{
     sync::{mpsc, watch},
 };
 
-use super::{Chosen, Event, EventSender, Method, PlayerBackend, Report, Selection, Start, Streams, Tracks, Wanted};
+use super::{
+    Event, EventSender, Method, PlayerBackend, Report, SelectedStream, Selection, Start, StreamRequest, Streams, Tracks,
+};
 use crate::Error;
 
 /// What plays now, and what becomes of it with each call and event.
 ///
 /// It can be dropped at any `.await`: what was reported last is still true then.
-pub struct Playing {
+pub struct ActivePlayback {
     streams: Arc<dyn Streams>,
     player: Arc<dyn PlayerBackend>,
-    wanted: Wanted,
-    chosen: Chosen,
-    asked: Option<Asked>,
+    request: StreamRequest,
+    selected: SelectedStream,
+    pending: Option<PendingStream>,
     events: mpsc::UnboundedReceiver<Event>,
     /// What the server should know. Everything about the playback that others can see
     report: watch::Sender<Report>,
 }
 
 /// Other tracks, for which the server still looks for a stream
-struct Asked {
+struct PendingStream {
     tracks: Tracks,
-    answer: BoxFuture<'static, (Wanted, Result<Chosen, Error>)>,
+    result: BoxFuture<'static, (StreamRequest, Result<SelectedStream, Error>)>,
 }
 
-impl Playing {
+impl ActivePlayback {
     /// Starts the player
     pub fn start(
         streams: Arc<dyn Streams>,
         player: Arc<dyn PlayerBackend>,
-        wanted: Wanted,
-        chosen: Chosen,
+        request: StreamRequest,
+        selected: SelectedStream,
         start: Start,
     ) -> Self {
         let report = watch::Sender::new(Report {
-            item: wanted.item.clone(),
-            version: wanted.version.clone(),
-            tracks: wanted.tracks,
-            stream: chosen.id.clone(),
-            method: chosen.method,
+            item_id: request.item_id.clone(),
+            version_id: request.version_id.clone(),
+            tracks: request.tracks,
+            stream_id: selected.id.clone(),
+            method: selected.method,
             position_ms: start.position_ms,
             paused: start.paused,
         });
         let (sender, events) = EventSender::new();
-        player.load(chosen.stream.clone(), start, sender);
+        player.load(selected.stream.clone(), start, sender);
 
-        Self { streams, player, wanted, chosen, asked: None, events, report }
+        Self { streams, player, request, selected, pending: None, events, report }
     }
 
     pub fn report(&self) -> watch::Receiver<Report> {
@@ -58,18 +60,18 @@ impl Playing {
     }
 
     /// Returns when the video has ended, or cannot be played
-    pub async fn run(&mut self, selected: &mut mpsc::UnboundedReceiver<Selection>) -> Result<(), Error> {
+    pub async fn run(&mut self, selections: &mut mpsc::UnboundedReceiver<Selection>) -> Result<(), Error> {
         loop {
             let event = select! {
                 biased;
-                Some(selection) = selected.recv() => {
+                Some(selection) = selections.recv() => {
                     self.select(selection);
                     continue;
                 }
                 // Before an answer, so that another stream goes on from where this one is by then
                 Some(event) = self.events.recv() => event,
-                (wanted, chosen) = answer(&mut self.asked) => {
-                    self.answered(wanted, chosen).await;
+                (request, selected) = wait_for_stream(&mut self.pending) => {
+                    self.apply(request, selected).await;
                     continue;
                 }
             };
@@ -78,69 +80,71 @@ impl Playing {
                 Event::Paused => self.report.send_modify(|report| report.paused = true),
                 Event::Position { ms } => self.report.send_modify(|report| report.position_ms = ms),
                 Event::Ended => return Ok(()),
-                Event::Failed { detail } => return Err(self.failed(detail).await),
+                Event::Failed { detail } => return Err(self.playback_error(detail).await),
             }
         }
     }
 
     /// The film plays on until the server has an answer. A new selection takes the place of one that still waits
     fn select(&mut self, selection: Selection) {
-        let last = self.asked.take().map_or(self.wanted.tracks, |asked| asked.tracks);
+        let last = self.pending.take().map_or(self.request.tracks, |pending| pending.tracks);
         let tracks = last.with(selection);
-        if self.is_inside(tracks) {
-            return self.switch(tracks);
+        if self.has_tracks(tracks) {
+            return self.switch_tracks(tracks);
         }
 
         let (streams, player) = (self.streams.clone(), self.player.clone());
-        let wanted = Wanted { tracks, ..self.wanted.clone() };
-        let answer = async move {
-            let chosen = streams.choose(&wanted, &player.capabilities()).await;
-            (wanted, chosen)
+        let request = StreamRequest { tracks, ..self.request.clone() };
+        let result = async move {
+            let selected = streams.select(&request, &player.capabilities()).await;
+            (request, selected)
         };
-        self.asked = Some(Asked { tracks, answer: answer.boxed() });
+        self.pending = Some(PendingStream { tracks, result: result.boxed() });
     }
 
     /// Without a stream for the new tracks, the old ones play on
-    async fn answered(&mut self, wanted: Wanted, chosen: Result<Chosen, Error>) {
-        self.asked = None;
-        let Ok(chosen) = chosen else {
+    async fn apply(&mut self, request: StreamRequest, selected: Result<SelectedStream, Error>) {
+        self.pending = None;
+        let Ok(selected) = selected else {
             return;
         };
-        if self.chosen.method == Method::Direct && chosen.method == Method::Direct {
-            return self.switch(wanted.tracks);
+        if self.selected.method == Method::Direct && selected.method == Method::Direct {
+            return self.switch_tracks(request.tracks);
         }
-        self.load(wanted, chosen).await;
+        self.load(request, selected).await;
     }
 
     /// Whether the stream has these tracks. Subtitles that the server drew into the video do not go away
-    fn is_inside(&self, tracks: Tracks) -> bool {
-        let stream = &self.chosen.stream;
-        let now = self.wanted.tracks;
-        tracks.audio == now.audio && stream.has(now.subtitles) && stream.has(tracks.subtitles)
+    fn has_tracks(&self, tracks: Tracks) -> bool {
+        let stream = &self.selected.stream;
+        let current = self.request.tracks;
+        tracks.audio == current.audio
+            && stream.has_subtitles(current.subtitles)
+            && stream.has_subtitles(tracks.subtitles)
     }
 
-    fn switch(&mut self, tracks: Tracks) {
+    fn switch_tracks(&mut self, tracks: Tracks) {
         self.player.select(tracks);
-        self.wanted.tracks = tracks;
+        self.request.tracks = tracks;
         self.report.send_modify(|report| report.tracks = tracks);
     }
 
-    async fn load(&mut self, wanted: Wanted, chosen: Chosen) {
+    async fn load(&mut self, request: StreamRequest, selected: SelectedStream) {
         let (sender, events) = EventSender::new();
         let start = {
             let report = self.report.borrow();
             Start { position_ms: report.position_ms, paused: report.paused }
         };
-        self.player.load(chosen.stream.clone(), start, sender);
+        self.player.load(selected.stream.clone(), start, sender);
 
         self.report.send_modify(|report| {
-            report.tracks = wanted.tracks;
-            report.stream.clone_from(&chosen.id);
-            report.method = chosen.method;
+            report.tracks = request.tracks;
+            report.stream_id.clone_from(&selected.id);
+            report.method = selected.method;
         });
         self.events = events;
-        self.wanted = wanted;
-        let old = std::mem::replace(&mut self.chosen, chosen);
+        self.request = request;
+        let old = std::mem::replace(&mut self.selected, selected);
 
         if old.method == Method::Transcoded {
             let _ = self.streams.release(&old.id).await;
@@ -148,17 +152,17 @@ impl Playing {
     }
 
     /// Asks once more, since a server that does not answer is the better reason
-    async fn failed(&mut self, detail: String) -> Error {
+    async fn playback_error(&mut self, detail: String) -> Error {
         tracing::warn!("the player failed: {detail}");
-        let again = self.streams.choose(&self.wanted, &self.player.capabilities()).await;
-        again.err().unwrap_or(Error::Unplayable { detail })
+        let retried = self.streams.select(&self.request, &self.player.capabilities()).await;
+        retried.err().unwrap_or(Error::Unplayable { detail })
     }
 }
 
 /// The answer to what was asked last. Waits forever when nothing was
-async fn answer(asked: &mut Option<Asked>) -> (Wanted, Result<Chosen, Error>) {
-    match asked {
-        Some(asked) => (&mut asked.answer).await,
+async fn wait_for_stream(pending_stream: &mut Option<PendingStream>) -> (StreamRequest, Result<SelectedStream, Error>) {
+    match pending_stream {
+        Some(stream) => (&mut stream.result).await,
         None => pending().await,
     }
 }

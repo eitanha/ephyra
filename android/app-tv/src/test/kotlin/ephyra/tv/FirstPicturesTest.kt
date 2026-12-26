@@ -63,16 +63,16 @@ class FirstPicturesTest {
         context.request(image, DpSize(width.dp, height.dp), density, change = CardLook.Poster.change)
 }
 
-private fun picture(id: String) = Image(server = "home", id = id)
+private fun picture(id: String) = Image(serverId = "home", id = id)
 
 private fun item(id: String, kind: Kind = Kind.MOVIE, year: UInt? = null) = Item(
-    id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasons = null,
-    lengthMs = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, series = null,
-    seriesId = null, seasonId = null, season = null, episode = null, watched = false, unwatched = null, favorite = false, positionMs = 0UL,
+    id = id, kind = kind, name = id, overview = null, year = year, lastYear = null, rating = null, genres = emptyList(), seasonCount = null,
+    durationMs = null, poster = picture("$id poster"), backdrop = picture("$id backdrop"), logo = null, seriesName = null,
+    seriesId = null, seasonId = null, seasonNumber = null, episodeNumber = null, watched = false, unwatchedCount = null, favorite = false, positionMs = 0UL,
 )
 
 private fun details(of: Item) = Details(
-    item = of, score = null, critics = null, released = null, added = null, airing = null, episodes = null, studios = emptyList(),
+    item = of, score = null, criticScore = null, releaseDate = null, addedDate = null, airing = null, episodeCount = null, studios = emptyList(),
     tags = emptyList(), people = emptyList(), chapters = emptyList(), extras = emptyList(), versions = emptyList(),
 )
 

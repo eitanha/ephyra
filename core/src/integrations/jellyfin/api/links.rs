@@ -1,58 +1,58 @@
-//! Where things are on a server. `server` is its address, such as `https://example.com/jellyfin`.
+//! Where things are on a server. `server_url` is its address, such as `https://example.com/jellyfin`.
 
 use url::Url;
 
 /// The address of something on this server
-pub fn on(server: &Url, path: &str) -> Url {
-    let mut url = server.clone();
-    url.set_path(&format!("{}{path}", server.path().trim_end_matches('/')));
+pub fn resolve(server_url: &Url, path: &str) -> Url {
+    let mut url = server_url.clone();
+    url.set_path(&format!("{}{path}", server_url.path().trim_end_matches('/')));
     url
 }
 
 /// The server's address, from the address of something on it
-pub fn server(url: &Url, path: &str) -> Option<Url> {
-    let mut server = url.clone();
-    server.set_path(url.path().strip_suffix(path)?);
-    Some(server)
+pub fn strip_path(url: &Url, path: &str) -> Option<Url> {
+    let mut server_url = url.clone();
+    server_url.set_path(url.path().strip_suffix(path)?);
+    Some(server_url)
 }
 
 /// The original file of an item
-pub fn file(server: &Url, item: &str, source: &str, play_session: &str) -> Url {
-    let mut url = on(server, &format!("/Videos/{item}/stream"));
+pub fn file(server_url: &Url, item_id: &str, source_id: &str, play_session_id: &str) -> Url {
+    let mut url = resolve(server_url, &format!("/Videos/{item_id}/stream"));
     url.query_pairs_mut()
         .append_pair("static", "true")
-        .append_pair("mediaSourceId", source)
-        .append_pair("playSessionId", play_session);
+        .append_pair("mediaSourceId", source_id)
+        .append_pair("playSessionId", play_session_id);
     url
 }
 
-/// A picture as wide as it is drawn. `image` is its place on the server with its tag, such as
+/// A picture as wide as it is drawn. `image_id` is its place on the server with its tag, such as
 /// `Items/a7/Images/Primary?tag=3f`
-pub fn image(server: &Url, image: &str, width: u32) -> Url {
-    let (path, query) = image.split_once('?').unwrap_or((image, ""));
-    let mut url = on(server, &format!("/{path}"));
+pub fn image(server_url: &Url, image_id: &str, width: u32) -> Url {
+    let (path, query) = image_id.split_once('?').unwrap_or((image_id, ""));
+    let mut url = resolve(server_url, &format!("/{path}"));
     url.set_query(Some(query));
     url.query_pairs_mut().append_pair("format", "webp").append_pair("maxWidth", &width.to_string());
     url
 }
 
 /// One sheet of the small pictures of a video. The first is 0
-pub fn trickplay(server: &Url, source: &str, width: u32, sheet: u32) -> Url {
-    on(server, &format!("/Videos/{source}/Trickplay/{width}/{sheet}.jpg"))
+pub fn trickplay(server_url: &Url, source_id: &str, width: u32, index: u32) -> Url {
+    resolve(server_url, &format!("/Videos/{source_id}/Trickplay/{width}/{index}.jpg"))
 }
 
 /// A link that the server gave. It puts the user's token in there. That goes in a header instead, so it never shows up
 /// in a log
-pub fn without_token(server: &Url, link: &str) -> Url {
+pub fn without_token(server_url: &Url, link: &str) -> Url {
     let (path, query) = link.split_once('?').unwrap_or((link, ""));
     let is_token = |param: &&str| {
         let name = param.split('=').next().unwrap_or_default();
         ["api_key", "apikey"].iter().any(|token| name.eq_ignore_ascii_case(token))
     };
-    let rest: Vec<_> = query.split('&').filter(|param| !param.is_empty() && !is_token(param)).collect();
+    let params: Vec<_> = query.split('&').filter(|param| !param.is_empty() && !is_token(param)).collect();
 
-    let mut url = on(server, path);
-    url.set_query((!rest.is_empty()).then(|| rest.join("&")).as_deref());
+    let mut url = resolve(server_url, path);
+    url.set_query((!params.is_empty()).then(|| params.join("&")).as_deref());
     url
 }
 
@@ -66,11 +66,11 @@ mod tests {
 
     #[test]
     fn finds_the_server_from_something_on_it() {
-        let info = on(&home(), "/System/Info/Public");
+        let info = resolve(&home(), "/System/Info/Public");
 
         assert_eq!(info.as_str(), "https://example.com/jellyfin/System/Info/Public");
-        assert_eq!(server(&info, "/System/Info/Public"), Some(home()));
-        assert_eq!(server(&info, "/Users"), None);
+        assert_eq!(strip_path(&info, "/System/Info/Public"), Some(home()));
+        assert_eq!(strip_path(&info, "/Users"), None);
     }
 
     #[test]

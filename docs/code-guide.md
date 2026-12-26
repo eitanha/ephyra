@@ -77,7 +77,7 @@ pub trait Library: Send + Sync {
 // Good: one general method; a new screen is a new Query value
 #[async_trait]
 pub trait Library: Send + Sync {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
+    async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
 }
 ```
 
@@ -152,8 +152,8 @@ pub struct WithLogging {
 
 #[async_trait]
 impl Source for WithLogging {
-    async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        self.inner.find(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
+    async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
+        self.inner.items(query, limit).await.inspect_err(|error| tracing::warn!("{error}"))
     }
 }
 
@@ -198,7 +198,7 @@ let server = (self.connect)(address);
 - **As short as it stays clear.** One to three words are enough for nearly everything. `Library` needs no `Repository`.
 - **What the user reads is not a name.** The button says "Try again", and the function is `retry()`.
 
-**Older code does not follow these rules yet,** and neither do some samples in the docs. It is renamed part by part, starting with [the Android shared layer](https://linear.app/eitanha/issue/EPH-33). Follow the rules, not the code around you, and do not mix a rename into other work.
+**The core follows these rules. The Android code does not yet,** and neither do some samples in its docs. It is renamed part by part, starting with [the shared layer](https://linear.app/eitanha/issue/EPH-33). Follow the rules, not the code around you, and do not mix a rename into other work.
 
 ### Rust
 

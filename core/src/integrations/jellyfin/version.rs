@@ -8,7 +8,7 @@ pub struct Version {
 }
 
 impl Version {
-    /// The oldest server the core works with
+    /// The oldest one the core works with
     pub const OLDEST: Self = Self { major: 10, minor: 10 };
 }
 

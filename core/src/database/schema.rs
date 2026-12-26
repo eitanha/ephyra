@@ -18,7 +18,9 @@ impl Schema {
     pub(super) fn open(&self, path: &Path) -> rusqlite::Result<Connection> {
         match self {
             Self::Migrated(migrations) => migrate(path, migrations),
-            Self::Disposable { version, tables } => reuse(path, *version).or_else(|_| replace(path, *version, tables)),
+            Self::Disposable { version, tables } => {
+                open_current(path, *version).or_else(|_| recreate(path, *version, tables))
+            }
         }
     }
 
@@ -38,32 +40,32 @@ fn migrate(path: &Path, migrations: &Migrations) -> rusqlite::Result<Connection>
 }
 
 /// The file as it is, if it is of this version
-fn reuse(path: &Path, expected: u32) -> rusqlite::Result<Connection> {
+fn open_current(path: &Path, expected: u32) -> rusqlite::Result<Connection> {
     let connection = Connection::open(path)?;
     let version: u32 = connection.pragma_query_value(None, "user_version", |row| row.get(0))?;
     if version != expected {
         return Err(rusqlite::Error::InvalidQuery);
     }
-    hurry(connection)
+    relax_durability(connection)
 }
 
-fn replace(path: &Path, version: u32, tables: &str) -> rusqlite::Result<Connection> {
+fn recreate(path: &Path, version: u32, tables: &str) -> rusqlite::Result<Connection> {
     delete(path);
     let connection = Connection::open(path)?;
     connection.execute_batch(tables)?;
     connection.pragma_update(None, "user_version", version)?;
-    hurry(connection)
+    relax_durability(connection)
 }
 
 fn delete(path: &Path) {
-    for end in ["", "-wal", "-shm", "-journal"] {
+    for suffix in ["", "-wal", "-shm", "-journal"] {
         // Most of them are not there
-        let _ = fs::remove_file(format!("{}{end}", path.display()));
+        let _ = fs::remove_file(format!("{}{suffix}", path.display()));
     }
 }
 
 /// Writes without waiting for the disk each time. After a power cut the newest answers may be gone
-fn hurry(connection: Connection) -> rusqlite::Result<Connection> {
+fn relax_durability(connection: Connection) -> rusqlite::Result<Connection> {
     connection.pragma_update(None, "journal_mode", "WAL")?;
     connection.pragma_update(None, "synchronous", "NORMAL")?;
     Ok(connection)

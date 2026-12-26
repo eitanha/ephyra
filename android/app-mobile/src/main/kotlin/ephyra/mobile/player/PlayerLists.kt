@@ -54,7 +54,7 @@ fun ChaptersList(now: NowPlaying, controls: ControlsState) {
         Header(stringResource(Shared.string.details_chapters)) { Name(now.item.name) }
         Cards(chapters, current) { index, chapter ->
             PlayerCard(
-                chapter.picture,
+                chapter.image,
                 chapter.name,
                 clock(chapter.startMs.toLong(), withHours = true),
                 watched = if (index == current) chapters.progress(index, positionMs, controls.lengthMs) else 0f,

@@ -24,7 +24,7 @@ class Library(
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     fun find(query: Query, limit: Int = 100): Flow<List<Item>> =
-        answers(stored = { core.cached(query, limit.toUInt()) }, ask = { core.find(query, limit.toUInt()) })
+        answers(stored = { core.cachedItems(query, limit.toUInt()) }, ask = { core.items(query, limit.toUInt()) })
 
     /** How many items there are */
     fun count(filter: Filter): Flow<Int> =
@@ -55,13 +55,13 @@ class Library(
             stored()?.let { emit(it) }
             emit(ask())
 
-            core.waitForChange(since = version)
+            core.waitForChange(sinceVersion = version)
         }
     }.distinctUntilChanged().flowOn(background)
 }
 
 private class NothingStored(private val core: CoreLibraryInterface) : CoreLibraryInterface by core {
-    override suspend fun cached(query: Query, limit: UInt) = null
+    override suspend fun cachedItems(query: Query, limit: UInt) = null
     override suspend fun cachedCount(filter: Filter) = null
     override suspend fun cachedGenres(kind: Kind) = null
     override suspend fun cachedDetails(id: ItemId) = null

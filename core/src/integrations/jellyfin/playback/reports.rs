@@ -20,31 +20,31 @@ pub struct Reports {
 
 impl Reports {
     async fn send(&self, request: api::Request<()>) -> Result<(), Error> {
-        let (server, token) = self.credentials.get().await?;
-        self.requests.send(&server, Some(&token), request).await
+        let (server_id, token) = self.credentials.get().await?;
+        self.requests.send(&server_id, Some(&token), request).await
     }
 }
 
 #[async_trait]
 impl playback::Reports for Reports {
     async fn start(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::started(&in_jellyfins_words(report))).await
+        self.send(api::playback::report_start(&to_api_report(report))).await
     }
 
     async fn progress(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::progressed(&in_jellyfins_words(report))).await
+        self.send(api::playback::report_progress(&to_api_report(report))).await
     }
 
     async fn stop(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::stopped(&in_jellyfins_words(report))).await
+        self.send(api::playback::report_stop(&to_api_report(report))).await
     }
 }
 
-fn in_jellyfins_words(report: &Report) -> api::playback::Report<'_> {
+fn to_api_report(report: &Report) -> api::playback::Report<'_> {
     api::playback::Report {
-        item_id: &report.item.0,
-        media_source_id: &report.version,
-        play_session_id: &report.stream,
+        item_id: &report.item_id.0,
+        media_source_id: &report.version_id,
+        play_session_id: &report.stream_id,
         play_method: match report.method {
             Method::Direct => PlayMethod::DirectPlay,
             Method::Transcoded => PlayMethod::Transcode,

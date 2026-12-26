@@ -5,11 +5,11 @@ use reqwest::StatusCode;
 use super::api;
 use crate::{
     Error,
-    server::{Address, Failed},
+    server::{Address, SendError},
 };
 
 /// What it means for the user
-pub fn error(error: api::Error, address: &Address) -> Error {
+pub fn to_error(error: api::Error, address: &Address) -> Error {
     let detail = error.to_string();
 
     match error {
@@ -28,18 +28,18 @@ pub fn error(error: api::Error, address: &Address) -> Error {
 }
 
 /// What it means for the address
-pub fn failed(problem: api::Error, address: &Address) -> Failed {
-    let kind = match &problem {
-        api::Error::NotConnected(_) | api::Error::Untrusted(_) => Failed::ToConnect,
-        api::Error::Interrupted(_) => Failed::Halfway,
-        api::Error::Refused { status, .. } if is_in_front(*status) => Failed::Halfway,
-        api::Error::Refused { .. } | api::Error::Unreadable(_) => Failed::Answered,
+pub fn to_send_error(error: api::Error, address: &Address) -> SendError {
+    let kind = match &error {
+        api::Error::NotConnected(_) | api::Error::Untrusted(_) => SendError::Connect,
+        api::Error::Interrupted(_) => SendError::Interrupted,
+        api::Error::Refused { status, .. } if is_from_proxy(*status) => SendError::Interrupted,
+        api::Error::Refused { .. } | api::Error::Unreadable(_) => SendError::Response,
     };
-    kind(error(problem, address))
+    kind(to_error(error, address))
 }
 
 /// Whether a program in front of the server answered, such as a proxy, because the server did not. Cloudflare has numbers
 /// of its own for that, from 520 on
-fn is_in_front(status: StatusCode) -> bool {
+fn is_from_proxy(status: StatusCode) -> bool {
     matches!(status.as_u16(), 502..=504 | 520..=530)
 }

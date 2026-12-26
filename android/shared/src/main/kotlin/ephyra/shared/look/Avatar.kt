@@ -27,7 +27,7 @@ fun Avatar(account: Account, place: Int, size: AvatarSize, modifier: Modifier = 
 
     Box(modifier.size(size.side).background(ground, CircleShape), Alignment.Center) {
         Label(firstLetter(account.name), size.letter, letter)
-        account.picture?.let { Picture(it, DpSize(size.side, size.side), Modifier.fillMaxSize().clip(CircleShape)) }
+        account.image?.let { Picture(it, DpSize(size.side, size.side), Modifier.fillMaxSize().clip(CircleShape)) }
     }
 }
 

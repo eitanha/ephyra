@@ -13,7 +13,7 @@ The core returns one error enum. **A kind exists only if the screen shows someth
 | `UntrustedCertificate` | [A warning](servers.md#certificates-and-plain-http), with the choice to accept the certificate |
 | `NotFound` | The item is no longer available. When adding a server: no Jellyfin server at this address |
 | `Unplayable` | The video cannot be played, not even transcoded |
-| `OutdatedServer` | When adding a server: please update your Jellyfin server |
+| `OutdatedServer` | Please update your Jellyfin server |
 | `Forbidden` | The server does not allow this, for example when an admin has turned off [log uploads](logging.md#sending-logs) |
 | `Server` | The server had a problem, with a retry button |
 | `Internal` | Something went wrong in the app, including its own storage, with a way to [send the logs](logging.md#sending-logs) |

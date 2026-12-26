@@ -78,7 +78,7 @@ private fun ItemName(item: Item) = Name(item.name, item.logo, LogoSize, TextStyl
 
 @Composable
 private fun EpisodeNames(item: Item) {
-    item.series?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
+    item.seriesName?.let { Name(it, item.logo, SeriesLogoSize, TextStyles.SeriesName, color = Colors.Description) }
     Label(item.name, TextStyles.EpisodeTitle, Colors.Text, lines = 2, modifier = Modifier.semantics { heading() })
 }
 

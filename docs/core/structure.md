@@ -35,7 +35,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | Module | Its one job |
 | --- | --- |
 | `server` | Known servers: finding them, choosing which address to use |
-| `account` | Signing in and out, the remembered users, and their preferences |
+| `account` | Signing in and out, the saved accounts, and their preferences |
 | `library` | What items are, how a page asks for them, and marking them |
 | `image` | Which picture something has, and where it is |
 | `playback` | Deciding how to play an item, and reporting progress |
@@ -47,7 +47,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | --- | --- |
 | `api/` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Knows nothing about Ephyra |
 | `library/`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
-| `requests.rs`, `problem.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
+| `requests.rs`, `error.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
 
 **Generic modules** could be used by any app.
 
@@ -90,26 +90,26 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 
 | Interface | What it is for | Methods | Implemented by |
 | --- | --- | --- | --- |
-| `library::Source` | [Finding and marking items](server-data.md#library) | `find`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source` |
-| `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
+| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source` |
+| `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
-| `server::Finder` | Finding servers | `discover`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
+| `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `candidates`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
 | `server::Store` | Keeping the known servers | `all`, `get`, `save`, `delete` | `server::SqliteStore` |
-| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::AddressFinder`, over `Finder` and `Store` |
-| `account::Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
-| `account::Codes` | Quick Connect codes | `request`, `approved` | `jellyfin::Codes` |
+| `server::Addresses` | Which address of a server works now | `current`, `mark_unreachable`, `forget` | `server::WorkingAddresses`, over `Finder` and `Store` |
+| `account::Auth` | Signing in and out on a server, and whose token it is | `sign_in_options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
+| `account::Codes` | Quick Connect codes | `request`, `wait_for_approval` | `jellyfin::Codes` |
 | `account::Credentials` | The server and the token of one account | `get` | `account::OpenAccount`, which reads them once |
-| `account::Store` | Keeping the remembered accounts | `all`, `save`, `update`, `delete` | `account::SqliteStore` |
+| `account::Store` | Keeping the accounts of this device | `all`, `save`, `update`, `delete` | `account::SqliteStore` |
 | `account::SecretStore` | Keeping access tokens | `get`, `put`, `delete` | Each platform |
 | `account::Preferences` | The account's playback preferences | `get`, `save` | `jellyfin` |
 | `cache::Store` | Keeping stored answers | `get`, `put`, `clear` | `cache::SqliteStore`, `cache::MemoryStore` |
 | `log::Upload` | Sending the logs | `send` | `jellyfin` |
-| `playback::Streams` | Choosing a stream | `choose`, `release` | `jellyfin::Streams` |
+| `playback::Streams` | Selecting a stream | `select`, `release` | `jellyfin::Streams` |
 | `playback::Reports` | Reporting a playback | `start`, `progress`, `stop` | `jellyfin::Reports` |
 | `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
 
-`Source` and `Cached` are separate because a server cannot answer `cached` or `wait_for_change`. Extending is not inheritance: it only means that a `Cached` must also be a `Source`.
+`Source` and `Cached` are separate because a server cannot answer `cached_items` or `wait_for_change`. Extending is not inheritance: it only means that a `Cached` must also be a `Source`.
 
 ## Client and Session
 
@@ -124,38 +124,38 @@ The core exposes two facades.
 let client = Client::new(secrets, folder, device)?;                 // at launch
 
 // User selection screen: pick an account signed in before
-let accounts = client.accounts().remembered().await?;               // Vec<Account>
+let accounts = client.accounts().saved().await?;                    // Vec<Account>
 
 // Or add a server and sign in
 let server = client.servers().add("192.168.1.10".into()).await?;    // or one from servers().discover()
 let account = client.accounts().sign_in(server.id, username, password).await?;   // returns an Account
 
 // Both continue the same way
-let session = client.open(account.id);                              // returns Arc<Session> at once
-let items = session.library().find(query, 100).await?;
+let session = client.open_session(account.id);                      // returns Arc<Session> at once
+let items = session.library().items(query, 100).await?;
 ```
 
-- **Only `Client::open` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
+- **Only `Client::open_session` creates a `Session`.** Signing in returns an `Account`, so `account` knows nothing about sessions. Whoever opened the session holds it; the `Client` keeps no reference to it.
 - **Opening does no work.** The saved token is read with the first request, once, so stored answers show without waiting for it. An account without a token fails with `Unauthorized`.
-- **`session.account()` asks the server who the user is,** and remembers a new name or picture. It is how the first page knows that the saved token still works. `session.remembered_account()` is the account as this device knows it, so the bar at the top never waits for the server.
+- **`session.account()` asks the server who the user is,** and remembers a new name or picture. It is how the first page knows that the saved token still works. `session.saved_account()` is the account as this device knows it, so the bar at the top never waits for the server.
 - **A `Session` is bound to its user for life.** It holds that user's token, so work started for one user can never show its data to, or write watched state for, another.
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
 
 ## Public API rules
 
 - Jellyfin's API types (the shapes of its JSON) are private to the core. UIs see only the core's own types, so a server API change stays inside the core.
 - **`uniffi` feature:** an optional Cargo feature that adds UniFFI annotations to the core's public types and functions. Only `ephyra-ffi-kotlin` turns it on; the desktop builds the core without it. CI builds and tests the core both ways.
 - The public API stays within what UniFFI can express: no generics or borrowed types in exported signatures, shared objects behind `Arc`.
-- **Checked from Kotlin.** CI generates the bindings and compiles them with the app. Still to come: a small Kotlin program that signs in to a fake server, opens a session and calls `find`. Some mistakes compile in Rust and fail only in Kotlin, or only at launch.
+- **Checked from Kotlin.** CI generates the bindings and compiles them with the app. Still to come: a small Kotlin program that signs in to a fake server, opens a session and calls `items`. Some mistakes compile in Rust and fail only in Kotlin, or only at launch.
 
 ## Where data lives
 
 | What | Lives in |
 | --- | --- |
-| Servers (addresses, trusted certificates) and remembered accounts | `ephyra.db`, SQLite, owned by the core |
+| Servers (addresses, trusted certificates) and saved accounts | `ephyra.db`, SQLite, owned by the core |
 | Stored answers, per user | `cache.db`, SQLite, owned by the core |
 | Logs | `ephyra.log` and `ephyra.old.log`, written by the core |
 | App settings | With whoever uses them. So far that is the platforms: DataStore on Android, `QSettings` on desktop |

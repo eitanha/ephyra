@@ -1,6 +1,6 @@
 use std::{sync::Arc, time::Duration};
 
-use super::{Account, Code, Codes, Proof, SignIn};
+use super::{Account, Code, Codes, SignIn, SignInMethod};
 use crate::{Error, server::Server};
 
 /// A code to show. The user approves it on a device where they are signed in
@@ -19,13 +19,13 @@ impl QuickConnect {
     }
 
     /// How long the code works, from the moment it was made
-    pub fn lasts(&self) -> Duration {
-        self.code.lasts
+    pub fn lifetime(&self) -> Duration {
+        self.code.lifetime
     }
 
     /// Waits for the approval, then signs in. `NotFound` when the code is too old, and a new one is needed
-    pub async fn approved(&self) -> Result<Account, Error> {
-        self.codes.approved(&self.server.id, &self.code).await?;
-        self.sign_in.run(self.server.clone(), Proof::Code(self.code.secret.clone())).await
+    pub async fn wait_for_approval(&self) -> Result<Account, Error> {
+        self.codes.wait_for_approval(&self.server.id, &self.code).await?;
+        self.sign_in.run(self.server.clone(), SignInMethod::QuickConnect(self.code.secret.clone())).await
     }
 }

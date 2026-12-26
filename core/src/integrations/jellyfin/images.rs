@@ -12,9 +12,9 @@ use crate::{
 
 /// A picture, as Jellyfin knows it. The rest of the core knows it as an [`image::Image`]
 pub struct Image {
-    pub server: String,
+    pub server_id: String,
     /// The id of the item or the user it is of
-    pub of: String,
+    pub owner_id: String,
     pub kind: ImageKind,
     /// Changes when the picture does
     pub tag: String,
@@ -34,15 +34,15 @@ pub enum ImageKind {
 
 impl From<Image> for image::Image {
     /// Its id is where it is on the server. Stored pictures are found by it, also by later versions of the app
-    fn from(Image { server, of, kind, tag }: Image) -> Self {
+    fn from(Image { server_id, owner_id, kind, tag }: Image) -> Self {
         let id = match kind {
-            ImageKind::Poster => format!("Items/{of}/Images/Primary?tag={tag}"),
-            ImageKind::Backdrop => format!("Items/{of}/Images/Backdrop?tag={tag}"),
-            ImageKind::Logo => format!("Items/{of}/Images/Logo?tag={tag}"),
-            ImageKind::Chapter { index } => format!("Items/{of}/Images/Chapter/{index}?tag={tag}"),
-            ImageKind::User => format!("UserImage?userId={of}&tag={tag}"),
+            ImageKind::Poster => format!("Items/{owner_id}/Images/Primary?tag={tag}"),
+            ImageKind::Backdrop => format!("Items/{owner_id}/Images/Backdrop?tag={tag}"),
+            ImageKind::Logo => format!("Items/{owner_id}/Images/Logo?tag={tag}"),
+            ImageKind::Chapter { index } => format!("Items/{owner_id}/Images/Chapter/{index}?tag={tag}"),
+            ImageKind::User => format!("UserImage?userId={owner_id}&tag={tag}"),
         };
-        Self { server, id }
+        Self { server_id, id }
     }
 }
 
@@ -60,7 +60,7 @@ impl ImageFinder {
 #[async_trait]
 impl image::Finder for ImageFinder {
     async fn url(&self, image: &image::Image, width: u32) -> Result<String, Error> {
-        let address = self.addresses.current(&image.server).await?;
+        let address = self.addresses.current(&image.server_id).await?;
         Ok(links::image(address.url(), &image.id, width).into())
     }
 }
@@ -74,10 +74,10 @@ pub struct SheetFinder {
 
 #[async_trait]
 impl image::SheetFinder for SheetFinder {
-    async fn sheet(&self, previews: &Previews, number: u32) -> Result<Sheet, Error> {
+    async fn sheet(&self, previews: &Previews, index: u32) -> Result<Sheet, Error> {
         let (_, token) = self.credentials.get().await?;
-        let address = self.addresses.current(&previews.server).await?;
-        let url = links::trickplay(address.url(), &previews.of, previews.width, number);
+        let address = self.addresses.current(&previews.server_id).await?;
+        let url = links::trickplay(address.url(), &previews.version_id, previews.width, index);
 
         Ok(Sheet { url: url.into(), headers: self.api.headers(&token) })
     }
@@ -88,7 +88,7 @@ mod tests {
     use super::*;
 
     fn id(kind: ImageKind) -> String {
-        let image = Image { server: "1".into(), of: "a7".into(), kind, tag: "3f".into() };
+        let image = Image { server_id: "1".into(), owner_id: "a7".into(), kind, tag: "3f".into() };
         image::Image::from(image).id
     }
 

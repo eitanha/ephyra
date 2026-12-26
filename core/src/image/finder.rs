@@ -14,5 +14,5 @@ pub trait Finder: Send + Sync {
 #[async_trait]
 pub trait SheetFinder: Send + Sync {
     /// The first is 0
-    async fn sheet(&self, previews: &Previews, number: u32) -> Result<Sheet, Error>;
+    async fn sheet(&self, previews: &Previews, index: u32) -> Result<Sheet, Error>;
 }

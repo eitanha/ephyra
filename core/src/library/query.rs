@@ -12,15 +12,15 @@ pub enum Query {
     /// The episode to go on with, of every series that was started or only of this one
     NextUp {
         #[cfg_attr(feature = "uniffi", uniffi(default))]
-        series: Option<ItemId>,
+        series_id: Option<ItemId>,
     },
     /// The episode before this one, this one, and the one after it, also of other seasons
     EpisodesAround {
-        series: ItemId,
-        episode: ItemId,
+        series_id: ItemId,
+        episode_id: ItemId,
     },
     Similar {
-        to: ItemId,
+        item_id: ItemId,
     },
 }
 
@@ -34,7 +34,7 @@ pub struct Filter {
     pub kinds: Vec<Kind>,
     /// Only what is inside this series, season or library
     #[cfg_attr(feature = "uniffi", uniffi(default))]
-    pub parent: Option<ItemId>,
+    pub parent_id: Option<ItemId>,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub genre: Option<String>,
     #[cfg_attr(feature = "uniffi", uniffi(default))]

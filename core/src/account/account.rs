@@ -6,6 +6,6 @@ use crate::{image::Image, server::Server};
 pub struct Account {
     pub id: String,
     pub name: String,
-    pub picture: Option<Image>,
+    pub image: Option<Image>,
     pub server: Server,
 }

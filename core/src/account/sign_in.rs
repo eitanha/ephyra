@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{Account, Auth, Proof, SavedAccounts};
+use super::{Account, Auth, SavedAccounts, SignInMethod};
 use crate::{Error, runtime::Runtime, server::Server};
 
 /// Signs users in: on their server first, and then on this device
@@ -13,12 +13,12 @@ pub(crate) struct SignIn {
 
 impl SignIn {
     /// Finishes even if nobody waits for it any more
-    pub async fn run(&self, server: Server, proof: Proof) -> Result<Account, Error> {
+    pub async fn run(&self, server: Server, method: SignInMethod) -> Result<Account, Error> {
         let (auth, saved) = (self.auth.clone(), self.saved.clone());
         self.runtime
-            .command(async move {
-                let signed_in = auth.sign_in(&server.id, proof).await?;
-                saved.add(server, signed_in).await
+            .run_command(async move {
+                let result = auth.sign_in(&server.id, method).await?;
+                saved.add(server, result).await
             })
             .await
     }

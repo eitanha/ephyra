@@ -29,17 +29,17 @@ impl Store for SqliteStore {
         // After the accounts: a server is never deleted before the accounts on it
         let servers = self.servers.all().await?;
 
-        Ok(rows.into_iter().filter_map(|row| row.on(&servers)).collect())
+        Ok(rows.into_iter().filter_map(|row| row.into_account(&servers)).collect())
     }
 
     async fn save(&self, account: &Account) -> Result<(), Error> {
-        let (account, picture) = (account.clone(), picture(account)?);
+        let (account, image) = (account.clone(), image_json(account)?);
         self.database
             .run(move |database| {
                 database.execute(
                     "INSERT INTO account (id, server, name, picture) VALUES (?1, ?2, ?3, ?4)
                      ON CONFLICT (id) DO UPDATE SET name = ?3, picture = ?4",
-                    (&account.id, &account.server.id, &account.name, &picture),
+                    (&account.id, &account.server.id, &account.name, &image),
                 )?;
                 Ok(())
             })
@@ -47,18 +47,18 @@ impl Store for SqliteStore {
     }
 
     async fn update(&self, account: &Account) -> Result<(), Error> {
-        let (id, name, picture) = (account.id.clone(), account.name.clone(), picture(account)?);
+        let (id, name, image) = (account.id.clone(), account.name.clone(), image_json(account)?);
         self.database
             .run(move |database| {
-                database.execute("UPDATE account SET name = ?2, picture = ?3 WHERE id = ?1", (&id, &name, &picture))
+                database.execute("UPDATE account SET name = ?2, picture = ?3 WHERE id = ?1", (&id, &name, &image))
             })
             .await?;
         Ok(())
     }
 
-    async fn delete(&self, id: &str) -> Result<(), Error> {
-        let id = id.to_owned();
-        self.database.run(move |database| database.execute("DELETE FROM account WHERE id = ?", [id])).await?;
+    async fn delete(&self, account_id: &str) -> Result<(), Error> {
+        let account_id = account_id.to_owned();
+        self.database.run(move |database| database.execute("DELETE FROM account WHERE id = ?", [account_id])).await?;
         Ok(())
     }
 }
@@ -67,29 +67,29 @@ impl Store for SqliteStore {
 struct Row {
     id: String,
     name: String,
-    picture: Option<String>,
-    server: String,
+    image: Option<String>,
+    server_id: String,
 }
 
 impl Row {
     /// None when its server was deleted meanwhile, and the account with it
-    fn on(self, servers: &[Server]) -> Option<Account> {
-        let server = servers.iter().find(|server| server.id == self.server)?.clone();
-        let picture = self.picture.and_then(|json| serde_json::from_str(&json).ok());
-        Some(Account { id: self.id, name: self.name, picture, server })
+    fn into_account(self, servers: &[Server]) -> Option<Account> {
+        let server = servers.iter().find(|server| server.id == self.server_id)?.clone();
+        let image = self.image.and_then(|json| serde_json::from_str(&json).ok());
+        Some(Account { id: self.id, name: self.name, image, server })
     }
 }
 
 fn rows(database: &Transaction) -> rusqlite::Result<Vec<Row>> {
     let mut accounts = database.prepare("SELECT id, name, picture, server FROM account ORDER BY rowid")?;
     let accounts = accounts.query_map((), |row| {
-        Ok(Row { id: row.get(0)?, name: row.get(1)?, picture: row.get(2)?, server: row.get(3)? })
+        Ok(Row { id: row.get(0)?, name: row.get(1)?, image: row.get(2)?, server_id: row.get(3)? })
     })?;
     accounts.collect()
 }
 
-fn picture(account: &Account) -> Result<Option<String>, Error> {
-    account.picture.as_ref().map(serde_json::to_string).transpose().map_err(Error::internal)
+fn image_json(account: &Account) -> Result<Option<String>, Error> {
+    account.image.as_ref().map(serde_json::to_string).transpose().map_err(Error::internal)
 }
 
 #[cfg(test)]
@@ -107,8 +107,8 @@ mod tests {
     }
 
     fn account(id: &str, name: &str, server: Server) -> Account {
-        let picture = Image { server: server.id.clone(), id: format!("{name}?tag=3f") };
-        Account { id: id.into(), name: name.into(), picture: Some(picture), server }
+        let image = Image { server_id: server.id.clone(), id: format!("{name}?tag=3f") };
+        Account { id: id.into(), name: name.into(), image: Some(image), server }
     }
 
     fn stores(folder: &tempfile::TempDir, runtime: &Runtime) -> (Arc<server::SqliteStore>, SqliteStore) {

@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use secrecy::SecretString;
 
-use super::{api, problem};
+use super::{api, error};
 use crate::{
     Error,
     server::{Address, Connection},
@@ -19,10 +19,10 @@ impl Requests {
         Self { api, connection }
     }
 
-    /// `server` is its id. Without a token, the request is signed out
+    /// Without a token, the request is signed out
     pub async fn send<T: Send + 'static>(
         &self,
-        server: &str,
+        server_id: &str,
         token: Option<&SecretString>,
         request: api::Request<T>,
     ) -> Result<T, Error> {
@@ -30,10 +30,10 @@ impl Requests {
         let send = |address: Address| {
             let (api, token, request) = (self.api.clone(), token.cloned(), request.clone());
             async move {
-                let answer = api.send(address.url(), token.as_ref(), &request).await;
-                answer.map_err(|error| problem::failed(error, &address))
+                let result = api.send(address.url(), token.as_ref(), &request).await;
+                result.map_err(|error| error::to_send_error(error, &address))
             }
         };
-        self.connection.send(server, send).await.inspect_err(|error| tracing::warn!("{request}: {error}"))
+        self.connection.send(server_id, send).await.inspect_err(|error| tracing::warn!("{request}: {error}"))
     }
 }

@@ -15,13 +15,13 @@ pub(crate) struct Connection {
 }
 
 /// Why a request failed, as far as it says something about the address
-pub(crate) enum Failed {
+pub(crate) enum SendError {
     /// The server never saw the request
-    ToConnect(Error),
+    Connect(Error),
     /// The server may have seen it, but its answer did not come through
-    Halfway(Error),
+    Interrupted(Error),
     /// The server itself said no
-    Answered(Error),
+    Response(Error),
 }
 
 impl Connection {
@@ -30,44 +30,48 @@ impl Connection {
     }
 
     /// `request` sends it to one address
-    pub async fn send<T, Sent>(&self, server: &str, request: impl Fn(Address) -> Sent + Send + Sync) -> Result<T, Error>
+    pub async fn send<T, Fut>(
+        &self,
+        server_id: &str,
+        request: impl Fn(Address) -> Fut + Send + Sync,
+    ) -> Result<T, Error>
     where
         T: Send + 'static,
-        Sent: Future<Output = Result<T, Failed>> + Send + 'static,
+        Fut: Future<Output = Result<T, SendError>> + Send + 'static,
     {
-        match self.send_once(server, &request).await? {
-            Err(Failed::ToConnect(_)) => {}
-            answered => return answered.map_err(Failed::into_error),
+        match self.send_once(server_id, &request).await? {
+            Err(SendError::Connect(_)) => {}
+            result => return result.map_err(SendError::into_error),
         }
-        self.send_once(server, &request).await?.map_err(Failed::into_error)
+        self.send_once(server_id, &request).await?.map_err(SendError::into_error)
     }
 
     /// The outer error is for a server without an address that works
-    async fn send_once<T, Sent>(
+    async fn send_once<T, Fut>(
         &self,
-        server: &str,
-        request: &(impl Fn(Address) -> Sent + Send + Sync),
-    ) -> Result<Result<T, Failed>, Error>
+        server_id: &str,
+        request: &(impl Fn(Address) -> Fut + Send + Sync),
+    ) -> Result<Result<T, SendError>, Error>
     where
         T: Send + 'static,
-        Sent: Future<Output = Result<T, Failed>> + Send + 'static,
+        Fut: Future<Output = Result<T, SendError>> + Send + 'static,
     {
-        let address = self.addresses.current(server).await?;
+        let address = self.addresses.current(server_id).await?;
 
         let sent = AbortOnDropHandle::new(self.runtime.spawn(request(address.clone())));
         let answer = sent.await.map_err(Error::internal)?;
 
-        if let Err(Failed::ToConnect(_) | Failed::Halfway(_)) = answer {
-            self.addresses.lost(server, &address);
+        if let Err(SendError::Connect(_) | SendError::Interrupted(_)) = answer {
+            self.addresses.mark_unreachable(server_id, &address);
         }
         Ok(answer)
     }
 }
 
-impl Failed {
+impl SendError {
     fn into_error(self) -> Error {
         match self {
-            Self::ToConnect(error) | Self::Halfway(error) | Self::Answered(error) => error,
+            Self::Connect(error) | Self::Interrupted(error) | Self::Response(error) => error,
         }
     }
 }
@@ -93,7 +97,7 @@ mod tests {
             first.ok_or_else(|| Error::Unreachable { detail: "nowhere".into() })
         }
 
-        fn lost(&self, _: &str, address: &Address) {
+        fn mark_unreachable(&self, _: &str, address: &Address) {
             self.0.lock().unwrap().retain(|place| place != address);
         }
 
@@ -103,7 +107,7 @@ mod tests {
     /// Sends one request to a server at home and on the internet. Returns what came of it, where it was sent, and which
     /// address the next request would use
     async fn send(
-        answer: fn(&str) -> Result<&'static str, Failed>,
+        answer: fn(&str) -> Result<&'static str, SendError>,
     ) -> (Result<&'static str, Error>, Vec<String>, Option<String>) {
         let places = Arc::new(Places(Mutex::new(vec![HOME.parse().unwrap(), PUBLIC.parse().unwrap()])));
         let connection = Connection::new(places.clone(), Runtime::start().unwrap());
@@ -119,14 +123,14 @@ mod tests {
         (result, sent.lock().unwrap().clone(), next)
     }
 
-    fn problem() -> Error {
+    fn error() -> Error {
         Error::Unreachable { detail: "gone".into() }
     }
 
     #[tokio::test]
     async fn a_request_that_could_not_connect_goes_to_the_next_address() {
         let (result, sent, next) =
-            send(|address| if address == HOME { Err(Failed::ToConnect(problem())) } else { Ok("hello") }).await;
+            send(|address| if address == HOME { Err(SendError::Connect(error())) } else { Ok("hello") }).await;
 
         assert_eq!(result, Ok("hello"));
         assert_eq!(sent, [HOME, PUBLIC]);
@@ -135,27 +139,27 @@ mod tests {
 
     #[tokio::test]
     async fn it_is_sent_again_only_once() {
-        let (result, sent, next) = send(|_| Err(Failed::ToConnect(problem()))).await;
+        let (result, sent, next) = send(|_| Err(SendError::Connect(error()))).await;
 
-        assert_eq!(result, Err(problem()));
+        assert_eq!(result, Err(error()));
         assert_eq!(sent, [HOME, PUBLIC]);
         assert_eq!(next, None);
     }
 
     #[tokio::test]
     async fn a_request_that_the_server_may_have_seen_is_never_repeated() {
-        let (result, sent, next) = send(|_| Err(Failed::Halfway(problem()))).await;
+        let (result, sent, next) = send(|_| Err(SendError::Interrupted(error()))).await;
 
-        assert_eq!(result, Err(problem()));
+        assert_eq!(result, Err(error()));
         assert_eq!(sent, [HOME]);
         assert_eq!(next.as_deref(), Some(PUBLIC), "but the next one looks for an address that works");
     }
 
     #[tokio::test]
     async fn an_address_where_the_server_says_no_works() {
-        let (result, sent, next) = send(|_| Err(Failed::Answered(problem()))).await;
+        let (result, sent, next) = send(|_| Err(SendError::Response(error()))).await;
 
-        assert_eq!(result, Err(problem()));
+        assert_eq!(result, Err(error()));
         assert_eq!(sent, [HOME]);
         assert_eq!(next.as_deref(), Some(HOME));
     }

@@ -17,7 +17,7 @@ class Accounts(
     private val background: CoroutineDispatcher = Dispatchers.Default,
 ) {
     @Throws(CoreException::class)
-    suspend fun remembered(): List<Account> = withContext(background) { core.remembered() }
+    suspend fun remembered(): List<Account> = withContext(background) { core.saved() }
 
     @Throws(CoreException::class)
     suspend fun options(server: String): SignInOptions = withContext(background) { core.signInOptions(server) }
@@ -28,7 +28,7 @@ class Accounts(
 
     @Throws(CoreException::class)
     suspend fun quickConnect(server: String): QuickConnectCode =
-        withContext(background) { QuickConnectCode(core.quickConnect(server), background) }
+        withContext(background) { QuickConnectCode(core.startQuickConnect(server), background) }
 
     @Throws(CoreException::class)
     suspend fun signOut(account: String) = withContext(background) { core.signOut(account) }
@@ -41,13 +41,13 @@ class Accounts(
 /** A code to show. The user approves it on a device where they are signed in */
 class QuickConnectCode(private val core: QuickConnectInterface, private val background: CoroutineDispatcher) {
     val code: String = core.code()
-    val lasts: Duration = core.lasts().toKotlinDuration()
+    val lasts: Duration = core.lifetime().toKotlinDuration()
 
     /** Waits for the approval, then signs in. Null when the code is too old */
     @Throws(CoreException::class)
     suspend fun approved(): Account? = withContext(background) {
         try {
-            core.approved()
+            core.waitForApproval()
         } catch (_: CoreException.NotFound) {
             null
         }

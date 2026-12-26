@@ -65,52 +65,52 @@ class AboutTexts(private val resources: Resources) {
         people(R.string.about_directed, details, PersonJob.DIRECTOR),
         people(R.string.about_written, details, PersonJob.WRITER),
         many(R.string.about_studios, details.studios),
-        fact(R.string.about_released, day(details.released)),
+        fact(R.string.about_released, day(details.releaseDate)),
         many(R.string.about_genres, details.item.genres),
         many(R.string.about_tags, details.tags),
         critics(details),
         fact(R.string.about_file, version?.let(::file)),
-        fact(R.string.about_added, day(details.added)),
+        fact(R.string.about_added, day(details.addedDate)),
     )
 
     private fun series(details: Details) = listOfNotNull(
         people(R.string.about_created, details, PersonJob.CREATOR),
         many(R.string.about_network, details.studios),
-        fact(R.string.about_first_aired, day(details.released)),
+        fact(R.string.about_first_aired, day(details.releaseDate)),
         fact(R.string.about_status, details.airing?.let(::airing)),
         fact(R.string.about_seasons, seasons(details)),
         many(R.string.about_genres, details.item.genres),
         many(R.string.about_tags, details.tags),
         critics(details),
-        fact(R.string.about_added, day(details.added)),
+        fact(R.string.about_added, day(details.addedDate)),
     )
 
     private fun episode(details: Details, version: MediaVersion?) = listOfNotNull(
         people(R.string.about_directed, details, PersonJob.DIRECTOR),
         people(R.string.about_written, details, PersonJob.WRITER),
-        fact(R.string.about_aired, day(details.released)),
+        fact(R.string.about_aired, day(details.releaseDate)),
         fact(R.string.about_series, seriesOf(details.item)),
         fact(R.string.about_file, version?.let(::file)),
-        fact(R.string.about_added, day(details.added)),
+        fact(R.string.about_added, day(details.addedDate)),
     )
 
     private fun people(name: Int, details: Details, job: PersonJob) =
         many(name, details.people.filter { job in it.jobs }.map { it.name })
 
-    private fun critics(details: Details) = fact(R.string.about_critics, details.critics?.let { percent.format(it / 100) })
+    private fun critics(details: Details) = fact(R.string.about_critics, details.criticScore?.let { percent.format(it / 100) })
 
     private fun airing(airing: Airing) = when (airing) {
         is Airing.Continuing -> resources.getString(R.string.about_continuing)
-        is Airing.Ended -> line(resources.getString(R.string.about_ended), day(airing.on))
+        is Airing.Ended -> line(resources.getString(R.string.about_ended), day(airing.date))
     }
 
     private fun seasons(details: Details) = line(
-        details.item.seasons?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
-        details.episodes?.toInt()?.let { resources.getQuantityString(R.plurals.item_episodes, it, it) },
+        details.item.seasonCount?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
+        details.episodeCount?.toInt()?.let { resources.getQuantityString(R.plurals.item_episodes, it, it) },
     )
 
     private fun seriesOf(episode: Item) =
-        line(episode.series, episode.season?.toInt()?.let { resources.getString(R.string.about_season, it) })
+        line(episode.seriesName, episode.seasonNumber?.toInt()?.let { resources.getString(R.string.about_season, it) })
 
     private fun frameRate(rate: Float): String {
         val exact = NumberFormat.getNumberInstance(locale).apply { maximumFractionDigits = 3 }

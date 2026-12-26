@@ -24,12 +24,12 @@ pub struct Config {
     /// How much Ephyra's own code logs. Libraries never log more than `Info`
     pub level: Level,
     /// A second place to write to: the terminal or Logcat, in development builds
-    pub also: Option<Box<dyn io::Write + Send>>,
+    pub extra_writer: Option<Box<dyn io::Write + Send>>,
 }
 
 impl Default for Config {
     fn default() -> Self {
-        Self { level: Level::Info, also: None }
+        Self { level: Level::Info, extra_writer: None }
     }
 }
 
@@ -38,8 +38,8 @@ pub fn start(folder: &Path, config: Config) -> Result<(), Error> {
     let file = File::new(folder, file::Config::default()).map_err(Error::internal)?;
 
     let log = tracing_subscriber::registry()
-        .with(lines(Mutex::new(file), config.level))
-        .with(config.also.map(|place| lines(Mutex::new(place), config.level)));
+        .with(format_layer(Mutex::new(file), config.level))
+        .with(config.extra_writer.map(|writer| format_layer(Mutex::new(writer), config.level)));
     tracing::subscriber::set_global_default(log).map_err(Error::internal)?;
 
     log_panics();
@@ -56,21 +56,21 @@ pub fn write(level: Level, source: &str, message: &str) {
     }
 }
 
-fn lines<S, W>(place: W, level: Level) -> impl Layer<S>
+fn format_layer<S, W>(writer: W, level: Level) -> impl Layer<S>
 where
     S: Subscriber + for<'a> LookupSpan<'a>,
     W: for<'a> MakeWriter<'a> + Send + Sync + 'static,
 {
     let levels = Targets::new().with_default(LevelFilter::INFO.min(level.into())).with_target("ephyra", level);
-    tracing_subscriber::fmt::layer().with_ansi(false).with_writer(place).with_filter(levels)
+    tracing_subscriber::fmt::layer().with_ansi(false).with_writer(writer).with_filter(levels)
 }
 
 fn log_panics() {
-    let usual = panic::take_hook();
+    let default_hook = panic::take_hook();
 
     panic::set_hook(Box::new(move |panic| {
         tracing::error!("{panic}");
-        usual(panic);
+        default_hook(panic);
     }));
 }
 

@@ -12,8 +12,8 @@ client.images().url(item.poster, width).await?     // works signed out
 
 ```rust
 pub struct Image {
-    pub server: String,
-    pub id: String,     // only the integration that made it knows what it means
+    pub server_id: String,
+    pub id: String,         // only the integration that made it knows what it means
 }
 ```
 
@@ -31,11 +31,11 @@ pub struct Image {
 
 | `ImageKind` | The id of the `Image` |
 | --- | --- |
-| `Poster` | `Items/{of}/Images/Primary?tag={tag}` |
-| `Backdrop` | `Items/{of}/Images/Backdrop?tag={tag}` |
-| `Logo` | `Items/{of}/Images/Logo?tag={tag}` |
-| `Chapter { index }` | `Items/{of}/Images/Chapter/{index}?tag={tag}` |
-| `User` | `UserImage?userId={of}&tag={tag}` |
+| `Poster` | `Items/{owner_id}/Images/Primary?tag={tag}` |
+| `Backdrop` | `Items/{owner_id}/Images/Backdrop?tag={tag}` |
+| `Logo` | `Items/{owner_id}/Images/Logo?tag={tag}` |
+| `Chapter { index }` | `Items/{owner_id}/Images/Chapter/{index}?tag={tag}` |
+| `User` | `UserImage?userId={owner_id}&tag={tag}` |
 
 - **The tag** is Jellyfin's fingerprint of the picture.
 - **The id is never read back.** `jellyfin::ImageFinder` puts the server's address before it, and the format and width after it.
@@ -52,8 +52,8 @@ let sheet = session.preview_sheet(previews[0].clone(), 2).await?;   // where to 
 
 ```rust
 pub struct Previews {
-    pub server: String,
-    pub of: String,             // the id of the version
+    pub server_id: String,
+    pub version_id: String,
     pub width: u32,             // of one picture
     pub height: u32,
     pub columns: u32,           // how many are next to each other on a sheet

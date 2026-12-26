@@ -1,9 +1,9 @@
 //! Deciding how to play an item, and telling the server about it. The platform's player does the playing.
 
+mod active_playback;
 mod capabilities;
 mod config;
 mod player;
-mod playing;
 mod refresh;
 mod reporter;
 mod reports;
@@ -19,4 +19,4 @@ pub(crate) use reporter::Clock;
 pub use reports::{Report, Reports};
 pub use session::Session;
 pub(crate) use starter::Starter;
-pub use streams::{Chosen, Method, Streams, Wanted};
+pub use streams::{Method, SelectedStream, StreamRequest, Streams};

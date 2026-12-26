@@ -15,10 +15,10 @@ pub trait Reports: Send + Sync {
 /// Where a playback is
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Report {
-    pub item: ItemId,
-    pub version: String,
+    pub item_id: ItemId,
+    pub version_id: String,
     pub tracks: Tracks,
-    pub stream: String,
+    pub stream_id: String,
     pub method: Method,
     pub position_ms: u64,
     pub paused: bool,
