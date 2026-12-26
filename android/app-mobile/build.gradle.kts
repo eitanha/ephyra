@@ -4,7 +4,7 @@ plugins {
     alias(libs.plugins.serialization)
 }
 
-/** The file with the key for releases. Only CI has it, so a release built elsewhere has the debug key */
+/** The file with the key to sign with, from CI or `release.sh`. Without it, a release has the debug key */
 val releaseKey: Provider<String> = providers.environmentVariable("RELEASE_KEYSTORE_FILE")
 
 android {
@@ -38,6 +38,12 @@ android {
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
             signingConfig = signingConfigs.getByName(if (releaseKey.isPresent) "release" else "debug")
+        }
+        // The release as an app of its own, to install next to the stable one
+        create("nightly") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".nightly"
+            versionNameSuffix = "-nightly" + providers.gradleProperty("commit").map { ".$it" }.getOrElse("")
         }
     }
 }

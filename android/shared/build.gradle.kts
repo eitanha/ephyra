@@ -16,6 +16,9 @@ android {
         minSdk = 31
         consumerProguardFiles("consumer-rules.pro")
     }
+    buildTypes {
+        create("nightly") { initWith(getByName("release")) } // Has its own name and color in src/nightly
+    }
     buildFeatures { compose = true }
     testOptions.unitTests.isReturnDefaultValues = true // Android does nothing in a unit test, such as holding a context
 }

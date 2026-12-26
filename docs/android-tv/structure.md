@@ -114,7 +114,7 @@ A movie, a series and an episode each have a page, which look alike. The [design
 - **Down goes through the sections one at a time.** The one with the focus moves to the top of the screen, and the ones above it and the picture fade out. `Sections` does this, so a page only lists its sections.
 - **About has nothing to select,** so it shows under the section before it. Lines without a value are left out.
 - **In a row, the selected card stays at the left and the row slides under it,** as on Home. At the end the row stops, and the selection moves on.
-- **The menus of video, audio and subtitles open above their buttons,** which are low on the page.
+- **The menus of video, audio and subtitles open above their buttons,** which are low on the page. One goes to the right from its button, or to the left when the button is in the right half of the screen.
 - **Episodes opens at the episode that will play.** Down leads to the episodes at once, and Up from them to the seasons. OK on a season shows its episodes. Moving over the seasons does not, so passing them loads nothing.
 - **A person's picture shows the head and shoulders.** Servers have high portraits close to the face, so the circle holds more of the height than fits. The narrow gap at its sides is filled with the picture's own edges in mirror image.
 - **OK on a person does nothing yet.** The design has no page for a person.
@@ -137,6 +137,7 @@ Our own controls over [the picture and the subtitles](../android-shared/structur
 - **Until the film is open, only Back does something.** The player is at 0 then, so seeking would lose the place where the film goes on.
 - **Seeking only moves the mark on the bar,** by 10 seconds, and faster the longer the key is held. The video waits. OK, or Play, goes on from there. Back returns to where it was.
 - **Play is beside the bar,** and the other buttons are under them: Restart, Next episode and Episodes at the left, audio and subtitles at the right. The button that leaves the player is alone at the top.
+- **Audio and subtitles open the same menus as on [a Details page](#details),** with the format of each track and whether it is external. Without those, two tracks in one language could look the same.
 - **Left and Right on Play seek too,** in both directions, and the focus goes to the bar with the first press.
 - **Up and Down leave the bar,** since Left and Right seek there. Down goes to Play, wherever the mark is, and Up to the button that leaves the player.
 - **Up from the buttons under the bar goes to Play,** also from the ones at the right, which are nearer to the bar.
