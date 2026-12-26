@@ -14,7 +14,7 @@ pub use address::Address;
 pub(crate) use logged::Logged;
 pub(crate) use reachable::Reachable;
 pub use servers::Servers;
-pub(crate) use sqlite::{SqliteStore, TABLES};
+pub(crate) use sqlite::SqliteStore;
 pub use store::Store;
 pub use version::Version;
 

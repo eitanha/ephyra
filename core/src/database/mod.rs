@@ -1,5 +1,6 @@
 //! Opens a SQLite file, upgrades it, and runs jobs in it. Knows no tables. Private to the core.
 
+mod migrations;
 mod schema;
 
 use std::{
@@ -7,6 +8,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 
+pub use migrations::Migrations;
 use rusqlite::{Connection, ErrorCode, Transaction};
 pub use schema::Schema;
 
@@ -76,10 +78,19 @@ fn is_broken(error: &rusqlite::Error) -> bool {
 mod tests {
     use std::fs;
 
-    use super::{schema::Step, *};
+    use include_dir::{Dir, DirEntry};
 
-    const FIRST: &[Step] = &[&["CREATE TABLE a (value TEXT);", "CREATE TABLE b (value TEXT);"]];
-    const SECOND: &[Step] = &[FIRST[0], &["ALTER TABLE a ADD COLUMN more TEXT;"]];
+    use super::*;
+
+    const CREATE: DirEntry = DirEntry::File(include_dir::File::new("0001_a.sql", b"CREATE TABLE a (value TEXT)"));
+    const MORE: DirEntry =
+        DirEntry::File(include_dir::File::new("0002_more.sql", b"ALTER TABLE a ADD COLUMN more TEXT"));
+    static FIRST: Dir = Dir::new("", &[CREATE]);
+    static SECOND: Dir = Dir::new("", &[CREATE, MORE]);
+
+    fn migrated(folder: &'static Dir<'static>) -> Schema {
+        Schema::Migrated(folder.into())
+    }
 
     fn disposable(version: u32) -> Schema {
         Schema::Disposable { version, tables: "CREATE TABLE a (value TEXT)" }
@@ -100,10 +111,10 @@ mod tests {
     #[test]
     fn a_new_version_keeps_what_was_there() {
         let folder = tempfile::tempdir().unwrap();
-        add(&file(&folder, Schema::Steps(FIRST))).unwrap();
+        add(&file(&folder, migrated(&FIRST))).unwrap();
 
         for _ in 0..2 {
-            let newer = file(&folder, Schema::Steps(SECOND));
+            let newer = file(&folder, migrated(&SECOND));
             let row = newer.run(|database| {
                 database.query_row("SELECT value, more FROM a", (), |row| Ok((row.get(0)?, row.get(1)?)))
             });
@@ -114,7 +125,7 @@ mod tests {
     #[test]
     fn a_job_that_fails_changes_nothing() {
         let folder = tempfile::tempdir().unwrap();
-        let file = file(&folder, Schema::Steps(FIRST));
+        let file = file(&folder, migrated(&FIRST));
 
         let failed = file.run(|database| {
             database.execute("INSERT INTO a VALUES ('half')", ())?;

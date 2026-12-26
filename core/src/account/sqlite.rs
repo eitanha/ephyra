@@ -10,20 +10,6 @@ use crate::{
     server::{self, Server},
 };
 
-/// They refer to the tables of `server`, which have to be in the same file
-pub const TABLES: &str = "
-    CREATE TABLE account (
-        id TEXT PRIMARY KEY,
-        server TEXT NOT NULL REFERENCES server (id),
-        name TEXT NOT NULL
-    ) STRICT;
-";
-
-/// A change to an older file
-pub const PICTURE: &str = "
-    ALTER TABLE account ADD COLUMN picture TEXT; -- As JSON
-";
-
 /// Keeps accounts in a database, each with only the id of its server
 pub struct SqliteStore {
     database: Database,
@@ -108,6 +94,8 @@ fn picture(account: &Account) -> Result<Option<String>, Error> {
 
 #[cfg(test)]
 mod tests {
+    use include_dir::{Dir, include_dir};
+
     use super::*;
     use crate::{
         database::Schema,
@@ -115,6 +103,8 @@ mod tests {
         runtime::Runtime,
         server::Store as _,
     };
+
+    static MIGRATIONS: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
     fn server(id: &str, addresses: &[&str]) -> Server {
         let addresses = addresses.iter().map(|address| address.parse().unwrap()).collect();
@@ -127,7 +117,7 @@ mod tests {
     }
 
     fn stores(folder: &tempfile::TempDir, runtime: &Runtime) -> (Arc<server::SqliteStore>, SqliteStore) {
-        let schema = Schema::Steps(&[&[server::TABLES, TABLES, PICTURE]]);
+        let schema = Schema::Migrated((&MIGRATIONS).into());
         let database = Database::new(folder.path().join("test.db"), schema, runtime.clone());
         let servers = Arc::new(server::SqliteStore::new(database.clone()));
         (servers.clone(), SqliteStore::new(database, servers))

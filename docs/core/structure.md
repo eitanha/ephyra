@@ -8,9 +8,10 @@
 
 ```text
 core/
-├─ src/      the core's [modules](#modules)
-├─ tests/    integration tests against recorded server responses, with fakes
-└─ cli/      ephyra-cli: drives the core from a terminal, no UI
+├─ src/          the core's [modules](#modules)
+├─ migrations/   the tables of `ephyra.db`, one SQL file for each [version](#where-data-lives)
+├─ tests/        integration tests against recorded server responses, with fakes
+└─ cli/          ephyra-cli: drives the core from a terminal, no UI
 ```
 
 ## The parts
@@ -60,8 +61,8 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 ### Where something goes
 
 - **What talks to a server is in `integrations`,** in the file of the feature it is for. A feature never imports `integrations`. An integration imports the features whose interfaces it implements.
-- **What keeps our own data stays with its interface,** in a file named after what it is built on: `server/sqlite.rs`, `cache/memory.rs`. It is the same for every kind of server. Each module defines its own tables, and `client` says which file they are in.
-- **Only those `sqlite.rs` files mention SQL.** Everything else in a feature uses interfaces, so it is tested with a small fake.
+- **What keeps our own data stays with its interface,** in a file named after what it is built on: `server/sqlite.rs`, `cache/memory.rs`. It is the same for every kind of server. `client` says which database file it is in.
+- **Only those `sqlite.rs` files and `migrations/` mention SQL.** Everything else in a feature uses interfaces, so it is tested with a small fake.
 - **Only `client` names concrete types,** so only `client` imports `integrations`.
 
 ### Interfaces
@@ -142,6 +143,7 @@ let items = session.library().find(query, 100).await?;
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
+- **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0003_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
 - **A setting the core needs is passed to it as an argument.** The core has no settings component.
 - **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 
@@ -154,5 +156,5 @@ Each part's own decisions are in its doc.
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session, and must close the one they opened; signing in takes two calls |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
 | Everything about Jellyfin in one integration, apart from the features | One place to look for what Jellyfin does; the features are tested without it; another kind of server would be one more folder | A feature and its Jellyfin part are in two folders; Jellyfin's items are turned into ours, field by field |
-| Each module keeps its own data, over a `database` that knows no tables | A module is complete in its own folder | `client` has to put the tables of `ephyra.db` in order |
+| Each module keeps its own data, over a `database` that knows no tables | What a module stores and how is in its own folder | The tables are not: they are in the migrations of the file, since they have one order and one version for all modules |
 | Settings kept by whoever uses them | No settings component or API in the core | The same setting on Android and desktop is stored twice, once by each |

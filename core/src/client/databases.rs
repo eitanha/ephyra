@@ -1,28 +1,28 @@
-//! The database files of the core, and which tables are in each.
+//! The database files of the core, and the tables in each.
 
 use std::path::Path;
 
+use include_dir::{Dir, include_dir};
+
 use crate::{
-    account, cache,
-    database::{Database, Schema},
+    cache,
+    database::{Database, Migrations, Schema},
     runtime::Runtime,
-    server,
 };
 
-/// The servers and accounts of this device. One step for each version, and a step that was released never changes
-const EPHYRA: Schema = Schema::Steps(&[
-    &[server::TABLES, account::TABLES], // Accounts refer to servers, so they come second
-    &[account::PICTURE],
-]);
+/// The tables of `ephyra.db`. A migration that was released never changes: a change is a new one
+static EPHYRA: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
-/// The stored answers of every account. A change to the tables, or to the JSON in them that old text would be misread
-/// as, needs a new version
+/// The tables of `cache.db`. A change to them, or to the JSON in them that old text would be misread as, needs a new
+/// version
 const CACHE: Schema = Schema::Disposable { version: 1, tables: cache::TABLES };
 
+/// The servers and accounts of this device
 pub fn ephyra(folder: &Path, runtime: Runtime) -> Database {
-    Database::new(folder.join("ephyra.db"), EPHYRA, runtime)
+    Database::new(folder.join("ephyra.db"), Schema::Migrated(Migrations::from(&EPHYRA)), runtime)
 }
 
+/// The stored answers of every account
 pub fn cache(folder: &Path, runtime: Runtime) -> Database {
     Database::new(folder.join("cache.db"), CACHE, runtime)
 }
@@ -31,12 +31,13 @@ pub fn cache(folder: &Path, runtime: Runtime) -> Database {
 mod tests {
     use std::sync::Arc;
 
+    use aws_lc_rs::digest::{SHA256, digest};
     use rusqlite::Connection;
 
     use super::*;
     use crate::{
-        account::{Account, Store as _},
-        server::{Server, Store as _},
+        account::{self, Account, Store as _},
+        server::{self, Server, Store as _},
     };
 
     /// What version 2 wrote. Every later version has to open it
@@ -53,6 +54,28 @@ mod tests {
         INSERT INTO account VALUES ('1/a', '1', 'alice', NULL);
         PRAGMA user_version = 2;
     ";
+
+    /// Every migration, and the SHA-256 of its file
+    const UNCHANGED: &[(&str, &str)] = &[
+        ("0001_servers_and_accounts.sql", "99f6cd015202288c75193d3f322d0d8d9d5dea6cd491234637b156017a6d9fbc"),
+        ("0002_account_picture.sql", "60e77d9924de7afa2e190e5dc1f0d3aea9b113427b2b198a6b373952bcb6a2ab"),
+    ];
+
+    #[test]
+    fn a_released_migration_never_changes() {
+        for file in EPHYRA.files() {
+            let name = file.path().display().to_string();
+            let hash: String =
+                digest(&SHA256, file.contents()).as_ref().iter().map(|byte| format!("{byte:02x}")).collect();
+
+            assert!(
+                UNCHANGED.contains(&(name.as_str(), hash.as_str())),
+                "{name} is new or was changed. Was it released? Then undo the change and add a new migration, since \
+                 devices that ran it do not run it again. If not, put it in UNCHANGED with {hash}"
+            );
+        }
+        assert_eq!(EPHYRA.files().count(), UNCHANGED.len(), "a released migration is never deleted");
+    }
 
     fn stores(folder: &tempfile::TempDir, runtime: &Runtime) -> (Arc<server::SqliteStore>, account::SqliteStore) {
         let database = ephyra(folder.path(), runtime.clone());

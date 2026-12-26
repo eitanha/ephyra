@@ -4,19 +4,6 @@ use rusqlite::{Row, Transaction};
 use super::{Address, Server, Store};
 use crate::{Error, database::Database};
 
-pub const TABLES: &str = "
-    CREATE TABLE server (
-        id TEXT PRIMARY KEY,
-        name TEXT NOT NULL
-    ) STRICT;
-
-    CREATE TABLE address (
-        server TEXT NOT NULL REFERENCES server (id),
-        address TEXT NOT NULL,
-        UNIQUE (server, address)
-    ) STRICT;
-";
-
 /// Keeps servers in a database
 pub struct SqliteStore {
     database: Database,
@@ -88,8 +75,12 @@ fn address(row: &Row) -> rusqlite::Result<Address> {
 
 #[cfg(test)]
 mod tests {
+    use include_dir::{Dir, include_dir};
+
     use super::*;
     use crate::{database::Schema, runtime::Runtime};
+
+    static MIGRATIONS: Dir = include_dir!("$CARGO_MANIFEST_DIR/migrations/ephyra");
 
     fn server(id: &str, addresses: &[&str]) -> Server {
         let addresses = addresses.iter().map(|address| address.parse().unwrap()).collect();
@@ -100,7 +91,8 @@ mod tests {
     fn saving_again_adds_the_address() {
         let folder = tempfile::tempdir().unwrap();
         let runtime = Runtime::start().unwrap();
-        let database = Database::new(folder.path().join("test.db"), Schema::Steps(&[&[TABLES]]), runtime.clone());
+        let database =
+            Database::new(folder.path().join("test.db"), Schema::Migrated((&MIGRATIONS).into()), runtime.clone());
         let store = SqliteStore::new(database);
 
         runtime.handle().block_on(async {
