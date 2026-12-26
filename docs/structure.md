@@ -106,6 +106,7 @@ Each platform has its own **view models**: Kotlin ViewModels in the Android shar
 - Video is decoded in hardware on every platform, and no app uses a web view.
 - UI threads never wait on the core, and the core never waits on a UI thread: calls in either direction only queue work.
 - No data leaves the device except calls to the user's own server.
+- Ephyra is under the [GPL-3.0](../LICENSE). A library is only added when its license fits: MIT, BSD, ISC, Apache-2.0, MPL-2.0 and LGPL do.
 - The repo holds no secrets. Signing keys are on the computer that builds releases, with their passwords in its Keychain, and they are CI secrets too. Each user's access token is in the device's secure storage.
 
 ## Stable and nightly
