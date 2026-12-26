@@ -73,13 +73,13 @@ fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (Playbac
 
     if (version.audio.isNotEmpty()) {
         TrackButton(Shared.drawable.ic_audio, stringResource(Shared.string.track_audio), texts.language(audio?.language), inMenu) { open, close ->
-            AudioMenu(open, version, tracks, select, close, short = true)
+            AudioMenu(open, version, tracks, select, close)
         }
     }
     if (version.subtitles.isNotEmpty()) {
         val value = subtitles?.let { texts.language(it.language) } ?: off
         TrackButton(Shared.drawable.ic_subtitles, stringResource(Shared.string.track_subtitles), value, inMenu) { open, close ->
-            SubtitlesMenu(open, version, tracks, select, close, short = true)
+            SubtitlesMenu(open, version, tracks, select, close)
         }
     }
 }
