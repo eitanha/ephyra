@@ -55,6 +55,18 @@ let account = request.approved().await?;                    // waits for the app
 - **Sign-out:** `accounts().sign_out(id)`, for any remembered account, open or not. If its session is open, none of its pages may still be loading, or their answer would be stored afterwards. An answer about the account itself does no harm: it changes only one that is still remembered. The core then deletes the token, that user's [stored answers](caching.md#storage) and the account, and tells the server to end that sign-in. It succeeds even if the server cannot be reached; the server then keeps the old sign-in until that user signs in on this device again, or an administrator removes the device.
 - **Forgetting a server:** `accounts().forget_server(id)` signs out everyone who is on it, then deletes the server and its addresses, also the one in use. A search for an address that is still on its way is not kept, so a server that is added again is only asked where the user says it is. It belongs to the accounts, since no account can stay without its server. A sign-out needs an address, so the server first gets 2 seconds (provisional) to hear of all of them. One that is off keeps nobody waiting longer, and then keeps the old sign-ins as above. Nothing else changes on the server.
 
+Who does what, in `account`:
+
+| Component | Its one job |
+| --- | --- |
+| `Accounts` | What the UIs call. Passes each call on |
+| `SignIn` | Signs a user in on the server, then remembers the account. For a password and for Quick Connect |
+| `SignOut` | Forgets an account and its stored answers, then tells the server |
+| `ForgetServer` | Signs out everyone who is on a server, then forgets the server |
+| `SavedAccounts` | The accounts on this device, each with its token |
+| `OpenAccount` | The account of one `Session`: read once, and [compared with the server](structure.md#client-and-session) |
+| `Auth`, `Codes` | The requests to the server. Implemented in `integrations/jellyfin/accounts.rs` |
+
 ## Device id
 
 Jellyfin asks every client for a device id and name, and lists them on its Devices page. The platform passes them to the `Client` as `Device { id, name }`:

@@ -3,7 +3,6 @@ package ephyra.tv.home
 import android.content.Context
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
@@ -21,6 +20,7 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.shared.look.Colors
 import ephyra.shared.look.load
+import ephyra.shared.look.logo
 import ephyra.shared.look.request
 import ephyra.shared.pictures.Background
 import ephyra.shared.texts.ItemTexts
@@ -78,7 +78,7 @@ class Studio(
 
     /** Its logo. Without one, its title */
     private suspend fun brand(parts: HomeCardParts, item: Item) {
-        parts.logo = item.logo?.let { context.request(it, OpenLogoBox.atBiggest(density), ContentScale.Fit).load() }
+        parts.logo = item.logo?.let { context.logo(it, OpenLogoBox.atBiggest(density)).load() }
         if (parts.logo == null) parts.title = title(texts.title(item))
     }
 

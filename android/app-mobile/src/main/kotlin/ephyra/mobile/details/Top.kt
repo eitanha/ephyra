@@ -18,7 +18,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -50,7 +49,7 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.look.request
+import ephyra.shared.look.logo
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 
@@ -110,7 +109,7 @@ fun Context.topPictures(item: Item, window: DpSize, density: Density): List<Imag
 
     return listOfNotNull(
         item.backdrop?.let { backdrop(it, size, shades, density) },
-        item.logo?.let { request(it, logoSize(window.isWide, ofSeries = item.kind == Kind.EPISODE), density, ContentScale.Fit) },
+        item.logo?.let { logo(it, logoSize(window.isWide, ofSeries = item.kind == Kind.EPISODE), density) },
     )
 }
 

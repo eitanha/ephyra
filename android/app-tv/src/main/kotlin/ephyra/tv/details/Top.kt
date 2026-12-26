@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -30,7 +29,7 @@ import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.look.request
+import ephyra.shared.look.logo
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 import ephyra.tv.components.GlassButton
@@ -44,7 +43,7 @@ private val SeriesLogoSize = DpSize(142.dp, 55.dp)
 
 /** The logo in it, to load ahead */
 fun Context.topLogo(item: Item, density: Density) =
-    item.logo?.let { request(it, if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize, density, ContentScale.Fit) }
+    item.logo?.let { logo(it, if (item.kind == Kind.EPISODE) SeriesLogoSize else LogoSize, density) }
 
 /**
  * What the item is, and its buttons. It ends at the same height for every item of a kind, however long its texts are.

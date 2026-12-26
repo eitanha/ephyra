@@ -1,28 +1,31 @@
 //! Creates everything in the core and connects it. The only module that names concrete types.
 
+mod databases;
+mod device;
+mod images;
 mod library;
 mod session;
 
 use std::{path::Path, sync::Arc, time::SystemTime};
 
+pub use device::Device;
+pub use images::Images;
 pub use library::Library;
 pub use session::Session;
 use tokio::runtime::Handle;
 
-pub use crate::jellyfin::Device;
 use crate::{
     Error,
-    account::{Accounts, Book, Exit, Opened, SecretStore, Tokens},
-    cache::{Cache, Cached, Storages},
-    image::Images,
-    jellyfin::{
-        self, Exchange, Http, Identity, ServerAuth, ServerFinder, ServerLibrary, ServerReports, ServerSheets,
-        ServerStreams,
+    account::{self, Accounts, Auth, ForgetServer, OpenAccount, SavedAccounts, SecretStore, SignIn, SignOut, Tokens},
+    cache::{self, Cache, Stores},
+    integrations::jellyfin::{
+        self, Requests,
+        api::{self, Identity},
     },
-    playback::{Announced, Starter},
+    library::WithCaching,
+    playback::{Starter, WithRefresh},
     runtime::Runtime,
-    server::{Addresses, Logged, Reachable, Servers},
-    store::{self, Answers, KnownServers, RememberedAccounts},
+    server::{self, AddressFinder, Addresses, Connection, Servers, WithLogging},
 };
 
 /// The core, as an app sees it. Each app creates one at launch and keeps it for the life of the process
@@ -33,11 +36,11 @@ pub struct Client {
     accounts: Arc<Accounts>,
     images: Arc<Images>,
     addresses: Arc<dyn Addresses>,
-    identity: Identity,
-    exchange: Arc<dyn Exchange>,
-    auth: Arc<ServerAuth>,
-    book: Arc<Book>,
-    answers: Storages,
+    api: api::Client,
+    requests: Arc<Requests>,
+    auth: Arc<dyn Auth>,
+    saved: Arc<SavedAccounts>,
+    answers: Stores,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export)]
@@ -46,32 +49,47 @@ impl Client {
     #[cfg_attr(feature = "uniffi", uniffi::constructor)]
     pub fn new(secrets: Arc<dyn SecretStore>, folder: String, device: Device) -> Result<Arc<Self>, Error> {
         let runtime = Runtime::start()?;
-        let connections = jellyfin::connections()?;
+        let version = env!("CARGO_PKG_VERSION");
+        let identity = Identity { app: "Ephyra", version, device_id: device.id, device_name: device.name };
+        let api = api::Client::new(identity).map_err(Error::internal)?;
 
-        let database = store::ephyra(Path::new(&folder), runtime.clone());
-        let known = Arc::new(KnownServers(database.clone()));
-        let book = Arc::new(Book::new(Arc::new(RememberedAccounts(database)), Tokens::new(secrets, runtime.clone())));
+        let database = databases::ephyra(Path::new(&folder), runtime.clone());
+        let known = Arc::new(server::SqliteStore::new(database.clone()));
+        let remembered = Arc::new(account::SqliteStore::new(database, known.clone()));
+        let saved = Arc::new(SavedAccounts::new(remembered, Tokens::new(secrets, runtime.clone())));
 
-        let stored = store::cache(Path::new(&folder), runtime.clone());
-        let answers: Storages =
-            Arc::new(move |account| Arc::new(Answers { database: stored.clone(), account: account.into() }));
+        let stored = databases::cache(Path::new(&folder), runtime.clone());
+        let answers: Stores = Arc::new(move |account| Arc::new(cache::SqliteStore::new(stored.clone(), account)));
 
-        let finder = Arc::new(Logged::new(Arc::new(ServerFinder::new(connections.clone(), runtime.clone()))));
-        let identity = Identity::new(&device);
-        let addresses = Arc::new(Reachable::new(finder.clone(), known.clone()));
-        let images = Arc::new(Images::new(addresses.clone()));
-        let http =
-            Http { connections, addresses: addresses.clone(), identity: identity.clone(), runtime: runtime.clone() };
-        let exchange: Arc<dyn Exchange> = Arc::new(jellyfin::Logged(Arc::new(http)));
-        let auth = Arc::new(ServerAuth { exchange: exchange.clone(), runtime: runtime.clone() });
+        let finder = Arc::new(WithLogging::new(Arc::new(jellyfin::ServerFinder::new(api.clone(), runtime.clone()))));
+        let addresses = Arc::new(AddressFinder::new(finder.clone(), known.clone()));
+        let images = Arc::new(Images::new(Arc::new(jellyfin::ImageFinder::new(addresses.clone()))));
+        let connection = Connection::new(addresses.clone(), runtime.clone());
+        let requests = Arc::new(Requests::new(api.clone(), connection));
+        let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
 
         let servers = Arc::new(Servers::new(finder, known.clone()));
-        let exit = Exit { auth: auth.clone(), book: book.clone(), answers: answers.clone(), runtime: runtime.clone() };
-        let (codes, places) = (auth.clone(), addresses.clone());
-        let accounts = Accounts::new(auth.clone(), codes, known, places, book.clone(), exit, runtime.clone());
-        let accounts = Arc::new(accounts);
+        let sign_in = SignIn { auth: auth.clone(), saved: saved.clone(), runtime: runtime.clone() };
+        let sign_out =
+            SignOut { auth: auth.clone(), saved: saved.clone(), answers: answers.clone(), runtime: runtime.clone() };
+        let forget_server = ForgetServer {
+            saved: saved.clone(),
+            sign_out: sign_out.clone(),
+            servers: known.clone(),
+            addresses: addresses.clone(),
+        };
+        let accounts = Arc::new(Accounts {
+            auth: auth.clone(),
+            codes: Arc::new(jellyfin::Codes { requests: requests.clone(), runtime: runtime.clone() }),
+            servers: known,
+            saved: saved.clone(),
+            sign_in,
+            sign_out,
+            forget_server,
+            runtime: runtime.clone(),
+        });
 
-        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, identity, exchange, auth, book, answers }))
+        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, api, requests, auth, saved, answers }))
     }
 
     pub fn servers(&self) -> Arc<Servers> {
@@ -89,18 +107,18 @@ impl Client {
     /// Opens an account that signed in before. It does no work yet, so it returns at once
     pub fn open(&self, account: String) -> Arc<Session> {
         let cache = Arc::new(Cache::new((self.answers)(&account)));
-        let opened = Arc::new(Opened::new(account, self.book.clone()));
-        let server = ServerLibrary { exchange: self.exchange.clone(), credentials: opened.clone() };
-        let library = Arc::new(Cached::new(Arc::new(server), cache.clone()));
+        let account = Arc::new(OpenAccount::new(account, self.saved.clone(), self.auth.clone()));
+        let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
+        let library = Arc::new(WithCaching::new(Arc::new(server), cache.clone()));
 
-        let streams = ServerStreams {
-            exchange: self.exchange.clone(),
-            credentials: opened.clone(),
+        let streams = jellyfin::Streams {
+            api: self.api.clone(),
+            requests: self.requests.clone(),
+            credentials: account.clone(),
             addresses: self.addresses.clone(),
-            identity: self.identity.clone(),
         };
-        let reports = ServerReports { exchange: self.exchange.clone(), credentials: opened.clone() };
-        let reports = Announced { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) };
+        let reports = jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() };
+        let reports = WithRefresh { reports: Arc::new(reports), changed: Arc::new(move || cache.invalidate()) };
         let playbacks = Starter::new(
             library.clone(),
             Arc::new(streams),
@@ -109,19 +127,17 @@ impl Client {
             Arc::new(SystemTime::now),
         );
 
-        let sheets = ServerSheets {
-            credentials: opened.clone(),
+        let sheets = jellyfin::SheetFinder {
+            api: self.api.clone(),
+            credentials: account.clone(),
             addresses: self.addresses.clone(),
-            identity: self.identity.clone(),
         };
 
         Arc::new(Session {
             library: Arc::new(Library::new(library, self.runtime.clone())),
             playbacks,
             sheets: Arc::new(sheets),
-            auth: self.auth.clone(),
-            book: self.book.clone(),
-            opened,
+            account,
         })
     }
 }

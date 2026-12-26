@@ -6,14 +6,14 @@ use std::{
 
 use tokio::sync::watch;
 
-use super::{Key, Storage};
+use super::{Key, Store};
 
 /// How long an answer counts as new. Provisional
 const FRESH: Duration = Duration::from_secs(30);
 
 /// Stored answers, and one count of everything that changed. An answer is out of date once the count has moved on
 pub struct Cache {
-    storage: Arc<dyn Storage>,
+    store: Arc<dyn Store>,
     changes: watch::Sender<u64>,
     /// Only in memory, so everything is out of date after a restart
     asked: Mutex<HashMap<String, Asked>>,
@@ -27,14 +27,14 @@ struct Asked {
 }
 
 impl Cache {
-    pub fn new(storage: Arc<dyn Storage>) -> Self {
-        Self { storage, changes: watch::Sender::new(0), asked: Mutex::default() }
+    pub fn new(store: Arc<dyn Store>) -> Self {
+        Self { store, changes: watch::Sender::new(0), asked: Mutex::default() }
     }
 
     /// The stored answer, however old
     pub async fn stored<K: Key>(&self, key: &K) -> Option<K::Value> {
         let name = key.name();
-        let text = self.storage.get(&name).await?;
+        let text = self.store.get(&name).await?;
         serde_json::from_str(&text).inspect_err(|error| tracing::warn!("cannot read a stored answer: {error}")).ok()
     }
 
@@ -51,7 +51,7 @@ impl Cache {
     pub async fn put<K: Key>(&self, key: &K, value: &K::Value, version: u64) {
         let name = key.name();
         match serde_json::to_string(value) {
-            Ok(text) => self.storage.put(&name, &text).await,
+            Ok(text) => self.store.put(&name, &text).await,
             Err(error) => return tracing::error!("cannot store an answer: {error}"),
         }
         self.asked.lock().unwrap().insert(name, Asked { version, at: Instant::now() });
@@ -77,7 +77,7 @@ mod tests {
     use futures_util::FutureExt;
 
     use super::*;
-    use crate::cache::Memory;
+    use crate::cache::MemoryStore;
 
     struct Name(&'static str);
 
@@ -90,7 +90,7 @@ mod tests {
     }
 
     fn cache() -> Cache {
-        Cache::new(Arc::new(Memory::default()))
+        Cache::new(Arc::new(MemoryStore::default()))
     }
 
     #[test]
@@ -126,9 +126,9 @@ mod tests {
 
     #[test]
     fn a_copy_it_cannot_read_acts_as_missing() {
-        let storage = Arc::new(Memory::default());
-        storage.put("a", "not a number").now_or_never().unwrap();
+        let store = Arc::new(MemoryStore::default());
+        store.put("a", "not a number").now_or_never().unwrap();
 
-        assert_eq!(Cache::new(storage).stored(&Name("a")).now_or_never().unwrap(), None);
+        assert_eq!(Cache::new(store).stored(&Name("a")).now_or_never().unwrap(), None);
     }
 }

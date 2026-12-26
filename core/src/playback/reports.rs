@@ -1,0 +1,25 @@
+use async_trait::async_trait;
+
+use super::{Method, Tracks};
+use crate::{Error, library::ItemId};
+
+/// Tells the server about a playback
+#[async_trait]
+pub trait Reports: Send + Sync {
+    async fn start(&self, report: &Report) -> Result<(), Error>;
+    async fn progress(&self, report: &Report) -> Result<(), Error>;
+    /// Also saves where to go on the next time, and ends what the server converts
+    async fn stop(&self, report: &Report) -> Result<(), Error>;
+}
+
+/// Where a playback is
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Report {
+    pub item: ItemId,
+    pub version: String,
+    pub tracks: Tracks,
+    pub stream: String,
+    pub method: Method,
+    pub position_ms: u64,
+    pub paused: bool,
+}

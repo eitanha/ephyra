@@ -87,7 +87,7 @@ Each step has a list of decisions that are not in the docs yet. Settle them with
 
 | Build | From |
 | --- | --- |
-| Core: `media`, `cache` with a `Storage` that keeps answers in memory, `image` | [Server data](core/server-data.md), [image URLs](core/images.md) |
+| Core: `library`, `cache` with a `Store` that keeps answers in memory, `image` | [Server data](core/server-data.md), [image URLs](core/images.md) |
 | `Library`, `UiState`, Coil | [Core library](android-shared/structure.md#core-library), [images](android-shared/structure.md#images) |
 | Screens: Home, with the bar at the top | The design, and [how Home stays smooth](android-tv/performance.md) |
 

@@ -2,19 +2,19 @@ use std::sync::Arc;
 
 use crate::{
     Error,
-    media::{CachedLibrary, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query},
+    library::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query},
     runtime::Runtime,
 };
 
 /// A session's library, for the UIs. Passes each call on
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreLibrary"))]
 pub struct Library {
-    inner: Arc<dyn CachedLibrary>,
+    inner: Arc<dyn Cached>,
     runtime: Runtime,
 }
 
 impl Library {
-    pub(super) fn new(inner: Arc<dyn CachedLibrary>, runtime: Runtime) -> Self {
+    pub(super) fn new(inner: Arc<dyn Cached>, runtime: Runtime) -> Self {
         Self { inner, runtime }
     }
 }

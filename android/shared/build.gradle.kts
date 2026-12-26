@@ -73,5 +73,6 @@ androidComponents.onVariants { variant ->
 }
 
 fun rustSources() = cargo.asFileTree.matching {
-    include("Cargo.toml", "Cargo.lock", "core/Cargo.toml", "core/uniffi.toml", "core/src/**", "android/shared/ephyra-ffi-kotlin/**")
+    include("Cargo.toml", "Cargo.lock", "core/Cargo.toml", "core/build.rs", "core/uniffi.toml")
+    include("core/src/**", "core/migrations/**", "android/shared/ephyra-ffi-kotlin/**")
 }

@@ -51,7 +51,7 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
 - **Name lookups have threads of their own.** Without internet Android can take half a minute to give up on a name, and nothing can stop that earlier. On the threads of SQLite, two of them would keep every page from what is stored. So the blocking pool is a second, very small runtime.
-- **Only the edges and commands use the runtime.** `jellyfin`, `store`, the `SecretStore` calls and commands are given a share of it. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
+- **Only the edges and commands use the runtime.** `jellyfin`, `database`, the `SecretStore` calls and commands are given a share of it. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
 
 | Work | Uses |
 | --- | --- |

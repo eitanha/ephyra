@@ -8,9 +8,9 @@
 
 ```text
 core/
-├─ src/      the core's [modules](#modules)
-├─ tests/    integration tests against recorded server responses, with fakes
-└─ cli/      ephyra-cli: drives the core from a terminal, no UI
+├─ src/          the core's [modules](#modules)
+├─ migrations/   the tables of `ephyra.db`, one SQL file for each [version](#where-data-lives)
+└─ tests/        integration tests against recorded server responses, with fakes
 ```
 
 ## The parts
@@ -28,44 +28,88 @@ core/
 
 ## Modules
 
-One crate, one folder in `src/` per module.
+One crate, one folder in `src/` per module. There are three kinds, and `client` connects them.
+
+**Features** say what Ephyra needs: the types, the interfaces, and the decorators over those. They know nothing about Jellyfin.
 
 | Module | Its one job |
 | --- | --- |
 | `server` | Known servers: finding them, choosing which address to use |
 | `account` | Signing in and out, the remembered users, and their preferences |
-| `media` | What items are, how a page asks for them, and marking them |
-| `cache` | Storing things, knowing what is out of date, and waking pages when something changes. Never asks the server |
-| `image` | Building image URLs |
+| `library` | What items are, how a page asks for them, and marking them |
+| `image` | Which picture something has, and where it is |
 | `playback` | Deciding how to play an item, and reporting progress |
 | `log` | Writing the log files, and sending them |
-| `jellyfin` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Private |
-| `store` | Reading and writing SQLite. Private |
-| `client` | Wiring: creates everything above and connects it. Holds what the UIs call: the `Client` and `Session` facades, and the session's `Library` |
 
-**Features define the interfaces they need; `jellyfin` and `store` implement them.** A feature module never mentions HTTP, JSON or SQL, so it is tested with a small fake. Only `client` names concrete types.
+**Integrations** connect the features to a kind of server. There is one, `integrations/jellyfin/`. Private.
 
-| Interface | What it is for | Methods | Defined in | Implemented by |
-| --- | --- | --- | --- | --- |
-| `Library` | [Finding and marking items](server-data.md#library) | `find`, `count`, `genres`, `details`, `mark` | `media` | `jellyfin`, over HTTP; `Cached`, over any other `Library` |
-| `CachedLibrary`, which extends `Library` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `media` | `Cached` |
-| `Storage` | Where stored answers are kept | `get`, `put`, `clear` | `cache` | `Memory`; `store`, over SQLite |
-| `Sheets` | [Where the previews of a video are](images.md#previews) | `sheet` | `image` | `jellyfin` |
-| `Finder` | Finding servers | `discover`, `info` | `server` | `jellyfin`, over UDP and HTTP |
-| `Known` | Remembering servers | `all`, `save`, `delete` | `server` | `store`, over SQLite |
-| `Addresses` | Which address of a server works now | `current`, `lost` | `server` | `Reachable`, over `Finder` and `Known` |
-| `Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `account` | `jellyfin`, over HTTP |
-| `Credentials` | The server and the token of one account | `get` | `account` | `Opened`, which reads them once |
-| `Codes` | Quick Connect codes | `request`, `approved` | `account` | `jellyfin`, over HTTP |
-| `Remembered` | Remembering accounts | `all`, `save`, `delete` | `account` | `store`, over SQLite |
-| `SecretStore` | Keeping access tokens | `get`, `put`, `delete` | `account` | Each platform |
-| `Preferences` | The account's playback preferences | `get`, `save` | `account` | `jellyfin`, over HTTP |
-| `Upload` | Sending the logs | `send` | `log` | `jellyfin`, over HTTP |
-| `Streams` | Choosing a stream | `choose`, `release` | `playback` | `jellyfin`, over HTTP |
-| `Reports` | Reporting a playback | `start`, `progress`, `stop` | `playback` | `jellyfin`, over HTTP |
-| `PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | `playback` | Each platform's player |
+| In `integrations/jellyfin/` | Its one job |
+| --- | --- |
+| `api/` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Knows nothing about Ephyra |
+| `library/`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
+| `requests.rs`, `problem.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
 
-`Library` and `CachedLibrary` are separate because a server cannot answer `cached` or `wait_for_change`. Extending is not inheritance: it only means that a `CachedLibrary` must also be a `Library`.
+**Generic modules** could be used by any app.
+
+| Module | Its one job |
+| --- | --- |
+| `cache` | Storing things, knowing what is out of date, and waking pages when something changes. Never asks the server |
+| `database` | Opening a SQLite file, upgrading it, and running a job in a transaction. Knows no tables. Private |
+
+`client` is the wiring: it creates everything above and connects it. It holds what the UIs call: the `Client` and `Session` facades, and the small objects they return, such as the session's `Library`.
+
+### Where something goes
+
+- **What talks to a server is in `integrations`,** in the file or folder of the feature it is for. A feature never imports `integrations`. An integration imports the features whose interfaces it implements.
+- **What keeps our own data stays with its interface,** in a file named after what it is built on: `server/sqlite.rs`, `cache/memory.rs`. It is the same for every kind of server. `client` says which database file it is in.
+- **Only those `sqlite.rs` files and `migrations/` mention SQL.** Everything else in a feature uses interfaces, so it is tested with a small fake.
+- **Only `client` names concrete types,** so only `client` imports `integrations`.
+
+### Requests to a server
+
+| Part | Knows | Does not know |
+| --- | --- | --- |
+| `jellyfin::api` | What a request looks like, and what its answer means | Which servers there are, and Ephyra's types and errors |
+| `server::Connection` | Which address of a server works, and [when to send a request again](errors.md#retries) | What is sent. It gets a function that sends the request to one address |
+| `jellyfin::Requests` | Both: it sends the one through the other | |
+
+```rust
+// api/items.rs: a function for each request. It says what the answer is
+pub fn details(item: &str) -> Request<ItemDetails> {
+    Request::get(format!("/Items/{item}"))
+}
+
+// In the integration: any request, to a server by its id
+let details = self.requests.send(&server, Some(&token), api::items::details(&id.0)).await?;    // ItemDetails
+```
+
+- **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.
+- **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Only the files around it turn them into ours.
+
+### Interfaces
+
+| Interface | What it is for | Methods | Implemented by |
+| --- | --- | --- | --- |
+| `library::Source` | [Finding and marking items](server-data.md#library) | `find`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source` |
+| `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
+| `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
+| `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
+| `server::Finder` | Finding servers | `discover`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
+| `server::Store` | Keeping the known servers | `all`, `get`, `save`, `delete` | `server::SqliteStore` |
+| `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::AddressFinder`, over `Finder` and `Store` |
+| `account::Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
+| `account::Codes` | Quick Connect codes | `request`, `approved` | `jellyfin::Codes` |
+| `account::Credentials` | The server and the token of one account | `get` | `account::OpenAccount`, which reads them once |
+| `account::Store` | Keeping the remembered accounts | `all`, `save`, `update`, `delete` | `account::SqliteStore` |
+| `account::SecretStore` | Keeping access tokens | `get`, `put`, `delete` | Each platform |
+| `account::Preferences` | The account's playback preferences | `get`, `save` | `jellyfin` |
+| `cache::Store` | Keeping stored answers | `get`, `put`, `clear` | `cache::SqliteStore`, `cache::MemoryStore` |
+| `log::Upload` | Sending the logs | `send` | `jellyfin` |
+| `playback::Streams` | Choosing a stream | `choose`, `release` | `jellyfin::Streams` |
+| `playback::Reports` | Reporting a playback | `start`, `progress`, `stop` | `jellyfin::Reports` |
+| `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
+
+`Source` and `Cached` are separate because a server cannot answer `cached` or `wait_for_change`. Extending is not inheritance: it only means that a `Cached` must also be a `Source`.
 
 ## Client and Session
 
@@ -74,7 +118,7 @@ The core exposes two facades.
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
 | `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Starts [the runtime](calls.md#runtime-and-threads) and works signed out |
-| `Session` | One per opened account | That user's library, image URLs and playback | Until it is closed |
+| `Session` | One per opened account | That user's library, playback and [previews](images.md#previews) | Until it is closed |
 
 ```rust
 let client = Client::new(secrets, folder, device)?;                 // at launch
@@ -98,7 +142,7 @@ let items = session.library().find(query, 100).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `CachedLibrary`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `find`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
 
 ## Public API rules
 
@@ -120,6 +164,7 @@ let items = session.library().find(query, 100).await?;
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
+- **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0003_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
 - **A setting the core needs is passed to it as an argument.** The core has no settings component.
 - **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 
@@ -131,4 +176,6 @@ Each part's own decisions are in its doc.
 | --- | --- | --- |
 | Two facades: `Client` (app-wide, works signed out) and `Session` (one signed-in user) | A user switch cannot leak one user's data into another's screens or write to the wrong account | UIs handle having no session, and must close the one they opened; signing in takes two calls |
 | UniFFI annotations in the core, behind the `uniffi` feature | Each type defined once; Kotlin bindings generated from it; the desktop builds the core without UniFFI | The public API is limited to what UniFFI can express; `cfg_attr` noise; the core is built two ways and CI tests both, plus the Kotlin bindings |
+| Everything about Jellyfin in one integration, apart from the features | One place to look for what Jellyfin does; the features are tested without it; another kind of server would be one more folder | A feature and its Jellyfin part are in two folders; Jellyfin's items are turned into ours, field by field |
+| Each module keeps its own data, over a `database` that knows no tables | What a module stores and how is in its own folder | The tables are not: they are in the migrations of the file, since they have one order and one version for all modules |
 | Settings kept by whoever uses them | No settings component or API in the core | The same setting on Android and desktop is stored twice, once by each |

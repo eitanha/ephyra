@@ -144,7 +144,7 @@ One Cargo workspace at the root covers every Rust crate, so `cargo test` and `ca
 ```text
 ephyra/
 ├─ Cargo.toml               Cargo workspace: every Rust crate below
-├─ core/                    Rust core (ephyra-core, ephyra-cli)
+├─ core/                    Rust core (ephyra-core)
 ├─ android/                 Gradle build
 │  ├─ shared/               Android shared layer (Kotlin library, ephyra-ffi-kotlin)
 │  ├─ app-tv/               Android TV UI
