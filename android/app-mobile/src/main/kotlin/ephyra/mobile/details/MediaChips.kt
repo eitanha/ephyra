@@ -30,18 +30,18 @@ import ephyra.mobile.components.audioOptions
 import ephyra.mobile.components.subtitlesOptions
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.details.ChosenFile
+import ephyra.shared.features.details.AboutFormatter
+import ephyra.shared.features.details.SelectedMedia
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.AboutTexts
-import ephyra.shared.texts.line
-import ephyra.shared.texts.trackTexts
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.format.rememberTrackFormatter
 
 /** What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version */
 @Composable
-fun MediaChips(versions: List<MediaVersion>, file: ChosenFile, actions: DetailsActions, modifier: Modifier = Modifier) {
-    val texts = trackTexts()
+fun MediaChips(versions: List<MediaVersion>, file: SelectedMedia, actions: DetailsActions, modifier: Modifier = Modifier) {
+    val texts = rememberTrackFormatter()
     val (version, tracks) = file
     val video = version.video
 
@@ -57,7 +57,7 @@ fun MediaChips(versions: List<MediaVersion>, file: ChosenFile, actions: DetailsA
         }
         if (version.audio.isNotEmpty()) {
             val audio = version.audio.find { it.index == tracks.audio }
-            Opens(stringResource(Shared.string.track_audio), audio?.let(texts::short) ?: stringResource(Shared.string.track_unknown)) { open, close ->
+            Opens(stringResource(Shared.string.track_audio), audio?.let(texts::summary) ?: stringResource(Shared.string.track_unknown)) { open, close ->
                 OptionsPanel(open, audioOptions(version, tracks, actions.select), close)
             }
         }
@@ -85,12 +85,12 @@ private fun Opens(name: String, value: String, panel: @Composable (open: Boolean
 @Composable
 private fun versionOptions(versions: List<MediaVersion>, current: MediaVersion, choose: (String) -> Unit): OptionList {
     val resources = LocalResources.current
-    val texts = trackTexts()
-    val about = remember(resources) { AboutTexts(resources) }
+    val texts = rememberTrackFormatter()
+    val about = remember(resources) { AboutFormatter(resources) }
 
     return OptionList(
         stringResource(Shared.string.track_video),
-        versions.map { Option(it.name, line(it.video?.let(texts::format), about.file(it))) },
+        versions.map { Option(it.name, joinParts(it.video?.let(texts::format), about.fileInfo(it))) },
         selected = versions.indexOf(current),
         choose = { choose(versions[it].id) },
         pluralStringResource(Shared.plurals.track_versions, versions.size, versions.size),
@@ -101,8 +101,8 @@ private fun versionOptions(versions: List<MediaVersion>, current: MediaVersion, 
 @Composable
 private fun VideoPanel(open: Boolean, video: VideoTrack, close: () -> Unit) {
     val resources = LocalResources.current
-    val texts = trackTexts()
-    val facts = remember(video, resources) { AboutTexts(resources).video(video, texts) }
+    val texts = rememberTrackFormatter()
+    val facts = remember(video, resources) { AboutFormatter(resources).videoFacts(video, texts) }
 
     Panel(open, stringResource(Shared.string.track_video), texts.format(video), close) {
         Column(Modifier.padding(top = 4.dp, bottom = 14.dp), Arrangement.spacedBy(10.dp)) {

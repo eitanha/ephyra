@@ -25,10 +25,10 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import ephyra.core.Item
 import ephyra.shared.R as Shared
-import ephyra.shared.home.Featured
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.HomeViewModel
-import ephyra.shared.home.RowTitle
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.home.Featured
+import ephyra.shared.features.home.HomeRow
+import ephyra.shared.features.home.HomeViewModel
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.tv.components.BarPage
@@ -50,16 +50,16 @@ fun HomeScreen(
     bar: @Composable (FocusRequester, Modifier) -> Unit,
     play: (Item) -> Unit,
     open: (Item) -> Unit,
-    seeAll: (RowTitle) -> Unit,
+    seeAll: (HomeRowType) -> Unit,
     signIn: () -> Unit,
 ) {
     val state by viewModel.home.collectAsStateWithLifecycle()
     val remote = remember { Remote() }
 
     BarPage(bar, Modifier.onPreviewKeyEvent(remote::watch)) { inBar ->
-        Page(state, viewModel::tryAgain, signIn, OnFeatured, loading = { HomeShapes() }) { (featured, rows) ->
+        Page(state, viewModel::retry, signIn, OnFeatured, loading = { HomeShapes() }) { (featured, rows) ->
             when (featured) {
-                null -> Empty(viewModel::tryAgain, Modifier.startFocus(inBar))
+                null -> Empty(viewModel::retry, Modifier.startFocus(inBar))
                 else -> HomeContent(featured, rows, remote, play, open, seeAll, Modifier.startFocus(inBar))
             }
         }
@@ -77,7 +77,7 @@ fun HomeContent(
     remote: Remote,
     play: (Item) -> Unit,
     open: (Item) -> Unit,
-    seeAll: (RowTitle) -> Unit,
+    seeAll: (HomeRowType) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
@@ -87,7 +87,7 @@ fun HomeContent(
     val state = rememberRows(rows, places, remote, texts)
     val (top, below) = remember { FocusRequester.createRefs() }
     var pictureDone by remember { mutableStateOf(false) }
-    val ready = pictureDone || featured.about.backdrop == null
+    val ready = pictureDone || featured.title.backdrop == null
 
     /** How much of the first screen is gone, from 0 to 1. Read only while drawing */
     fun gone() = state.page.at.coerceAtMost(1f)
@@ -96,7 +96,7 @@ fun HomeContent(
     with(parts) {
         Box(modifier.fillMaxSize().parts()) {
             if (ready && state.page.selected == 0) Rehearsal(featured, rows, texts, remote)
-            FeaturedPicture(featured.about.backdrop, ::gone, done = { pictureDone = true })
+            FeaturedPicture(featured.title.backdrop, ::gone, done = { pictureDone = true })
             Featured(
                 featured,
                 play,

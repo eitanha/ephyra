@@ -41,12 +41,12 @@ import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
+import ephyra.shared.features.settings.SettingsViewModel
+import ephyra.shared.features.signin.ManageUserViewModel
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.navigation.WhenDone
-import ephyra.shared.settings.SettingsViewModel
-import ephyra.shared.signin.ManageViewModel
 
 /** What the settings are about */
 private enum class Group(@StringRes val title: Int, @DrawableRes val icon: Int) {
@@ -58,7 +58,7 @@ private enum class Group(@StringRes val title: Int, @DrawableRes val icon: Int) 
 @Composable
 fun SettingsScreen(
     settings: SettingsViewModel,
-    account: ManageViewModel,
+    account: ManageUserViewModel,
     bar: @Composable () -> Unit,
     switchUser: () -> Unit,
     back: () -> Unit,
@@ -68,11 +68,11 @@ fun SettingsScreen(
 
     var group by rememberSaveable { mutableStateOf(Group.Playback) } // The one that a wide screen shows
 
-    WhenDone(user.takeIf { it.signedOut }) { switchUser() }
+    WhenDone(user.takeIf { it.isSignedOut }) { switchUser() }
 
     val lines: @Composable (Group) -> Unit = { group ->
         when (group) {
-            Group.Playback -> chosen?.let { PlaybackLines(it, settings::chooseSkip, settings::choosePlayNext) }
+            Group.Playback -> chosen?.let { PlaybackLines(it, settings::setSkipSeconds, settings::setAutoplayEnabled) }
             Group.Account -> AccountLines(user, switchUser, account::signOut)
         }
     }

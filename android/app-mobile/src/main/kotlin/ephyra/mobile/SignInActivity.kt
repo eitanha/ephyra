@@ -7,7 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import ephyra.core.Account
 import ephyra.mobile.ui.drawBehindBars
-import ephyra.shared.signin.SignInDestination
+import ephyra.shared.features.signin.SignInDestination
 import ephyra.shared.wiring
 
 /** Where the app starts: who is watching, and signing in */

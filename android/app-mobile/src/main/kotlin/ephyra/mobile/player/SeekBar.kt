@@ -36,7 +36,7 @@ import ephyra.shared.features.player.SeekPreviewImage
 import ephyra.shared.features.player.centeredAbove
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.clock
+import ephyra.shared.ui.format.formatTimestamp
 
 /** Where the film is, and the time that is left. A finger on it moves its mark, and lifting it goes on from there. [preview] shows what is at the mark */
 @Composable
@@ -44,7 +44,7 @@ fun SeekBar(controls: ControlsState, preview: SeekPreview?, modifier: Modifier =
     val name = stringResource(Shared.string.player_position)
     val whole = controls.lengthMs.coerceAtLeast(1).toFloat()
     val mark = (controls.markMs / whole).coerceIn(0f, 1f)
-    val time = clock(controls.markMs)
+    val time = formatTimestamp(controls.markMs)
 
     Row(modifier, Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
         Box(

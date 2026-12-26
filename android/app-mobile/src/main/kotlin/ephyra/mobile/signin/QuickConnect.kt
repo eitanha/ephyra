@@ -24,12 +24,12 @@ import ephyra.mobile.R
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
+import ephyra.shared.features.signin.QuickConnectState
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Spinner
-import ephyra.shared.signin.QuickConnectState
+import ephyra.shared.ui.format.text
 import kotlin.time.Duration
 
 /** How many digits a code has, to draw their places before it is here */
@@ -51,8 +51,8 @@ fun QuickConnect(state: QuickConnectState, server: @Composable () -> Unit, usePa
         Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Code((state as? QuickConnectState.Waiting)?.code.orEmpty())
             when (state) {
-                is QuickConnectState.Waiting -> Waiting(state.left)
-                is QuickConnectState.Failed -> Problem(stringResource(state.problem.text()))
+                is QuickConnectState.Waiting -> Waiting(state.remaining)
+                is QuickConnectState.Failed -> Problem(stringResource(state.error.text()))
                 else -> {}
             }
         }

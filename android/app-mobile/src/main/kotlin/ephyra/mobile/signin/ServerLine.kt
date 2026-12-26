@@ -15,7 +15,7 @@ import ephyra.mobile.components.ServerIcon
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.place
+import ephyra.shared.ui.format.displayAddress
 
 /** Which server, whether it [answers], and what there is to say about it. [end] is what can be done with it */
 @Composable
@@ -23,7 +23,7 @@ fun ServerLine(
     server: Server,
     answers: Boolean?,
     modifier: Modifier = Modifier,
-    detail: String = server.place(),
+    detail: String = server.displayAddress(),
     end: @Composable RowScope.() -> Unit = {},
 ) {
     Row(modifier, Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {

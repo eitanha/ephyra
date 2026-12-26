@@ -44,7 +44,6 @@ import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.line
 import ephyra.tv.ui.TextStyles
 import ephyra.tv.ui.startFocus
 

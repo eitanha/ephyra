@@ -11,12 +11,12 @@ import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.Sort
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.Episodes
-import ephyra.shared.home.Featured
-import ephyra.shared.home.Home
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Featured
+import ephyra.shared.features.home.Home
+import ephyra.shared.features.home.HomeRow
 import ephyra.shared.images.imageRequest
 import ephyra.tv.components.CardLook
 import kotlinx.coroutines.runBlocking
@@ -36,7 +36,7 @@ class FirstPicturesTest {
 
     @Test
     fun `Home has the first row's cards that are on the screen, as big as they get`() {
-        val home = pictures.home(Home(Featured(harbor, harbor), listOf(HomeRow(RowTitle.Added(Kind.MOVIE), movies), HomeRow(RowTitle.Added(Kind.SERIES), movies))))
+        val home = pictures.home(Home(Featured(harbor, harbor), listOf(HomeRow(HomeRowType.RecentlyAdded(Kind.MOVIE), movies), HomeRow(HomeRowType.RecentlyAdded(Kind.SERIES), movies))))
 
         val cards = home.requests.drop(1)
         assertEquals(9, cards.size)
@@ -45,7 +45,7 @@ class FirstPicturesTest {
 
     @Test
     fun `Details does not wait for its sections`() {
-        val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
+        val page = DetailsPage(details(harbor), null, SeasonEpisodes.Empty, similar = null)
 
         assertEquals(1, pictures.details(page).requests.size)
         assertEquals(pictures.details(page).requests, pictures.details(page.copy(similar = movies)).requests)

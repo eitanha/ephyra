@@ -27,7 +27,7 @@ import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.trackTexts
+import ephyra.shared.ui.format.rememberTrackFormatter
 
 /** Under the bar: the episodes or the chapters, and what the film plays with. Each opens its panel */
 @Composable
@@ -40,13 +40,13 @@ fun LowButtons(controls: ControlsState, now: NowPlaying, tracks: PlaybackTracks)
         ValueButton(R.drawable.ic_speed, stringResource(R.string.player_speed), speedText(controls.speed)) { controls.open(PlayerPanel.Speed) }
         if (version.audio.isNotEmpty()) {
             val language = version.audio.find { it.index == tracks.audio }?.language
-            ValueButton(Shared.drawable.ic_audio, stringResource(Shared.string.track_audio), trackTexts().language(language)) {
+            ValueButton(Shared.drawable.ic_audio, stringResource(Shared.string.track_audio), rememberTrackFormatter().language(language)) {
                 controls.open(PlayerPanel.Audio)
             }
         }
         if (version.subtitles.isNotEmpty()) {
             val chosen = version.subtitles.find { it.index == tracks.subtitles }
-            val value = if (chosen == null) stringResource(Shared.string.track_off) else trackTexts().language(chosen.language)
+            val value = if (chosen == null) stringResource(Shared.string.track_off) else rememberTrackFormatter().language(chosen.language)
             ValueButton(Shared.drawable.ic_subtitles, stringResource(Shared.string.track_subtitles), value) {
                 controls.open(PlayerPanel.Subtitles)
             }

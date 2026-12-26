@@ -28,13 +28,13 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
+import ephyra.shared.features.signin.ServerStatus
+import ephyra.shared.features.signin.ServersViewModel
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.KnownServer
-import ephyra.shared.signin.ServersViewModel
-import ephyra.shared.texts.place
+import ephyra.shared.ui.format.displayAddress
 
 /** The servers that were added before, to sign in to one of them. Without any it leads [back] by itself */
 @Composable
@@ -45,9 +45,9 @@ fun ServersScreen(
     addServer: () -> Unit,
     back: () -> Unit,
 ) {
-    val state by viewModel.known.collectAsStateWithLifecycle()
+    val state by viewModel.statuses.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { servers ->
+    Page(state, viewModel::retry) { servers ->
         when {
             servers.isEmpty() -> WhenDone(servers) { back() }
             else -> ServersContent(servers, choose, manage, addServer, back)
@@ -58,7 +58,7 @@ fun ServersScreen(
 /** While someone manages the servers, a tap on one leads to it and not to Sign in */
 @Composable
 fun ServersContent(
-    servers: List<KnownServer>,
+    servers: List<ServerStatus>,
     choose: (Server) -> Unit,
     manage: (Server) -> Unit,
     addServer: () -> Unit,
@@ -77,7 +77,7 @@ fun ServersContent(
             if (managing) Label(stringResource(R.string.servers_manage_hint), TextStyles.UserServer, Colors.Secondary)
         }
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            servers.forEach { known -> key(known.server.id) { KnownServer(known, managing) { press(known.server) } } }
+            servers.forEach { known -> key(known.server.id) { ServerStatus(known, managing) { press(known.server) } } }
         }
     }
 }
@@ -93,12 +93,12 @@ private fun Done(done: () -> Unit) = PrimaryButton(stringResource(Shared.string.
 
 /** One that does not answer can be chosen as well, since it can be back by then. With a pencil when a tap leads to [managing] it */
 @Composable
-private fun KnownServer(known: KnownServer, managing: Boolean, press: () -> Unit) {
-    val detail = if (known.answers == false) stringResource(Shared.string.servers_off) else known.server.place()
+private fun ServerStatus(known: ServerStatus, managing: Boolean, press: () -> Unit) {
+    val detail = if (known.isReachable == false) stringResource(Shared.string.servers_off) else known.server.displayAddress()
     val edit = stringResource(R.string.servers_edit, known.server.name)
     val line = Modifier.fillMaxWidth().pressLine(press).heightIn(min = 68.dp)
 
-    ServerLine(known.server, known.answers, if (managing) line.semantics { contentDescription = edit } else line, detail) {
+    ServerLine(known.server, known.isReachable, if (managing) line.semantics { contentDescription = edit } else line, detail) {
         Icon(if (managing) Shared.drawable.ic_edit else Shared.drawable.ic_right, Colors.Faint, Modifier.size(18.dp))
     }
 }

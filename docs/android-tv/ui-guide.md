@@ -89,7 +89,7 @@ A screen is a function that connects a view model to a page:
 fun DetailsScreen(viewModel: DetailsViewModel, play: (Item) -> Unit, signIn: () -> Unit) {
     val state by viewModel.details.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { details ->
+    Page(state, viewModel::retry, signIn, loading = { DetailsShapes() }) { details ->
         DetailsContent(details, play)
     }
 }
@@ -117,8 +117,8 @@ Every page handles all of these. They follow from its [`UiState`](../android-sha
 @Composable
 fun <T : Any> Page(
     state: UiState<T>,
-    tryAgain: () -> Unit,
-    signIn: () -> Unit = tryAgain,
+    retry: () -> Unit,
+    signIn: () -> Unit = retry,
     notice: PaddingValues? = UnderBar,
     loading: @Composable () -> Unit = {},
     content: @Composable (T) -> Unit,
@@ -128,11 +128,11 @@ fun <T : Any> Page(
 
     when {
         value != null -> Box(Modifier.focusRequester(page).focusGroup()) { content(value) }
-        error != null -> Problem(error, tryAgain, signIn)
+        error != null -> Problem(error, retry, signIn)
         else -> loading()
     }
 
-    if (value != null && error != null && notice != null) Notice(error, page, tryAgain, signIn, Modifier.padding(notice))
+    if (value != null && error != null && notice != null) Notice(error, page, retry, signIn, Modifier.padding(notice))
 }
 ```
 
@@ -175,13 +175,13 @@ fun Screens(library: Library) {
         entry<Destination.Home> { page ->
             HomeScreen(
                 viewModel = viewModel { HomeViewModel(library) },
-                open = { item -> open.details(page, item.id) },
+                open = { item -> open.openDetails(page, item.id) },
             )
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel = viewModel { DetailsViewModel(library, page.item) },
-                play = { choice -> open.play(page, choice) },
+                viewModel = viewModel { DetailsViewModel(library, page.itemId) },
+                play = { request -> open.openPlayer(page, request) },
             )
         }
         // ...

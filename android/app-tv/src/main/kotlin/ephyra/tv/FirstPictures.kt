@@ -11,11 +11,11 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.Sort
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.home.Home
+import ephyra.shared.features.browse.hasHeadings
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Home
 import ephyra.shared.images.InitialImages
 import ephyra.shared.images.visibleCards
-import ephyra.shared.texts.hasHeadings
 import ephyra.tv.browse.GridPlan
 import ephyra.tv.browse.GridSizes
 import ephyra.tv.browse.gridLines
@@ -41,7 +41,7 @@ class FirstPictures(private val context: Context, private val density: Density, 
 
     /** The logos of the cards are not on the screen yet */
     fun home(page: Home): InitialImages {
-        val about = page.featured?.about ?: return InitialImages()
+        val about = page.featured?.title ?: return InitialImages()
         val row = page.rows.firstOrNull()?.items.orEmpty()
 
         val shown = row.slice(visibleCards(row.size, CardWidth, CardGap, Edge, width))

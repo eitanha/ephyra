@@ -33,8 +33,8 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.fade
 import ephyra.shared.playback.PlayerStatus
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
 import ephyra.tv.R
 import ephyra.tv.components.IconButton
 import ephyra.tv.ui.TextStyles
@@ -96,8 +96,8 @@ fun Controls(
 @Composable
 private fun TopBar(item: Item, exit: @Composable () -> Unit) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val episode = texts.episode(item)
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val episode = texts.episodeNumber(item)
 
     Row(
         Modifier
@@ -109,7 +109,7 @@ private fun TopBar(item: Item, exit: @Composable () -> Unit) {
         exit()
         Column(Modifier.weight(1f).padding(start = 24.dp), Arrangement.spacedBy(2.dp), Alignment.End) {
             Label(texts.title(item), TextStyles.PlayerTitle, Colors.Text, lines = 1)
-            if (episode != null) Label(line(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, lines = 1)
+            if (episode != null) Label(joinParts(episode, item.name), TextStyles.PlayerSubtitle, Colors.Secondary, lines = 1)
         }
     }
 }

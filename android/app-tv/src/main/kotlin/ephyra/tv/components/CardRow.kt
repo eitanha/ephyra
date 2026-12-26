@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.texts.line
+import ephyra.shared.ui.format.joinParts
 import ephyra.tv.ui.Place
 import ephyra.tv.ui.Remote
 import kotlinx.coroutines.CoroutineScope
@@ -96,7 +96,7 @@ class CardRowState(
 
     /** What the user reads on that card, for screen readers */
     fun describe(watched: String) =
-        selected?.let(cards::get)?.run { line(title, detail, about, watched.takeIf { this.watched }) }.orEmpty()
+        selected?.let(cards::get)?.run { joinParts(title, detail, about, watched.takeIf { this.watched }) }.orEmpty()
 
     private fun remember() {
         selected?.let { place.set(cards[it].id, it) }

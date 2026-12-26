@@ -14,31 +14,31 @@ import ephyra.core.Account
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
+import ephyra.shared.features.signin.ManageUserState
+import ephyra.shared.features.signin.ManageUserViewModel
 import ephyra.shared.look.Avatar
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.ManageState
-import ephyra.shared.signin.ManageViewModel
-import ephyra.shared.texts.place
+import ephyra.shared.ui.format.displayAddress
+import ephyra.shared.ui.format.text
 
 @Composable
-fun ManageScreen(viewModel: ManageViewModel, back: () -> Unit) {
+fun ManageScreen(viewModel: ManageUserViewModel, back: () -> Unit) {
     val state by viewModel.state.collectAsStateWithLifecycle()
 
-    WhenDone(state.takeIf { it.signedOut }) { back() }
+    WhenDone(state.takeIf { it.isSignedOut }) { back() }
     ManageContent(state, viewModel::signOut, back)
 }
 
 @Composable
-fun ManageContent(state: ManageState, signOut: () -> Unit, back: () -> Unit) {
+fun ManageContent(state: ManageUserState, signOut: () -> Unit, back: () -> Unit) {
     val text = stringResource(Shared.string.manage_sign_out)
 
     SignInPage(back, { GlassButton(text, signOut, modifier = Modifier.fillMaxWidth()) }) {
         Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(20.dp), Alignment.CenterHorizontally) {
-            state.account?.let { Who(it, state.place) }
-            state.problem?.let { Problem(stringResource(it.text())) }
+            state.account?.let { Who(it, state.index) }
+            state.error?.let { Problem(stringResource(it.text())) }
         }
     }
 }
@@ -48,6 +48,6 @@ private fun Who(account: Account, place: Int) {
     Avatar(account, place, LargeAvatar)
     Column(verticalArrangement = Arrangement.spacedBy(4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         Title(account.name)
-        Label("${account.server.name} · ${account.server.place()}", TextStyles.ServerDetail, Colors.Faint, lines = 1)
+        Label("${account.server.name} · ${account.server.displayAddress()}", TextStyles.ServerDetail, Colors.Faint, lines = 1)
     }
 }

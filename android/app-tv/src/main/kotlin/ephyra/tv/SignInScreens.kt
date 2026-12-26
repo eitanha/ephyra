@@ -5,18 +5,18 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import ephyra.core.Account
 import ephyra.shared.core.Accounts
 import ephyra.shared.core.Servers
+import ephyra.shared.features.signin.AddServerViewModel
+import ephyra.shared.features.signin.ManageServerViewModel
+import ephyra.shared.features.signin.ManageUserViewModel
+import ephyra.shared.features.signin.ServersViewModel
+import ephyra.shared.features.signin.SignInDestination
+import ephyra.shared.features.signin.SignInViewModel
+import ephyra.shared.features.signin.UsersViewModel
+import ephyra.shared.features.signin.openAddUser
+import ephyra.shared.features.signin.openServerSelection
+import ephyra.shared.features.signin.openSignIn
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
-import ephyra.shared.signin.AddServerViewModel
-import ephyra.shared.signin.ManageServerViewModel
-import ephyra.shared.signin.ManageViewModel
-import ephyra.shared.signin.ServersViewModel
-import ephyra.shared.signin.SignInDestination
-import ephyra.shared.signin.SignInViewModel
-import ephyra.shared.signin.UsersViewModel
-import ephyra.shared.signin.addUser
-import ephyra.shared.signin.added
-import ephyra.shared.signin.changeServer
 import ephyra.tv.signin.AddServerScreen
 import ephyra.tv.signin.ManageScreen
 import ephyra.tv.signin.ManageServerScreen
@@ -42,12 +42,12 @@ fun SignInScreens(
             UsersScreen(
                 viewModel { UsersViewModel(accounts, servers) },
                 signedIn,
-                manage = { open.open(page, SignInDestination.Manage(it.id)) },
-                addUser = { open.addUser(page, it) },
+                manage = { open.open(page, SignInDestination.ManageUser(it.id)) },
+                addUser = { open.openAddUser(page, it) },
                 addServer = { open.replace(page, by = SignInDestination.AddServer) },
             )
         }
-        entry<SignInDestination.ChooseServer> { page ->
+        entry<SignInDestination.SelectServer> { page ->
             ServersScreen(
                 viewModel { ServersViewModel(servers) },
                 choose = { open.open(page, SignInDestination.SignIn(it.id)) },
@@ -57,20 +57,20 @@ fun SignInScreens(
             )
         }
         entry<SignInDestination.AddServer> { page ->
-            AddServerScreen(viewModel { AddServerViewModel(servers) }, added = { open.added(page, it.id) }, cancel = { close(page) })
+            AddServerScreen(viewModel { AddServerViewModel(servers) }, added = { open.openSignIn(page, it.id) }, cancel = { close(page) })
         }
         entry<SignInDestination.SignIn> { page ->
             SignInScreen(
-                viewModel { SignInViewModel(accounts, servers, page.server) },
+                viewModel { SignInViewModel(accounts, servers, page.serverId) },
                 signedIn,
-                changeServer = { open.changeServer(page) },
+                changeServer = { open.openServerSelection(page) },
             )
         }
-        entry<SignInDestination.Manage> { page ->
-            ManageScreen(viewModel { ManageViewModel(accounts, page.account) }, done = { close(page) })
+        entry<SignInDestination.ManageUser> { page ->
+            ManageScreen(viewModel { ManageUserViewModel(accounts, page.accountId) }, done = { close(page) })
         }
         entry<SignInDestination.ManageServer> { page ->
-            ManageServerScreen(viewModel { ManageServerViewModel(accounts, servers, page.server) }, done = { close(page) })
+            ManageServerScreen(viewModel { ManageServerViewModel(accounts, servers, page.serverId) }, done = { close(page) })
         }
     }
 }

@@ -45,13 +45,13 @@ import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
-import ephyra.shared.home.Featured
+import ephyra.shared.features.home.Featured
 import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Wave
-import ephyra.shared.texts.ItemTexts
+import ephyra.shared.ui.format.ItemFormatter
 
 private val LogoSize = DpSize(270.dp, 104.dp)
 private val LargeLogoSize = DpSize(320.dp, 124.dp)
@@ -62,10 +62,10 @@ private val LargeSpace = 14.dp
 @Composable
 fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val about = featured.about
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val about = featured.title
     val facts = texts.facts(about)
-    val playText = texts.play(featured.play)
+    val playText = texts.playButton(featured.playItem)
 
     Frame(about.backdrop, modifier) {
         if (isWide()) {
@@ -73,13 +73,13 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
                 FeaturedName(about, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace)
                 if (facts.isNotEmpty()) Label(facts, TextStyles.LargeFacts, Colors.Label, lines = 1)
                 about.overview?.let { Label(it, TextStyles.Overview, Colors.Description, lines = 3) }
-                WideButtons(playText, { play(featured.play) }, { open(about) })
+                WideButtons(playText, { play(featured.playItem) }, { open(about) })
             }
         } else {
             Column(Modifier.align(Alignment.BottomStart).padding(20.dp), Arrangement.spacedBy(Space)) {
                 FeaturedName(about, LogoSize, TextStyles.ItemTitle, Space)
                 if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
-                PhoneButtons(playText, { play(featured.play) }, { open(about) })
+                PhoneButtons(playText, { play(featured.playItem) }, { open(about) })
             }
         }
     }

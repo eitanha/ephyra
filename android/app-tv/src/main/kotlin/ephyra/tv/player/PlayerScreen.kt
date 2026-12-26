@@ -21,7 +21,7 @@ import ephyra.core.Intro
 import ephyra.core.ItemId
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
-import ephyra.shared.core.UiState
+import ephyra.shared.features.UiState
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.PlayerViewModel
 import ephyra.shared.features.player.SeekPreview

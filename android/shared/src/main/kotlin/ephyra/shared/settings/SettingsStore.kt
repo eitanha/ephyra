@@ -17,33 +17,33 @@ data class Settings(
     /** How far one skip goes in the player, back and forward */
     val skipSeconds: Int = 10,
     /** Whether the next episode starts by itself when one ends */
-    val playNext: Boolean = true,
+    val isAutoplayEnabled: Boolean = true,
 )
 
 /** Keeps the [Settings] when the app closes. Without its [file] they are those of a new app */
 class SettingsStore(private val file: DataStore<Preferences>) {
     val settings: Flow<Settings> = file.data
-        .catch { problem ->
-            if (problem !is IOException) throw problem
-            Log.warn("settings", "cannot be read: $problem")
+        .catch { error ->
+            if (error !is IOException) throw error
+            Log.warn("settings", "cannot be read: $error")
             emit(emptyPreferences())
         }
         .map { it.settings() }
 
     @Throws(IOException::class)
-    suspend fun change(change: (Settings) -> Settings) {
+    suspend fun update(transform: (Settings) -> Settings) {
         file.edit { saved ->
-            val new = change(saved.settings())
+            val new = transform(saved.settings())
             saved[SkipSeconds] = new.skipSeconds
-            saved[PlayNext] = new.playNext
+            saved[AutoplayEnabled] = new.isAutoplayEnabled
         }
     }
 }
 
 private val SkipSeconds = intPreferencesKey("skip seconds")
-private val PlayNext = booleanPreferencesKey("play next")
+private val AutoplayEnabled = booleanPreferencesKey("play next")
 
 private fun Preferences.settings(): Settings {
     val new = Settings()
-    return Settings(this[SkipSeconds] ?: new.skipSeconds, this[PlayNext] ?: new.playNext)
+    return Settings(this[SkipSeconds] ?: new.skipSeconds, this[AutoplayEnabled] ?: new.isAutoplayEnabled)
 }

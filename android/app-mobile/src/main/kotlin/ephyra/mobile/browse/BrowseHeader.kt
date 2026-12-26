@@ -30,9 +30,9 @@ import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.shared.R as Shared
+import ephyra.shared.features.tab
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.session.tab
 
 /** What is over the posters: which there are, how many, and their order. A tablet also has the name of the page */
 @Composable

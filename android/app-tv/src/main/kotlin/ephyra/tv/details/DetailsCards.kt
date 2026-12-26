@@ -6,10 +6,10 @@ import ephyra.core.Chapter
 import ephyra.core.Extra
 import ephyra.core.Item
 import ephyra.core.Person
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.initials
 import ephyra.shared.look.HeadAndShoulders
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.initials
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.progress
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
 import ephyra.tv.ui.TextStyles
@@ -31,7 +31,7 @@ object DetailsLooks {
 }
 
 /** What the cards of each section show */
-class DetailsCards(private val texts: DetailsTexts) {
+class DetailsCards(private val texts: DetailsFormatter) {
     /** On the page of an episode, [page], that one has an outline */
     fun episode(episode: Item, page: Item): CardContent {
         val current = episode.id == page.id
@@ -48,8 +48,8 @@ class DetailsCards(private val texts: DetailsTexts) {
     }
 
     fun similar(item: Item) = CardContent(item.id, item.name, item.year?.toString().orEmpty(), item.poster)
-    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.time(chapter), chapter.image)
-    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extra(extra), extra.image, plays = true)
+    fun chapter(chapter: Chapter) = CardContent("${chapter.startMs}", chapter.name, texts.startTime(chapter), chapter.image)
+    fun extra(extra: Extra) = CardContent(extra.id, extra.name, texts.extraDetail(extra), extra.image, plays = true)
 
     fun person(person: Person, number: Int) =
         CardContent("$number ${person.name}", person.name, texts.role(person), person.image, initials(person.name))

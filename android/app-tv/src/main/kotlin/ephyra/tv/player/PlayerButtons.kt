@@ -31,7 +31,7 @@ import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.trackTexts
+import ephyra.shared.ui.format.rememberTrackFormatter
 import ephyra.tv.R
 import ephyra.tv.components.AudioMenu
 import ephyra.tv.components.SubtitlesMenu
@@ -66,7 +66,7 @@ fun PlayButton(plays: Boolean, press: () -> Unit, modifier: Modifier) {
 
 @Composable
 fun TrackButtons(version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit, inMenu: (Boolean) -> Unit) {
-    val texts = trackTexts()
+    val texts = rememberTrackFormatter()
     val audio = version.audio.find { it.index == tracks.audio }
     val subtitles = version.subtitles.find { it.index == tracks.subtitles }
     val off = stringResource(Shared.string.track_off)

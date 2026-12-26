@@ -23,15 +23,15 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsPage
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsPage
 import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.progress
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.IconButton
 import ephyra.tv.components.PrimaryButton
@@ -52,14 +52,14 @@ fun Context.topLogo(item: Item, density: Density) =
 @Composable
 fun Top(
     page: DetailsPage,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     choose: DetailsChoices,
     play: () -> Unit,
     open: (ItemId) -> Unit,
     row: (Int) -> Modifier,
 ) {
     val item = page.details.item
-    val file = page.file
+    val file = page.media
 
     Column(
         Modifier.fillMaxHeight().padding(start = 48.dp, bottom = if (item.kind == Kind.MOVIE) 27.dp else 30.dp).width(430.dp),
@@ -94,14 +94,14 @@ private fun Facts(facts: String, score: String?) = Row(verticalAlignment = Align
 @Composable
 private fun TopButtons(
     page: DetailsPage,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     mark: (Mark) -> Unit,
     play: () -> Unit,
     open: (ItemId) -> Unit,
     modifier: Modifier,
 ) {
     val item = page.details.item
-    val next = page.play
+    val next = page.playItem
     val series = item.seriesId
     val parts = rememberParts(first = if (next == null) 1 else 0)
 
@@ -111,7 +111,7 @@ private fun TopButtons(
             Arrangement.spacedBy(10.dp),
             Alignment.CenterVertically,
         ) {
-            if (next != null) PrimaryButton(texts.play(item, next), play, Shared.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
+            if (next != null) PrimaryButton(texts.playButton(item, next), play, Shared.drawable.ic_play, Modifier.part(0).padding(end = 4.dp))
             IconButton(
                 Shared.drawable.ic_check,
                 stringResource(if (item.watched) Shared.string.details_watched else Shared.string.details_mark_watched),

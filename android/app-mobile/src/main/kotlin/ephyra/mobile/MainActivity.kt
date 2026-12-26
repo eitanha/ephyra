@@ -11,7 +11,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import ephyra.core.Account
 import ephyra.mobile.ui.drawBehindBars
-import ephyra.shared.session.SessionViewModel
+import ephyra.shared.features.SessionViewModel
 import ephyra.shared.wiring
 
 /** Everything one signed-in user sees. Another user gets another one, so closing it closes their session */

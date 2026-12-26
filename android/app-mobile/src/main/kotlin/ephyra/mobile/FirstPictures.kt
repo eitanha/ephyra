@@ -33,13 +33,13 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.pageEdges
 import ephyra.mobile.ui.sizes
 import ephyra.mobile.ui.windowSize
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.home.Home
-import ephyra.shared.home.HomeRow
+import ephyra.shared.features.browse.hasHeadings
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Home
+import ephyra.shared.features.home.HomeRow
 import ephyra.shared.images.InitialImages
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.visibleCards
-import ephyra.shared.texts.hasHeadings
 
 /**
  * The pictures that are on the screen when a page opens, to load them before it is built. They are asked for as the page does it, so
@@ -59,14 +59,14 @@ class FirstPictures(
     private val space get() = window.width - start - edges.calculateEndPadding(direction)
 
     fun home(page: Home): InitialImages {
-        val about = page.featured?.about ?: return InitialImages()
+        val about = page.featured?.title ?: return InitialImages()
         val rows = below(edges.calculateTopPadding() + sizes.homeTop + featuredHeight(window), page.rows.map(::row))
         return InitialImages(context.featuredPictures(about, space, window, density) + rows.pictures())
     }
 
     private fun row(of: HomeRow): PictureRow {
-        val look = sizes.look(of.title)
-        return PictureRow(of.items.map(of.title::picture), look, title, texts(look))
+        val look = sizes.look(of.type)
+        return PictureRow(of.items.map(of.type::picture), look, title, texts(look))
     }
 
     /** Only the top. The sections look in below it, but the user can already play without them */

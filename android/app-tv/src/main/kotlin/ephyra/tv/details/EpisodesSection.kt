@@ -17,11 +17,11 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsSection
-import ephyra.shared.details.Episodes
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsSection
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.DetailsTexts
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SeasonChips
 import ephyra.tv.components.SectionTitle
@@ -38,7 +38,7 @@ import ephyra.tv.ui.entersFromAbove
 fun EpisodesSection(
     section: DetailsSection.Seasons,
     page: Item,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     cards: DetailsCards,
     remote: Remote,
     choose: (ItemId) -> Unit,
@@ -47,23 +47,23 @@ fun EpisodesSection(
     below: () -> Float,
 ) {
     val episodes = section.episodes
-    val items = episodes.items.orEmpty()
+    val items = episodes.episodes.orEmpty()
     val cardRow = remember { FocusRequester() }
 
     Column(Modifier.entersFromAbove(cardRow), Arrangement.spacedBy(12.dp)) {
         Seasons(episodes, texts, choose, row(0))
-        key(episodes.shown) { // Another season starts at its own first card
+        key(episodes.loadedSeasonId) { // Another season starts at its own first card
             val shown = remember(items, page.id, cards) { items.map { cards.episode(it, page) } }
-            CardRow(shown, DetailsLooks.Episode, remote, { open(items[it].id) }, row(1).focusRequester(cardRow), section.opensAt, about = below)
+            CardRow(shown, DetailsLooks.Episode, remote, { open(items[it].id) }, row(1).focusRequester(cardRow), section.initialIndex, about = below)
         }
     }
 }
 
 @Composable
-private fun Seasons(episodes: Episodes, texts: DetailsTexts, choose: (ItemId) -> Unit, modifier: Modifier) {
+private fun Seasons(episodes: SeasonEpisodes, texts: DetailsFormatter, choose: (ItemId) -> Unit, modifier: Modifier) {
     Row(Modifier.fillMaxWidth().padding(horizontal = 48.dp), verticalAlignment = Alignment.CenterVertically) {
         SectionTitle(stringResource(Shared.string.details_episodes))
         SeasonChips(episodes, choose, modifier.weight(1f))
-        episodes.items?.let { Label(texts.count(it), TextStyles.Status, Colors.Secondary, lines = 1) }
+        episodes.episodes?.let { Label(texts.episodeCount(it), TextStyles.Status, Colors.Secondary, lines = 1) }
     }
 }

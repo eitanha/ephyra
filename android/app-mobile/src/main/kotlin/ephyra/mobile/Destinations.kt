@@ -1,6 +1,6 @@
 package ephyra.mobile
 
-import ephyra.shared.session.Destination
+import ephyra.shared.features.Destination
 import kotlinx.serialization.Serializable
 
 /** Looking for a movie or a series by its name. The TV app has no such page yet */

@@ -23,8 +23,8 @@ import ephyra.shared.images.imageRequest
 import ephyra.shared.images.loadBitmap
 import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.progress
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.Shade
 import ephyra.tv.ui.TextStyles
@@ -51,7 +51,7 @@ class Studio(
     private val context: Context,
     private val density: Density,
     private val measurer: TextMeasurer,
-    private val texts: ItemTexts,
+    private val texts: ItemFormatter,
 ) {
     /** A row's title. The biggest it gets is as big as it is measured */
     suspend fun rowTitle(text: String) = withContext(ImageDispatcher) {
@@ -126,5 +126,5 @@ fun rememberStudio(): Studio {
     val density = LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 0) // Its cache is not made for several threads
 
-    return remember(context, resources, density, measurer) { Studio(context, density, measurer, ItemTexts(resources)) }
+    return remember(context, resources, density, measurer) { Studio(context, density, measurer, ItemFormatter(resources)) }
 }

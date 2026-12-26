@@ -14,12 +14,12 @@ import ephyra.core.Kind
 import ephyra.core.Sort
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.Episodes
-import ephyra.shared.home.Featured
-import ephyra.shared.home.Home
-import ephyra.shared.home.HomeRow
-import ephyra.shared.home.RowTitle
+import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.home.Featured
+import ephyra.shared.features.home.Home
+import ephyra.shared.features.home.HomeRow
 import ephyra.shared.images.imageRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
@@ -37,7 +37,7 @@ class FirstPicturesTest {
     private val harbor = item("harbor", Kind.SERIES)
     private val home = Home(
         Featured(harbor, harbor),
-        listOf(HomeRow(RowTitle.ContinueWatching, movies), HomeRow(RowTitle.Added(Kind.MOVIE), movies)),
+        listOf(HomeRow(HomeRowType.ContinueWatching, movies), HomeRow(HomeRowType.RecentlyAdded(Kind.MOVIE), movies)),
     )
 
     @Test
@@ -58,7 +58,7 @@ class FirstPicturesTest {
 
     @Test
     fun `Details does not wait for its sections`() {
-        val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
+        val page = DetailsPage(details(harbor), null, SeasonEpisodes.Empty, similar = null)
 
         assertEquals(1, tablet.details(page).requests.size)
         assertEquals(tablet.details(page).requests, tablet.details(page.copy(similar = movies)).requests)

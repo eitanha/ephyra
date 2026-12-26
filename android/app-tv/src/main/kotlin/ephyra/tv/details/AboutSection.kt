@@ -15,10 +15,10 @@ import androidx.compose.ui.unit.dp
 import ephyra.core.Details
 import ephyra.core.MediaVersion
 import ephyra.shared.R as Shared
+import ephyra.shared.features.details.AboutFormatter
+import ephyra.shared.features.details.Fact
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.AboutTexts
-import ephyra.shared.texts.Fact
 import ephyra.tv.components.SectionTitle
 import ephyra.tv.ui.TextStyles
 
@@ -28,7 +28,7 @@ private const val COLUMNS = 4
 @Composable
 fun AboutSection(details: Details, version: MediaVersion?) {
     val resources = LocalResources.current
-    val facts = remember(details, version, resources) { AboutTexts(resources).facts(details, version) }
+    val facts = remember(details, version, resources) { AboutFormatter(resources).facts(details, version) }
 
     Column(Modifier.fillMaxWidth().padding(horizontal = 48.dp), Arrangement.spacedBy(14.dp)) {
         SectionTitle(stringResource(Shared.string.details_about))

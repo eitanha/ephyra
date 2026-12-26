@@ -37,8 +37,8 @@ import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.fade
 import ephyra.shared.playback.PlayerStatus
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
 
 private val BetweenCorners = 8.dp
 private val Dark = Colors.Film.copy(alpha = .7f)
@@ -131,9 +131,9 @@ fun TopBar(item: Item?, leave: () -> Unit, corner: @Composable () -> Unit = {}) 
 @Composable
 private fun Titles(item: Item) {
     val resources = LocalResources.current
-    val texts = remember(resources) { ItemTexts(resources) }
-    val episode = texts.episode(item)
-    val detail = if (episode == null) item.year?.toString() else line(episode, item.name)
+    val texts = remember(resources) { ItemFormatter(resources) }
+    val episode = texts.episodeNumber(item)
+    val detail = if (episode == null) item.year?.toString() else joinParts(episode, item.name)
 
     Label(texts.title(item), playerSizes().title, Colors.Text, lines = 1, Modifier.semantics { heading() })
     if (detail != null) Label(detail, playerSizes().detail, Colors.Secondary, lines = 1)

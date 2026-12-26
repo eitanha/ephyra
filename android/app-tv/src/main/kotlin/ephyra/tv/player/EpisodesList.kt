@@ -20,14 +20,14 @@ import androidx.compose.ui.res.stringResource
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.core.text
-import ephyra.shared.details.Episodes
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.UiState
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
+import ephyra.shared.ui.format.progress
+import ephyra.shared.ui.format.text
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardRow
 import ephyra.tv.components.SeasonChips
@@ -38,7 +38,7 @@ import ephyra.tv.ui.startFocus
 /** The seasons of the series, and the episodes of one of them. The remote starts on the one that [plays], which is at [positionMs] */
 @Composable
 fun EpisodesList(
-    state: UiState<Episodes>,
+    state: UiState<SeasonEpisodes>,
     plays: Item,
     positionMs: Long,
     remote: Remote,
@@ -47,7 +47,7 @@ fun EpisodesList(
 ) {
     val (episodes, error) = state
     val resources = LocalResources.current
-    val items = episodes?.items.orEmpty()
+    val items = episodes?.episodes.orEmpty()
     val cards = remember(items, resources) { items.map { card(it, plays, positionMs, resources) } }
     var inSeasons by remember { mutableStateOf(false) }
 
@@ -57,7 +57,7 @@ fun EpisodesList(
         else SeasonChips(episodes, choose, Modifier.weight(1f).onFocusChanged { inSeasons = it.hasFocus })
     }
     Box(Modifier.fillMaxWidth().height(SheetCard.height(LocalDensity.current))) {
-        if (items.isNotEmpty()) key(episodes?.shown) { // Another season starts at its own first card
+        if (items.isNotEmpty()) key(episodes?.loadedSeasonId) { // Another season starts at its own first card
             val first = items.indexOfFirst { it.id == plays.id }.coerceAtLeast(0)
             CardRow(cards, SheetCard, remote, { play(items[it].id) }, Modifier.startFocus { inSeasons }, first, SheetMargin)
         }
@@ -68,14 +68,14 @@ fun EpisodesList(
 }
 
 private fun card(episode: Item, plays: Item, positionMs: Long, resources: Resources): CardContent {
-    val texts = ItemTexts(resources)
+    val texts = ItemFormatter(resources)
     val current = episode.id == plays.id
     val now = if (current) episode.copy(positionMs = positionMs.toULong()) else episode // The server knows where it was a while ago
 
     return CardContent(
         episode.id,
         texts.episodeTitle(episode),
-        line(resources.getString(Shared.string.player_playing).takeIf { current }, texts.time(now)),
+        joinParts(resources.getString(Shared.string.player_playing).takeIf { current }, texts.remainingDuration(now)),
         episode.backdrop,
         watched = episode.watched,
         progress = now.progress(),

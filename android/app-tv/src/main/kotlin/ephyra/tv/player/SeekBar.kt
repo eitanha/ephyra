@@ -43,7 +43,7 @@ import ephyra.shared.features.player.centeredAbove
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.drawProgressLine
-import ephyra.shared.texts.clock
+import ephyra.shared.ui.format.formatTimestamp
 import ephyra.tv.ui.TextStyles
 
 val PreviewSize = DpSize(256.dp, 144.dp)
@@ -56,7 +56,7 @@ fun SeekBar(controls: ControlsState, lengthMs: Long, preview: SeekPreview?, modi
     val name = stringResource(Shared.string.player_position)
     val whole = lengthMs.coerceAtLeast(1).toFloat()
     val mark = controls.markMs / whole
-    val time = clock(controls.markMs)
+    val time = formatTimestamp(controls.markMs)
 
     Row(modifier, Arrangement.spacedBy(20.dp), Alignment.CenterVertically) {
         Box(

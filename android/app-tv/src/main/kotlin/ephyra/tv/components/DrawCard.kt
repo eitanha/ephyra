@@ -24,7 +24,6 @@ import androidx.compose.ui.util.lerp
 import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.drawProgressLine
-import ephyra.shared.texts.line
 
 /** How much bigger the picture of the card with the remote is */
 private const val GROWN = 1.05f

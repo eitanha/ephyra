@@ -39,13 +39,13 @@ import ephyra.mobile.components.divider
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.pressLine
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
+import ephyra.shared.features.signin.ManageUserState
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.MOVE
 import ephyra.shared.settings.Settings
-import ephyra.shared.signin.ManageState
+import ephyra.shared.ui.format.text
 
 private val Skips = listOf(5, 10, 15, 20, 30)
 
@@ -65,10 +65,10 @@ fun PlaybackLines(settings: Settings, chooseSkip: (Int) -> Unit, choosePlayNext:
     Line(
         stringResource(R.string.settings_play_next),
         stringResource(R.string.settings_play_next_detail),
-        { choosePlayNext(!settings.playNext) },
-        Modifier.semantics { toggleableState = ToggleableState(settings.playNext) }.drawBehind { divider() },
+        { choosePlayNext(!settings.isAutoplayEnabled) },
+        Modifier.semantics { toggleableState = ToggleableState(settings.isAutoplayEnabled) }.drawBehind { divider() },
         role = Role.Switch,
-    ) { Switch(settings.playNext) }
+    ) { Switch(settings.isAutoplayEnabled) }
 }
 
 @Composable
@@ -83,7 +83,7 @@ private fun skipOptions(current: Int, choose: (Int) -> Unit) = OptionList(
 private fun seconds(count: Int) = pluralStringResource(R.plurals.settings_seconds, count, count)
 
 @Composable
-fun AccountLines(user: ManageState, switchUser: () -> Unit, signOut: () -> Unit) = Column {
+fun AccountLines(user: ManageUserState, switchUser: () -> Unit, signOut: () -> Unit) = Column {
     Line(
         stringResource(R.string.settings_switch_user),
         user.account?.let { stringResource(R.string.settings_signed_in, it.name) },
@@ -92,7 +92,7 @@ fun AccountLines(user: ManageState, switchUser: () -> Unit, signOut: () -> Unit)
     ) { Leads() }
     Line(
         stringResource(Shared.string.manage_sign_out),
-        user.problem?.let { stringResource(it.text()) },
+        user.error?.let { stringResource(it.text()) },
         signOut,
         Modifier.drawBehind { divider() },
         icon = R.drawable.ic_sign_out,

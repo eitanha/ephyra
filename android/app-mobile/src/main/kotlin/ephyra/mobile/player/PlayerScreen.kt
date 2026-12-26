@@ -28,7 +28,7 @@ import ephyra.core.PlaybackTracks
 import ephyra.mobile.R
 import ephyra.mobile.ui.isInSmallWindow
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
+import ephyra.shared.features.UiState
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.PlayerViewModel
 import ephyra.shared.features.player.SeekPreview
@@ -52,7 +52,7 @@ fun PlayerScreen(viewModel: PlayerViewModel, settings: Settings, leaves: Boolean
     val preview by viewModel.seekPreview.collectAsStateWithLifecycle()
     val intro by viewModel.intro.collectAsStateWithLifecycle()
     var declined by rememberSaveable { mutableStateOf(false) }
-    val playsNext = settings.playNext && !declined
+    val playsNext = settings.isAutoplayEnabled && !declined
     val actions = PlayerActions(viewModel::select, viewModel::updateSeekPosition, play, declineNext = { declined = true }, leave)
     val (now, error) = state
     val next = now?.next?.takeIf { playsNext }

@@ -37,8 +37,8 @@ import ephyra.shared.look.Label
 import ephyra.shared.look.MOVE
 import ephyra.shared.look.Move
 import ephyra.shared.look.fade
-import ephyra.shared.texts.ItemTexts
-import ephyra.shared.texts.line
+import ephyra.shared.ui.format.ItemFormatter
+import ephyra.shared.ui.format.joinParts
 import kotlin.math.ceil
 
 /** How long before the end the next episode is announced, in seconds */
@@ -74,7 +74,7 @@ private val CardShape = RoundedCornerShape(10.dp)
 @Composable
 private fun UpNext(next: Item, seconds: Int, play: () -> Unit, decline: () -> Unit) {
     val resources = LocalResources.current
-    val title = remember(next, resources) { line(ItemTexts(resources).episode(next), next.name) }
+    val title = remember(next, resources) { joinParts(ItemFormatter(resources).episodeNumber(next), next.name) }
 
     Column(
         Modifier

@@ -27,31 +27,31 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsSection
-import ephyra.shared.details.Episodes
+import ephyra.shared.features.SeasonEpisodes
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsSection
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.texts.DetailsTexts
 
 private val UnderHeader = 16.dp
 
 /** The seasons of a series, and the episodes of one of them. The row opens at the one that will play */
 @Composable
-fun EpisodesSection(section: DetailsSection.Seasons, page: Item, texts: DetailsTexts, actions: DetailsActions) {
+fun EpisodesSection(section: DetailsSection.Seasons, page: Item, texts: DetailsFormatter, actions: DetailsActions) {
     val episodes = section.episodes
-    val items = episodes.items.orEmpty()
-    val count = episodes.items?.let(texts::count).orEmpty()
+    val items = episodes.episodes.orEmpty()
+    val count = episodes.episodes?.let(texts::episodeCount).orEmpty()
 
     Column(verticalArrangement = Arrangement.spacedBy(UnderHeader)) {
         if (isWide()) WideHeader(episodes, count, actions.season) else PhoneHeader(episodes, count, actions.season)
-        key(episodes.shown) { // Another season starts at its own first card
-            CardRow(items, rememberLazyListState(section.opensAt)) { EpisodeCard(it, isCurrent = it.id == page.id, texts) { actions.openInSeries(it.id) } }
+        key(episodes.loadedSeasonId) { // Another season starts at its own first card
+            CardRow(items, rememberLazyListState(section.initialIndex)) { EpisodeCard(it, isCurrent = it.id == page.id, texts) { actions.openInSeries(it.id) } }
         }
     }
 }
 
 @Composable
-private fun PhoneHeader(episodes: Episodes, count: String, choose: (ItemId) -> Unit) {
+private fun PhoneHeader(episodes: SeasonEpisodes, count: String, choose: (ItemId) -> Unit) {
     val seasons = episodes.seasons
 
     Column(Modifier.padding(sideEdges()), Arrangement.spacedBy(8.dp)) {
@@ -59,11 +59,11 @@ private fun PhoneHeader(episodes: Episodes, count: String, choose: (ItemId) -> U
             Title()
             Box(Modifier.weight(1f), Alignment.CenterEnd) {
                 DropButton(
-                    episodes.current?.name.orEmpty(),
+                    episodes.currentSeason?.name.orEmpty(),
                     OptionList(
                         stringResource(R.string.details_season),
                         seasons.map { Option(it.name) },
-                        selected = seasons.indexOfFirst { it.id == episodes.current?.id },
+                        selected = seasons.indexOfFirst { it.id == episodes.currentSeason?.id },
                         choose = { choose(seasons[it].id) },
                     ),
                 )
@@ -74,7 +74,7 @@ private fun PhoneHeader(episodes: Episodes, count: String, choose: (ItemId) -> U
 }
 
 @Composable
-private fun WideHeader(episodes: Episodes, count: String, choose: (ItemId) -> Unit) {
+private fun WideHeader(episodes: SeasonEpisodes, count: String, choose: (ItemId) -> Unit) {
     Row(Modifier.padding(sideEdges()), Arrangement.spacedBy(24.dp), Alignment.CenterVertically) {
         Title()
         SeasonChips(episodes, choose, Modifier.weight(1f))

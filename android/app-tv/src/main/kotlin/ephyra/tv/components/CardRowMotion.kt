@@ -5,7 +5,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.progress
 import ephyra.tv.ui.LetGo
 import ephyra.tv.ui.Looks
 import ephyra.tv.ui.Motion

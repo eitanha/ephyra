@@ -25,9 +25,9 @@ The only Kotlin code that calls the generated UniFFI bindings. View models see a
 ```kotlin
 class Library(
     private val core: CoreLibraryInterface,
-    private val background: CoroutineDispatcher = Dispatchers.Default,
+    private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    fun find(query: Query, limit: Int = 100): Flow<List<Item>> = flow {
+    fun items(query: Query, limit: Int = 100): Flow<List<Item>> = flow {
         while (true) {
             val version = core.version()
 
@@ -36,30 +36,30 @@ class Library(
 
             core.waitForChange(sinceVersion = version)
         }
-    }.distinctUntilChanged().flowOn(background)
+    }.distinctUntilChanged().flowOn(dispatcher)
 
-    fun details(id: ItemId): Flow<Details> = flow {
+    fun details(itemId: ItemId): Flow<Details> = flow {
         while (true) {
             val version = core.version()
 
-            core.cachedDetails(id)?.let { emit(it) }
-            emit(core.details(id))
+            core.cachedDetails(itemId)?.let { emit(it) }
+            emit(core.details(itemId))
 
             core.waitForChange(sinceVersion = version)
         }
-    }.distinctUntilChanged().flowOn(background)
+    }.distinctUntilChanged().flowOn(dispatcher)
 
-    suspend fun mark(id: ItemId, mark: Mark) = withContext(background) { core.mark(id, mark) }
+    suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 }
 ```
 
 A page asks for what it wants, and gets every update by itself:
 
 ```kotlin
-class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
-    private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = season, sort = Sort.NAME))
+class SeasonViewModel(library: Library, seasonId: ItemId) : ViewModel() {
+    private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = seasonId, sort = Sort.NAME))
 
-    val episodes = library.find(query)
+    val episodes = library.items(query)
         .asUiState(viewModelScope)
 }
 ```
@@ -71,19 +71,19 @@ class SeasonViewModel(library: Library, season: ItemId) : ViewModel() {
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
 /** Never fails: what went wrong comes with the last value. So one part of a page can fail, and the others go on */
-fun <T> Flow<T>.orError(): Flow<UiState<T>>
+fun <T> Flow<T>.catchErrors(): Flow<UiState<T>>
 
 /** Adds the parts that belong to a value. They start again only for another value */
-fun <T, R> Flow<UiState<T>>.withParts(parts: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
+fun <T, R> Flow<UiState<T>>.flatMapValue(transform: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
 
 /** Holds the first value back until [load] is done with it, for 3 seconds at most. After that everything goes straight on */
-fun <T : Any> Flow<UiState<T>>.waitFor(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>>
+fun <T : Any> Flow<UiState<T>>.awaitFirst(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>>
 
-/** Keeps the last value on the page when something goes wrong. [again] loads once more, for "Try again" */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+/** Keeps the last value on the page when something goes wrong. [retries] load once more, for "Try again" */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
 
 /** The same for a page of parts that already say what went wrong */
-fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
@@ -91,10 +91,10 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
 - **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
-- **[A page has no value until its first screen has loaded](#the-first-screen),** which `waitFor` sees to.
-- **"Try again" is for everything on the screen.** The session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is pressed. The parts ask the same server, so they have usually failed together.
-- **A page of several parts turns each part's error into a value** with `orError`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
-- **`fresh()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
+- **[A page has no value until its first screen has loaded](#the-first-screen),** which `awaitFirst` sees to.
+- **"Try again" is for everything on the screen.** A session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is requested. The parts ask the same server, so they have usually failed together.
+- **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
+- **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
@@ -106,11 +106,11 @@ fun <T> Flow<UiState<T>>.keepLast(scope: CoroutineScope, again: Flow<Unit> = emp
 Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other. Only Details does not wait for all of it: [its top is enough](#details).
 
 ```kotlin
-val home = source.home().orError().waitFor { it.map(firstScreen).load() }.keepLast(viewModelScope, retry.pressed)
+val home = loader.home().catchErrors().awaitFirst { it.map(initialImages).load() }.stateInKeepingLast(viewModelScope, retry.requests)
 ```
 
 - **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
-- **`firstScreen` says which pictures are on the screen** when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page, and a test in each app compares its requests with the sizes of the design. A picture that cannot be loaded does not hold the page up.
+- **`initialImages` says which pictures are on the screen** when the page opens. The view model gets it from the app, since each app draws its pictures at a size of its own: `FirstPictures` has one for each kind of page, and a test in each app compares its requests with the sizes of the design. A picture that cannot be loaded does not hold the page up.
 - **3 seconds at most** (provisional), from when the page has its data. Then it shows with what it has, and the rest appears when it is there. One slow picture must not keep the user from playing.
 - **No picture is loaded twice.** What is still loading after the 3 seconds goes on, and so does what a newer value still has. The page then waits for the same download.
 - **A newer value that comes meanwhile takes the place of the first,** and the page waits for its pictures too.
@@ -119,40 +119,40 @@ val home = source.home().orError().waitFor { it.map(firstScreen).load() }.keepLa
 
 ### Big lists
 
-A list that can be longer than 100 items uses a `GrowingList`, which [asks for a longer list](../core/server-data.md#big-lists) as the user scrolls:
+A list that can be longer than 100 items uses a `PaginatedItems`, which [asks for a longer list](../core/server-data.md#big-lists) as the user scrolls:
 
 ```kotlin
 /** A list that gets longer as the user scrolls */
 @OptIn(ExperimentalCoroutinesApi::class)
-class GrowingList(
+class PaginatedItems(
     library: Library,
     filter: Filter,
     scope: CoroutineScope,
     private val retry: Retry,
-    firstScreen: (List<Item>) -> InitialImages = { InitialImages() },
+    initialImages: (List<Item>) -> InitialImages = { InitialImages() },
 ) {
     private val limit = MutableStateFlow(100)
 
     val items: StateFlow<UiState<List<Item>>> = limit
-        .flatMapLatest { library.find(Query.Items(filter), it) }
-        .orError()
-        .waitFor { it.map(firstScreen).load() }
-        .keepLast(scope, retry.pressed)
+        .flatMapLatest { library.items(Query.Items(filter), it) }
+        .catchErrors()
+        .awaitFirst { it.map(initialImages).load() }
+        .stateInKeepingLast(scope, retry.requests)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
-    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.pressed)
+    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.requests)
 
     /** Called when the user nears the end */
-    fun more() {
+    fun loadMore() {
         val isFull = items.value.value?.size == limit.value
         if (isFull) limit.value *= 2
     }
 
-    fun tryAgain() = retry.press()
+    fun retry() = retry.request()
 }
 ```
 
-- **The page calls `more()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
+- **The page calls `loadMore()` whenever the user is near the end.** Calling it many times is harmless: it does nothing until the longer list has arrived, or when there is no more.
 - **What is on screen stays** while the longer list loads.
 
 ### Browse
@@ -162,21 +162,21 @@ class GrowingList(
 | `BrowseViewModel` | All movies, or all shows, with the genre and the order the user picked |
 | `SeeAllViewModel` | All of what one row of Home shows the start of |
 
-- **One `GrowingList` for each genre and order,** kept while the page is open. So going back to a genre shows it at once.
-- **`SearchViewModel` finds movies and series by their name,** 300 ms (provisional) after the user stops typing. It has one `GrowingList` for the text, and shows it once that has an answer.
+- **One `PaginatedItems` for each genre and order,** kept while the page is open. So going back to a genre shows it at once.
+- **`SearchViewModel` finds movies and series by their name,** 300 ms (provisional) after the user stops typing. It has one `PaginatedItems` for the text, and shows it once that has an answer.
 - **What the user picked is in `SavedStateHandle`,** so it is still there after Android killed the app. Leaving the page forgets it.
 - **After Android killed the app, a list starts at 100 items again.** A place further down moves to the last of them. That is rare, and asking for thousands of items at launch would slow down every return.
 
 ## Home
 
-`HomeSource` puts Home together from the library, and `HomeViewModel` shows it as one state. The app only draws it.
+`HomeLoader` puts Home together from the library, and `HomeViewModel` shows it as one state. The app only draws it.
 
 ```kotlin
 /** What Home shows. It opens with [featured], and the [rows] are below it. None of them is empty */
 data class Home(val featured: Featured?, val rows: List<HomeRow>)
 
-/** What Home opens with. For an episode, [about] is its series and [play] is the episode. Otherwise they are the same */
-data class Featured(val about: Item, val play: Item)
+/** What Home opens with. For an episode, [title] is its series and [playItem] is the episode. Otherwise they are the same */
+data class Featured(val title: Item, val playItem: Item)
 ```
 
 | Row | What is in it |
@@ -185,9 +185,9 @@ data class Featured(val about: Item, val play: Item)
 | Recently added in Movies, and in TV Shows | The newest first |
 | A genre, such as "Crime TV Shows" | The newest of that genre. At most 4 of these rows for movies and 4 for shows (provisional) |
 
-- **Continue watching is Jellyfin's Resume and Next Up in one row.** `goingOn` merges them. A series shows the episode that was watched last when it was not finished, and otherwise the next one. An episode left halfway long ago therefore does not hold a series back.
+- **Continue watching is Jellyfin's Resume and Next Up in one row.** `mergeContinueWatching` merges them. A series shows the episode that was watched last when it was not finished, and otherwise the next one. An episode left halfway long ago therefore does not hold a series back.
 - **The user's history gives the order,** since Jellyfin does not say when the series of a next episode was watched. Home looks at the last 50 (provisional). What is older comes last.
-- **Movies and shows take turns,** in the recent additions and in the genres. `genreRows` picks the genres: first the most common in Continue watching, then the most common among the recent additions. So a user who has not watched anything has them too.
+- **Movies and shows take turns,** in the recent additions and in the genres. `selectGenres` picks the genres: first the most common in Continue watching, then the most common among the recent additions. So a user who has not watched anything has them too.
 - **Featured is the first of Continue watching,** or the newest addition when there is nothing to continue.
 - **Home waits until every row has an answer,** so a slow row does not push the others down when it arrives.
 - **An empty row is left out.** Then the next one takes its place.
@@ -197,7 +197,7 @@ data class Featured(val about: Item, val play: Item)
 
 ## Details
 
-`DetailsSource` puts the page of one item together, and `DetailsViewModel` shows it as one state. What it holds depends on the kind of item:
+`DetailsLoader` puts the page of one item together, and `DetailsViewModel` shows it as one state. What it holds depends on the kind of item:
 
 | Page of | Besides its `Details` |
 | --- | --- |
@@ -205,7 +205,7 @@ data class Featured(val about: Item, val play: Item)
 | A series | The episode to go on with, the seasons with the episodes of one of them, and what is like it |
 | An episode | The seasons of its series, with the episodes of one of them |
 
-- **The seasons are the same part on both pages, and in the player:** `Library.episodes`. It opens at the season of the episode that will play. The specials come last.
+- **The seasons are the same part on both pages, and in the player:** `Library.seasonEpisodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
 - **The page only waits for its top:** the picture and the logo. No section is a part of its [first screen](#the-first-screen), although the first one looks in at the bottom. The user can play without it, so it appears when it is there.
@@ -220,14 +220,14 @@ The screens differ, but the design is one, and so are the rules for what the use
 
 | Folder | Holds |
 | --- | --- |
-| `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
+| `ui/format/` | What the user reads about an item and its tracks, such as "S5 · E9 · 31 min left". What only one page says is beside that page, such as `DetailsFormatter` in `features/details/`. The texts themselves are in `strings.xml` |
 | `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `RemoteImage`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
 | `playback/` | Besides [the player itself](#player): `VideoSurface`, which is the picture, and `TextSubtitles` over it |
 | `features/player/` | `SeekPreviewImage`, `RemainingTime` beside the bar, and which chapter plays |
-| `images/` | [Coil](#pictures) for both apps, and the requests for what a page [shows first](#the-first-screen) |
+| `images/` | [Coil](#images) for both apps, and the requests for what a page [shows first](#the-first-screen) |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
-| `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
-| `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
+| `features/signin/SignInDestination.kt` | Where someone can be before they are signed in, and where Back leads from there |
+| `features/Destination.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
 
 - **A text that both apps show is here,** so it is translated once. One that only a single app shows is in that app.
 - **No sizes.** An icon has the size of the TV's design, and the mobile app gives it another one. A phone, a tablet and a TV have their own, so each app has its own text styles, made with `inter()`, and passes the size of a picture.
@@ -241,19 +241,19 @@ One view model holds the open account. Every signed-in page belongs to the same 
 
 ```kotlin
 /** The open account. Its session closes when the signed-in screens are gone */
-class SessionViewModel(client: ClientInterface, accounts: Accounts, state: SavedStateHandle) : ViewModel() {
-    /** Its id */
-    val account: String = checkNotNull(state[ACCOUNT]) { "no account to open" }
+class SessionViewModel(client: ClientInterface, accounts: Accounts, savedState: SavedStateHandle) : ViewModel() {
+    val accountId: String = checkNotNull(savedState[ACCOUNT]) { "no account to open" }
 
-    private val core = client.openSession(account)
+    private val core = client.openSession(accountId)
 
     val session = Session(core)
+    val retry = Retry()
 
     /** For the bar at the top of every page */
-    val viewer = flow {
-        val everyone = accounts.remembered().map { it.id }
-        emitAll(session.account().map { Viewer(it, maxOf(0, everyone.indexOf(it.id))) })
-    }.asUiState(viewModelScope, session.retry.pressed)
+    val currentUser = flow {
+        val accountIds = accounts.saved().map { it.id }
+        emitAll(session.account().map { CurrentUser(it, maxOf(0, accountIds.indexOf(it.id))) })
+    }.asUiState(viewModelScope, retry.requests)
 
     override fun onCleared() = core.close()
 }

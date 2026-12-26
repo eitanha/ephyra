@@ -43,19 +43,19 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
-import ephyra.shared.details.DetailsPage
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsPage
 import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.progress
+import ephyra.shared.ui.format.progress
 
 /** What the item is, and its buttons, at the bottom of its picture or at the left of a wide one */
 @Composable
-fun Top(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) = TopFrame(page.details.item) {
+fun Top(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) = TopFrame(page.details.item) {
     val item = page.details.item
 
     Names(item)
@@ -67,7 +67,7 @@ fun Top(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) = TopFr
         PhoneButtons(page, texts, actions)
         Overview(item, Modifier.padding(top = 8.dp))
     }
-    page.file?.let { MediaChips(page.details.versions, it, actions, Modifier.padding(top = 4.dp)) }
+    page.media?.let { MediaChips(page.details.versions, it, actions, Modifier.padding(top = 4.dp)) }
 }
 
 /** Most of the screen, so that the first section looks in below it, and higher when the texts need more. Without an [item] it has no picture */
@@ -154,9 +154,9 @@ private fun Overview(item: Item, modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PhoneButtons(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) {
+private fun PhoneButtons(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
     val item = page.details.item
-    val next = page.play
+    val next = page.playItem
 
     Row(Modifier.padding(top = 8.dp), Arrangement.spacedBy(10.dp)) {
         if (next != null) Play(page, next, texts, actions, ButtonSize.Medium, Modifier.weight(1f).heightIn(min = 48.dp))
@@ -173,8 +173,8 @@ private fun PhoneButtons(page: DetailsPage, texts: DetailsTexts, actions: Detail
 
 /** A long name ends in "…", and never what is left */
 @Composable
-private fun Left(next: Item, withName: Boolean, texts: DetailsTexts) {
-    val left = texts.left(next).orEmpty()
+private fun Left(next: Item, withName: Boolean, texts: DetailsFormatter) {
+    val left = texts.remaining(next).orEmpty()
 
     Row(Modifier.widthIn(max = 220.dp)) {
         if (withName) Label(next.name, TextStyles.Facts, Colors.Label, lines = 1, Modifier.weight(1f, fill = false))
@@ -184,9 +184,9 @@ private fun Left(next: Item, withName: Boolean, texts: DetailsTexts) {
 
 /** What does not fit in the line goes to the next one */
 @Composable
-private fun WideButtons(page: DetailsPage, texts: DetailsTexts, actions: DetailsActions) {
+private fun WideButtons(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
     val item = page.details.item
-    val next = page.play
+    val next = page.playItem
 
     FlowRow(Modifier.padding(top = 8.dp), Arrangement.spacedBy(12.dp), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
         if (next != null) Play(page, next, texts, actions, ButtonSize.Large)
@@ -202,8 +202,8 @@ private fun WideButtons(page: DetailsPage, texts: DetailsTexts, actions: Details
 }
 
 @Composable
-private fun Play(page: DetailsPage, next: Item, texts: DetailsTexts, actions: DetailsActions, size: ButtonSize, modifier: Modifier = Modifier) =
-    PrimaryButton(texts.play(page.details.item, next), { actions.play(page.choice()) }, Shared.drawable.ic_play, size, modifier)
+private fun Play(page: DetailsPage, next: Item, texts: DetailsFormatter, actions: DetailsActions, size: ButtonSize, modifier: Modifier = Modifier) =
+    PrimaryButton(texts.playButton(page.details.item, next), { actions.play(page.choice()) }, Shared.drawable.ic_play, size, modifier)
 
 @Composable
 private fun SeriesButton(series: String, actions: DetailsActions, size: ButtonSize, modifier: Modifier = Modifier) =

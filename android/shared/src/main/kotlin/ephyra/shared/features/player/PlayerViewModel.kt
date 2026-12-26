@@ -14,13 +14,13 @@ import ephyra.core.MediaVersion
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
-import ephyra.shared.core.Retry
 import ephyra.shared.core.Session
-import ephyra.shared.core.UiState
-import ephyra.shared.core.asUiState
-import ephyra.shared.details.episodes
-import ephyra.shared.details.orElse
 import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.Retry
+import ephyra.shared.features.UiState
+import ephyra.shared.features.asUiState
+import ephyra.shared.features.orElse
+import ephyra.shared.features.seasonEpisodes
 import ephyra.shared.playback.PlayerStatus
 import ephyra.shared.playback.VideoPlayer
 import ephyra.shared.playback.status
@@ -63,7 +63,7 @@ class PlayerViewModel(
     /** Null until the film is open. It closes when the page goes away, and what the user does before it is open again would be lost */
     val tracks = combine(video.tracks, status) { tracks, status -> tracks.takeIf { status.isOpen } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(), null)
-    val nowPlaying = loadAndPlay().asUiState(viewModelScope, retry.pressed)
+    val nowPlaying = loadAndPlay().asUiState(viewModelScope, retry.requests)
 
     /** Where the user seeks to. Null while they do not */
     private val seekPositionMs = MutableStateFlow<Long?>(null)
@@ -88,7 +88,7 @@ class PlayerViewModel(
     @OptIn(ExperimentalCoroutinesApi::class)
     val episodes = nowPlaying.mapNotNull { it.value?.item }
         .distinctUntilChangedBy { it.id }
-        .flatMapLatest { library.episodes(it.seriesId, it, selectedSeasonId) }
+        .flatMapLatest { library.seasonEpisodes(it.seriesId, it, selectedSeasonId) }
         .runningReduce { old, new -> UiState(new.value.orElse(old.value), new.error) }
         .onStart { selectedSeasonId.value = null }
 
@@ -109,7 +109,7 @@ class PlayerViewModel(
         selections.tryEmit(selection)
     }
 
-    fun retry() = retry.press()
+    fun retry() = retry.request()
 
     override fun onCleared() = video.release()
 

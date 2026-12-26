@@ -38,14 +38,14 @@ import androidx.compose.ui.unit.width
 import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.R as Shared
-import ephyra.shared.home.Featured
+import ephyra.shared.features.home.Featured
 import ephyra.shared.images.imageRequest
 import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
-import ephyra.shared.texts.ItemTexts
 import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.format.ItemFormatter
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Cropped
@@ -113,9 +113,9 @@ fun Featured(
     modifier: Modifier = Modifier,
     down: FocusRequester = FocusRequester.Default,
 ) {
-    val about = featured.about
+    val about = featured.title
     val resources = LocalResources.current
-    val items = remember(resources) { ItemTexts(resources) }
+    val items = remember(resources) { ItemFormatter(resources) }
     val facts = remember(about, items) { items.facts(about) }
 
     Column(
@@ -128,7 +128,7 @@ fun Featured(
         if (facts.isNotEmpty()) Label(facts, TextStyles.Facts, Colors.Label, lines = 1)
         about.overview?.let { Label(it, TextStyles.Description, Colors.Description, lines = 2, modifier = Modifier.width(320.dp)) }
 
-        Buttons(items.play(featured.play), { play(featured.play) }, { open(about) }, down)
+        Buttons(items.playButton(featured.playItem), { play(featured.playItem) }, { open(about) }, down)
     }
 }
 

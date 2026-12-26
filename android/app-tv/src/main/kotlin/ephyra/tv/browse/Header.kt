@@ -30,7 +30,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.shared.R as Shared
-import ephyra.shared.browse.Browsing
+import ephyra.shared.features.browse.BrowseFilter
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
@@ -57,7 +57,7 @@ fun Modifier.leadsTo(posters: FocusRequester) = focusProperties { down = posters
 /** The genres, of which one is on. [end] is at the right of them, and [down] is where the posters are */
 @Composable
 fun BrowseHeader(
-    browsing: Browsing,
+    browsing: BrowseFilter,
     genres: List<String>,
     chooseGenre: (String?) -> Unit,
     down: FocusRequester,

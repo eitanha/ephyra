@@ -7,12 +7,12 @@ import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.R as Shared
-import ephyra.shared.texts.trackTexts
+import ephyra.shared.ui.format.rememberTrackFormatter
 
 /** The audio of a file, for Details and for the player */
 @Composable
 fun audioOptions(version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit): OptionList {
-    val texts = trackTexts()
+    val texts = rememberTrackFormatter()
     val audio = version.audio
 
     return OptionList(
@@ -27,7 +27,7 @@ fun audioOptions(version: MediaVersion, tracks: PlaybackTracks, select: (Playbac
 /** The same for subtitles, which can also be off */
 @Composable
 fun subtitlesOptions(version: MediaVersion, tracks: PlaybackTracks, select: (PlaybackSelection) -> Unit): OptionList {
-    val texts = trackTexts()
+    val texts = rememberTrackFormatter()
     val subtitles = version.subtitles
 
     return OptionList(

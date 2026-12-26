@@ -9,8 +9,8 @@ import ephyra.shared.R as Shared
 import ephyra.shared.features.player.NowPlaying
 import ephyra.shared.features.player.currentIndex
 import ephyra.shared.features.player.progress
-import ephyra.shared.texts.clock
-import ephyra.shared.texts.line
+import ephyra.shared.ui.format.formatTimestamp
+import ephyra.shared.ui.format.joinParts
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardRow
 import ephyra.tv.ui.Remote
@@ -36,7 +36,7 @@ fun ChaptersList(now: NowPlaying, positionMs: Long, lengthMs: Long, remote: Remo
 private fun card(chapter: Chapter, playing: String? = null, progress: Float = 0f) = CardContent(
     "${chapter.startMs}",
     chapter.name,
-    line(playing, clock(chapter.startMs.toLong(), withHours = true)),
+    joinParts(playing, formatTimestamp(chapter.startMs.toLong(), withHours = true)),
     chapter.image,
     progress = progress,
     current = playing != null,

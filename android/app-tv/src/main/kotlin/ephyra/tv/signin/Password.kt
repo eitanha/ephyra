@@ -19,12 +19,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import ephyra.shared.R as Shared
-import ephyra.shared.core.text
+import ephyra.shared.features.signin.PasswordState
+import ephyra.shared.features.signin.buttonText
+import ephyra.shared.features.signin.errorText
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.signin.PasswordState
-import ephyra.shared.texts.button
-import ephyra.shared.texts.problem
+import ephyra.shared.ui.format.text
 import ephyra.tv.R
 import ephyra.tv.components.ButtonSize
 import ephyra.tv.components.GlassButton
@@ -71,10 +71,10 @@ fun Password(
             password,
             PasswordKeyboard,
             enter,
-            problem = state.problem()?.let { stringResource(it) },
+            problem = state.errorText()?.let { stringResource(it) },
             secret = true,
         )
-        PrimaryButton(stringResource(state.button()), enter, modifier = Modifier.padding(top = 4.dp).fillMaxWidth())
+        PrimaryButton(stringResource(state.buttonText()), enter, modifier = Modifier.padding(top = 4.dp).fillMaxWidth())
         GlassButton(
             stringResource(R.string.sign_in_change_server),
             changeServer,

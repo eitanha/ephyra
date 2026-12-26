@@ -12,12 +12,12 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
-import ephyra.shared.details.DetailsPage
-import ephyra.shared.details.DetailsSection
-import ephyra.shared.details.DetailsViewModel
-import ephyra.shared.details.sections
 import ephyra.shared.features.PlaybackRequest
-import ephyra.shared.texts.DetailsTexts
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.DetailsPage
+import ephyra.shared.features.details.DetailsSection
+import ephyra.shared.features.details.DetailsViewModel
+import ephyra.shared.features.details.sections
 import ephyra.tv.components.Backdrop
 import ephyra.tv.components.Page
 import ephyra.tv.ui.Cropped
@@ -42,10 +42,10 @@ fun DetailsScreen(
 ) {
     val state by viewModel.page.collectAsStateWithLifecycle()
     val choose = remember(viewModel) {
-        DetailsChoices(viewModel::chooseSeason, viewModel::chooseVersion, viewModel::select, viewModel::mark)
+        DetailsChoices(viewModel::selectSeason, viewModel::selectVersion, viewModel::select, viewModel::mark)
     }
 
-    Page(state, viewModel::tryAgain, signIn, loading = { DetailsShapes() }) { page ->
+    Page(state, viewModel::retry, signIn, loading = { DetailsShapes() }) { page ->
         DetailsContent(page, choose, play, open, openInSeries, Modifier.startFocus())
     }
 }
@@ -61,11 +61,11 @@ fun DetailsContent(
     modifier: Modifier = Modifier,
 ) {
     val resources = LocalResources.current
-    val texts = remember(resources) { DetailsTexts(resources) }
+    val texts = remember(resources) { DetailsFormatter(resources) }
     val cards = remember(texts) { DetailsCards(texts) }
     val item = page.details.item
 
-    fun playFrom(startMs: ULong?) = play(PlaybackRequest(item.id, page.file?.version?.id, page.file?.tracks, startMs))
+    fun playFrom(startMs: ULong?) = play(PlaybackRequest(item.id, page.media?.version?.id, page.media?.tracks, startMs))
 
     Sections(
         item.topHeight(),
@@ -73,13 +73,13 @@ fun DetailsContent(
         modifier,
         behind = { gone -> item.backdrop?.let { Backdrop(it, item.shades(), gone) } },
     ) { row ->
-        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.play?.let { play(PlaybackRequest(it.id)) } else playFrom(null) }, openInSeries, row)
+        Top(page, texts, choose, { if (item.kind == Kind.SERIES) page.playItem?.let { play(PlaybackRequest(it.id)) } else playFrom(null) }, openInSeries, row)
     }
 }
 
 private fun sections(
     page: DetailsPage,
-    texts: DetailsTexts,
+    texts: DetailsFormatter,
     cards: DetailsCards,
     choose: DetailsChoices,
     play: (PlaybackRequest) -> Unit,
@@ -95,7 +95,7 @@ private fun sections(
             is DetailsSection.Chapters -> ChaptersSection(section.chapters, cards, remote, playFrom, row(0))
             is DetailsSection.Cast -> CastSection(section.people, cards, remote, row(0))
             is DetailsSection.Extras -> ExtrasSection(section.extras, cards, remote, { play(PlaybackRequest(it.id)) }, row(0))
-            DetailsSection.About -> AboutSection(page.details, page.file?.version)
+            DetailsSection.About -> AboutSection(page.details, page.media?.version)
         }
     }
 }

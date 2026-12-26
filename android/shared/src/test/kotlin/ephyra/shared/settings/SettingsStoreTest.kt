@@ -14,12 +14,12 @@ class SettingsStoreTest {
     @Test
     fun `a new app has its own settings, and a change stays`() = runBlocking {
         val store = store()
-        assertEquals(Settings(skipSeconds = 10, playNext = true), store.settings.first())
+        assertEquals(Settings(skipSeconds = 10, isAutoplayEnabled = true), store.settings.first())
 
-        store.change { it.copy(skipSeconds = 30) }
-        store.change { it.copy(playNext = false) }
+        store.update { it.copy(skipSeconds = 30) }
+        store.update { it.copy(isAutoplayEnabled = false) }
 
-        assertEquals(Settings(skipSeconds = 30, playNext = false), store.settings.first())
+        assertEquals(Settings(skipSeconds = 30, isAutoplayEnabled = false), store.settings.first())
     }
 
     private fun store() = SettingsStore(PreferenceDataStoreFactory.create { folder.root.resolve("settings.preferences_pb") })

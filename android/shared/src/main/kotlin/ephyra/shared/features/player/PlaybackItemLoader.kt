@@ -8,9 +8,9 @@ import ephyra.core.Kind
 import ephyra.core.MediaVersion
 import ephyra.core.Query
 import ephyra.shared.core.Library
-import ephyra.shared.core.orError
-import ephyra.shared.details.nextEpisode
 import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.catchErrors
+import ephyra.shared.features.nextEpisode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -26,7 +26,7 @@ class PlaybackItemLoader(private val library: Library, private val request: Play
         val details = library.details(previousItemId ?: request.itemId).first()
         if (details.item.kind != Kind.SERIES) return details
 
-        val next = library.fresh().nextEpisode(details.item.id).first()
+        val next = library.withoutCache().nextEpisode(details.item.id).first()
         next.error?.let { throw it }
         val episode = next.value?.item ?: throw CoreException.Unplayable("a series without episodes")
         return library.details(episode.id).first()
@@ -38,7 +38,7 @@ class PlaybackItemLoader(private val library: Library, private val request: Play
     }
 
     /** What is stored can be from before the server made its previews, or got another file. Without an answer it stays as it is */
-    private fun latestDetails(loaded: Details): Flow<Details> = library.details(loaded.item.id).orError()
+    private fun latestDetails(loaded: Details): Flow<Details> = library.details(loaded.item.id).catchErrors()
         .mapNotNull { state -> state.value?.takeIf { it.versions.isNotEmpty() } }
         .onStart { emit(loaded) }
 
@@ -49,7 +49,7 @@ class PlaybackItemLoader(private val library: Library, private val request: Play
     /** Playing does not wait for them. Without an answer there are only no buttons for them */
     private fun neighbors(item: Item): Flow<Neighbors> {
         val seriesId = item.seriesId ?: return flowOf(Neighbors())
-        return library.find(Query.EpisodesAround(seriesId, item.id), 3).orError()
+        return library.items(Query.EpisodesAround(seriesId, item.id), 3).catchErrors()
             .map { it.value.orEmpty().neighbors(item) }
             .onStart { emit(Neighbors()) }
     }

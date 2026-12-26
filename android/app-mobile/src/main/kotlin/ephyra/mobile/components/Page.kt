@@ -23,10 +23,10 @@ import ephyra.core.CoreException
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
-import ephyra.shared.core.UiState
-import ephyra.shared.core.text
+import ephyra.shared.features.UiState
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
+import ephyra.shared.ui.format.text
 
 /**
  * What every page shows: its content, a problem, or grey shapes while it loads. [signIn] is for pages of a user. A problem that comes

@@ -26,17 +26,17 @@ import ephyra.mobile.ui.heightOf
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sizes
 import ephyra.shared.R as Shared
+import ephyra.shared.features.details.DetailsFormatter
+import ephyra.shared.features.details.initials
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.texts.DetailsTexts
-import ephyra.shared.texts.initials
-import ephyra.shared.texts.progress
 import ephyra.shared.ui.components.RemoteImage
+import ephyra.shared.ui.format.progress
 
 /** A tablet has room for what it is about. On the page of an episode, that one [is the current][isCurrent] one, with a line around it */
 @Composable
-fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsTexts, open: () -> Unit) = WideCard(
+fun EpisodeCard(episode: Item, isCurrent: Boolean, texts: DetailsFormatter, open: () -> Unit) = WideCard(
     episode.backdrop,
     texts.episodeTitle(episode),
     texts.episodeDetail(episode, isCurrent),

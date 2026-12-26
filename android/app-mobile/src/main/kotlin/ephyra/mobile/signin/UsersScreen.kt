@@ -25,10 +25,10 @@ import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.shared.R as Shared
+import ephyra.shared.features.signin.UsersViewModel
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.navigation.WhenDone
-import ephyra.shared.signin.UsersViewModel
 
 /** [addUser] gets the servers to sign in to. [addServer] replaces this page while there is none */
 @Composable
@@ -39,9 +39,9 @@ fun UsersScreen(
     addUser: (List<Server>) -> Unit,
     addServer: () -> Unit,
 ) {
-    val state by viewModel.users.collectAsStateWithLifecycle()
+    val state by viewModel.choices.collectAsStateWithLifecycle()
 
-    Page(state, viewModel::tryAgain) { users ->
+    Page(state, viewModel::retry) { users ->
         when {
             users.servers.isEmpty() -> WhenDone(users) { addServer() }
             else -> UsersContent(users.accounts, open, manage, addUser = { addUser(users.servers) })

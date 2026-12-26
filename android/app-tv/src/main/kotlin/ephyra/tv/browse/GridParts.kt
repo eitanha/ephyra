@@ -6,7 +6,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.text.TextLayoutResult
 import ephyra.core.Item
-import ephyra.shared.texts.BrowseTexts
+import ephyra.shared.features.browse.BrowseFormatter
 import ephyra.tv.components.CardContent
 import ephyra.tv.components.CardLook
 import ephyra.tv.components.CardParts
@@ -25,7 +25,7 @@ class LineParts(val line: GridLine, val posters: List<CardParts>) {
 }
 
 /** Has the pictures and texts of the lines near the screen. The rest of the grid takes no memory */
-class GridParts(private val studio: CardStudio, private val texts: BrowseTexts, private val scope: CoroutineScope) {
+class GridParts(private val studio: CardStudio, private val texts: BrowseFormatter, private val scope: CoroutineScope) {
     private val ready = mutableStateMapOf<Int, LineParts>()
 
     operator fun get(line: Int) = ready[line]
@@ -54,5 +54,5 @@ class GridParts(private val studio: CardStudio, private val texts: BrowseTexts, 
     }
 }
 
-private fun poster(item: Item, texts: BrowseTexts) =
-    CardContent(item.id, item.name, texts.card(item), item.poster, unwatched = item.unwatchedCount?.toInt() ?: 0)
+private fun poster(item: Item, texts: BrowseFormatter) =
+    CardContent(item.id, item.name, texts.cardDetail(item), item.poster, unwatched = item.unwatchedCount?.toInt() ?: 0)

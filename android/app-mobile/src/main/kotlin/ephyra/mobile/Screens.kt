@@ -19,31 +19,31 @@ import ephyra.mobile.settings.SettingsScreen
 import ephyra.mobile.ui.Fading
 import ephyra.mobile.ui.WholeScreen
 import ephyra.shared.Wiring
-import ephyra.shared.browse.BrowseViewModel
-import ephyra.shared.browse.SeeAllViewModel
-import ephyra.shared.details.DetailsViewModel
+import ephyra.shared.features.Destination
 import ephyra.shared.features.PlaybackRequest
+import ephyra.shared.features.SessionViewModel
+import ephyra.shared.features.Tab
+import ephyra.shared.features.browse.BrowseViewModel
+import ephyra.shared.features.browse.SeeAllViewModel
+import ephyra.shared.features.details.DetailsViewModel
+import ephyra.shared.features.filter
+import ephyra.shared.features.home.HomeLoader
+import ephyra.shared.features.home.HomeViewModel
+import ephyra.shared.features.openDetails
+import ephyra.shared.features.openPlayer
+import ephyra.shared.features.openTab
 import ephyra.shared.features.player.PlayerViewModel
-import ephyra.shared.home.HomeSource
-import ephyra.shared.home.HomeViewModel
-import ephyra.shared.home.filter
+import ephyra.shared.features.replaceInSeries
+import ephyra.shared.features.search.SearchViewModel
+import ephyra.shared.features.settings.SettingsViewModel
+import ephyra.shared.features.signin.ManageUserViewModel
+import ephyra.shared.features.tab
+import ephyra.shared.features.toDestination
+import ephyra.shared.features.toPlaybackRequest
+import ephyra.shared.features.toRowType
 import ephyra.shared.navigation.Pages
 import ephyra.shared.navigation.rememberOpenScreens
-import ephyra.shared.search.SearchViewModel
-import ephyra.shared.session.Destination
-import ephyra.shared.session.SessionViewModel
-import ephyra.shared.session.Tab
-import ephyra.shared.session.choice
-import ephyra.shared.session.destination
-import ephyra.shared.session.details
-import ephyra.shared.session.goTo
-import ephyra.shared.session.inSeries
-import ephyra.shared.session.play
-import ephyra.shared.session.row
-import ephyra.shared.session.tab
 import ephyra.shared.settings.Settings as AppSettings
-import ephyra.shared.settings.SettingsViewModel
-import ephyra.shared.signin.ManageViewModel
 
 /** The ways out of a user's screens */
 class Leave(val switchUser: () -> Unit, val signIn: () -> Unit)
@@ -53,13 +53,13 @@ class Leave(val switchUser: () -> Unit, val signIn: () -> Unit)
 fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
     val open = rememberOpenScreens(Destination.Home)
     val library = user.session.library
-    val retry = user.session.retry
+    val retry = user.retry
     val pictures by rememberUpdatedState(rememberFirstPictures()) // A view model stays when the screen turns
 
     @Composable
     fun UserBar(page: Destination, current: Tab?) {
-        val viewer by user.viewer.collectAsStateWithLifecycle()
-        Bar(viewer, current, searching = page == Search, { open.goTo(page, it) }, { open.open(page, Search) }, { open.open(page, Settings) })
+        val viewer by user.currentUser.collectAsStateWithLifecycle()
+        Bar(viewer, current, searching = page == Search, { open.openTab(page, it) }, { open.open(page, Search) }, { open.open(page, Settings) })
     }
 
     val previewWidth = with(LocalDensity.current) { playerSizes().preview.width.roundToPx() }
@@ -68,20 +68,20 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
     Pages(open, Fading) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeSource(library), retry) { pictures.home(it) } },
+                viewModel { HomeViewModel(HomeLoader(library), retry) { pictures.home(it) } },
                 bar = { UserBar(page, Tab.Home) },
-                play = { open.play(page, PlaybackRequest(it.id)) },
-                open = { open.details(page, it.id) },
-                seeAll = { open.open(page, it.destination()) },
+                play = { open.openPlayer(page, PlaybackRequest(it.id)) },
+                open = { open.openDetails(page, it.id) },
+                seeAll = { open.open(page, it.toDestination()) },
                 leave.signIn,
             )
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.item, retry) { pictures.details(it) } },
-                play = { open.play(page, it) },
-                open = { open.details(page, it) },
-                openInSeries = { open.inSeries(page, it) },
+                viewModel { DetailsViewModel(library, page.itemId, retry) { pictures.details(it) } },
+                play = { open.openPlayer(page, it) },
+                open = { open.openDetails(page, it) },
+                openInSeries = { open.replaceInSeries(page, it) },
                 back = { open.close(page) },
                 leave.signIn,
             )
@@ -92,7 +92,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
             PlayerScreen(
                 viewModel {
                     val previews = wiring.seekPreviewLoader(user.session, previewWidth)
-                    PlayerViewModel(user.session, page.choice(), wiring.createVideoPlayer(), previews, createSavedStateHandle())
+                    PlayerViewModel(user.session, page.toPlaybackRequest(), wiring.createVideoPlayer(), previews, createSavedStateHandle())
                 },
                 settings,
                 leaves = open.last != page,
@@ -106,28 +106,28 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
                 viewModel { BrowseViewModel(library, page.kind, createSavedStateHandle(), retry) { items, sort -> pictures.browse(items, sort) } },
                 page.kind,
                 bar = { UserBar(page, page.kind.tab()) },
-                open = { open.details(page, it) },
+                open = { open.openDetails(page, it) },
                 leave.signIn,
             )
         }
         entry<Destination.SeeAll> { page ->
             SeeAllScreen(
-                viewModel { SeeAllViewModel(library, page.row().filter(), retry) { items, _ -> pictures.seeAll(items) } },
-                page.row(),
+                viewModel { SeeAllViewModel(library, page.toRowType().filter(), retry) { items, _ -> pictures.seeAll(items) } },
+                page.toRowType(),
                 bar = { UserBar(page, Tab.Home) },
-                open = { open.details(page, it) },
+                open = { open.openDetails(page, it) },
                 back = { open.close(page) },
                 leave.signIn,
             )
         }
         entry<Search> { page ->
-            val viewer by user.viewer.collectAsStateWithLifecycle()
+            val viewer by user.currentUser.collectAsStateWithLifecycle()
 
             SearchScreen(
                 viewModel { SearchViewModel(library, retry) },
                 viewer.value?.account?.server?.name,
                 bar = { UserBar(page, current = null) },
-                open = { open.details(page, it) },
+                open = { open.openDetails(page, it) },
                 back = { open.close(page) },
                 leave.signIn,
             )
@@ -135,7 +135,7 @@ fun Screens(user: SessionViewModel, wiring: Wiring, leave: Leave) {
         entry<Settings> { page ->
             SettingsScreen(
                 viewModel { SettingsViewModel(wiring.settings) },
-                viewModel { ManageViewModel(wiring.accounts, user.account) },
+                viewModel { ManageUserViewModel(wiring.accounts, user.accountId) },
                 bar = { UserBar(page, current = null) },
                 leave.switchUser,
                 back = { open.close(page) },

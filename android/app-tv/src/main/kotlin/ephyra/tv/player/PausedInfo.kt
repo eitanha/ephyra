@@ -22,7 +22,7 @@ import ephyra.core.Item
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
-import ephyra.shared.texts.ItemTexts
+import ephyra.shared.ui.format.ItemFormatter
 import ephyra.tv.R
 import ephyra.tv.ui.TextStyles
 
@@ -36,7 +36,7 @@ private val NameHeight = 20.dp + Space + LogoSize.height
 @Composable
 fun PausedInfo(item: Item) {
     val resources = LocalResources.current
-    val episode = remember(item, resources) { ItemTexts(resources).episode(item) }
+    val episode = remember(item, resources) { ItemFormatter(resources).episodeNumber(item) }
 
     Box(
         Modifier.fillMaxSize().background(
