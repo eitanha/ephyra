@@ -15,7 +15,6 @@ concurrency: nightly
 
 env:
   CARGO_TERM_COLOR: always
-  GH_TOKEN: ${{ github.token }}
   RUST: "1.95" # The rust-version in Cargo.toml
 
 jobs:
@@ -28,12 +27,15 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
+          if [[ $GITHUB_REF != refs/heads/main ]]; then echo "::error::A nightly is only built from main"; exit 1; fi
           last=$(git ls-remote origin refs/tags/nightly | cut -f1)
           if [[ $last == "$GITHUB_SHA" ]]; then echo "The nightly has this commit already"; exit; fi
           # A change to the docs alone has no run, and then the one before it counts
-          result=$(gh run list --workflow ci.yml --branch "$GITHUB_REF_NAME" --limit 1 --json conclusion --jq '.[0].conclusion')
-          if [[ $result != success ]]; then echo "::error::CI has not passed on $GITHUB_REF_NAME"; exit 1; fi
+          result=$(gh run list --workflow ci.yml --branch main --limit 1 --json conclusion --jq '.[0].conclusion')
+          if [[ $result != success ]]; then echo "::error::CI has not passed on main"; exit 1; fi
           echo "found=true" >> "$GITHUB_OUTPUT"
 
   nightly:
@@ -44,6 +46,8 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false # The build runs code of others, which must not get to write here
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -65,8 +69,14 @@ jobs:
           release/release.sh nightly
           rm "$RELEASE_KEYSTORE_FILE"
       - name: Replace the release
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          if gh release view nightly > /dev/null 2>&1; then gh release delete nightly --cleanup-tag --yes; fi
-          gh release create nightly android/build/releases/*.apk --prerelease --target "$GITHUB_SHA" \
+          exists() { gh release view "$1" > /dev/null 2>&1; }
+          # The files are uploaded to a draft first, so that the last nightly stays until the new one is complete
+          if exists nightly-next; then gh release delete nightly-next --yes; fi
+          gh release create nightly-next android/build/releases/*.apk --draft --prerelease --target "$GITHUB_SHA" \
             --title "Ephyra Nightly" \
             --notes "Built from $GITHUB_SHA, and not checked by hand. It installs next to the stable app, and updates only another nightly. ephyra-tv is for Android TV, ephyra-mobile for phones and tablets, both from Android 12."
+          if exists nightly; then gh release delete nightly --cleanup-tag --yes; fi
+          gh release edit nightly-next --tag nightly --target "$GITHUB_SHA" --draft=false

@@ -9,7 +9,7 @@ A release is a tag on `main`. The tag makes CI build both Android apps, sign the
 
 ## 1. Settle it with the user
 
-Read what is new: `git fetch --tags`, then the commits from the last tag to `origin/main`. The release has what is on `main`, so name open pull requests and unmerged work that the user may expect in it.
+Read what is new: `git fetch --tags --force`, since the `nightly` tag moves every day, then the commits to `origin/main` from the last release, which is `git describe --tags --abbrev=0 --match 'v*' origin/main`. The release has what is on `main`, so name open pull requests and unmerged work that the user may expect in it.
 
 Then ask everything at once, with your recommendation:
 
