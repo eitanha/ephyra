@@ -20,7 +20,7 @@ import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
-import ephyra.shared.look.request
+import ephyra.shared.images.imageRequest
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
@@ -42,40 +42,40 @@ class FirstPicturesTest {
 
     @Test
     fun `Home on a phone has the wide cards of its first row`() =
-        assertEquals(movies.take(2).map { request(it.backdrop, 240.dp, 135.dp) }, phone.home(home).pictures.drop(1))
+        assertEquals(movies.take(2).map { request(it.backdrop, 240.dp, 135.dp) }, phone.home(home).requests.drop(1))
 
     @Test
     fun `Home on a tablet has the posters of the second row too`() {
         val wide = movies.take(3).map { request(it.backdrop, 276.dp, 155.25.dp) }
         val posters = movies.take(5).map { request(it.poster, 160.dp, 240.dp) }
 
-        assertEquals(wide + posters, tablet.home(home).pictures.drop(1))
+        assertEquals(wide + posters, tablet.home(home).requests.drop(1))
     }
 
     @Test
     fun `Home on a phone on its side has only Featured`() =
-        assertEquals(1, pictures(DpSize(914.dp, 412.dp)).home(home).pictures.size)
+        assertEquals(1, pictures(DpSize(914.dp, 412.dp)).home(home).requests.size)
 
     @Test
     fun `Details does not wait for its sections`() {
         val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
 
-        assertEquals(1, tablet.details(page).pictures.size)
-        assertEquals(tablet.details(page).pictures, tablet.details(page.copy(similar = movies)).pictures)
+        assertEquals(1, tablet.details(page).requests.size)
+        assertEquals(tablet.details(page).requests, tablet.details(page.copy(similar = movies)).requests)
     }
 
     @Test
     fun `a list has the posters of the lines on the screen`() {
         val width = (412.dp - 32.dp - 24.dp) / 3
 
-        assertEquals(movies.take(9).map { request(it.poster, width, width * 1.5f) }, phone.browse(movies, Sort.NAME).pictures)
-        assertEquals(12, phone.seeAll(movies).pictures.size) // Its bar is lower
+        assertEquals(movies.take(9).map { request(it.poster, width, width * 1.5f) }, phone.browse(movies, Sort.NAME).requests)
+        assertEquals(12, phone.seeAll(movies).requests.size) // Its bar is lower
     }
 
     @Test
-    fun `by year, a line can have a single poster`() = assertEquals(3, phone.browse(movies, Sort.YEAR).pictures.size)
+    fun `by year, a line can have a single poster`() = assertEquals(3, phone.browse(movies, Sort.YEAR).requests.size)
 
-    private fun request(image: Image?, width: Dp, height: Dp) = context.request(image!!, DpSize(width, height), density)
+    private fun request(image: Image?, width: Dp, height: Dp) = context.imageRequest(image!!, DpSize(width, height), density)
 
     private fun pictures(window: DpSize): FirstPictures {
         val sizes = sizes(window.isWide)

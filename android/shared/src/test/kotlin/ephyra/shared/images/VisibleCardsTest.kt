@@ -1,11 +1,11 @@
-package ephyra.shared.look
+package ephyra.shared.images
 
 import androidx.compose.ui.unit.dp
 import org.junit.Assert.assertEquals
 import org.junit.Test
 
-class CardsOnScreenTest {
-    private fun cards(count: Int) = cardsOnScreen(count, card = 100.dp, gap = 10.dp, edge = 50.dp, screen = 500.dp)
+class VisibleCardsTest {
+    private fun cards(count: Int) = visibleCards(count, cardWidth = 100.dp, gap = 10.dp, edge = 50.dp, screenWidth = 500.dp)
 
     @Test
     fun `a row starts with as many cards as fit, also in part`() = assertEquals(0..4, cards(count = 20)) // The last one starts at 490

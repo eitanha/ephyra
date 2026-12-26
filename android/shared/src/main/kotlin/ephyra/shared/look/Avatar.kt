@@ -13,6 +13,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.DpSize
 import ephyra.core.Account
+import ephyra.shared.ui.components.RemoteImage
 
 /** How big a user's picture is, and its [letter] */
 class AvatarSize(val side: Dp, val letter: TextStyle)
@@ -27,7 +28,7 @@ fun Avatar(account: Account, place: Int, size: AvatarSize, modifier: Modifier = 
 
     Box(modifier.size(size.side).background(ground, CircleShape), Alignment.Center) {
         Label(firstLetter(account.name), size.letter, letter)
-        account.image?.let { Picture(it, DpSize(size.side, size.side), Modifier.fillMaxSize().clip(CircleShape)) }
+        account.image?.let { RemoteImage(it, DpSize(size.side, size.side), Modifier.fillMaxSize().clip(CircleShape)) }
     }
 }
 

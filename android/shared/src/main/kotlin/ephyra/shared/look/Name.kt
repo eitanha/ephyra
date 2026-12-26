@@ -28,6 +28,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.roundToIntSize
 import coil3.request.ImageRequest
 import ephyra.core.Image
+import ephyra.shared.ui.components.RemoteImage
 
 /**
  * The logo of a movie or series, or its [name] when there is none or it cannot be loaded. A [tight] logo is only as high as its picture
@@ -54,23 +55,17 @@ fun Name(
         contentDescription = name
         heading()
     }
-    Picture(
+    RemoteImage(
         logo,
         size,
         described,
         ContentScale.Fit,
         Alignment.BottomStart,
-        retry = false,
-        loaded = done,
-        failed = { failed = true; done() },
+        shouldRetry = false,
+        onLoaded = done,
+        onFailed = { failed = true; done() },
     )
 }
-
-/** What asks Coil for a logo as [Name] draws it. It is not retried: the name takes its place at once, and would be missing meanwhile */
-fun Context.logo(image: Image, size: DpSize, density: Density) = logo(image, with(density) { size.toSize().roundToIntSize() })
-
-/** The same in pixels */
-fun Context.logo(image: Image, size: IntSize): ImageRequest = request(image, size, ContentScale.Fit, retry = false)
 
 /**
  * A [Name] with a [label] right above it, whatever the shape of the logo. That is known once the logo is there, so the label waits for it.

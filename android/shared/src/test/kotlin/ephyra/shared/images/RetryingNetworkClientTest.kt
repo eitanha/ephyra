@@ -1,4 +1,4 @@
-package ephyra.shared.pictures
+package ephyra.shared.images
 
 import coil3.network.HttpException
 import coil3.network.NetworkClient
@@ -18,7 +18,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class RetriedTest {
+class RetryingNetworkClientTest {
     private val server = Server()
 
     @Test
@@ -60,7 +60,7 @@ class RetriedTest {
         assertEquals(100, currentTime)
     }
 
-    private suspend fun TestScope.download() = Retried(server).executeRequest(NetworkRequest("picture")) { response ->
+    private suspend fun TestScope.download() = RetryingNetworkClient(server).executeRequest(NetworkRequest("picture")) { response ->
         if (response.code != 200) throw HttpException(response) // As Coil does
         "picture"
     }

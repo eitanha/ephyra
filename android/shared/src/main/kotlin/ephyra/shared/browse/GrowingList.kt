@@ -10,8 +10,8 @@ import ephyra.shared.core.asUiState
 import ephyra.shared.core.keepLast
 import ephyra.shared.core.orError
 import ephyra.shared.core.waitFor
-import ephyra.shared.look.FirstScreen
-import ephyra.shared.look.load
+import ephyra.shared.images.InitialImages
+import ephyra.shared.images.load
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -28,7 +28,7 @@ class GrowingList(
     filter: Filter,
     scope: CoroutineScope,
     private val retry: Retry,
-    firstScreen: (List<Item>) -> FirstScreen = { FirstScreen() },
+    firstScreen: (List<Item>) -> InitialImages = { InitialImages() },
 ) {
     private val limit = MutableStateFlow(START)
 

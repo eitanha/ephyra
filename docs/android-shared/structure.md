@@ -129,7 +129,7 @@ class GrowingList(
     filter: Filter,
     scope: CoroutineScope,
     private val retry: Retry,
-    firstScreen: (List<Item>) -> FirstScreen = { FirstScreen() },
+    firstScreen: (List<Item>) -> InitialImages = { InitialImages() },
 ) {
     private val limit = MutableStateFlow(100)
 
@@ -221,8 +221,10 @@ The screens differ, but the design is one, and so are the rules for what the use
 | Folder | Holds |
 | --- | --- |
 | `texts/` | What the user reads about an item, its tracks, its details and the rows of Home, such as "S5 · E9 · 31 min left", and `strings.xml` |
-| `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `Picture`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
-| `player/` | Besides [the player itself](#player): `VideoSurface`, which is the picture, `TextSubtitles` over it, `SeekPreviewImage`, `RemainingTime` beside the bar, and which chapter plays |
+| `look/` | The design's colours and its font, and the small parts that draw one thing: `Label`, `Icon`, `RemoteImage`, `Name`, `Avatar`, `ProgressLine`, `Spinner`. The icons themselves, the logo and the app's icon are in `res/` |
+| `playback/` | Besides [the player itself](#player): `VideoSurface`, which is the picture, and `TextSubtitles` over it |
+| `features/player/` | `SeekPreviewImage`, `RemainingTime` beside the bar, and which chapter plays |
+| `images/` | [Coil](#pictures) for both apps, and the requests for what a page [shows first](#the-first-screen) |
 | `navigation/` | `OpenScreens`, `Pages` and `WhenDone`. How to use them is in the [TV's UI guide](../android-tv/ui-guide.md#moving-between-screens) |
 | `signin/SignInDestinations.kt` | Where someone can be before they are signed in, and where Back leads from there |
 | `session/Destinations.kt` | The same for a signed-in user, and the pages of the bar. The mobile app adds those that only it has |
@@ -285,10 +287,10 @@ class SessionViewModel(client: ClientInterface, accounts: Accounts, state: Saved
 /** Plays what the core asks for */
 class ExoPlayerBackend(
     private val player: ExoPlayer,
-    private val http: OkHttpClient,
+    private val httpClient: OkHttpClient,
     private val probe: CapabilityProbe,
 ) : PlayerBackend {
-    private val main = Handler(player.applicationLooper)
+    private val mainHandler = Handler(player.applicationLooper)
     private var reporter: PlayerEventReporter? = null
 
     override fun capabilities() = probe.capabilities()
@@ -296,7 +298,7 @@ class ExoPlayerBackend(
     override fun load(stream: PlaybackStream, start: PlaybackStart, events: PlayerEventSender) = onMain {
         reporter?.close()
 
-        player.setMediaSource(source(stream), start.positionMs.toLong())
+        player.setMediaSource(createMediaSource(stream), start.positionMs.toLong())
         player.playWhenReady = !start.paused
         reporter = PlayerEventReporter(player, events)
 
@@ -305,13 +307,13 @@ class ExoPlayerBackend(
 
     // select and stop also go through onMain
 
-    private fun source(stream: PlaybackStream): MediaSource {
-        val connection = OkHttpDataSource.Factory(http).setDefaultRequestProperties(stream.headers)
-        return DefaultMediaSourceFactory(connection).createMediaSource(MediaItem.fromUri(stream.url))
+    private fun createMediaSource(stream: PlaybackStream): MediaSource {
+        val httpFactory = OkHttpDataSource.Factory(httpClient).setDefaultRequestProperties(stream.headers)
+        return DefaultMediaSourceFactory(httpFactory).createMediaSource(MediaItem.fromUri(stream.url))
     }
 
     private fun onMain(action: () -> Unit) {
-        main.post(action)
+        mainHandler.post(action)
     }
 }
 ```
@@ -382,11 +384,11 @@ Many MKV files have subtitles that are compressed with zlib. mkvmerge does this 
 
 The page tells the view model where the mark is, with `updateSeekPosition(ms)`, and shows its `seekPreview`. `SeekPreviewLoader` finds it on the [sheets the server has](../core/images.md#previews):
 
-| `preview` | Means |
+| `seekPreview` | Means |
 | --- | --- |
 | Null | The user does not seek, or there is no picture |
-| A `Preview` without a picture | The first one still loads |
-| A `Preview` with a picture | The picture of that place |
+| A `SeekPreview` without a picture | The first one still loads |
+| A `SeekPreview` with a picture | The picture of that place |
 
 - **All sheets are stored on the device before the user seeks.** While a key is held, the mark needs another one about every second, which is faster than some servers send them. So they are downloaded as soon as the film plays, the closest ones first. For two hours that is about 4 MB.
 - **Only the one picture is decoded, never the whole sheet.** Measured on the TV with 10 × 10 pictures, 320 pixels wide:
@@ -425,13 +427,13 @@ The second part matters because sound the device cannot decode still plays direc
 
 Coil does the caching, downloading and decoding. It is set up once, when the app starts, with `client.images()`, and serves every page, also before sign-in. Three small parts connect it to the core:
 
-- **`Picture`,** an `Image`, the width it is drawn at, and whether its download is repeated. Its key is made of the first two, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
-- **`SheetPicture`,** a sheet of [previews](#pictures-while-seeking), with a key of its own. It asks the session where the sheet is.
-- **`ImageClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
+- **`SizedImage`,** an `Image`, the width it is drawn at, and whether its download is repeated. Its key is made of the first two, and Coil's memory and disk caches both use the key, never the [URL](../core/images.md).
+- **`PreviewSheetImage`,** a sheet of [previews](#pictures-while-seeking), with a key of its own. It asks the session where the sheet is.
+- **`ResolvingNetworkClient`,** a decorator around Coil's own downloader. Coil calls it only for a picture that is in neither cache:
 
 ```kotlin
 /** Downloads a picture from the address the server has at that moment */
-class ImageClient(
+class ResolvingNetworkClient(
     private val http: NetworkClient,
     private val where: suspend () -> Download, // Its URL, and the headers to send
 ) : NetworkClient {
@@ -447,7 +449,7 @@ class ImageClient(
 }
 ```
 
-- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `Retried`, a decorator around `ImageClient`, does this when the connection fails or the server has a problem (500 or higher), and each try goes to the address the core has at that moment. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture. A logo is not repeated either: its title takes its place at once, and would otherwise be missing during the pauses. The `Image` does not say that it is a logo, so what asks for it does: `Name`, which draws one, and `Context.logo`, which loads one ahead.
+- **A download that fails for a moment is repeated,** after half a second and once more after 2 seconds. Otherwise a card would stay grey until its page is opened again. `RetryingNetworkClient`, a decorator around `ResolvingNetworkClient`, does this when the connection fails or the server has a problem (500 or higher), and each try goes to the address the core has at that moment. The core does not repeat a request that was cut off ([errors](../core/errors.md#retries)), but asking for a picture changes nothing on the server. A 404 is not repeated: it is the server's answer that there is no such picture. A logo is not repeated either: its title takes its place at once, and would otherwise be missing during the pauses. The `Image` does not say that it is a logo, so what asks for it does: `Name`, which draws one, and `Context.logo`, which loads one ahead.
 - **Only pictures are stored.** Coil would also store a 404, and never ask again, so a picture that was missing for a minute would be missing for good. `OnlyPictures` leaves those out.
 - **Saved pictures show at once,** also offline or before the server's address is known.
 - Coil decodes a picture at the size it is drawn, in both apps. Its memory cache holds 48 MB, and does not grow with the library.

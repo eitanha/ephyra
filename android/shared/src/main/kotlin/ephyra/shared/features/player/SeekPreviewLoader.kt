@@ -3,7 +3,7 @@ package ephyra.shared.features.player
 import coil3.Image
 import ephyra.core.MediaVersion
 import ephyra.core.VideoPreviews
-import ephyra.shared.pictures.Sheet
+import ephyra.shared.images.ImageSheet
 import kotlin.math.abs
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -25,10 +25,10 @@ data class SeekPreview(val image: Image? = null)
 class SeekPreviewLoader(
     private val targetWidth: Int,
     private val downloadSheet: suspend (VideoPreviews, index: Int) -> Unit,
-    private val loadSheet: suspend (VideoPreviews, index: Int) -> Sheet?,
+    private val loadSheet: suspend (VideoPreviews, index: Int) -> ImageSheet?,
 ) {
     private class SheetPosition(val sheetIndex: Int, val column: Int, val row: Int)
-    private class LoadedPreview(val sheetIndex: Int?, val sheet: Sheet?, val preview: SeekPreview?)
+    private class LoadedPreview(val sheetIndex: Int?, val sheet: ImageSheet?, val preview: SeekPreview?)
 
     /** Follows the [positionMs] on the bar, which is null while the user does not seek. Null means that there is no picture */
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -78,6 +78,6 @@ class SeekPreviewLoader(
         return SheetPosition(index / imagesPerSheet, indexOnSheet % columns.toInt(), indexOnSheet / columns.toInt())
     }
 
-    private suspend fun VideoPreviews.cut(sheet: Sheet, position: SheetPosition) =
-        sheet.cut(position.column * width.toInt(), position.row * height.toInt(), width.toInt(), height.toInt())
+    private suspend fun VideoPreviews.cut(sheet: ImageSheet, position: SheetPosition) =
+        sheet.crop(position.column * width.toInt(), position.row * height.toInt(), width.toInt(), height.toInt())
 }

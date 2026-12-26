@@ -1,4 +1,4 @@
-package ephyra.shared.look
+package ephyra.shared.images
 
 import android.content.ContextWrapper
 import coil3.request.ImageRequest
@@ -14,7 +14,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 @OptIn(ExperimentalCoroutinesApi::class)
-class FirstScreenTest {
+class InitialImagesTest {
     private val asked = mutableListOf<Any>()
     private val loaded = mutableListOf<Any>()
 
@@ -41,7 +41,7 @@ class FirstScreenTest {
         assertEquals(listOf("backdrop"), loaded)
     }
 
-    private suspend fun TestScope.timeOf(pages: Flow<FirstScreen>): Long {
+    private suspend fun TestScope.timeOf(pages: Flow<InitialImages>): Long {
         pages.loadEach {
             asked += it.data
             delay(if (it.data == "slow") 2000 else 500)
@@ -52,7 +52,7 @@ class FirstScreenTest {
 
     /** Each has new requests, as the apps make them */
     private fun screen(vararg pictures: String) =
-        FirstScreen(pictures.map { ImageRequest.Builder(context).data(it).size(100, 150).build() })
+        InitialImages(pictures.map { ImageRequest.Builder(context).data(it).size(100, 150).build() })
 
     private val context = ContextWrapper(null)
 }

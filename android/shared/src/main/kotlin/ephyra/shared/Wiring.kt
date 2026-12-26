@@ -16,10 +16,11 @@ import ephyra.shared.core.Log
 import ephyra.shared.core.Servers
 import ephyra.shared.core.Session
 import ephyra.shared.features.player.SeekPreviewLoader
-import ephyra.shared.pictures.SheetPicture
-import ephyra.shared.pictures.download
-import ephyra.shared.pictures.pictureLoader
-import ephyra.shared.pictures.sheet
+import ephyra.shared.images.ImageLocation
+import ephyra.shared.images.PreviewSheetImage
+import ephyra.shared.images.createImageLoader
+import ephyra.shared.images.downloadSheet
+import ephyra.shared.images.loadSheet
 import ephyra.shared.playback.CapabilityProbe
 import ephyra.shared.playback.ExoPlayerBackend
 import ephyra.shared.playback.PlayerLog
@@ -59,17 +60,19 @@ class Wiring(private val context: Context, development: Boolean) {
             PreferenceDataStoreFactory.create(ReplaceFileCorruptionHandler { emptyPreferences() }) { context.preferencesDataStoreFile("settings") },
         )
     }
-    val pictures = pictureLoader(context, client.images()) { http.asNetworkClient() }
+    val pictures = createImageLoader(context, client.images()) { http.asNetworkClient() }
     private val probe = CapabilityProbe(context)
 
     /** The pictures over the bar while the user seeks, drawn [width] pixels wide */
     fun seekPreviewLoader(session: Session, width: Int): SeekPreviewLoader {
-        fun sheet(previews: VideoPreviews, index: Int) = SheetPicture(previews, index) { session.sheet(previews, index) }
+        fun sheet(previews: VideoPreviews, index: Int) = PreviewSheetImage(previews, index) {
+            session.previewSheet(previews, index).let { ImageLocation(it.url, it.headers) }
+        }
 
         return SeekPreviewLoader(
             width,
-            downloadSheet = { previews, index -> pictures.download(context, sheet(previews, index)) },
-            loadSheet = { previews, index -> pictures.sheet(context, sheet(previews, index)) },
+            downloadSheet = { previews, index -> pictures.downloadSheet(context, sheet(previews, index)) },
+            loadSheet = { previews, index -> pictures.loadSheet(context, sheet(previews, index)) },
         )
     }
 

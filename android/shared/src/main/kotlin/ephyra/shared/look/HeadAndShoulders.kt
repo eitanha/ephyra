@@ -10,6 +10,7 @@ import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import ephyra.shared.images.toHardwareBitmap
 
 /**
  * Cuts a circle out of the top of a portrait, with the neck and the shoulders in it.
@@ -35,6 +36,6 @@ object HeadAndShoulders : Transformation() {
 
         val picture = createBitmap(circle, circle)
         Canvas(picture).drawCircle(circle / 2f, circle / 2f, circle / 2f, paint)
-        return picture.onGpu()
+        return picture.toHardwareBitmap()
     }
 }

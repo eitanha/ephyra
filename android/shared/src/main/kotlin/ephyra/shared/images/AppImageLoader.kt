@@ -1,4 +1,4 @@
-package ephyra.shared.pictures
+package ephyra.shared.images
 
 import android.content.Context
 import coil3.EventListener
@@ -28,59 +28,59 @@ import ephyra.core.CoreImagesInterface
 import ephyra.shared.core.Log
 
 /** Does not grow with the library */
-private const val IN_MEMORY = 48L * 1024 * 1024
+private const val MEMORY_CACHE_BYTES = 48L * 1024 * 1024
 
-private const val NOT_FOUND = 404
+private const val HTTP_NOT_FOUND = 404
 
 /** Coil, for every page of both apps, also before sign-in */
-fun pictureLoader(context: Context, images: CoreImagesInterface, http: () -> NetworkClient): ImageLoader =
+fun createImageLoader(context: Context, images: CoreImagesInterface, createHttpClient: () -> NetworkClient): ImageLoader =
     ImageLoader.Builder(context)
         .serviceLoaderEnabled(false) // It would only find the downloader that is given here
         .components {
-            val downloads = Downloads(lazy(http))
-            add(NotThere)
-            add(Keyer<Picture> { picture, _ -> picture.key })
-            add(Keyer<SheetPicture> { sheet, _ -> sheet.key })
-            add(Fetcher.Factory<Picture> { picture, options, loader ->
-                downloads.fetcher(picture.key, options, loader, picture.retry) { Download(images.url(picture.image, picture.width.toUInt())) }
+            val fetchers = FetcherFactory(lazy(createHttpClient))
+            add(NotFoundInterceptor)
+            add(Keyer<SizedImage> { image, _ -> image.key })
+            add(Keyer<PreviewSheetImage> { sheet, _ -> sheet.key })
+            add(Fetcher.Factory<SizedImage> { image, options, loader ->
+                fetchers.createFetcher(image.key, options, loader, image.shouldRetry) { ImageLocation(images.url(image.image, image.width.toUInt())) }
             })
-            add(Fetcher.Factory<SheetPicture> { sheet, options, loader -> downloads.fetcher(sheet.key, options, loader, where = sheet.where) })
+            add(Fetcher.Factory<PreviewSheetImage> { sheet, options, loader -> fetchers.createFetcher(sheet.key, options, loader, resolve = sheet.resolve) })
         }
         .diskCache { DiskCache.Builder().directory(context.cacheDir.resolve("pictures")).build() }
-        .memoryCache { MemoryCache.Builder().maxSizeBytes(IN_MEMORY).build() }
+        .memoryCache { MemoryCache.Builder().maxSizeBytes(MEMORY_CACHE_BYTES).build() }
         // Not the look into its memory, so that a picture that is there shows in the first frame
-        .fetcherCoroutineContext(Background)
-        .decoderCoroutineContext(Background)
-        .eventListener(LogProblems)
+        .fetcherCoroutineContext(ImageDispatcher)
+        .decoderCoroutineContext(ImageDispatcher)
+        .eventListener(ErrorLogger)
         .build()
 
 /** Coil's own downloader for each picture, which finds out where the picture is when it has to download it */
 @OptIn(ExperimentalCoilApi::class)
-private class Downloads(private val http: Lazy<NetworkClient>) {
+private class FetcherFactory(private val createHttpClient: Lazy<NetworkClient>) {
     /** So a page that asks for what is still loading ahead waits for that, and does not start again */
-    private val together = lazyOf(DeDupeConcurrentRequestStrategy())
+    private val concurrentRequests = lazyOf(DeDupeConcurrentRequestStrategy())
 
-    /** [retry] as in [Picture] */
-    fun fetcher(
+    /** [shouldRetry] as in [SizedImage] */
+    fun createFetcher(
         key: String,
         options: Options,
         loader: ImageLoader,
-        retry: Boolean = true,
-        where: suspend () -> Download,
+        shouldRetry: Boolean = true,
+        resolve: suspend () -> ImageLocation,
     ): Fetcher = NetworkFetcher(
         url = key,
         options = options.copy(diskCacheKey = key),
-        networkClient = lazy { ImageClient(http.value, where).let { if (retry) Retried(it) else it } },
+        networkClient = lazy { ResolvingNetworkClient(createHttpClient.value, resolve).let { if (shouldRetry) RetryingNetworkClient(it) else it } },
         diskCache = lazy { loader.diskCache },
-        cacheStrategy = lazyOf(OnlyPictures),
+        cacheStrategy = lazyOf(SuccessOnlyCacheStrategy),
         connectivityChecker = lazyOf(ConnectivityChecker.ONLINE), // A home server also answers without the internet
-        concurrentRequestStrategy = together,
+        concurrentRequestStrategy = concurrentRequests,
     )
 }
 
 /** Coil also stores that a picture was not there, and then never asks for it again */
 @OptIn(ExperimentalCoilApi::class)
-private object OnlyPictures : CacheStrategy by CacheStrategy.DEFAULT {
+private object SuccessOnlyCacheStrategy : CacheStrategy by CacheStrategy.DEFAULT {
     override suspend fun write(
         cacheResponse: NetworkResponse?,
         networkRequest: NetworkRequest,
@@ -93,21 +93,21 @@ private object OnlyPictures : CacheStrategy by CacheStrategy.DEFAULT {
  * Does not ask again for what the server just said it does not have. The page asks for the same picture right after its first screen has
  * loaded, and so a title takes the place of a logo at once
  */
-private object NotThere : Interceptor {
-    private val missing = Missing()
+private object NotFoundInterceptor : Interceptor {
+    private val notFound = NotFoundCache()
 
     override suspend fun intercept(chain: Interceptor.Chain): ImageResult {
         val request = chain.request
-        if (request.data in missing) return ErrorResult(image = null, request, HttpException(NetworkResponse(NOT_FOUND)))
+        if (request.data in notFound) return ErrorResult(image = null, request, HttpException(NetworkResponse(HTTP_NOT_FOUND)))
 
         val result = chain.proceed()
-        val problem = (result as? ErrorResult)?.throwable
-        if (problem is HttpException && problem.response.code == NOT_FOUND) missing += request.data
+        val error = (result as? ErrorResult)?.throwable
+        if (error is HttpException && error.response.code == HTTP_NOT_FOUND) notFound += request.data
         return result
     }
 }
 
-private object LogProblems : EventListener() {
+private object ErrorLogger : EventListener() {
     override fun onError(request: ImageRequest, result: ErrorResult) =
-        Log.warn("pictures", "${(request.data as? Picture)?.key}: ${result.throwable}")
+        Log.warn("pictures", "${(request.data as? SizedImage)?.key}: ${result.throwable}")
 }

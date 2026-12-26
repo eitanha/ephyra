@@ -179,26 +179,12 @@ let server = (self.connect)(address);
 
 ## Naming
 
-**A name is a term, not a piece of a sentence.** Someone who knows the platform can guess it, search for it, and tell from it alone whether it is a thing, an action or a question. Fluent means that a call reads well with those terms: `library.details(itemId)`, `player.seekTo(positionMs)`. Whole sentences are for comments, docs and the names of tests.
+Names are the usual programming terms for what they name, and read fluently where they are used: `library.details(itemId)`, `player.seekTo(positionMs)`.
 
-| A name for | Is | Bad | Good |
-| --- | --- | --- | --- |
-| A type | A noun that says what it is | `LeftAt`, `Found`, `GoingOn` | `PlaybackSnapshot`, `SearchResults`, `ContinueWatching` |
-| A function that does something | A verb, and what it acts on unless the receiver says it | `goingOn(started, next)`, `seekingTo(ms)` | `mergeContinueWatching(started, next)`, `seekTo(positionMs)` |
-| A function or property that only gives something, also as a `Flow` | A noun, without `get` | `library.getDetails(id)`, `servers.remembered()` | `library.details(itemId)`, `servers.saved()` |
-| A conversion | `to…`, `as…`, `from…` | `bitmap.onGpu()` | `bitmap.toHardwareBitmap()` |
-| A boolean | `is…`, `has…`, `can…` or `should…` | `answers`, `open`, `on` | `isReachable`, `isOpen`, `isSelected` |
-| A callback | `on…` and what happened | `press`, `play` | `onClick`, `onPlay` |
-| An id, or a number with a unit | Says which id, or which unit | `server: String`, `left: Long` | `serverId: String`, `remainingMs: Long` |
-| A parameter | A noun. `from` and `to` are fine for two ends | `of`, `at`, `by` | `previews`, `position`, `replacement` |
-
-- **The usual term comes first.** When the platform, the language or the field has a word for it, use that word: `Navigator`, `Shimmer`, `Dispatcher`, `retry`. Make up a name only for what has none.
-- **One word for one thing, everywhere:** `error`, not also `problem`; `image`, not also `picture`; `select`, not also `choose`; `retry`, not also `try again`. A new word means a new thing.
-- **No suffix that adds nothing,** such as `Manager`, `Helper` or `Impl`. Add a role, such as `Loader`, `Store` or `Formatter`, when the name alone does not say what the type does: `HomeLoader` beside `Home`.
-- **As short as it stays clear.** One to three words are enough for nearly everything. `Library` needs no `Repository`.
-- **What the user reads is not a name.** The button says "Try again", and the function is `retry()`.
-
-**The core follows these rules. The Android code does not yet,** and neither do some samples in its docs. It is renamed part by part, starting with [the shared layer](https://linear.app/eitanha/issue/EPH-33). Follow the rules, not the code around you, and do not mix a rename into other work.
+- **Types and values are nouns, actions are verbs:** `SearchResults`, `servers.saved()`, `session.stop()`.
+- **Booleans read as a question, callbacks as an event:** `isOpen`, `onClick`.
+- **Ids and numbers say which id or unit they are:** `serverId`, `remainingMs`.
+- **One thing has one name everywhere,** in every component.
 
 ### Rust
 
@@ -223,9 +209,9 @@ Methods follow the same rule with their receiver: `session.stop()`, not `session
 
 Types are imported and used without their package, so a type name must make sense alone: `PlaybackSession`, not `Session`. Repeating the package name is fine there. Methods still never repeat the receiver: `session.stop()`.
 
-**A [decorator](#decorators) is called by what it adds and its interface,** since `WithRetry` does not say what it wraps: `RetryingNetworkClient`.
+**A [decorator](#decorators) is called by what it adds and its interface:** `RetryingNetworkClient`.
 
-**A constant is in capitals** and says what it limits: `MAX_ROW_ITEMS`, not `LENGTH`. A composable is a noun in `PascalCase`, like a type.
+**A constant is in capitals** and says what it limits: `MAX_ROW_ITEMS`. A composable is a noun in `PascalCase`, like a type.
 
 ### Rust types exported to Kotlin
 

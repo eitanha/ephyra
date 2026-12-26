@@ -13,8 +13,8 @@ import androidx.core.graphics.createBitmap
 import coil3.size.Size
 import coil3.size.pxOrElse
 import coil3.transform.Transformation
+import ephyra.shared.images.toHardwareBitmap
 import ephyra.shared.look.Colors
-import ephyra.shared.look.onGpu
 
 /** How dark a picture gets on the way from one side to the other: how far along, from 0 to 1, and how much of the ground covers it */
 class Shade(val across: Boolean, vararg val stops: Pair<Float, Float>)
@@ -41,7 +41,7 @@ class Cropped(
 
         canvas.drawPicture(input, width.toFloat(), height.toFloat())
         for (shade in shades) canvas.fill(shade.paint(width.toFloat(), height.toFloat()), width.toFloat(), height.toFloat())
-        return picture.onGpu()
+        return picture.toHardwareBitmap()
     }
 
     private fun Canvas.drawPicture(input: Bitmap, width: Float, height: Float) {

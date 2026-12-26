@@ -46,11 +46,11 @@ import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
+import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
 import ephyra.shared.look.Wave
-import ephyra.shared.look.logo
 import ephyra.shared.texts.ItemTexts
 
 private val LogoSize = DpSize(270.dp, 104.dp)
@@ -142,7 +142,7 @@ fun featuredHeight(window: DpSize) = (window.height * .71f).coerceIn(420.dp, 600
 /** What it shows of the server's pictures when it is [width] wide, to load ahead */
 fun Context.featuredPictures(about: Item, width: Dp, window: DpSize, density: Density) = listOfNotNull(
     about.backdrop?.let { backdrop(it, DpSize(width, featuredHeight(window)), if (window.isWide) Wide else Phone, density) },
-    about.logo?.let { logo(it, if (window.isWide) LargeLogoSize else LogoSize, density) },
+    about.logo?.let { logoRequest(it, if (window.isWide) LargeLogoSize else LogoSize, density) },
 )
 
 /** While Home loads */

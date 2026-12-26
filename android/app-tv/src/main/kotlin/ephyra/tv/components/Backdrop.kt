@@ -11,7 +11,7 @@ import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.IntSize
 import coil3.compose.AsyncImage
 import ephyra.core.Image
-import ephyra.shared.look.request
+import ephyra.shared.images.imageRequest
 import ephyra.tv.ui.Cropped
 import ephyra.tv.ui.leaves
 
@@ -32,4 +32,4 @@ fun Backdrop(image: Image, shades: Cropped, gone: () -> Float, loaded: () -> Uni
 }
 
 /** What asks Coil for it. [size] is the screen's */
-fun Context.backdrop(image: Image, size: IntSize, shades: Cropped) = request(image, size, change = shades)
+fun Context.backdrop(image: Image, size: IntSize, shades: Cropped) = imageRequest(image, size, transformation = shades)

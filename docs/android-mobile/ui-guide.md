@@ -60,7 +60,7 @@ Modifier.press(play, color = Colors.OnPrimary)
 - **`LazyColumn`, `LazyRow` and `LazyVerticalGrid`,** and nothing of our own around them.
 - **A long list has a `key` for every item,** so that the user stays at theirs when the list changes. A row of cards has none, so one that nobody moved stays at its start when something new comes first.
 - **How the cards of a row look is a `CardLook` in `sizes()`:** the size of the picture, how it is cut, and the title's style. The card and [`FirstPictures`](../android-shared/structure.md#the-first-screen) both take it from there, so the picture that was loaded ahead is the one that is drawn.
-- **Ask for a picture at the size it is drawn,** which `Picture` does.
+- **Ask for a picture at the size it is drawn,** which `RemoteImage` does.
 - **Read what moves only while drawing,** in `graphicsLayer { }` or `drawBehind`, as on the TV.
 
 ## Styling

@@ -13,8 +13,8 @@ import ephyra.core.Item
 import ephyra.core.Sort
 import ephyra.shared.details.DetailsPage
 import ephyra.shared.home.Home
-import ephyra.shared.look.FirstScreen
-import ephyra.shared.look.cardsOnScreen
+import ephyra.shared.images.InitialImages
+import ephyra.shared.images.visibleCards
 import ephyra.shared.texts.hasHeadings
 import ephyra.tv.browse.GridPlan
 import ephyra.tv.browse.GridSizes
@@ -40,24 +40,24 @@ class FirstPictures(private val context: Context, private val density: Density, 
     private val width = with(density) { screen.width.toDp() }
 
     /** The logos of the cards are not on the screen yet */
-    fun home(page: Home): FirstScreen {
-        val about = page.featured?.about ?: return FirstScreen()
+    fun home(page: Home): InitialImages {
+        val about = page.featured?.about ?: return InitialImages()
         val row = page.rows.firstOrNull()?.items.orEmpty()
 
-        val shown = row.slice(cardsOnScreen(row.size, CardWidth, CardGap, Edge, width))
-        return FirstScreen(context.featuredPictures(about, density) + shown.mapNotNull { context.homeCardPicture(it, density) })
+        val shown = row.slice(visibleCards(row.size, CardWidth, CardGap, Edge, width))
+        return InitialImages(context.featuredPictures(about, density) + shown.mapNotNull { context.homeCardPicture(it, density) })
     }
 
     /** Only the top. The first section looks in below it, but the user can already play without it */
-    fun details(page: DetailsPage): FirstScreen {
+    fun details(page: DetailsPage): InitialImages {
         val item = page.details.item
-        return FirstScreen(listOfNotNull(item.backdrop?.let { context.backdrop(it, screen, item.shades()) }, context.topLogo(item, density)))
+        return InitialImages(listOfNotNull(item.backdrop?.let { context.backdrop(it, screen, item.shades()) }, context.topLogo(item, density)))
     }
 
-    fun posters(items: List<Item>, sort: Sort): FirstScreen {
+    fun posters(items: List<Item>, sort: Sort): InitialImages {
         val lines = gridLines(items) { item -> "${item.year}".takeIf { sort.hasHeadings } }
         val shown = GridPlan(lines, GridSizes(density, screen.height)).atStart.flatMap { it.items }
-        return FirstScreen(shown.mapNotNull { it.poster }.map { context.cardPicture(it, CardLook.Poster, density) })
+        return InitialImages(shown.mapNotNull { it.poster }.map { context.cardPicture(it, CardLook.Poster, density) })
     }
 }
 

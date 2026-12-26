@@ -29,8 +29,8 @@ import ephyra.mobile.ui.ripple
 import ephyra.mobile.ui.sizes
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
-import ephyra.shared.look.Picture
 import ephyra.shared.look.ProgressLine
+import ephyra.shared.ui.components.RemoteImage
 
 private val Corner = RoundedCornerShape(8.dp)
 
@@ -86,7 +86,7 @@ private fun Card(
 
     Column(modifier.width(look.picture.width).press(open, touch), Arrangement.spacedBy(sizes().underPicture)) {
         Box(Modifier.size(look.picture).ripple(touch, Corner).background(Colors.Shape)) {
-            if (picture != null) Picture(picture, look.picture, Modifier.fillMaxSize(), change = look.change)
+            if (picture != null) RemoteImage(picture, look.picture, Modifier.fillMaxSize(), transformation = look.change)
             onPicture()
         }
         Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {

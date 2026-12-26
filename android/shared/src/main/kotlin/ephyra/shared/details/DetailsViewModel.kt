@@ -11,8 +11,8 @@ import ephyra.shared.core.Log
 import ephyra.shared.core.Retry
 import ephyra.shared.core.keepLast
 import ephyra.shared.core.waitFor
-import ephyra.shared.look.FirstScreen
-import ephyra.shared.look.load
+import ephyra.shared.images.InitialImages
+import ephyra.shared.images.load
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
@@ -23,7 +23,7 @@ class DetailsViewModel(
     private val library: Library,
     private val id: ItemId,
     private val retry: Retry,
-    firstScreen: (DetailsPage) -> FirstScreen,
+    firstScreen: (DetailsPage) -> InitialImages,
 ) : ViewModel() {
     private val choices = MutableStateFlow(Choices())
 

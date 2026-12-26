@@ -44,12 +44,12 @@ import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.details.DetailsPage
+import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
 import ephyra.shared.look.Name
 import ephyra.shared.look.ProgressLine
-import ephyra.shared.look.logo
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.progress
 
@@ -109,7 +109,7 @@ fun Context.topPictures(item: Item, window: DpSize, density: Density): List<Imag
 
     return listOfNotNull(
         item.backdrop?.let { backdrop(it, size, shades, density) },
-        item.logo?.let { logo(it, logoSize(window.isWide, ofSeries = item.kind == Kind.EPISODE), density) },
+        item.logo?.let { logoRequest(it, logoSize(window.isWide, ofSeries = item.kind == Kind.EPISODE), density) },
     )
 }
 

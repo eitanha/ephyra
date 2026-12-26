@@ -10,7 +10,7 @@ import ephyra.core.Sort
 import ephyra.shared.core.Library
 import ephyra.shared.core.Retry
 import ephyra.shared.core.asUiState
-import ephyra.shared.look.FirstScreen
+import ephyra.shared.images.InitialImages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
@@ -34,7 +34,7 @@ class BrowseViewModel(
     private val kind: Kind,
     private val saved: SavedStateHandle,
     private val retry: Retry,
-    private val firstScreen: (List<Item>, Sort) -> FirstScreen,
+    private val firstScreen: (List<Item>, Sort) -> InitialImages,
 ) : ViewModel() {
     private val lists = mutableMapOf<Browsing, GrowingList>()
 

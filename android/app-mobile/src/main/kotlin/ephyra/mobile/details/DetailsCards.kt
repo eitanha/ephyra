@@ -29,10 +29,10 @@ import ephyra.shared.R as Shared
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Icon
 import ephyra.shared.look.Label
-import ephyra.shared.look.Picture
 import ephyra.shared.texts.DetailsTexts
 import ephyra.shared.texts.initials
 import ephyra.shared.texts.progress
+import ephyra.shared.ui.components.RemoteImage
 
 /** A tablet has room for what it is about. On the page of an episode, that one [is the current][isCurrent] one, with a line around it */
 @Composable
@@ -66,7 +66,7 @@ fun PersonCard(person: Person, role: String) {
     Column(Modifier.width(look.picture.width), Arrangement.spacedBy(sizes().underPicture), Alignment.CenterHorizontally) {
         Box(Modifier.size(look.picture).clip(CircleShape).background(Colors.Shape), Alignment.Center) {
             Label(initials(person.name), TextStyles.Initials, Colors.Detail, lines = 1)
-            person.image?.let { Picture(it, look.picture, Modifier.fillMaxSize(), change = look.change) }
+            person.image?.let { RemoteImage(it, look.picture, Modifier.fillMaxSize(), transformation = look.change) }
         }
         Column(
             Modifier.heightIn(min = heightOf(look.title, look.title, TextStyles.PersonRole)),

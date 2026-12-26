@@ -4,7 +4,7 @@ import coil3.ColorImage
 import coil3.Image
 import ephyra.core.MediaVersion
 import ephyra.core.VideoPreviews
-import ephyra.shared.pictures.Sheet
+import ephyra.shared.images.ImageSheet
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -22,8 +22,8 @@ class SeekPreviewLoaderTest {
     /** Says where it was cut out */
     private data class Cut(val sheet: Int, val left: Int, val top: Int, val w: Int, val h: Int) : Image by ColorImage()
 
-    private val sheets = List(3) { number -> Sheet { left, top, width, height -> Cut(number, left, top, width, height) } }
-    private val answers = List(3) { CompletableDeferred<Sheet?>() }
+    private val sheets = List(3) { number -> ImageSheet { left, top, width, height -> Cut(number, left, top, width, height) } }
+    private val answers = List(3) { CompletableDeferred<ImageSheet?>() }
     private val loaded = mutableListOf<Pair<Int, Int>>()
     private val stored = mutableListOf<Int>()
     private val mark = MutableStateFlow<Long?>(null)

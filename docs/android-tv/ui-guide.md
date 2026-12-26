@@ -49,7 +49,7 @@ Lists of cards cannot be this simple, because they have to be [fast](#always-mak
 | **The loop that moves a list sets plain values,** on each layer | A `derivedStateOf` in each card that depends on the scroll position | A third of the main thread's time |
 | **What belongs together is one state,** such as all texts of a card | A state for each text | Each card drawn three times |
 | **[`Motion`](performance.md#each-key-press-stopped-the-movement) moves everything the remote moves,** also from section to section | `animateTo`, `animateScrollToItem` or an animation for each key | The list stood still at each repeat of a held key |
-| **Pictures and texts are made on [`Background`](performance.md#loading-pictures-took-the-processor),** for what is near the screen only | Loading or measuring while drawing or composing | Late frames while pictures load |
+| **Pictures and texts are made on [`ImageDispatcher`](performance.md#loading-pictures-took-the-processor),** for what is near the screen only | Loading or measuring while drawing or composing | Late frames while pictures load |
 | **Pictures are cut, rounded and shaded once,** when they load | `clip`, a gradient or a shape over a picture | A layer in every frame |
 | **What moves is read only while drawing,** in `graphicsLayer { }` or `drawBehind` | Reading it while composing | The page built again in every frame |
 | **A page with much on it is built over several frames** when it opens | Everything in the first frame | A freeze when it opens |

@@ -17,7 +17,7 @@ import ephyra.shared.home.Featured
 import ephyra.shared.home.Home
 import ephyra.shared.home.HomeRow
 import ephyra.shared.home.RowTitle
-import ephyra.shared.look.request
+import ephyra.shared.images.imageRequest
 import ephyra.tv.components.CardLook
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -38,7 +38,7 @@ class FirstPicturesTest {
     fun `Home has the first row's cards that are on the screen, as big as they get`() {
         val home = pictures.home(Home(Featured(harbor, harbor), listOf(HomeRow(RowTitle.Added(Kind.MOVIE), movies), HomeRow(RowTitle.Added(Kind.SERIES), movies))))
 
-        val cards = home.pictures.drop(1)
+        val cards = home.requests.drop(1)
         assertEquals(9, cards.size)
         assertEquals(listOf(Size(672, 378)), runBlocking { cards.map { it.sizeResolver.size() } }.distinct())
     }
@@ -47,20 +47,20 @@ class FirstPicturesTest {
     fun `Details does not wait for its sections`() {
         val page = DetailsPage(details(harbor), null, Episodes.None, similar = null)
 
-        assertEquals(1, pictures.details(page).pictures.size)
-        assertEquals(pictures.details(page).pictures, pictures.details(page.copy(similar = movies)).pictures)
+        assertEquals(1, pictures.details(page).requests.size)
+        assertEquals(pictures.details(page).requests, pictures.details(page.copy(similar = movies)).requests)
     }
 
     @Test
     fun `a list has two lines of posters`() =
-        assertEquals(movies.take(14).map { expected(it.poster!!, 110.0, 165.0) }, pictures.posters(movies, Sort.NAME).pictures)
+        assertEquals(movies.take(14).map { expected(it.poster!!, 110.0, 165.0) }, pictures.posters(movies, Sort.NAME).requests)
 
     @Test
     fun `by year, a line can have a single poster`() =
-        assertEquals(movies.take(2).map { expected(it.poster!!, 110.0, 165.0) }, pictures.posters(movies, Sort.YEAR).pictures)
+        assertEquals(movies.take(2).map { expected(it.poster!!, 110.0, 165.0) }, pictures.posters(movies, Sort.YEAR).requests)
 
     private fun expected(image: Image, width: Double, height: Double) =
-        context.request(image, DpSize(width.dp, height.dp), density, change = CardLook.Poster.change)
+        context.imageRequest(image, DpSize(width.dp, height.dp), density, transformation = CardLook.Poster.change)
 }
 
 private fun picture(id: String) = Image(serverId = "home", id = id)

@@ -17,9 +17,9 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Density
 import ephyra.core.Image
-import ephyra.shared.look.load
-import ephyra.shared.look.request
-import ephyra.shared.pictures.Background
+import ephyra.shared.images.ImageDispatcher
+import ephyra.shared.images.imageRequest
+import ephyra.shared.images.loadBitmap
 import ephyra.tv.ui.TextStyles
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.launch
@@ -43,15 +43,15 @@ class CardTexts(
 class CardStudio(private val context: Context, private val density: Density, private val measurer: TextMeasurer) {
 
     /** The texts first, since they are quick */
-    suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(Background) {
+    suspend fun make(cards: List<CardParts>, look: CardLook) = withContext(ImageDispatcher) {
         for (parts in cards) parts.texts = write(parts.card, look)
         coroutineScope {
-            for (parts in cards) launch { parts.picture = parts.card.picture?.let { context.cardPicture(it, look, density).load() } }
+            for (parts in cards) launch { parts.picture = parts.card.picture?.let { context.cardPicture(it, look, density).loadBitmap() } }
         }
     }
 
     /** Null when [text] is */
-    suspend fun heading(text: String?, style: TextStyle) = withContext(Background) { text?.let { measure(it, style) } }
+    suspend fun heading(text: String?, style: TextStyle) = withContext(ImageDispatcher) { text?.let { measure(it, style) } }
 
     private fun write(card: CardContent, look: CardLook) = CardTexts(
         title = measure(card.title, look.title, look),
@@ -68,7 +68,7 @@ class CardStudio(private val context: Context, private val density: Density, pri
 }
 
 /** What asks Coil for the picture on a card */
-fun Context.cardPicture(image: Image, look: CardLook, density: Density) = request(image, look.picture, density, change = look.change)
+fun Context.cardPicture(image: Image, look: CardLook, density: Density) = imageRequest(image, look.picture, density, transformation = look.change)
 
 @Composable
 fun rememberCardStudio(): CardStudio {

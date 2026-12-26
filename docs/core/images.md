@@ -64,7 +64,7 @@ pub struct Previews {
 ```
 
 - **They come in sheets,** often of 10 × 10, so one download shows many minutes. The platform cuts the picture out.
-- **They need the user's token,** unlike other pictures. So only a session can say where a sheet is, and `Sheet` holds a URL and the headers to send, [never the token in the URL](logging.md#secrets).
+- **They need the user's token,** unlike other pictures. So only a session can say where a sheet is, and `PreviewSheet` holds a URL and the headers to send, [never the token in the URL](logging.md#secrets).
 - **They have an interface of their own,** `image::SheetFinder`, since `image::Finder` works without a user. `jellyfin::SheetFinder` implements it.
 - **The platform caches a sheet as it does other pictures:** by everything that says which one it is, not by its URL.
 

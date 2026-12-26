@@ -39,13 +39,13 @@ import ephyra.core.Image
 import ephyra.core.Item
 import ephyra.shared.R as Shared
 import ephyra.shared.home.Featured
+import ephyra.shared.images.imageRequest
+import ephyra.shared.images.logoRequest
 import ephyra.shared.look.Colors
 import ephyra.shared.look.Label
 import ephyra.shared.look.LabeledName
-import ephyra.shared.look.Picture
-import ephyra.shared.look.logo
-import ephyra.shared.look.request
 import ephyra.shared.texts.ItemTexts
+import ephyra.shared.ui.components.RemoteImage
 import ephyra.tv.components.GlassButton
 import ephyra.tv.components.PrimaryButton
 import ephyra.tv.ui.Cropped
@@ -81,14 +81,14 @@ fun FeaturedPicture(image: Image?, gone: () -> Float, done: () -> Unit = {}) {
             featuredLine()
         },
     ) {
-        if (image != null) Picture(image, Card.size, Modifier.fillMaxSize(), change = ForText, loaded = { loaded = true; done() }, failed = done)
+        if (image != null) RemoteImage(image, Card.size, Modifier.fillMaxSize(), transformation = ForText, onLoaded = { loaded = true; done() }, onFailed = done)
     }
 }
 
 /** What it shows of the server's pictures, to load ahead */
 fun Context.featuredPictures(about: Item, density: Density) = listOfNotNull(
-    about.backdrop?.let { request(it, Card.size, density, change = ForText) },
-    about.logo?.let { logo(it, LogoSize, density) },
+    about.backdrop?.let { imageRequest(it, Card.size, density, transformation = ForText) },
+    about.logo?.let { logoRequest(it, LogoSize, density) },
 )
 
 /** Along the inside of the picture's edge */
