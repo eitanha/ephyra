@@ -2,8 +2,15 @@ use std::sync::Arc;
 
 use secrecy::{ExposeSecret, SecretString};
 
-use super::SecretStore;
 use crate::{Error, runtime::Runtime};
+
+/// Keeps access tokens, in the safe place each platform has. Its calls may hold their thread
+#[cfg_attr(feature = "uniffi", uniffi::export(with_foreign))]
+pub trait SecretStore: Send + Sync {
+    fn get(&self, key: String) -> Result<Option<String>, Error>;
+    fn put(&self, key: String, value: String) -> Result<(), Error>;
+    fn delete(&self, key: String) -> Result<(), Error>;
+}
 
 /// The access token of each account. The only code that reads one from where the platform keeps it
 pub(crate) struct Tokens {

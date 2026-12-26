@@ -8,12 +8,12 @@ use crate::{Error, server::Server};
 /// The accounts on this device, each with its token.
 ///
 /// It writes the account first and removes it last, so a token never stays behind without its account.
-pub(crate) struct Book {
+pub(crate) struct SavedAccounts {
     store: Arc<dyn Store>,
     tokens: Tokens,
 }
 
-impl Book {
+impl SavedAccounts {
     pub fn new(store: Arc<dyn Store>, tokens: Tokens) -> Self {
         Self { store, tokens }
     }

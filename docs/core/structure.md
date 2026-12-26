@@ -100,7 +100,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `server::Addresses` | Which address of a server works now | `current`, `lost`, `forget` | `server::Reachable`, over `Finder` and `Store` |
 | `account::Auth` | Signing in and out on a server, and whose token it is | `options`, `sign_in`, `user`, `sign_out` | `jellyfin::Auth` |
 | `account::Codes` | Quick Connect codes | `request`, `approved` | `jellyfin::Codes` |
-| `account::Credentials` | The server and the token of one account | `get` | `account::Opened`, which reads them once |
+| `account::Credentials` | The server and the token of one account | `get` | `account::OpenAccount`, which reads them once |
 | `account::Store` | Keeping the remembered accounts | `all`, `save`, `update`, `delete` | `account::SqliteStore` |
 | `account::SecretStore` | Keeping access tokens | `get`, `put`, `delete` | Each platform |
 | `account::Preferences` | The account's playback preferences | `get`, `save` | `jellyfin` |

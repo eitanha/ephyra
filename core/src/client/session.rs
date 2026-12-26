@@ -3,7 +3,7 @@ use std::sync::Arc;
 use super::Library;
 use crate::{
     Error,
-    account::{Account, Auth, Book, Credentials, Opened},
+    account::{Account, OpenAccount},
     image::{Previews, Sheet, SheetFinder},
     library::ItemId,
     playback::{self, PlayerBackend, Starter},
@@ -15,9 +15,7 @@ pub struct Session {
     pub(super) library: Arc<Library>,
     pub(super) playbacks: Starter,
     pub(super) sheets: Arc<dyn SheetFinder>,
-    pub(super) auth: Arc<dyn Auth>,
-    pub(super) book: Arc<Book>,
-    pub(super) opened: Arc<Opened>,
+    pub(super) account: Arc<OpenAccount>,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreSession"))]
@@ -43,15 +41,11 @@ impl Session {
 
     /// The account, as this device knows it
     pub async fn remembered_account(&self) -> Result<Account, Error> {
-        self.opened.account().await.cloned()
+        self.account.remembered().await.cloned()
     }
 
     /// The account, as the server has it now. `Unauthorized` when the user has to sign in again
     pub async fn account(&self) -> Result<Account, Error> {
-        let account = self.opened.account().await?;
-        let (server, token) = self.opened.get().await?;
-
-        let user = self.auth.user(&server, &token).await?;
-        self.book.update(account, user).await
+        self.account.current().await
     }
 }
