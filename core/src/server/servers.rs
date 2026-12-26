@@ -46,7 +46,7 @@ impl Servers {
         // All are asked at once, but the answers are read in order, so the best one wins
         let mut answers: FuturesOrdered<_> = candidates.iter().map(|address| self.finder.info(address)).collect();
         while let Some(answer) = answers.next().await {
-            match answer {
+            match answer.and_then(Info::ensure_supported) {
                 Ok(Info { id, name, address, .. }) => return Ok(Server { id, name, addresses: vec![address] }),
                 Err(error) => errors.push(error),
             }
@@ -114,7 +114,13 @@ mod tests {
     }
 
     fn info(address: &str) -> Result<Info, Error> {
-        Ok(Info { id: "1".into(), name: "Home".into(), version: "12.4.0".into(), address: address.parse().unwrap() })
+        Ok(Info {
+            id: "1".into(),
+            name: "Home".into(),
+            version: "12.4.0".into(),
+            address: address.parse().unwrap(),
+            outdated: None,
+        })
     }
 
     async fn add(
@@ -169,7 +175,7 @@ mod tests {
         let other_site = [("http://home.lan", Err(Error::NotFound { detail: "not Jellyfin".into() }))];
 
         let old = [
-            ("https://home.lan", Err(Error::OutdatedServer { detail: "10.9".into() })),
+            ("https://home.lan", info("https://home.lan").map(|info| Info { outdated: Some("10.9".into()), ..info })),
             ("http://home.lan", Err(Error::Server { detail: "starting".into() })),
         ];
 

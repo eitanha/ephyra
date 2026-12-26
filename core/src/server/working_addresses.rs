@@ -115,12 +115,12 @@ pub(super) async fn find_working(finder: &dyn Finder, store: &dyn Store, server_
     Err(error)
 }
 
-/// A home address can be a different machine on another network. It must never be sent the token
+/// A home address can be a different machine on another network. It must never be sent the token, and its version means nothing
 fn verify_identity(server: &Server, info: Info) -> Result<Address, Error> {
     if info.id != server.id {
         return Err(Error::Unreachable { detail: format!("another server answers at {}", info.address) });
     }
-    Ok(info.address)
+    Ok(info.ensure_supported()?.address)
 }
 
 #[cfg(test)]
@@ -131,9 +131,10 @@ mod tests {
 
     const HOME: &str = "http://192.168.1.10:8096";
     const PUBLIC: &str = "https://example.com";
-    const OLD: &str = "too old";
+    /// Ends the id of a server that is too old
+    const OLD: &str = " too old";
 
-    /// Which server is at each address, or [`OLD`]. Nothing answers at any other
+    /// The id of the server at each address. Nothing answers at any other
     struct Network(Mutex<HashMap<&'static str, &'static str>>, AtomicUsize);
 
     impl Network {
@@ -154,10 +155,9 @@ mod tests {
 
             let id = self.0.lock().unwrap().get(address.to_string().as_str()).copied();
             let id = id.ok_or_else(|| Error::Unreachable { detail: "refused".into() })?;
-            if id == OLD {
-                return Err(Error::OutdatedServer { detail: "10.9".into() });
-            }
-            Ok(Info { id: id.into(), name: "Home".into(), version: "12.4.0".into(), address: address.clone() })
+            let outdated = id.ends_with(OLD).then(|| "10.9".into());
+            let id = id.trim_end_matches(OLD).into();
+            Ok(Info { id, name: "Home".into(), version: "12.4.0".into(), address: address.clone(), outdated })
         }
     }
 
@@ -201,11 +201,17 @@ mod tests {
 
     #[tokio::test]
     async fn says_that_the_server_is_too_old() {
-        let old = reachable(Network::new([(HOME, OLD)]));
+        let old = reachable(Network::new([(HOME, "1 too old")]));
         assert!(matches!(old.current("1").await, Err(Error::OutdatedServer { .. })));
+    }
 
-        let another_is_old = reachable(Network::new([(HOME, OLD), (PUBLIC, "1")]));
-        assert_eq!(another_is_old.current("1").await.unwrap().to_string(), PUBLIC);
+    #[tokio::test]
+    async fn another_server_that_is_too_old_says_nothing_about_this_one() {
+        let away = reachable(Network::new([(HOME, "2 too old")]));
+        assert!(matches!(away.current("1").await, Err(Error::Unreachable { .. })));
+
+        let public_works = reachable(Network::new([(HOME, "2 too old"), (PUBLIC, "1")]));
+        assert_eq!(public_works.current("1").await.unwrap().to_string(), PUBLIC);
     }
 
     #[tokio::test]

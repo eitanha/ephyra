@@ -26,7 +26,7 @@ A server is its Jellyfin server id, its name, and its addresses, such as a home 
 - **An address stopped working** when a request could not connect, got no answer in time, or was answered by something in front of the server, such as a proxy with a 502. What the server itself answers never counts, also not an error.
 - **`servers().check_connection(server_id)`** asks the same question for a list of servers, without a session: it succeeds when an address answers with the right id, and otherwise says what is wrong. Each call asks anew, and nothing is kept.
 - **The token is sent only after that check,** since a home address can be a different machine on another network. This prevents accidents, not a deliberate attack; only HTTPS prevents that.
-- **If no address works,** calls return `OutdatedServer` or `UntrustedCertificate` if one was refused for that, otherwise `Unreachable`.
+- **If no address works,** calls return `OutdatedServer` or `UntrustedCertificate` if one was refused for that, otherwise `Unreachable`. Another server at the address counts as `Unreachable`, however old it is: the version is only looked at once the id is right.
 - **Switching while playing:** the current stream carries on. If it breaks, playback [loads it again](playback.md#when-playback-fails) from the new address, at the same position.
 
 ## Signing in

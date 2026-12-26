@@ -93,6 +93,29 @@ async fn refuses_a_server_that_is_too_old() {
     assert_eq!(error, Error::OutdatedServer { detail });
 }
 
+/// The user is away from home, where another Jellyfin has the same address
+#[tokio::test]
+async fn another_server_that_is_too_old_is_not_ours() {
+    let answer_as = |server: MockServer, id: &'static str, version: &'static str| async move {
+        let info = INFO.replace("f0b3381645f04afb9a0e392e74b6a1b0", id).replace("12.4.0", version);
+        server.reset().await;
+        Mock::given(path("/System/Info/Public")).respond_with(json(&info)).mount(&server).await;
+        server
+    };
+    let jellyfin = answer_as(MockServer::start().await, "ours", "12.4.0").await;
+    let tv = Tv::new();
+    let servers = tv.start().servers();
+    servers.add(jellyfin.uri()).await.unwrap();
+
+    let jellyfin = answer_as(jellyfin, "another", "10.9.11").await;
+    let error = servers.check_connection("ours".into()).await.unwrap_err();
+    assert!(matches!(error, Error::Unreachable { .. }), "{error}");
+
+    let _jellyfin = answer_as(jellyfin, "ours", "10.9.11").await;
+    let error = servers.check_connection("ours".into()).await.unwrap_err();
+    assert!(matches!(error, Error::OutdatedServer { .. }), "{error}");
+}
+
 #[tokio::test]
 async fn an_address_from_the_browser_finds_the_server() {
     let jellyfin = serve("/jellyfin/System/Info/Public", json(INFO)).await;

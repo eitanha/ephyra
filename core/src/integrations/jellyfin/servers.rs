@@ -39,13 +39,11 @@ async fn fetch_info(api: api::Client, address: Address) -> Result<Info, Error> {
     }
 
     let version: Version = info.version.parse().map_err(|error: String| not_jellyfin(&error))?;
-    if version < Version::OLDEST {
-        let detail = format!("the server has version {version}, and {} or newer is needed", Version::OLDEST);
-        return Err(Error::OutdatedServer { detail });
-    }
+    let outdated = (version < Version::OLDEST)
+        .then(|| format!("the server has version {version}, and {} or newer is needed", Version::OLDEST));
 
     let address = final_url.try_into().map_err(|error: String| not_jellyfin(&error))?;
-    Ok(Info { id: info.id, name: info.server_name, version: version.to_string(), address })
+    Ok(Info { id: info.id, name: info.server_name, version: version.to_string(), address, outdated })
 }
 
 /// Another program can answer at this address too. Then there is no Jellyfin server here, whatever it says
