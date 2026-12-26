@@ -116,7 +116,7 @@ Both Android apps come in two versions, which can be installed next to each othe
 | | Stable | Nightly |
 | --- | --- | --- |
 | **App id** | `ephyra.tv`, `ephyra.mobile` | The same with `.nightly` |
-| **In the launcher** | Ephyra, on black | Ephyra Nightly, on [another color](../android/shared/src/nightly/res/values/nightly.xml) |
+| **In the launcher** | Ephyra | [Ephyra Nightly](../android/shared/src/nightly/res/values/nightly.xml), with the same icon |
 | **Version** | Raised by hand for each release | The stable one and the commit, such as `0.1.0-beta.1-nightly.f9a79ba` |
 | **Built with** | `release/release.sh stable`, or by CI from a version tag | `release/release.sh nightly`, or by CI once a day when `main` has changed |
 | **On GitHub** | A release for each version | One pre-release, `nightly`, which is replaced each time |
