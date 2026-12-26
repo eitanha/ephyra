@@ -17,12 +17,8 @@ impl Address {
         url
     }
 
-    /// The server's address, from the address of something on it
-    pub(crate) fn of(url: &Url, path: &str) -> Option<Self> {
-        let mut address = clean(url.clone())?;
-        let start = url.path().strip_suffix(path)?;
-        address.0.set_path(start);
-        Some(address)
+    pub(crate) fn url(&self) -> &Url {
+        &self.0
     }
 
     /// Every address a user can mean, the best one first.
@@ -71,6 +67,14 @@ impl FromStr for Address {
 
     fn from_str(text: &str) -> Result<Self, String> {
         Url::parse(text).ok().and_then(clean).ok_or_else(|| format!("{text:?} is not an address"))
+    }
+}
+
+impl TryFrom<Url> for Address {
+    type Error = String;
+
+    fn try_from(url: Url) -> Result<Self, String> {
+        clean(url).ok_or_else(|| "not the address of a server".into())
     }
 }
 
@@ -147,15 +151,5 @@ mod tests {
         for typed in ["", "   ", "my server", "ftp://example.com", "http://"] {
             assert!(meant_by(typed).is_empty(), "{typed:?}");
         }
-    }
-
-    #[test]
-    fn finds_the_server_from_something_on_it() {
-        let address: Address = "https://example.com/jellyfin".parse().unwrap();
-        let info = address.join("/System/Info/Public");
-
-        assert_eq!(info.as_str(), "https://example.com/jellyfin/System/Info/Public");
-        assert_eq!(Address::of(&info, "/System/Info/Public"), Some(address));
-        assert_eq!(Address::of(&info, "/Users"), None);
     }
 }

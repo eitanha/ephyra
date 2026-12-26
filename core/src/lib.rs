@@ -6,7 +6,7 @@ pub mod client;
 mod database;
 mod error;
 pub mod image;
-mod jellyfin;
+mod integrations;
 pub mod log;
 pub mod media;
 pub mod playback;

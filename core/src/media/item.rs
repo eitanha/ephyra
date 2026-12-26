@@ -28,7 +28,6 @@ pub enum Kind {
     Season,
     Episode,
     /// A trailer, an interview or the like. It plays, but has no page and is in no list
-    #[serde(alias = "Video", alias = "Trailer", alias = "MusicVideo")]
     Extra,
 }
 
@@ -159,7 +158,7 @@ pub struct Extra {
     pub picture: Option<Image>,
 }
 
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
 pub enum ExtraKind {
     Trailer,
@@ -171,8 +170,6 @@ pub enum ExtraKind {
     Featurette,
     Short,
     /// What the server does not say, or the app has no word for
-    #[default]
-    #[serde(other)]
     Other,
 }
 

@@ -8,16 +8,13 @@ use rustls::{
     pki_types::{CertificateDer, ServerName, UnixTime},
 };
 
-use crate::Error;
-
 /// HTTPS with the certificates that the operating system trusts
-pub fn config() -> Result<ClientConfig, Error> {
+pub fn config() -> Result<ClientConfig, rustls::Error> {
     let provider = Arc::new(crypto::default_provider());
     let verifier = Verifier::new(provider.clone())?;
 
     let config = ClientConfig::builder_with_provider(provider)
-        .with_safe_default_protocol_versions()
-        .map_err(Error::internal)?
+        .with_safe_default_protocol_versions()?
         .dangerous() // Only the name of the method: the operating system still checks every certificate
         .with_custom_certificate_verifier(Arc::new(verifier))
         .with_no_client_auth();
@@ -25,7 +22,7 @@ pub fn config() -> Result<ClientConfig, Error> {
 }
 
 /// A certificate that was not trusted, and why
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct Refused {
     pub fingerprint: String,
     cause: CertificateError,
@@ -46,9 +43,8 @@ struct Verifier {
 }
 
 impl Verifier {
-    fn new(provider: Arc<CryptoProvider>) -> Result<Self, Error> {
-        let system = rustls_platform_verifier::Verifier::new(provider).map_err(Error::internal)?;
-        Ok(Self { system })
+    fn new(provider: Arc<CryptoProvider>) -> Result<Self, rustls::Error> {
+        Ok(Self { system: rustls_platform_verifier::Verifier::new(provider)? })
     }
 }
 

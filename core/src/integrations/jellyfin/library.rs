@@ -1,20 +1,17 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use reqwest::Method;
 
 use super::{
-    Call, Exchange,
-    items::{CountJson, DetailsJson, ExtraJson, GenresJson, ListJson, SegmentJson, SegmentsJson},
-    read,
+    Requests,
+    api::{self, Params, Request},
+    items,
 };
 use crate::{
     Error,
     account::Credentials,
     media::{Details, Filter, Intro, Item, ItemId, Kind, Library, Mark, Query, Sort},
 };
-
-type Params = Vec<(&'static str, String)>;
 
 /// Without it, a server can be set up to answer with a collection in place of the movies in it
 fn apart() -> (&'static str, String) {
@@ -23,50 +20,51 @@ fn apart() -> (&'static str, String) {
 
 /// One user's library, as the server has it
 pub struct ServerLibrary {
-    pub exchange: Arc<dyn Exchange>,
+    pub requests: Arc<Requests>,
     pub credentials: Arc<dyn Credentials>,
 }
 
 impl ServerLibrary {
+    async fn send<T: Send + 'static>(&self, request: Request<T>) -> Result<T, Error> {
+        Ok(self.send_to_server(request).await?.1)
+    }
+
     /// Also says which server answered, since pictures have to know
-    async fn send(&self, method: Method, path: &str, params: Params) -> Result<(String, Vec<u8>), Error> {
+    async fn send_to_server<T: Send + 'static>(&self, request: Request<T>) -> Result<(String, T), Error> {
         let (server, token) = self.credentials.get().await?;
-        let call = Call { token: Some(token), params, ..Call::new(method, &server, path) };
-        let answer = self.exchange.send(call).await?;
+        let answer = self.requests.send(&server, Some(&token), request).await?;
         Ok((server, answer))
     }
 
     /// Jellyfin keeps trailers apart from the other extras
-    async fn extras(&self, id: &ItemId, of: &DetailsJson) -> Result<Vec<ExtraJson>, Error> {
-        let trailers = self.extras_in(of.has_trailers(), format!("/Items/{id}/LocalTrailers"));
-        let features = self.extras_in(of.has_features(), format!("/Items/{id}/SpecialFeatures"));
-        let (trailers, features) = tokio::try_join!(trailers, features)?;
-        Ok([trailers, features].concat())
+    async fn extras(&self, id: &ItemId, of: &api::ItemDetails) -> Result<Vec<api::Extra>, Error> {
+        let trailers = self.extras_if(of.local_trailer_count, api::items::trailers(&id.0));
+        let others = self.extras_if(of.special_feature_count, api::items::special_features(&id.0));
+        let (mut extras, others) = tokio::try_join!(trailers, others)?;
+        extras.extend(others);
+        Ok(extras)
     }
 
-    async fn extras_in(&self, any: bool, path: String) -> Result<Vec<ExtraJson>, Error> {
-        if !any {
+    /// Asks only when there are any
+    async fn extras_if(&self, count: Option<i64>, request: Request<Vec<api::Extra>>) -> Result<Vec<api::Extra>, Error> {
+        if count.is_none_or(|count| count <= 0) {
             return Ok(Vec::new());
         }
-        read(&self.send(Method::GET, &path, Vec::new()).await?.1)
+        self.send(request).await
     }
 }
 
 #[async_trait]
 impl Library for ServerLibrary {
     async fn find(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        let (path, params) = request(query, limit);
-        let (server, answer) = self.send(Method::GET, &path, params).await?;
-
-        let list: ListJson = read(&answer)?;
-        Ok(list.on(&server))
+        let (server, list) = self.send_to_server(list(query, limit)).await?;
+        Ok(items::list(list, &server))
     }
 
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
         let none = [("limit", "0".into()), ("enableTotalRecordCount", "true".into())];
-        let params = items(filter).into_iter().chain(none).collect();
-        let count: CountJson = read(&self.send(Method::GET, "/Items", params).await?.1)?;
-        Ok(count.total_record_count)
+        let params = matching(filter).into_iter().chain(none).collect();
+        Ok(self.send(api::items::count(params)).await?.total_record_count)
     }
 
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
@@ -75,62 +73,33 @@ impl Library for ServerLibrary {
             ("sortBy", "SortName".into()),
             ("enableTotalRecordCount", "false".into()),
         ];
-        let genres: GenresJson = read(&self.send(Method::GET, "/Genres", params).await?.1)?;
+        let genres = self.send(api::items::genres(params)).await?;
         Ok(genres.items.into_iter().map(|genre| genre.name).collect())
     }
 
     async fn details(&self, id: &ItemId) -> Result<Details, Error> {
-        let (server, answer) = self.send(Method::GET, &format!("/Items/{id}"), Vec::new()).await?;
-        let details: DetailsJson = read(&answer)?;
+        let (server, details) = self.send_to_server(api::items::details(&id.0)).await?;
         let extras = self.extras(id, &details).await?;
         let unknown = || Error::Server { detail: format!("{id} is of a kind we do not know") };
-        details.on(&server, extras).ok_or_else(unknown)
+        items::details(details, extras, &server).ok_or_else(unknown)
     }
 
     async fn intro(&self, version: &str) -> Result<Option<Intro>, Error> {
-        let params = vec![("includeSegmentTypes", "Intro".into())];
-        let answer = self.send(Method::GET, &format!("/MediaSegments/{version}"), params).await?.1;
-        let segments: SegmentsJson = read(&answer)?;
-        Ok(segments.items.first().and_then(SegmentJson::intro))
+        let intros = self.send(api::items::intros(version)).await?;
+        Ok(intros.items.first().and_then(items::intro))
     }
 
     async fn mark(&self, id: &ItemId, mark: Mark) -> Result<(), Error> {
-        let (path, on) = match mark {
-            Mark::Watched(on) => ("/UserPlayedItems", on),
-            Mark::Favorite(on) => ("/UserFavoriteItems", on),
+        let request = match mark {
+            Mark::Watched(on) => api::items::set_played(&id.0, on),
+            Mark::Favorite(on) => api::items::set_favorite(&id.0, on),
         };
-        let method = if on { Method::POST } else { Method::DELETE };
-
-        self.send(method, &format!("{path}/{id}"), Vec::new()).await?;
-        Ok(())
+        self.send(request).await
     }
 }
 
 /// Where a list comes from, and what to say after the `?`
-fn request(query: &Query, limit: u32) -> (String, Params) {
-    let (path, own) = match query {
-        Query::Items(filter) => ("/Items".into(), items(filter)),
-        // Without the kinds, Jellyfin 12 also sends whole series and seasons
-        Query::ContinueWatching => ("/UserItems/Resume".into(), vec![("includeItemTypes", "Movie,Episode".into())]),
-        Query::History => (
-            "/Items".into(),
-            vec![
-                ("recursive", "true".into()),
-                ("includeItemTypes", kinds(&[Kind::Movie, Kind::Episode])),
-                ("sortBy", "DatePlayed".into()),
-                ("sortOrder", "Descending".into()),
-                apart(),
-            ],
-        ),
-        Query::NextUp { series } => {
-            ("/Shows/NextUp".into(), series.iter().map(|series| ("seriesId", series.to_string())).collect())
-        }
-        Query::EpisodesAround { series, episode } => (
-            format!("/Shows/{series}/Episodes"),
-            vec![("adjacentTo", episode.to_string()), ("isMissing", "false".into())],
-        ),
-        Query::Similar { to } => (format!("/Items/{to}/Similar"), Vec::new()),
-    };
+fn list(query: &Query, limit: u32) -> Request<api::Items> {
     let every = [
         ("limit", limit.to_string()),
         ("fields", "Overview,Genres,ChildCount".into()),
@@ -138,10 +107,31 @@ fn request(query: &Query, limit: u32) -> (String, Params) {
         ("imageTypeLimit", "1".into()),
         ("enableTotalRecordCount", "false".into()),
     ];
-    (path, own.into_iter().chain(every).collect())
+    let with = |own: Params| own.into_iter().chain(every).collect();
+
+    match query {
+        Query::Items(filter) => api::items::find(with(matching(filter))),
+        // Without the kinds, Jellyfin 12 also sends whole series and seasons
+        Query::ContinueWatching => api::items::resume(with(vec![("includeItemTypes", "Movie,Episode".into())])),
+        Query::History => api::items::find(with(vec![
+            ("recursive", "true".into()),
+            ("includeItemTypes", kinds(&[Kind::Movie, Kind::Episode])),
+            ("sortBy", "DatePlayed".into()),
+            ("sortOrder", "Descending".into()),
+            apart(),
+        ])),
+        Query::NextUp { series } => {
+            api::items::next_up(with(series.iter().map(|series| ("seriesId", series.to_string())).collect()))
+        }
+        Query::EpisodesAround { series, episode } => {
+            let around = vec![("adjacentTo", episode.to_string()), ("isMissing", "false".into())];
+            api::items::episodes(&series.0, with(around))
+        }
+        Query::Similar { to } => api::items::similar(&to.0, with(Vec::new())),
+    }
 }
 
-fn items(filter: &Filter) -> Params {
+fn matching(filter: &Filter) -> Params {
     let (by, order) = match filter.sort {
         Sort::Name => ("SortName", "Ascending"),
         Sort::Year => ("ProductionYear,SortName", "Descending,Ascending"),

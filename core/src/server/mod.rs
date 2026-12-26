@@ -1,6 +1,8 @@
 //! Known servers: finding them, and choosing which address to use.
 
 mod address;
+mod connection;
+mod finder;
 mod logged;
 mod reachable;
 mod servers;
@@ -11,6 +13,8 @@ mod version;
 use async_trait::async_trait;
 
 pub use address::Address;
+pub(crate) use connection::{Connection, Failed};
+pub use finder::{Finder, Info};
 pub(crate) use logged::Logged;
 pub(crate) use reachable::Reachable;
 pub use servers::Servers;
@@ -27,22 +31,6 @@ pub struct Server {
     pub id: String,
     pub name: String,
     pub addresses: Vec<Address>,
-}
-
-/// What a server tells anyone who asks
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Info {
-    pub id: String,
-    pub name: String,
-    pub version: Version,
-    /// Where it answered, which is not where it was asked if it redirected
-    pub address: Address,
-}
-
-/// Finds servers
-#[async_trait]
-pub trait Finder: Send + Sync {
-    async fn info(&self, address: &Address) -> Result<Info, Error>;
 }
 
 /// Says where a server is now
