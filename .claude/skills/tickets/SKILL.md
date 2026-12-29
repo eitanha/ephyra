@@ -7,7 +7,7 @@ The tickets are in the project Ephyra on Linear, team `EPH`. A ticket says what 
 
 ## When a ticket gets its plan
 
-A ticket gets its **plan** when it leaves Backlog, because the user moves it to Todo or because its work starts. One that is created straight in Todo gets it right then. In Backlog a ticket describes the problem and waits. What to do next is in Todo.
+A ticket gets its **plan** when it moves to In Progress, which is when its work starts, so the plan fits the code of that day. In Backlog and Todo a ticket describes the problem and waits. What to do next is in Todo.
 
 ## What a ticket says
 
@@ -41,7 +41,7 @@ Write for someone who knows Ephyra but not the conversation the ticket came from
 ## Create one
 
 1. Search the project, also among the closed tickets. If one covers it already, add to that one.
-2. Write the description. For a ticket in Todo, [write its plan](#write-its-plan) too.
+2. Write the description, without a plan.
 3. Give it the project, a milestone and labels. Each label's description on Linear says when it fits. What they leave out:
    - A ticket has one kind: Bug, Feature, Improvement, Performance or Clean code. One that is only a decision has none.
    - It has every Part whose code the work changes. Docs, tests and the mock server count only when they are the work itself.
@@ -65,10 +65,10 @@ Done when every file, type, function, doc section and artboard in the ticket exi
 ## Start the work of one
 
 1. Read the whole ticket, with its comments and related tickets. When "Needs first" names one that is not done, tell the user before you go on.
-2. Write its plan. If it has one, compare it with the code and the docs as they are today, and correct it.
+2. Move the ticket to In Progress, and [write its plan](#write-its-plan). If it has one, compare it with the code and the docs as they are today, and correct it.
 3. Create the ticket's branch from `main`, before the first change. Every ticket has its own, also when only the docs change, and its work reaches `main` through the pull request of that branch. Take the name from the ticket's `gitBranchName`: Linear links a branch to its ticket by the `eph-…` in the name.
 4. Settle every point under "To decide" with the user. Write each answer into the doc and into the step that needs it, and take the point off the list.
-5. Move the ticket to In Progress, and work as the skill `working-on-ephyra` says. When the work leaves the plan, change the plan in the ticket too.
+5. Work as the skill `working-on-ephyra` says. When the work leaves the plan, change the plan in the ticket too.
 
 ## Finish one
 
