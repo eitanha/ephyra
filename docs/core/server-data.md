@@ -198,7 +198,7 @@ impl Source for Library {
 | `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |
 | `details(item_id)` | `GET /Items/{item_id}`. Then `/Items/{item_id}/LocalTrailers` and `/Items/{item_id}/SpecialFeatures`, at the same time, but only when the first answer says there are any |
 | `intro(version_id)` | `GET /MediaSegments/{version_id}`, with `includeSegmentTypes=Intro` |
-| `mark(item_id, Mark::Watched(on))` | `POST` or `DELETE /UserPlayedItems/{item_id}` |
+| `mark(item_id, Mark::Watched(on))` | `POST /UserPlayedItems/{item_id}` with `datePlayed`, or `DELETE` |
 | `mark(item_id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{item_id}` |
 
 `items_request` says where each list comes from:
@@ -247,6 +247,7 @@ pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
 ```
 
 - **A mark as watched or unwatched** first waits for a [stop](playback.md#where-the-user-left) that is on its way, and then deletes the position that is saved for the item.
+- **A mark as watched says when,** with `datePlayed` by the clock of the server, as Jellyfin's own web app does. Otherwise something that was played before keeps its old date, and another device cannot tell that the mark is newer than a [position that waits there](playback.md#sending-it-later). So the item moves to the front of `History`, and Jellyfin counts it as played once more. For a series or season that goes for each episode.
 - **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue for marks.
 - **Showing a mark before the server answers** can be added later as a decorator around `Cached`, without changing the pages or the platforms.

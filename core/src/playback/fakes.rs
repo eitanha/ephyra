@@ -65,6 +65,8 @@ pub struct Server {
     heard: Mutex<Vec<(u64, &'static str, u64)>>,
     /// How many stops get no answer
     pub lost_stops: AtomicUsize,
+    /// Whether the report of the start gets none
+    pub loses_start: AtomicBool,
     /// Whether reports of the progress get none
     pub loses_progress: AtomicBool,
     /// How long the TV slept, while nothing in the app moved
@@ -93,7 +95,7 @@ impl Server {
 impl Reports for Server {
     async fn start(&self, report: &Report) -> Result<(), Error> {
         self.hear("start", report.position);
-        Ok(())
+        if self.loses_start.load(Ordering::Relaxed) { Err(unreachable()) } else { Ok(()) }
     }
 
     async fn progress(&self, report: &Report) -> Result<(), Error> {
@@ -166,9 +168,10 @@ impl Tv {
             start: Instant::now(),
             heard: Mutex::default(),
             lost_stops: AtomicUsize::new(0),
+            loses_start: AtomicBool::new(false),
             loses_progress: AtomicBool::new(false),
             slept: Mutex::default(),
-            listed: Mutex::new(Ok(Some(item("m1", 0, None)))),
+            listed: Mutex::new(Ok(Some(item("m1", 0, Some(0))))),
             page: Mutex::new(Err(Error::NotFound { detail: "gone".into() })),
         });
         let (store, changes) = (Arc::<MemoryStopStore>::default(), Arc::<AtomicUsize>::default());
@@ -190,9 +193,7 @@ impl Tv {
             sender: self.sender.clone(),
             clock: self.server.clone(),
             saved: self.stops.find(&report.item_id).await,
-            server_position: Duration::ZERO,
-            series_id: Some(ItemId("series".into())),
-            season_id: None,
+            item: Item { series_id: Some(ItemId("series".into())), ..item(item_id, 0, None) },
         };
         let (playback, latest) = watch::channel(report);
         (playback, tokio::spawn(reporter.run(latest)))
@@ -253,6 +254,7 @@ pub fn stop(item_id: &str, position: u64, stopped_at: u64, server_positions: &[u
         report: report(item_id, position),
         stopped_at: at(stopped_at),
         server_positions: server_positions.iter().copied().map(Duration::from_secs).collect(),
+        is_dated: false,
         series_id: Some(ItemId("series".into())),
         season_id: None,
     }

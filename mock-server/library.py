@@ -83,11 +83,11 @@ class Library:
             left = sum(not e["UserData"]["Played"] for e in self.episodes(item["Id"]))
             item["UserData"].update(UnplayedItemCount=left, Played=left == 0)
 
-    def set_watched(self, id, watched):
+    def set_watched(self, id, watched, is_dated=False):
         for item in self.episodes(id) or [self.items[id]]:
             item["UserData"].update(Played=watched, PlaybackPositionTicks=0)
             if not watched: item["UserData"].pop("LastPlayedDate", None)
-            elif "LastPlayedDate" not in item["UserData"]: self.set_date(item)
+            elif is_dated or "LastPlayedDate" not in item["UserData"]: self.set_date(item)
         self.count_unwatched()
 
     def set_date(self, item):

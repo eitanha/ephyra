@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def set_mark(self, mark, id):
         with lock:
-            if mark == "UserPlayedItems": library.set_watched(id, self.command == "POST")
+            if mark == "UserPlayedItems": library.set_watched(id, self.command == "POST", bool(self.asked("dateplayed", "")))
             else: library.items[id]["UserData"]["IsFavorite"] = self.command == "POST"
         self.answer(library.items[id]["UserData"])
 

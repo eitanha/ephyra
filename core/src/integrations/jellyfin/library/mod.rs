@@ -97,11 +97,12 @@ impl Source for Library {
     }
 
     async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
+        let (server_id, token) = self.credentials.get().await?;
         let request = match mark {
-            Mark::Watched(on) => api::items::set_played(&item_id.0, on),
+            Mark::Watched(on) => api::items::set_played(&item_id.0, on, self.requests.now(&server_id)),
             Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
         };
-        self.send(request).await
+        self.requests.send(&server_id, Some(&token), request).await
     }
 }
 

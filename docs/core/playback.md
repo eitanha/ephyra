@@ -150,11 +150,12 @@ The first attempt is made at once. The others follow after 1, 5, 20 and 60 secon
 | The server says | Then |
 | --- | --- |
 | It was last played after the user left it here, **and** it is at a position that this device does not know | It was watched elsewhere, or the stop has arrived already: delete it, send nothing |
+| It has no date, although the server had heard that the playback started, **and** it is at a position that this device does not know | It was set to unwatched elsewhere: delete it, send nothing |
 | Anything else | Send it, then delete it |
 | The item is in no list and has no page | Delete it |
 | Any other error, also `NotFound` for the list, which a proxy can answer while the server is off | Keep it |
 
-Play and the pages follow the first row too: then they use the server's position.
+Play and the pages follow the first row too: then they use the server's position. The second row is only for `StopSender`, which asks the server itself: a stored answer can be from before the item had a date. So after that mark the pages are right once the stop is deleted.
 
 - **The date alone is not enough.** When a device goes silent for more than 5 minutes, Jellyfin ends the playback itself, and from 12.2 on it sets a new date with that. The item is then still at a position that this device knows: the one from before the playback, or one that it reported since, also when that report seemed to fail. 0 never counts as known, since something that was watched to the end is there too.
 - **That the server is at the position of the stop does not mean that it has arrived.** The progress report of a pause brings it there too.
@@ -166,7 +167,9 @@ Play and the pages follow the first row too: then they use the server's position
 Known limits:
 
 - Jellyfin takes the moment when a stop arrives as its date. So an item whose stop arrives late moves to the front of Continue watching.
-- A mark that Ephyra makes on another device, and an item that is set to unwatched anywhere, get no new date. A position that waits here comes back after them.
+- A mark as watched in an app that sends no date with it leaves the old one. The server's answer then looks the same as after a playback that it ended itself near the end, so the position that waits here comes back. Ephyra and Jellyfin's web app send the date.
+- An item that is set to unwatched elsewhere looks like one that was never played when the server has not heard that the playback here started. The position comes back then too.
+- A mark that is made while Jellyfin still counts on the silent playback, about the first 5 to 10 minutes, is followed by Jellyfin's own end of it. That puts the last reported position back, whatever Ephyra does.
 - A film that was first started just before the server went away is not in Continue watching until its stop has arrived.
 - A film that was reported past 90%, and then moved back without the server, is watched for Jellyfin, with a new date. Its saved position is deleted.
 

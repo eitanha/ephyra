@@ -11,7 +11,7 @@ use tokio::{
 use super::{Clock, Reports, SavedStop, SavedStops};
 use crate::{
     Error,
-    library::{Filter, ItemId, Mark, Query, Source},
+    library::{Filter, Item, ItemId, Mark, Query, Source},
 };
 
 /// How long to wait before each new attempt. After that it waits until a page gets an answer. Provisional
@@ -109,14 +109,15 @@ impl StopSender {
     }
 
     async fn is_wanted(&self, stop: &SavedStop) -> Result<bool, Error> {
+        let is_wanted = |item: &Item| !stop.is_outdated(item) && !stop.was_set_to_unwatched(item);
         let item_id = &stop.report.item_id;
         let filter = Filter { ids: vec![item_id.clone()], ..Filter::default() };
         if let Some(item) = self.server.items(&Query::Items(filter), 1).await?.first() {
-            return Ok(!stop.is_outdated(item));
+            return Ok(is_wanted(item));
         }
         // A list leaves out trailers and the other versions of a film
         match self.server.details(item_id).await {
-            Ok(details) => Ok(!stop.is_outdated(&details.item)),
+            Ok(details) => Ok(is_wanted(&details.item)),
             // The server has just answered, so this does not come from a proxy in front of one that is off
             Err(Error::NotFound { .. }) => Ok(false),
             Err(error) => Err(error),
@@ -259,6 +260,22 @@ mod tests {
                 assert_eq!(tv.server.heard_in_order().last(), Some(&last), "{position} {lost_stops}");
                 assert_eq!(tv.stored(), [0; 0]);
             }
+        }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn a_mark_made_elsewhere_is_not_undone() {
+        // As watched, which gives a new date, and as unwatched, which takes it away
+        for last_played in [Some(1800), None] {
+            let tv = Tv::new();
+            tv.server.lost_stops.store(5, Ordering::Relaxed);
+            assert_eq!(leave(&tv, 7).await, Err(unreachable()));
+            *tv.server.listed.lock().unwrap() = Ok(Some(item("m1", 0, last_played)));
+
+            tv.sender.send_saved().await;
+
+            assert_eq!(tv.server.heard().last(), Some(&(86, "question", 0)), "{last_played:?}");
+            assert_eq!(tv.stored(), [0; 0]);
         }
     }
 

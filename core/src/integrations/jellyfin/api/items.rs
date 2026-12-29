@@ -5,7 +5,10 @@ use std::time::SystemTime;
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{MediaSource, Params, Request, Ticks, Trickplay, date::date};
+use super::{
+    MediaSource, Params, Request, Ticks, Trickplay,
+    date::{date, to_text},
+};
 
 pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
@@ -55,8 +58,10 @@ pub fn intros(source_id: &str) -> Request<Segments> {
     Request::get(format!("/MediaSegments/{source_id}")).params(vec![("includeSegmentTypes", "Intro".into())])
 }
 
-pub fn set_played(item_id: &str, enabled: bool) -> Request<()> {
-    set_flag(enabled, format!("/UserPlayedItems/{item_id}"))
+/// `now` is by the clock of the server. Without it, something that was played before keeps its old date
+pub fn set_played(item_id: &str, enabled: bool, now: SystemTime) -> Request<()> {
+    let date = enabled.then(|| ("datePlayed", to_text(now)));
+    set_flag(enabled, format!("/UserPlayedItems/{item_id}")).params(date.into_iter().collect())
 }
 
 pub fn set_favorite(item_id: &str, enabled: bool) -> Request<()> {

@@ -16,6 +16,11 @@ pub fn date<'de, D: Deserializer<'de>>(json: D) -> Result<Option<SystemTime>, D:
     Ok(date.map(SystemTime::from).filter(|date| *date > SystemTime::UNIX_EPOCH))
 }
 
+pub fn to_text(date: SystemTime) -> String {
+    // It only fails for a year that has more than 4 digits
+    OffsetDateTime::from(date).format(&Rfc3339).unwrap_or_default()
+}
+
 /// When the server sent an answer, without the fraction of the second
 pub fn sent_at(headers: &HeaderMap) -> Option<SystemTime> {
     let text = headers.get(DATE)?.to_str().ok()?;
@@ -36,6 +41,7 @@ mod tests {
     fn a_date_without_sense_is_none() {
         let read = |json: &str| date(&mut serde_json::Deserializer::from_str(json)).unwrap();
         assert_eq!(read(r#""1970-01-12T13:46:40.5000000Z""#), Some(at(1_000_000) + Duration::from_millis(500)));
+        assert_eq!(to_text(at(1_000_000)), "1970-01-12T13:46:40Z");
         assert_eq!(read(r#""0001-01-01T00:00:00.0000000Z""#), None);
         assert_eq!(read(r#""yesterday""#), None);
         assert_eq!(read("null"), None);

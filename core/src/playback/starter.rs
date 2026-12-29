@@ -55,9 +55,7 @@ impl Starter {
             sender: self.sender,
             clock: self.clock,
             saved,
-            server_position: details.item.position,
-            series_id: details.item.series_id,
-            season_id: details.item.season_id,
+            item: details.item,
         };
         Ok((ActivePlayback::start(self.streams, player, request, selected, start), reporter))
     }

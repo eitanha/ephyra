@@ -21,6 +21,8 @@ pub struct SavedStop {
     /// Where the server can still be when nobody has watched on elsewhere. Never 0, where it also is once somebody has
     /// watched the video to its end
     pub server_positions: Vec<Duration>,
+    /// Whether the server has said that this playback started, which gives the item a date
+    pub is_dated: bool,
     pub series_id: Option<ItemId>,
     pub season_id: Option<ItemId>,
 }
@@ -39,6 +41,12 @@ impl SavedStop {
     /// playback that has gone silent, and then it is still at the last position that it got from here
     pub fn is_outdated(&self, item: &Item) -> bool {
         item.last_played.is_some_and(|date| date > self.stopped_at) && !self.server_positions.contains(&item.position)
+    }
+
+    /// Whether somebody set it to unwatched since. Only that takes the date away. `item` has to come from the server
+    /// itself: a stored one can be from before it had a date
+    pub fn was_set_to_unwatched(&self, item: &Item) -> bool {
+        self.is_dated && item.last_played.is_none() && !self.server_positions.contains(&item.position)
     }
 
     /// Whether it is of this item, or of an episode in it
@@ -79,6 +87,20 @@ mod tests {
             let item = item("m1", position, last_played);
             assert_eq!(stop.is_outdated(&item), is_outdated, "{what}");
             assert_eq!(stop.position(&item).as_secs(), if is_outdated { position } else { 650 }, "{what}");
+        }
+    }
+
+    #[test]
+    fn only_a_date_that_is_gone_says_that_it_was_set_to_unwatched() {
+        let cases = [
+            ("the date is gone", true, 0, None, true),
+            ("the server never heard that it started", false, 0, None, false),
+            ("it still has its date", true, 0, Some(900), false),
+            ("this device reported again after that", true, 600, None, false),
+        ];
+        for (what, is_dated, position, last_played, was_set) in cases {
+            let stop = SavedStop { is_dated, ..stop("m1", 650, 1000, &[600]) };
+            assert_eq!(stop.was_set_to_unwatched(&item("m1", position, last_played)), was_set, "{what}");
         }
     }
 

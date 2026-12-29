@@ -221,6 +221,27 @@ async fn a_mark_wakes_the_open_pages() {
     assert_eq!(jellyfin.requests("/UserItems/Resume").await.len(), 2);
 }
 
+/// Another device, where a position waits for the server, sees by the date that the mark is newer
+#[tokio::test]
+async fn a_mark_as_watched_says_when_by_the_clock_of_the_server() {
+    let jellyfin = Jellyfin::start().await;
+    let answer = json(EPISODE).insert_header("Date", "Mon, 12 Jan 2070 13:46:40 GMT");
+    jellyfin.answer("GET", "/UserItems/Resume", answer).await;
+    jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
+    jellyfin.answer("DELETE", "/UserPlayedItems/e8", json("{}")).await;
+    let library = jellyfin.open(&Tv::new().start()).await.library();
+    library.items(Query::ContinueWatching, 20).await.unwrap();
+
+    library.mark(ItemId("e8".into()), Mark::Watched(true)).await.unwrap();
+    library.mark(ItemId("e8".into()), Mark::Watched(false)).await.unwrap();
+
+    let marks = jellyfin.requests("/UserPlayedItems/e8").await;
+    let dates: Vec<_> =
+        marks.iter().map(|mark| mark.url.query_pairs().next().map(|(_, date)| date.to_string())).collect();
+    assert!(dates[0].as_ref().unwrap().starts_with("2070-01-12T13:46:4"), "{dates:?}");
+    assert_eq!(dates[1], None);
+}
+
 #[tokio::test]
 async fn a_mark_that_was_refused_changes_nothing() {
     let jellyfin = Jellyfin::start().await;
