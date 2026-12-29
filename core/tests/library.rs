@@ -2,7 +2,7 @@
 
 mod common;
 
-use std::time::Duration;
+use std::time::{Duration, SystemTime};
 
 use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
@@ -16,7 +16,7 @@ use wiremock::{Mock, ResponseTemplate, matchers::any};
 const SERVER: &str = "f0b3381645f04afb9a0e392e74b6a1b0";
 
 /// As Jellyfin sends them, with what the app does not read left out
-const EPISODE: &str = r#"{"Items":[{"Name":"Gliding Over All","Id":"e8","CanDelete":false,"Overview":"Walt covers his tracks.","OfficialRating":"TV-MA","Genres":[],"ProductionYear":2012,"RunTimeTicks":28800000000,"IndexNumber":8,"ParentIndexNumber":5,"Type":"Episode","UserData":{"PlaybackPositionTicks":10200000000,"PlayCount":1,"IsFavorite":false,"Played":false,"Key":"1"},"SeriesName":"Breaking Bad","SeriesId":"s1","SeasonId":"n5","SeriesPrimaryImageTag":"a1","ParentLogoItemId":"s1","ParentLogoImageTag":"b2","ParentBackdropItemId":"s1","ParentBackdropImageTags":["c3"],"ImageTags":{"Primary":"d4"},"BackdropImageTags":[]}],"TotalRecordCount":0,"StartIndex":0}"#;
+const EPISODE: &str = r#"{"Items":[{"Name":"Gliding Over All","Id":"e8","CanDelete":false,"Overview":"Walt covers his tracks.","OfficialRating":"TV-MA","Genres":[],"ProductionYear":2012,"RunTimeTicks":28800000000,"IndexNumber":8,"ParentIndexNumber":5,"Type":"Episode","UserData":{"LastPlayedDate":"2026-12-29T21:30:00.5000000Z","PlaybackPositionTicks":10200000000,"PlayCount":1,"IsFavorite":false,"Played":false,"Key":"1"},"SeriesName":"Breaking Bad","SeriesId":"s1","SeasonId":"n5","SeriesPrimaryImageTag":"a1","ParentLogoItemId":"s1","ParentLogoImageTag":"b2","ParentBackdropItemId":"s1","ParentBackdropImageTags":["c3"],"ImageTags":{"Primary":"d4"},"BackdropImageTags":[]}],"TotalRecordCount":0,"StartIndex":0}"#;
 
 const SERIES: &str = r#"{"Items":[
     {"Name":"Breaking Bad","Id":"s1","Type":"Series","ProductionYear":2008,"EndDate":"2013-09-29T00:00:00.0000000Z","Status":"Ended","ChildCount":6,"Genres":["Crime","Drama"],"ImageTags":{"Primary":"a1","Logo":"b2","Thumb":"z"},"BackdropImageTags":["c3"],"UserData":{"UnplayedItemCount":14,"PlaybackPositionTicks":0,"IsFavorite":true,"Played":false}},
@@ -64,6 +64,7 @@ async fn an_episode_shows_the_poster_and_logo_of_its_series() {
         unwatched_count: None,
         favorite: false,
         position: Duration::from_mins(17),
+        last_played: Some(SystemTime::UNIX_EPOCH + Duration::from_millis(1_798_579_800_500)),
     };
     assert_eq!(items, [expected]);
 }

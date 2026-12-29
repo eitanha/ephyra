@@ -3,6 +3,7 @@
 //! A function makes a [`Request`], such as `items::details(id)`. A [`Client`] sends it to an address.
 
 mod client;
+mod date;
 mod error;
 mod identity;
 pub mod items;

@@ -84,8 +84,18 @@ class Library:
             item["UserData"].update(UnplayedItemCount=left, Played=left == 0)
 
     def set_watched(self, id, watched):
-        for item in self.episodes(id) or [self.items[id]]: item["UserData"].update(Played=watched, PlaybackPositionTicks=0)
+        for item in self.episodes(id) or [self.items[id]]:
+            item["UserData"].update(Played=watched, PlaybackPositionTicks=0)
+            if not watched: item["UserData"].pop("LastPlayedDate", None)
+            elif "LastPlayedDate" not in item["UserData"]: self.set_date(item)
         self.count_unwatched()
+
+    def set_date(self, item):
+        item["UserData"]["LastPlayedDate"] = time.strftime("%Y-%m-%dT%H:%M:%S.0000000Z", time.gmtime())
+
+    def started(self, id):
+        item = self.items.get(id)
+        if item and not item["UserData"]["Played"]: self.set_date(item)
 
     def played_until(self, id, ticks):
         """The subtitle films keep no place, so each time they start in the same way"""
@@ -94,6 +104,8 @@ class Library:
         item["watched_at"] = time.time()
         if ticks > FILM * .9: self.set_watched(id, True)
         elif ticks > FILM * .02: item["UserData"]["PlaybackPositionTicks"] = ticks
+        else: return
+        self.set_date(item)
 
     def find(self, types, ids="", genre="", parent="", text="", watched="", sort=""):
         found = self.of_type(*types)

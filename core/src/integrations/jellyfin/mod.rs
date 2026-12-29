@@ -3,6 +3,7 @@
 mod accounts;
 mod addresses;
 pub mod api;
+mod clocks;
 mod error;
 mod images;
 mod library;
@@ -14,6 +15,6 @@ mod version;
 pub use accounts::{Auth, Codes};
 pub use images::{ImageFinder, SheetFinder};
 pub use library::Library;
-pub use playback::{Reports, Streams};
+pub use playback::{Clock, Reports, Streams};
 pub use requests::Requests;
 pub use servers::ServerFinder;

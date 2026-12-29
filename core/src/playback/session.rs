@@ -65,7 +65,7 @@ impl Session {
         wait_for_outcome(&self.outcome).await
     }
 
-    /// Returns once the server knows where the user stopped
+    /// Returns once the server knows where the user stopped, or something newer has taken its place
     pub async fn stop(&self) -> Result<(), Error> {
         self.cancellation.cancel();
         wait_for_outcome(&self.report_outcome).await

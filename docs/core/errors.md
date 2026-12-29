@@ -49,7 +49,7 @@ impl Error {
 
 **The core repeats a request, once, only if it could not connect.** The server never saw that request, so repeating it is safe for commands too. The second attempt goes to whichever of the server's [addresses](servers.md#servers-and-addresses) answers. `server::Connection` does this, for every kind of request.
 
-A request that connected and then timed out or was cut off may have been carried out. It is not repeated: it returns `Unreachable`, and the UI's retry button calls the same method again. The next request looks for an address that works first. The exception is the [final stop report](server-data.md#user-changes) of a playback, which can safely arrive twice.
+A request that connected and then timed out or was cut off may have been carried out. It is not repeated: it returns `Unreachable`, and the UI's retry button calls the same method again. The next request looks for an address that works first. The exception is the [final stop report](playback.md#sending-it-later) of a playback, which can safely arrive twice. Before the core sends that again, it asks the server whether it still counts.
 
 ## Decisions
 

@@ -26,7 +26,8 @@ pub trait Source: Send + Sync {
 | Implementation | What it does |
 | --- | --- |
 | [`jellyfin::Library`](#asking-jellyfin), in `integrations/jellyfin/library/` | Asks the server, and stores nothing |
-| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers. This is what pages use |
+| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers |
+| [`playback::WithSavedStops`](playback.md#where-the-user-left) | Takes what remembers its answers, and shows where the user left each video that the server does not know about yet. This is what pages use |
 
 ## Asking for items
 
@@ -102,6 +103,7 @@ pub struct Item {
     pub unwatched_count: Option<u32>,  // episodes left in a series or season
     pub favorite: bool,
     pub position: Duration,            // where the user stopped
+    pub last_played: Option<SystemTime>,  // on any device, by the clock of the server
 }
 
 pub struct Details {
@@ -139,7 +141,7 @@ pub struct Version {
 - **A track has the number the server gives it,** which [playback](playback.md#the-player) uses too. Codecs have the names ffmpeg gives them, such as `eac3`. Each platform turns those and the languages into text.
 - **An extra is an item too,** of the kind `Extra`. Lists never have one, and it has no page. Its own `Details` are what the player asks for.
 - **Where the intro is** is a question of its own, `intro(version_id)`, because it takes a request of its own and only the player needs it. The answer is where it starts and ends, or nothing when the server has not marked it. Each file has its own, since another cut can have another intro.
-- **A field is added when a page needs it,** to `Item` only if lists show it.
+- **A field is added when a page needs it,** to `Item` only if lists show it. `last_played` is the exception: the core itself needs it, to know [whether a saved position still counts](playback.md#sending-it-later).
 
 ### Big lists
 
@@ -244,10 +246,11 @@ pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
 }
 ```
 
+- **A mark as watched or unwatched** first waits for a [stop](playback.md#where-the-user-left) that is on its way, and then deletes the position that is saved for the item.
 - **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
-- **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
+- **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue for marks.
 - **Showing a mark before the server answers** can be added later as a decorator around `Cached`, without changing the pages or the platforms.
-- **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
+- **Playback position:** a failed progress report is replaced by the next one; the final stop report is [saved on the device](playback.md#where-the-user-left) until the server has it, so the resume point is not lost.
 
 ## Decisions
 
@@ -255,4 +258,4 @@ pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
 | --- | --- | --- |
 | A big list grows from its start instead of loading in parts | No missing or repeated items, no parts to join, and one kind of call | Scrolling to the end of 2,000 films loads about 2.5 times as much data; a change after scrolling far asks for the whole loaded list again |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
-| No offline queue | No sync conflicts | Changes made without a connection fail |
+| No offline queue for marks. Only [where the user left a video](playback.md#where-the-user-left) is kept until the server has it | No sync conflicts between marks | Marks made without a connection fail |

@@ -1,9 +1,11 @@
 //! Movies, series, seasons, episodes and what belongs to them.
 
+use std::time::SystemTime;
+
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{MediaSource, Params, Request, Ticks, Trickplay};
+use super::{MediaSource, Params, Request, Ticks, Trickplay, date::date};
 
 pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
@@ -155,6 +157,9 @@ pub struct UserData {
     pub unplayed_item_count: Option<i64>,
     #[serde(rename = "PlaybackPositionTicks")]
     pub playback_position: Ticks,
+    /// By the clock of the server
+    #[serde(deserialize_with = "date")]
+    pub last_played_date: Option<SystemTime>,
 }
 
 /// An item with everything that only its own page needs

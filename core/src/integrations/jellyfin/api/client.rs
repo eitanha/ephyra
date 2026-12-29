@@ -1,11 +1,15 @@
-use std::{collections::HashMap, error::Error as StdError, time::Duration};
+use std::{
+    collections::HashMap,
+    error::Error as StdError,
+    time::{Duration, SystemTime},
+};
 
 use reqwest::{Response, header::AUTHORIZATION};
 use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
-use super::{Error, Identity, Request, links, tls};
+use super::{Error, Identity, Request, date, links, tls};
 
 /// How long to wait for a connection. Provisional
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -23,6 +27,13 @@ const PUBLIC_INFO_PATH: &str = "/System/Info/Public";
 pub struct Client {
     http: reqwest::Client,
     identity: Identity,
+}
+
+/// What a server answered
+pub struct Answer<T> {
+    pub content: T,
+    /// None when it does not say
+    pub sent_at: Option<SystemTime>,
 }
 
 /// What a server tells anyone who asks
@@ -48,7 +59,7 @@ impl Client {
         server_url: &Url,
         token: Option<&SecretString>,
         request: &Request<T>,
-    ) -> Result<T, Error> {
+    ) -> Result<Answer<T>, Error> {
         let mut http = self
             .http
             .request(request.method.clone(), links::resolve(server_url, &request.path))
@@ -60,8 +71,10 @@ impl Client {
         }
 
         let response = check_status(http.send().await.map_err(Error::from_send)?).await?;
-        let answer = response.bytes().await.map_err(Error::from_send)?;
-        (request.parse)(&answer).map_err(|error| Error::Unreadable(error.to_string()))
+        let sent_at = date::sent_at(response.headers());
+        let body = response.bytes().await.map_err(Error::from_send)?;
+        let content = (request.parse)(&body).map_err(|error| Error::Unreadable(error.to_string()))?;
+        Ok(Answer { content, sent_at })
     }
 
     /// Who answers at this address, and where it did: it can send us on to another address

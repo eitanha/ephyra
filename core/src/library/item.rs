@@ -1,4 +1,7 @@
-use std::{fmt, time::Duration};
+use std::{
+    fmt,
+    time::{Duration, SystemTime},
+};
 
 use serde::{Deserialize, Serialize};
 
@@ -68,6 +71,9 @@ pub struct Item {
     pub favorite: bool,
     /// Where the user stopped
     pub position: Duration,
+    /// When something of it was last played, on any device, by the clock of the server. None when that does not say
+    #[cfg_attr(feature = "uniffi", uniffi(default))]
+    pub last_played: Option<SystemTime>,
 }
 
 /// What a user can say about an item

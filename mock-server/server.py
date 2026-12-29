@@ -161,6 +161,10 @@ class Handler(BaseHTTPRequestHandler):
     def intro(self, id):
         self.answer(dict(Items=[dict(StartTicks=20 * SECOND, EndTicks=65 * SECOND)] if id.startswith("s") else []))
 
+    def start(self):
+        with lock: library.started(self.sent.get("ItemId"))
+        self.nothing()
+
     def progress(self):
         with lock: library.played_until(self.sent.get("ItemId"), self.sent.get("PositionTicks") or 0)
         self.nothing()
@@ -191,7 +195,7 @@ ROUTES = [
     ("GET", rf"/Videos/{ID}/\w+/Attachments/(\d)", lambda h, id, n: h.file(films.FONTS[int(n)])),
     ("GET", f"/Videos/{ID}/Trickplay/.*", lambda h, id: h.file(films.path("sheet.jpg"))),
     ("GET", f"/MediaSegments/{ID}", Handler.intro),
-    ("CHANGE", "/Sessions/Playing", lambda h: h.nothing()),
+    ("CHANGE", "/Sessions/Playing", Handler.start),
     ("CHANGE", "/Sessions/Playing/(?:Progress|Stopped)", Handler.progress),
     ("CHANGE", ".*", lambda h: h.nothing()),
 ]

@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::SystemTime};
 
 use secrecy::SecretString;
 
-use super::{api, error};
+use super::{api, clocks::Clocks, error};
 use crate::{
     Error,
     server::{Address, Connection},
@@ -12,11 +12,12 @@ use crate::{
 pub struct Requests {
     api: api::Client,
     connection: Connection,
+    clocks: Clocks,
 }
 
 impl Requests {
     pub fn new(api: api::Client, connection: Connection) -> Self {
-        Self { api, connection }
+        Self { api, connection, clocks: Clocks::default() }
     }
 
     /// Without a token, the request is signed out
@@ -34,6 +35,17 @@ impl Requests {
                 result.map_err(|error| error::to_send_error(error, &address))
             }
         };
-        self.connection.send(server_id, send).await.inspect_err(|error| tracing::warn!("{request}: {error}"))
+        let answer = self.connection.send(server_id, send).await;
+        let answer = answer.inspect_err(|error| tracing::warn!("{request}: {error}"))?;
+
+        if let Some(sent_at) = answer.sent_at {
+            self.clocks.set(server_id, sent_at, SystemTime::now());
+        }
+        Ok(answer.content)
+    }
+
+    /// What time it is on this server. The time of this device until the server has said it
+    pub fn now(&self, server_id: &str) -> SystemTime {
+        self.clocks.get(server_id, SystemTime::now())
     }
 }

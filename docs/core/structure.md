@@ -47,7 +47,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | --- | --- |
 | `api/` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Knows nothing about Ephyra |
 | `library/`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
-| `requests.rs`, `error.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
+| `requests.rs`, `clocks.rs`, `error.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), knowing what time each server has, and turning its errors into [ours](errors.md) |
 
 **Generic modules** could be used by any app.
 
@@ -71,7 +71,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | --- | --- | --- |
 | `jellyfin::api` | What a request looks like, and what its answer means | Which servers there are, and Ephyra's types and errors |
 | `server::Connection` | Which address of a server works, and [when to send a request again](errors.md#retries) | What is sent. It gets a function that sends the request to one address |
-| `jellyfin::Requests` | Both: it sends the one through the other | |
+| `jellyfin::Requests` | Both: it sends the one through the other. It also remembers what time each server has, from the `Date` header of its answers | |
 
 ```rust
 // api/items.rs: a function for each request. It says what the answer is
@@ -90,8 +90,8 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 
 | Interface | What it is for | Methods | Implemented by |
 | --- | --- | --- | --- |
-| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source` |
-| `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
+| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source`; `playback::WithSavedStops`, over a `Cached` |
+| `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching`; `playback::WithSavedStops`, over any other `Cached` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
 | `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `candidates`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
@@ -107,6 +107,8 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `log::Upload` | Sending the logs | `send` | `jellyfin` |
 | `playback::Streams` | Selecting a stream | `select`, `release` | `jellyfin::Streams` |
 | `playback::Reports` | Reporting a playback | `start`, `progress`, `stop` | `jellyfin::Reports` |
+| `playback::StopStore` | Keeping [where the user left](playback.md#where-the-user-left) | `all`, `save`, `delete` | `playback::SqliteStopStore` |
+| `playback::Clock` | What time it is on the server | `now` | `jellyfin::Clock` |
 | `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
 
 `Source` and `Cached` are separate because a server cannot answer `cached_items` or `wait_for_change`. Extending is not inheritance: it only means that a `Cached` must also be a `Source`.
@@ -156,6 +158,7 @@ let items = session.library().items(query, 100).await?;
 | What | Lives in |
 | --- | --- |
 | Servers (addresses, trusted certificates) and saved accounts | `ephyra.db`, SQLite, owned by the core |
+| [Where the user left a video](playback.md#where-the-user-left), per account, until the server has it | `ephyra.db` too |
 | Stored answers, per user | `cache.db`, SQLite, owned by the core |
 | Logs | `ephyra.log` and `ephyra.old.log`, written by the core |
 | App settings | With whoever uses them. So far that is the platforms: DataStore on Android, `QSettings` on desktop |
@@ -164,7 +167,7 @@ let items = session.library().items(query, 100).await?;
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
-- **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0003_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
+- **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0004_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
 - **A setting the core needs is passed to it as an argument.** The core has no settings component.
 - **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 

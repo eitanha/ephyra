@@ -7,9 +7,11 @@
 The core stores every answer the server gives, so a page can show the stored one at once and the new one after it. Every rule about cached data lives in the core: what is stored, when it is out of date, and what a change affects.
 
 ```text
-pages  →  WithCaching  →  Cache     stores, and never asks the server
-                       →  Source    asks the server, and never stores (jellyfin::Library)
+pages  →  WithSavedStops  →  WithCaching  →  Cache     stores, and never asks the server
+                                          →  Source    asks the server, and never stores (jellyfin::Library)
 ```
+
+[`WithSavedStops`](playback.md#where-the-user-left) shows where the user left a video that the server does not know about yet. It is in front, so the cache only ever holds what the server said.
 
 A server cannot say what is stored, so [`Source`](server-data.md#library) stays as it is, and a second trait adds what needs a cache. Both are in `library/library.rs`. Pages use this one, which has the methods of both:
 
@@ -101,8 +103,8 @@ What pages get from it:
 - **One cache for everything.** The module `cache` does not know what an item is. A small trait, `Key`, says what is stored under what: a `Vec<Item>` under a `List` (a query and its limit), `Details` under an `ItemId`, and so on.
 - **Kept in a [`Store`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
-- **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
-- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `WithCaching` calls it after a mark. The WebSocket does not know the cache: `client` gives it a function to call when something changed, and that function is `invalidate()`.
+- **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), a [stop](playback.md#where-the-user-left) that is saved or has arrived, a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
+- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `WithCaching` calls it after a mark. The WebSocket and `SavedStops` do not know the cache: `client` gives them a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
@@ -158,6 +160,6 @@ The user's own changes and changes from other devices reach a page the same way.
 | --- | --- | --- |
 | Cache in the core, read with a plain call, kept behind a `Store` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
 | Asking the server and storing are separate, joined by `WithCaching` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
-| Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
+| Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too, and for a video that is left, when its stop is saved and when it has arrived |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | Stored answers in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |

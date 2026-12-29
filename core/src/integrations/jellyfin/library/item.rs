@@ -52,6 +52,7 @@ pub fn item(json: api::Item, server_id: &str) -> Option<Item> {
         unwatched_count: to_u32(json.user_data.unplayed_item_count),
         favorite: json.user_data.is_favorite,
         position: json.user_data.playback_position.duration().unwrap_or_default(),
+        last_played: json.user_data.last_played_date,
     })
 }
 

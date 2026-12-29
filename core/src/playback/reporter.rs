@@ -1,88 +1,137 @@
 use std::{
-    future::pending,
-    sync::Arc,
-    time::{Duration, SystemTime},
+    sync::{Arc, Mutex},
+    time::Duration,
 };
 
-use tokio::{
-    select,
-    sync::{
-        broadcast::{self, error::RecvError},
-        watch,
-    },
-    time::{sleep, timeout},
-};
+use futures_util::future::join;
+use tokio::{sync::watch, time::timeout};
 
-use super::{Report, Reports};
+use super::{Clock, Report, Reports, SavedStop, SavedStops, StopSender};
 use crate::{Error, library::ItemId};
 
 /// How often to say how far a playback is. Provisional
 const REPORT_INTERVAL: Duration = Duration::from_secs(10);
 
-/// How long to wait before each new attempt to report the stop. Provisional
-const RETRY_DELAYS: [Duration; 4] =
-    [Duration::from_secs(1), Duration::from_secs(5), Duration::from_secs(20), Duration::from_secs(60)];
-
-/// How long the last position is worth sending. Somebody can have watched on elsewhere since. Provisional
-const MAX_STOP_AGE: Duration = Duration::from_secs(5 * 60);
-
-/// Tells the time of day, which also passes while the TV sleeps. The waits of tokio stand still then
-pub type Clock = Arc<dyn Fn() -> SystemTime + Send + Sync>;
-
 /// Decides when to report. One report at a time, always the latest, and nothing after the stop
 pub struct Reporter {
     pub reports: Arc<dyn Reports>,
-    /// Which items started to play since this one did
-    pub started_items: broadcast::Receiver<ItemId>,
-    pub clock: Clock,
+    pub stops: Arc<SavedStops>,
+    pub sender: Arc<StopSender>,
+    pub clock: Arc<dyn Clock>,
+    /// What an earlier playback of the item left behind
+    pub saved: Option<SavedStop>,
+    /// Where the item was on the server before it started to play
+    pub server_position: Duration,
+    pub series_id: Option<ItemId>,
+    pub season_id: Option<ItemId>,
 }
 
 impl Reporter {
     /// Reports until nobody can change `latest` any more, then reports the stop. Returns whether the server got that
-    pub async fn run(mut self, mut latest: watch::Receiver<Report>) -> Result<(), Error> {
+    pub async fn run(self, latest: watch::Receiver<Report>) -> Result<(), Error> {
+        let playing = self.sender.start_playing(latest.borrow().item_id.clone());
+        let server_positions = ServerPositions::new(self.server_position, self.saved.as_ref());
+        // At the same time: a server that is slow to answer must not hold up what the user sees next
+        let reporting = self.report(latest.clone(), &server_positions);
+        let ((), stop) = join(reporting, self.save_at_end(latest, &server_positions)).await;
+        drop(playing);
+
+        self.sender.send(&stop).await
+    }
+
+    async fn report(&self, mut latest: watch::Receiver<Report>, server_positions: &ServerPositions) {
+        let mut saved = self.saved.clone();
         let mut sent = latest.borrow().clone();
+        server_positions.add(sent.position);
         // One that fails is made up for by the next one
         let _ = self.reports.start(&sent).await;
 
         while let Some(report) = next_report(&sent, &mut latest).await {
-            let _ = self.reports.progress(&report).await;
+            server_positions.add(report.position);
+            if self.reports.progress(&report).await.is_ok() {
+                server_positions.confirm(report.position);
+                self.forget(saved.take()).await;
+            } else if saved.as_ref().is_none_or(|stop| stop.report.position != report.position) {
+                saved = self.save(report.clone(), &latest, server_positions).await.or(saved);
+            }
             sent = report;
         }
-        let last = latest.borrow().clone();
-        self.stop(&last).await
     }
 
-    /// Tries for a while, since this is where the user goes on the next time. Reporting it twice does no harm
-    async fn stop(&mut self, last: &Report) -> Result<(), Error> {
-        let stopped_at = (self.clock)();
-
-        for delay in RETRY_DELAYS {
-            let result = self.reports.stop(last).await;
-            let is_undelivered = matches!(result, Err(Error::Unreachable { .. } | Error::Server { .. }));
-            if !is_undelivered || !self.is_latest_stop(delay, &last.item_id, stopped_at).await {
-                return result;
-            }
+    /// The server is further than what an earlier playback left
+    async fn forget(&self, saved: Option<SavedStop>) {
+        if let Some(stop) = saved {
+            self.stops.forget(&stop).await;
         }
-        self.reports.stop(last).await
     }
 
-    /// Waits, and then says whether this is still where the user stopped, as far as this device can tell
-    async fn is_latest_stop(&mut self, delay: Duration, item_id: &ItemId, stopped_at: SystemTime) -> bool {
-        select! {
-            () = sleep(delay) => (self.clock)().duration_since(stopped_at).is_ok_and(|age| age < MAX_STOP_AGE),
-            () = wait_for_restart(&mut self.started_items, item_id) => false,
+    /// In case the app is killed while the server is away. None when the playback is over, since the end saves a newer one
+    async fn save(
+        &self,
+        report: Report,
+        latest: &watch::Receiver<Report>,
+        server_positions: &ServerPositions,
+    ) -> Option<SavedStop> {
+        let stop = self.stop(report, server_positions).await;
+        if is_over(latest) {
+            return None;
+        }
+        self.stops.save(&stop).await;
+        Some(stop)
+    }
+
+    async fn save_at_end(&self, mut latest: watch::Receiver<Report>, server_positions: &ServerPositions) -> SavedStop {
+        while latest.changed().await.is_ok() {}
+        let last = latest.borrow().clone();
+        let stop = self.stop(last, server_positions).await;
+        self.stops.save_last(&stop).await;
+        stop
+    }
+
+    async fn stop(&self, report: Report, server_positions: &ServerPositions) -> SavedStop {
+        SavedStop {
+            report,
+            stopped_at: self.clock.now().await,
+            server_positions: server_positions.all(),
+            series_id: self.series_id.clone(),
+            season_id: self.season_id.clone(),
         }
     }
 }
 
-async fn wait_for_restart(started_items: &mut broadcast::Receiver<ItemId>, item_id: &ItemId) {
-    loop {
-        match started_items.recv().await {
-            Ok(other) if other == *item_id => return,
-            Ok(_) | Err(RecvError::Lagged(_)) => {}
-            Err(RecvError::Closed) => pending().await,
+/// Where the server can be when nobody watches the item elsewhere. Each report can arrive, also one that seems to fail
+struct ServerPositions(Mutex<Vec<Duration>>);
+
+impl ServerPositions {
+    fn new(server_position: Duration, saved: Option<&SavedStop>) -> Self {
+        let positions = Self(Mutex::new(saved.map(|stop| stop.server_positions.clone()).unwrap_or_default()));
+        positions.add(server_position);
+        if let Some(stop) = saved {
+            positions.add(stop.report.position);
+        }
+        positions
+    }
+
+    fn add(&self, position: Duration) {
+        let mut positions = self.0.lock().unwrap();
+        if !position.is_zero() && !positions.contains(&position) {
+            positions.push(position);
         }
     }
+
+    /// The server is there now, so it is no longer at an earlier one
+    fn confirm(&self, position: Duration) {
+        self.0.lock().unwrap().clear();
+        self.add(position);
+    }
+
+    fn all(&self) -> Vec<Duration> {
+        self.0.lock().unwrap().clone()
+    }
+}
+
+fn is_over(latest: &watch::Receiver<Report>) -> bool {
+    latest.has_changed().is_err()
 }
 
 /// The next one to send: at once when more than the position changes. None when the playback is over
@@ -91,181 +140,170 @@ async fn next_report(sent: &Report, latest: &mut watch::Receiver<Report>) -> Opt
 
     let _ = timeout(REPORT_INTERVAL, latest.wait_for(changed)).await;
     // It fails once the playback is over
-    latest.has_changed().ok()?;
-    Some(latest.borrow().clone())
+    if is_over(latest) { None } else { Some(latest.borrow().clone()) }
 }
 
 #[cfg(test)]
 mod tests {
-    use std::sync::Mutex;
+    use std::sync::atomic::Ordering;
 
-    use async_trait::async_trait;
-    use tokio::time::Instant;
+    use tokio::time::sleep;
 
     use super::*;
-    use crate::{
-        library::ItemId,
-        playback::{Method, Tracks},
-    };
-
-    /// Writes down what was reported, after how many seconds and at which second of the video
-    struct Server {
-        start: Instant,
-        heard: Mutex<Vec<(u64, &'static str, u64)>>,
-        /// How many stops it does not answer
-        away: Mutex<usize>,
-    }
-
-    impl Server {
-        fn new(away: usize) -> Arc<Self> {
-            Arc::new(Self { start: Instant::now(), heard: Mutex::default(), away: Mutex::new(away) })
-        }
-
-        fn hear(&self, what: &'static str, report: &Report) {
-            self.heard.lock().unwrap().push((self.start.elapsed().as_secs(), what, report.position.as_secs()));
-        }
-
-        fn heard(&self) -> Vec<(u64, &'static str, u64)> {
-            self.heard.lock().unwrap().clone()
-        }
-    }
-
-    #[async_trait]
-    impl Reports for Server {
-        async fn start(&self, report: &Report) -> Result<(), Error> {
-            self.hear("start", report);
-            Ok(())
-        }
-
-        async fn progress(&self, report: &Report) -> Result<(), Error> {
-            self.hear("progress", report);
-            sleep(Duration::from_secs(2)).await; // A slow server
-            Ok(())
-        }
-
-        async fn stop(&self, report: &Report) -> Result<(), Error> {
-            self.hear("stop", report);
-            let mut away = self.away.lock().unwrap();
-            if *away == 0 {
-                return Ok(());
-            }
-            *away -= 1;
-            Err(Error::Unreachable { detail: "off".into() })
-        }
-    }
-
-    fn report() -> Report {
-        Report {
-            item_id: ItemId("m1".into()),
-            version_id: "v1".into(),
-            tracks: Tracks::default(),
-            stream_id: "s1".into(),
-            method: Method::Direct,
-            position: Duration::ZERO,
-            paused: false,
-        }
-    }
-
-    /// Of a playback after which nothing else plays, on a TV that stays on
-    fn reporter(server: &Arc<Server>) -> Reporter {
-        let (_, started_items) = broadcast::channel(1);
-        Reporter { reports: server.clone(), started_items, clock: clock(server.start) }
-    }
-
-    fn clock(start: Instant) -> Clock {
-        Arc::new(move || SystemTime::UNIX_EPOCH + start.elapsed())
-    }
-
-    async fn play_for(report: &watch::Sender<Report>, duration: Duration) {
-        for _ in 0..duration.as_secs() {
-            sleep(Duration::from_secs(1)).await;
-            report.send_modify(|report| report.position += Duration::from_secs(1));
-        }
-    }
+    use crate::playback::fakes::{Tv, item, leave_at, play_for, stop};
 
     #[tokio::test(start_paused = true)]
     async fn a_position_is_reported_every_10_seconds_and_a_pause_at_once() {
-        let server = Server::new(0);
-        let (report, latest) = watch::channel(report());
-        let reporting = tokio::spawn(reporter(&server).run(latest));
+        let tv = Tv::new();
+        let (playback, reporting) = tv.play("m1", 0).await;
 
-        play_for(&report, Duration::from_secs(15)).await;
-        report.send_modify(|report| report.paused = true);
+        play_for(&playback, Duration::from_secs(15)).await;
+        playback.send_modify(|report| report.paused = true);
         sleep(Duration::from_secs(3)).await;
-        drop(report);
+        drop(playback);
 
         assert_eq!(reporting.await.unwrap(), Ok(()));
         let expected = [(0, "start", 0), (10, "progress", 9), (15, "progress", 15), (18, "stop", 15)];
-        let mut heard = server.heard();
+        let mut heard = tv.server.heard();
         heard[1].2 = 9; // The tenth second and the report are at the same moment
         assert_eq!(heard, expected);
+        assert_eq!(tv.stored(), [0; 0]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn the_stop_waits_for_a_report_on_its_way_and_is_the_last() {
-        let server = Server::new(0);
-        let (report, latest) = watch::channel(report());
-        let reporting = tokio::spawn(reporter(&server).run(latest));
+    async fn the_stop_waits_for_a_report_on_its_way_but_is_saved_at_once() {
+        let tv = Tv::new();
+        let (playback, reporting) = tv.play("m1", 0).await;
 
         sleep(Duration::from_secs(1)).await;
-        report.send_modify(|report| report.paused = true);
+        playback.send_modify(|report| report.paused = true);
         sleep(Duration::from_millis(100)).await;
-        report.send_modify(|report| (report.paused, report.position) = (false, Duration::from_secs(7)));
-        drop(report);
+        leave_at(playback, 7);
+        sleep(Duration::from_millis(100)).await;
+
+        assert_eq!(tv.stored(), [7]);
+        assert_eq!(tv.server.heard().last(), Some(&(1, "progress", 0)));
         reporting.await.unwrap().unwrap();
-
-        assert_eq!(server.heard().last(), Some(&(3, "stop", 7)));
+        assert_eq!(tv.server.heard().last(), Some(&(3, "stop", 7)));
+        assert_eq!(tv.stored(), [0; 0]);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_stop_that_does_not_arrive_is_sent_again() {
-        let server = Server::new(2);
-        let (report, latest) = watch::channel(report());
-        drop(report);
+    async fn a_film_that_plays_on_without_the_server_is_saved_and_not_sent() {
+        let tv = Tv::new();
+        tv.server.loses_progress.store(true, Ordering::Relaxed);
+        let (playback, _reporting) = tv.play("m1", 0).await;
+        play_for(&playback, Duration::from_secs(30)).await;
 
-        assert_eq!(reporter(&server).run(latest).await, Ok(()));
-        assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0), (6, "stop", 0)]);
+        let saved = tv.store.stops.lock().unwrap()[0].clone();
+        assert!(saved.report.position >= Duration::from_secs(20) && saved.server_positions.len() >= 2, "{saved:?}");
+        assert_eq!(tv.changes.load(Ordering::Relaxed), 0, "no page has to know");
+        tv.sender.send_saved().await;
+        assert!(tv.server.heard().iter().all(|(_, what, _)| *what != "stop"), "it still plays");
     }
 
     #[tokio::test(start_paused = true)]
-    async fn it_gives_up_on_a_server_that_stays_away() {
-        let server = Server::new(9);
-        let (_, latest) = watch::channel(report());
+    async fn a_paused_film_without_the_server_writes_once() {
+        let tv = Tv::new();
+        tv.server.loses_progress.store(true, Ordering::Relaxed);
+        let (playback, _reporting) = tv.play("m1", 100).await;
+        playback.send_modify(|report| report.paused = true);
 
-        assert!(matches!(reporter(&server).run(latest).await, Err(Error::Unreachable { .. })));
-        assert_eq!(server.heard().len(), 6);
+        sleep(Duration::from_secs(3600)).await;
+
+        assert_eq!(tv.store.writes.load(Ordering::Relaxed), 1);
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_position_from_before_the_tv_slept_is_not_sent() {
-        let server = Server::new(9);
-        let (_, latest) = watch::channel(report());
-        let (start, awake) = (server.start, clock(server.start));
-        // After three seconds it sleeps for an hour, and nothing in the app moves
-        let clock: Clock = Arc::new(move || {
-            let slept = if start.elapsed() < Duration::from_secs(3) { 0 } else { 3600 };
-            awake() + Duration::from_secs(slept)
-        });
+    async fn an_earlier_stop_is_gone_once_the_server_is_further() {
+        let tv = Tv::new();
+        tv.server.lost_stops.store(1, Ordering::Relaxed);
+        let (first, earlier) = tv.play("m1", 100).await;
+        drop(first);
+        sleep(Duration::from_millis(500)).await;
+        assert_eq!(tv.stored(), [100]);
 
-        let result = Reporter { clock, ..reporter(&server) }.run(latest).await;
+        let (second, reporting) = tv.play("m1", 100).await;
+        play_for(&second, Duration::from_secs(15)).await;
+        assert_eq!(tv.stored(), [0; 0]);
+        drop(second);
 
-        assert!(matches!(result, Err(Error::Unreachable { .. })));
-        assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0)]);
+        reporting.await.unwrap().unwrap();
+        assert_eq!(earlier.await.unwrap(), Ok(()), "something newer took its place");
+        let heard = tv.server.heard_in_order();
+        assert_eq!(
+            heard.iter().filter(|(what, _)| *what == "stop").collect::<Vec<_>>(),
+            [&("stop", 100), &("stop", 115)]
+        );
+    }
+
+    /// The older playback still waits for its last report when the newer one is over already
+    #[tokio::test(start_paused = true)]
+    async fn an_older_stop_never_follows_a_newer_one() {
+        for lost_stops in [0, 1] {
+            let tv = Tv::new();
+            tv.server.lost_stops.store(lost_stops, Ordering::Relaxed);
+            let (first, older) = tv.play("m1", 100).await;
+            sleep(Duration::from_millis(100)).await;
+            first.send_modify(|report| report.paused = true);
+            sleep(Duration::from_millis(100)).await;
+            drop(first);
+            sleep(Duration::from_millis(100)).await;
+
+            let (second, newer) = tv.play("m1", 100).await;
+            sleep(Duration::from_millis(100)).await;
+            leave_at(second, 900);
+
+            assert_eq!((older.await.unwrap(), newer.await.unwrap()), (Ok(()), Ok(())));
+            let heard = tv.server.heard_in_order();
+            let stops: Vec<_> = heard.iter().filter(|(what, _)| *what == "stop").map(|(_, at)| *at).collect();
+            assert_eq!(stops, vec![900; lost_stops + 1]);
+            assert_eq!(tv.stored(), [0; 0]);
+        }
+    }
+
+    /// Jellyfin ends a playback itself that it no longer hears of, with a new date
+    #[tokio::test(start_paused = true)]
+    async fn playing_again_remembers_where_the_server_can_be() {
+        // The last report of the playback before, and its stop, which arrived late
+        for server_position in [600, 906] {
+            let tv = Tv::new();
+            tv.stops.save(&stop("m1", 906, 0, &[600])).await;
+            tv.server.lost_stops.store(1, Ordering::Relaxed);
+            *tv.server.listed.lock().unwrap() = Ok(Some(item("m1", server_position, Some(300))));
+
+            let (playback, reporting) = tv.play("m1", 1800).await;
+            sleep(Duration::from_millis(100)).await;
+            leave_at(playback, 1850);
+
+            reporting.await.unwrap().unwrap();
+            assert_eq!(tv.server.heard().last(), Some(&(1, "stop", 1850)), "{server_position}");
+        }
     }
 
     #[tokio::test(start_paused = true)]
-    async fn a_position_is_not_sent_once_the_item_plays_again() {
-        let server = Server::new(9);
-        let (_, latest) = watch::channel(report());
-        let (starts, started_items) = broadcast::channel(4);
-        let reporting = tokio::spawn(Reporter { started_items, ..reporter(&server) }.run(latest));
+    async fn two_videos_left_in_quick_succession_both_arrive() {
+        let tv = Tv::new();
+        tv.server.lost_stops.store(2, Ordering::Relaxed);
+        let (first, one) = tv.play("m1", 0).await;
+        sleep(Duration::from_millis(100)).await;
+        leave_at(first, 100);
+        let (second, other) = tv.play("m2", 0).await;
+        sleep(Duration::from_millis(100)).await;
+        leave_at(second, 200);
+        sleep(Duration::from_millis(100)).await;
+        assert_eq!(tv.stored(), [100, 200]);
 
-        sleep(Duration::from_secs(2)).await;
-        starts.send(ItemId("another".into())).unwrap();
-        sleep(Duration::from_secs(5)).await;
-        starts.send(ItemId("m1".into())).unwrap();
+        assert_eq!((one.await.unwrap(), other.await.unwrap()), (Ok(()), Ok(())));
+        assert_eq!(tv.stored(), [0; 0]);
+    }
 
-        assert!(reporting.await.unwrap().is_err());
-        assert_eq!(server.heard(), [(0, "start", 0), (0, "stop", 0), (1, "stop", 0), (6, "stop", 0)]);
+    #[test]
+    fn a_position_of_zero_says_nothing() {
+        let positions = ServerPositions::new(Duration::ZERO, Some(&stop("m1", 0, 0, &[600])));
+        assert_eq!(positions.all(), [Duration::from_secs(600)]);
+
+        positions.confirm(Duration::ZERO);
+        assert!(positions.all().is_empty());
     }
 }
