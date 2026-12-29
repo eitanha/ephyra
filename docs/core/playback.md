@@ -94,7 +94,7 @@ The core sends the server a device profile, built from the player's capabilities
 | Transcoding | A link the server gives, to a version it converts during playback. The server decides how much to convert: often only the sound, with the video copied |
 
 - **Every request names the version and the audio track.** Otherwise Jellyfin 12.4 can offer direct play for a file whose sound the device cannot play. Both are known from the item's `Details`.
-- **Tracks** start as the ones the server marked as default, from the user's account preferences.
+- **Tracks** start as the ones the user [chose for the whole show](#tracks-for-a-whole-show). Without a choice, or when an episode has nothing that fits it, they are the ones the server marked as default, from the user's account preferences.
 - **Selecting other subtitles** switches inside the stream, if it has them. **Selecting other audio** asks the server again, since only it knows whether the device can play that track directly. If it can, the player switches inside the file. In every other case the core loads a new stream at the same position, and a paused film stays paused.
 - **The film goes on while the server is asked,** and its events are still heard. So a new stream starts where the film is by then, not where it was when the user chose.
 - **A `Selection` changes one thing,** the audio or the subtitles, and the core adds it to what was chosen last. So choosing a second thing while the first still waits keeps both.
@@ -104,6 +104,42 @@ The core sends the server a device profile, built from the player's capabilities
 - **Styled subtitles (ASS) are never converted,** since any other format would lose their look. They often use fonts that are attached to the video file. A converted stream has none of its attachments, so `fonts` says where the server has them. In the original file the player finds them by itself, and `fonts` is empty.
 - **No limit on the bitrate** until the app has a quality setting.
 - **The token goes in a header,** [never in the URL](logging.md#secrets). The links the server gives contain it, so the core removes it from them.
+
+## Tracks for a whole show
+
+What the user picks in a menu, on a Details page or in the player, holds for every episode of the show until they pick something else. "Off" is a choice as well. A movie has none of this.
+
+Each episode is compared with the choice for the show, and not with the episode before it:
+
+1. **The same language and the same forced setting.** Both have to match. Subtitles whose title says that they are only for signs or songs, such as "Signs & Songs", count as forced, also when the file does not mark them. Otherwise they could be taken in place of the full dialogue, only because their format fits.
+2. **The same title,** when several are left. A choice without a title skips this step.
+3. **The same format,** when there are still several. This tells an ASS and an SRT track in the same language apart.
+4. **When nothing passes the first step,** the server's default for that episode.
+
+- **A title or format that differs never rules a track out.** It only decides between several. Of those that fit equally well, the first in the file is taken.
+- **Audio follows the same steps,** without "forced" and without "Off".
+- **Languages are compared as the server says them.** Two names for one language count as different.
+- **Only the user changes the choice.** What an episode falls back to is never saved.
+- **The number of a track is not saved,** since it can be another track in the next file. A `TrackDescription` has what finds it again.
+- **The choice becomes the defaults of a `Version`.** `WithTrackChoices` does this, so the player, the Details page and the next episode all get it from `default_audio` and `default_subtitles`.
+
+For example, the choice is English ASS:
+
+| The episode has | It plays |
+| --- | --- |
+| English ASS and English SRT | English ASS |
+| Only English SRT | English SRT. The choice stays English ASS |
+| English ASS again, in the episode after that | English ASS |
+| English SRT with the full dialogue, and English ASS called "Signs & Songs" | English SRT |
+| Nothing in English | The server's default. The choice stays English ASS |
+
+**It is saved in the user's Jellyfin account,** so every device with Ephyra knows it:
+
+- **Two settings of the account decide whether choices are remembered:** `RememberSubtitleSelections` and `RememberAudioSelections`. They are on unless the user turned them off. When one is off, that choice is neither saved nor used.
+- **Jellyfin 12.4 has no place of its own for this.** It only remembers tracks per episode. So the choice is in `CustomPrefs` of `/DisplayPreferences/{id}`, with the id of the show and the client name `Ephyra`. Other Jellyfin apps do not use it. That the server keeps it, also after a restart, was tried on 12.4.0.
+- **A save replaces everything there,** so the core reads it first, changes one value, and sends all of it back. Saves go one after the other, or one of two at once could be lost.
+- **An episode starts also when the choice cannot be read,** with the server's default.
+- **It costs two small requests** for each episode's `Details`, sent together, after the one for the episode. A movie asks for nothing more.
 
 ## When playback fails
 
@@ -142,6 +178,9 @@ The core reports the start, the progress and the stop, so the user can resume on
 | `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
 | `Reporter` | Decides when to report, and in what order |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
+| `ChooseTrack` | Remembers a track that the user chose in an episode, for the whole show |
+| `TrackChoiceStore` | Keeps those choices. Implemented by `jellyfin::TrackChoiceStore` |
+| `WithTrackChoices` | Makes them the defaults of the show's episodes |
 
 ## Playback info overlay
 
@@ -163,4 +202,5 @@ A plain text overlay the user can open during playback.
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
 | After a failure, the core only asks whether the stream played at all | No list of each player's errors, and nothing to remember between attempts | A connection lost just as a video opens can start transcoding for nothing; a missing file and an unsupported format show the same message |
 | `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
+| The tracks for a show kept in the user's Jellyfin account, and turned into the defaults of each episode | Every device knows them, and no page or player needs a rule of its own | Two more requests for each episode; other Jellyfin apps do not know the choice |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |

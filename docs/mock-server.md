@@ -43,7 +43,7 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 
 The fonts are two that only a Mac has, and no phone or TV. Made on another computer, the styled films have no fonts of their own.
 
-What the user does, such as watching or marking a favourite, is forgotten when the server stops.
+What the user does, such as watching, marking a favourite or choosing subtitles for a show, is forgotten when the server stops.
 
 ## What it does not do
 

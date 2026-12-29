@@ -39,7 +39,7 @@ class SeekPreviewStateTest {
         open()
         playback.complete(Duration.ZERO)
 
-        version.value = version.value.copy()
+        version.value = version.value.copy(defaultSubtitles = 3u)
 
         assertEquals(listOf(0, 1, 2), downloaded)
     }

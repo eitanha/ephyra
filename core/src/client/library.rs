@@ -3,6 +3,7 @@ use std::sync::Arc;
 use crate::{
     Error,
     library::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query},
+    playback::{ChooseTrack, Selection},
     runtime::Runtime,
 };
 
@@ -10,12 +11,13 @@ use crate::{
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreLibrary"))]
 pub struct Library {
     inner: Arc<dyn Cached>,
+    choose_track: ChooseTrack,
     runtime: Runtime,
 }
 
 impl Library {
-    pub(super) fn new(inner: Arc<dyn Cached>, runtime: Runtime) -> Self {
-        Self { inner, runtime }
+    pub(super) fn new(inner: Arc<dyn Cached>, choose_track: ChooseTrack, runtime: Runtime) -> Self {
+        Self { inner, choose_track, runtime }
     }
 }
 
@@ -61,6 +63,12 @@ impl Library {
     pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
         let library = self.inner.clone();
         self.runtime.run_command(async move { library.mark(&item_id, mark).await }).await
+    }
+
+    /// The user chose this track in a menu. In an episode, the others of its series then start with it too
+    pub async fn choose_track(&self, item_id: ItemId, version_id: String, selection: Selection) -> Result<(), Error> {
+        let choose_track = self.choose_track.clone();
+        self.runtime.run_command(async move { choose_track.run(&item_id, &version_id, selection).await }).await
     }
 
     pub fn version(&self) -> u64 {

@@ -10,6 +10,7 @@ import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
+import ephyra.shared.core.Log
 import ephyra.shared.core.Session
 import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.features.Retry
@@ -32,6 +33,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Plays one item for as long as its page is visible. Coming back to the page goes on from the same place */
 class PlayerViewModel(
@@ -47,7 +49,7 @@ class PlayerViewModel(
     private val selections = MutableSharedFlow<PlaybackSelection>(extraBufferCapacity = 1)
 
     val player = video.player
-    val assSubtitles = video.assSubtitles
+    val assSubtitles get() = video.assSubtitles
     val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
 
     /** Null until the film is open. It closes when the page goes away, and what the user does before it is open again would be lost */
@@ -71,6 +73,18 @@ class PlayerViewModel(
 
     fun select(selection: PlaybackSelection) {
         selections.tryEmit(selection)
+        nowPlaying.value.value?.let { rememberTrack(it, selection) }
+    }
+
+    /** For the whole series, when it is an episode. When that fails, the choice still holds for what plays now */
+    private fun rememberTrack(playing: NowPlaying, selection: PlaybackSelection) {
+        viewModelScope.launch {
+            try {
+                library.chooseTrack(playing.item.id, playing.version.id, selection)
+            } catch (error: CoreException) {
+                Log.warn("player", "cannot remember the track: $error")
+            }
+        }
     }
 
     fun retry() = retry.request()

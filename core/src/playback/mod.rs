@@ -2,6 +2,7 @@
 
 mod active_playback;
 mod capabilities;
+mod choose_track;
 mod config;
 mod player;
 mod refresh;
@@ -10,8 +11,11 @@ mod reports;
 mod session;
 mod starter;
 mod streams;
+mod track_choices;
+mod with_track_choices;
 
 pub use capabilities::{AudioCodec, AudioSupport, Capabilities, Container, SubtitleFormat, VideoCodec, VideoSupport};
+pub(crate) use choose_track::ChooseTrack;
 pub use config::Config;
 pub use player::{Event, EventSender, PlayerBackend, Selection, Start, Stream, SubtitleFile, Subtitles, Tracks};
 pub(crate) use refresh::WithRefresh;
@@ -20,3 +24,5 @@ pub use reports::{Report, Reports};
 pub use session::Session;
 pub(crate) use starter::Starter;
 pub use streams::{Method, SelectedStream, StreamRequest, Streams};
+pub use track_choices::{SubtitleChoice, TrackChoice, TrackChoiceStore, TrackChoices, TrackDescription};
+pub(crate) use with_track_choices::WithTrackChoices;

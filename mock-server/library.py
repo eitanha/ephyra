@@ -37,6 +37,7 @@ NOT_PLAYABLE = "m7"
 class Library:
     def __init__(self):
         self.items, self.random = {}, random.Random(4)
+        self.preferences = {}  # What the app saved for each show, such as the chosen subtitles
         for film in SUBTITLE_FILMS:
             self.add(Type="Movie", ProductionYear=2026, Genres=["Drama", "Mystery"], RunTimeTicks=SHORT, Overview=STORY, BackdropImageTags=["b"], **film)
         for n in range(47): self.add_movie(n)

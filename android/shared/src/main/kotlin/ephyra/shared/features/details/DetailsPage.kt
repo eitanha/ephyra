@@ -20,5 +20,5 @@ data class DetailsPage(
     val media: SelectedMedia? = null,
 )
 
-/** The version and the tracks that will play. A series has none */
-data class SelectedMedia(val version: MediaVersion, val tracks: PlaybackTracks)
+/** The version and the tracks that will play. [chosenTracks] is null until the user chooses one here. A series has none */
+data class SelectedMedia(val version: MediaVersion, val tracks: PlaybackTracks, val chosenTracks: PlaybackTracks? = null)

@@ -26,6 +26,7 @@ pub trait Source: Send + Sync {
 | Implementation | What it does |
 | --- | --- |
 | [`jellyfin::Library`](#asking-jellyfin), in `integrations/jellyfin/library/` | Asks the server, and stores nothing |
+| [`WithTrackChoices`](playback.md#tracks-for-a-whole-show), in `playback/` | Takes any `Source`, and makes the tracks that the user chose for a show the defaults of its episodes. It is inside the cache, so stored answers have them too |
 | [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers. This is what pages use |
 
 ## Asking for items
@@ -130,7 +131,7 @@ pub struct Version {
     pub video: Option<VideoTrack>,          // its size, codec, range, frame rate and bitrate
     pub audio: Vec<AudioTrack>,             // each with its number, language, codec and channels
     pub subtitles: Vec<SubtitleTrack>,      // each with its number, language, codec, and whether it is forced or external
-    pub default_audio: Option<u32>,         // what plays when the user chooses nothing, from their account's preferences
+    pub default_audio: Option<u32>,         // what plays when the user chooses nothing here: their choice for the show, or from their account's preferences
     pub default_subtitles: Option<u32>,
 }
 ```

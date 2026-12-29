@@ -90,7 +90,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 
 | Interface | What it is for | Methods | Implemented by |
 | --- | --- | --- | --- |
-| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source` |
+| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `playback::WithTrackChoices` and `library::WithCaching`, over any other `Source` |
 | `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
@@ -107,6 +107,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `log::Upload` | Sending the logs | `send` | `jellyfin` |
 | `playback::Streams` | Selecting a stream | `select`, `release` | `jellyfin::Streams` |
 | `playback::Reports` | Reporting a playback | `start`, `progress`, `stop` | `jellyfin::Reports` |
+| `playback::TrackChoiceStore` | Keeping [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) | `get`, `save` | `jellyfin::TrackChoiceStore` |
 | `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
 
 `Source` and `Cached` are separate because a server cannot answer `cached_items` or `wait_for_change`. Extending is not inheritance: it only means that a `Cached` must also be a `Source`.
@@ -142,7 +143,7 @@ let items = session.library().items(query, 100).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also spawns the commands: [`mark`](server-data.md#user-changes), and `choose_track`, which goes to [`ChooseTrack`](playback.md#tracks-for-a-whole-show).
 
 ## Public API rules
 
@@ -162,6 +163,7 @@ let items = session.library().items(query, 100).await?;
 | [Device id](servers.md#device-id) | Android: given by the system. Desktop: `QSettings` |
 | Access token | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
+| [The audio and subtitles chosen for each show](playback.md#tracks-for-a-whole-show) | The same account, in its display preferences for that show |
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
 - **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0003_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.

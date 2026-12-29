@@ -38,10 +38,25 @@ class DetailsViewModel(
     /** Another file has other tracks */
     fun selectVersion(versionId: String) = selected.update { it.copy(versionId = versionId, audio = null, subtitles = null) }
 
-    fun select(selection: PlaybackSelection) = selected.update {
-        when (selection) {
-            is PlaybackSelection.Audio -> it.copy(audio = selection)
-            is PlaybackSelection.Subtitles -> it.copy(subtitles = selection)
+    /** It holds here until the page is left, and in an episode it is also remembered for the whole series */
+    fun select(selection: PlaybackSelection) {
+        selected.update {
+            when (selection) {
+                is PlaybackSelection.Audio -> it.copy(audio = selection)
+                is PlaybackSelection.Subtitles -> it.copy(subtitles = selection)
+            }
+        }
+        page.value.value?.media?.let { rememberTrack(it.version.id, selection) }
+    }
+
+    /** When that fails, the choice still holds for this page */
+    private fun rememberTrack(versionId: String, selection: PlaybackSelection) {
+        viewModelScope.launch {
+            try {
+                library.chooseTrack(itemId, versionId, selection)
+            } catch (error: CoreException) {
+                Log.warn("details", "cannot remember the track: $error")
+            }
         }
     }
 

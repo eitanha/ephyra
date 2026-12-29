@@ -209,7 +209,8 @@ data class Featured(val title: Item, val playItem: Item)
 
 - **The seasons are the same part on both pages, and in the player:** `Library.seasonEpisodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
-- **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
+- **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. It holds there until the page is left, also when the user chose something else in the player meanwhile. Without a choice nothing goes along, and the core takes [the defaults](../core/playback.md#tracks-for-a-whole-show). The page can still show older ones, from a stored answer.
+- **A track chosen here or in the player is also remembered for the whole show,** with `Library.chooseTrack`. When that fails, it is only logged, and the choice holds for what plays now.
 - **The page only waits for its top:** the picture and the logo. No section is a part of its [first screen](#the-first-screen), although the first one looks in at the bottom. The user can play without it, so it appears when it is there.
 - **`sections()` says what is below the top, and in which order.** Both apps build their page from it.
 - **Other parts come later.** Seasons and "More like this" are null until they arrive. `sections()` ends before a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
@@ -332,6 +333,7 @@ class ExoPlayerBackend(
 - **The page follows the item's details while it plays.** It opens with what is stored, which can be from before the server got another file, made the previews, or had a next episode. For a series, the server says which episode to play before anything opens.
 - **The episodes before and after the one that plays** come from one request, while it starts to play. Without an answer the page has no buttons for them.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
+- **New default tracks during playback change nothing that plays.** They come after each choice of the user, and `SeekPreviewState` only starts again when the pictures are others.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTrackSelector` keeps what is wanted, and selects it each time the tracks change.
 - **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `PlaybackSnapshot` is in `SavedStateHandle`, read from the player when Android asks for it.

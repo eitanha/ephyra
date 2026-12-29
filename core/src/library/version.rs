@@ -19,7 +19,7 @@ pub struct Version {
     pub video: Option<VideoTrack>,
     pub audio: Vec<AudioTrack>,
     pub subtitles: Vec<SubtitleTrack>,
-    /// What plays when the user chooses nothing, from their account's preferences
+    /// What plays when the user chooses nothing here: what they chose for the show, or else from their account's preferences
     pub default_audio: Option<u32>,
     pub default_subtitles: Option<u32>,
     /// Pictures for choosing a place in the video, the narrowest first. Often the server has none

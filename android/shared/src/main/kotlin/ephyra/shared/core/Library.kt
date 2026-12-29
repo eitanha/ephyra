@@ -9,6 +9,7 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
+import ephyra.core.PlaybackSelection
 import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -41,6 +42,11 @@ class Library(
 
     @Throws(CoreException::class)
     suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
+
+    /** Remembers a track that the user chose in a menu. In an episode, the others of its series then start with it too */
+    @Throws(CoreException::class)
+    suspend fun chooseTrack(itemId: ItemId, versionId: String, selection: PlaybackSelection) =
+        withContext(dispatcher) { core.chooseTrack(itemId, versionId, selection) }
 
     /**
      * Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer
