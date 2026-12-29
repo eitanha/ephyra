@@ -41,6 +41,7 @@ import ephyra.mobile.ui.Shade
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
+import ephyra.mobile.ui.sizes
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.DetailsFormatter
@@ -56,40 +57,60 @@ import ephyra.shared.ui.theme.Colors
 
 /** What the item is, and its buttons, at the bottom of its picture or at the left of a wide one */
 @Composable
-fun Top(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) = TopFrame(page.details.item) {
+fun Top(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
     val item = page.details.item
+    val facts = texts.facts(page.details)
+    val score = page.details.score?.let(texts::score)
 
-    Names(item)
-    Facts(texts.facts(page.details), page.details.score?.let(texts::score))
-    if (isWide()) {
-        Overview(item)
+    if (isWide()) TopFrame(item) {
+        Names(item)
+        Facts(facts, score)
+        item.overview?.let { Label(it, TextStyles.Overview, Colors.Description) }
         WideButtons(page, texts, actions)
-    } else {
+        page.media?.let { MediaChips(page.details.versions, it, actions, Modifier.padding(top = 4.dp)) }
+    } else TopFrame(item, below = {
+        Overview(item.overview)
+        page.media?.let { MediaChips(page.details.versions, it, actions) }
+    }) {
+        Names(item)
+        Facts(facts, score)
         PhoneButtons(page, texts, actions)
-        Overview(item, Modifier.padding(top = 8.dp))
     }
-    page.media?.let { MediaChips(page.details.versions, it, actions, Modifier.padding(top = 4.dp)) }
 }
 
-/** Most of the screen, so that the first section looks in below it, and higher when the texts need more. Without an [item] it has no picture */
+private val AboveOverview = 20.dp
+private val AboveChips = 16.dp
+
+/**
+ * Most of the screen, so that the first section looks in below it, and higher when the texts need more. Without an [item] it has no picture.
+ * A phone has the overview and the chips [below] its buttons. They always have the same room and grow downwards, so the buttons stay in place.
+ */
 @Composable
-fun TopFrame(item: Item?, content: @Composable ColumnScope.() -> Unit) {
+fun TopFrame(item: Item?, below: (@Composable ColumnScope.() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val wide = isWide()
     val window = windowSize()
     val height = topHeight(window)
+    val room = if (below == null) 0.dp else roomBelow()
 
     Box {
         item?.backdrop?.let {
             val (shades, size) = item.behind(window)
             Backdrop(it, size, shades, Modifier.align(Alignment.TopCenter).size(size))
         }
-        Column(
-            Modifier.heightIn(min = height).padding(sideEdges()).statusBarsPadding().padding(top = 72.dp).then(if (wide) Modifier.width(560.dp) else Modifier.fillMaxWidth()),
-            Arrangement.spacedBy(if (wide) 16.dp else 12.dp, Alignment.Bottom),
-            content = content,
-        )
+        Column(Modifier.padding(sideEdges()).then(if (wide) Modifier.width(560.dp) else Modifier.fillMaxWidth())) {
+            Column(
+                Modifier.heightIn(min = height - room).statusBarsPadding().padding(top = 72.dp),
+                Arrangement.spacedBy(if (wide) 16.dp else 12.dp, Alignment.Bottom),
+                content = content,
+            )
+            below?.let { Column(Modifier.heightIn(min = room).padding(top = AboveOverview), Arrangement.spacedBy(AboveChips), content = it) }
+        }
     }
 }
+
+/** What a phone keeps free for the overview and one line of chips */
+@Composable
+private fun roomBelow() = AboveOverview + overviewHeight() + AboveChips + sizes().chip
 
 fun topHeight(window: DpSize) =
     if (window.isWide) (window.height * .8f).coerceAtMost(720.dp) else (window.height * .87f).coerceAtMost(760.dp)
@@ -147,11 +168,6 @@ private fun Facts(facts: String, score: String?) {
             Label(score, style, Colors.Label, maxLines = 1)
         }
     }
-}
-
-@Composable
-private fun Overview(item: Item, modifier: Modifier = Modifier) {
-    item.overview?.let { Label(it, if (isWide()) TextStyles.Overview else TextStyles.Body, Colors.Description, modifier = modifier) }
 }
 
 @Composable
