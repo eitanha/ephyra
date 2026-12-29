@@ -1,13 +1,15 @@
 package ephyra.mobile.details
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -29,6 +31,9 @@ import ephyra.mobile.components.ValueChip
 import ephyra.mobile.components.audioOptions
 import ephyra.mobile.components.subtitlesOptions
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.beyondEdges
+import ephyra.mobile.ui.sideEdges
+import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.features.details.AboutFormatter
 import ephyra.shared.features.details.SelectedMedia
@@ -38,14 +43,27 @@ import ephyra.shared.ui.format.joinParts
 import ephyra.shared.ui.format.rememberTrackFormatter
 import ephyra.shared.ui.theme.Colors
 
-/** What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version */
+/**
+ * What will play. Audio and Subtitles are chosen here, and so is Video when there is more than one version. The chips are in one row,
+ * which scrolls from one side of the screen to the other when they do not fit.
+ */
 @Composable
 fun MediaChips(versions: List<MediaVersion>, file: SelectedMedia, actions: DetailsActions, modifier: Modifier = Modifier) {
     val texts = rememberTrackFormatter()
     val (version, tracks) = file
     val video = version.video
+    val edges = sideEdges()
 
-    FlowRow(modifier, Arrangement.spacedBy(8.dp), Arrangement.spacedBy(8.dp), Alignment.CenterVertically) {
+    Row(
+        modifier
+            .beyondEdges(edges)
+            .wrapContentWidth(Alignment.Start, unbounded = true) // As wide as the screen, also where the column of the texts is narrower
+            .width(windowSize().width)
+            .horizontalScroll(rememberScrollState())
+            .padding(edges),
+        Arrangement.spacedBy(8.dp),
+        Alignment.CenterVertically,
+    ) {
         Icon(Shared.drawable.ic_info, Colors.Secondary, Modifier.size(18.dp))
         if (video != null || versions.size > 1) {
             Opens(stringResource(Shared.string.track_video), video?.let(texts::quality) ?: version.name) { open, close ->

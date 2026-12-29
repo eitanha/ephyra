@@ -87,6 +87,7 @@ The page of a movie, a series or an episode. What it shows and chooses [comes fr
 
 - **It shows once its picture and its logo [have loaded](../android-shared/structure.md#details).** The sections come when they are there. Back is there from the start.
 - **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
+- **Video, Audio and Subtitles are always in one row of chips.** When they do not fit, the row scrolls sideways, from one edge of the screen to the other, also on a wide screen, where the texts above it are narrower. The info icon in front of them scrolls away too, since it is not a button.
 - **A phone chooses the season from a panel,** and a wide screen has them all in a row.
 - **The chosen version and tracks go with the user to the player,** also from a chapter.
 - **A series and its episodes take each other's place,** so Back leaves them all at once.
