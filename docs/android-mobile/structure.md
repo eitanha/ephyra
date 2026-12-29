@@ -109,7 +109,7 @@ Our own controls over the picture and the subtitles, which [both apps share](../
 - **A tap brings the controls and takes them away.** They also go after 5 seconds (provisional), but not while the film is paused or waits, or while a panel is open.
 - **Until the film is open there is only the way back.** The player is at 0 then, so skipping would lose the place where the film goes on.
 - **A finger on the bar moves only its mark.** The film goes on meanwhile, without its subtitles, and jumps once the finger is lifted. A picture of the place shows over the mark. The bar keeps its length whatever time is left, or the mark would move under the finger.
-- **Subtitles move above the controls,** except [styled ones](../android-shared/structure.md#styled-subtitles), which the controls cover.
+- **Subtitles move above the controls,** except [styled ones](../android-shared/structure.md#styled-subtitles), which the controls cover. Skip intro, the next episode and the panels are over them.
 - **Skipping goes at once,** as far as [the user has set](#settings), and does not end a pause.
 - **"Previous episode" first starts this one again.** Only in its first 5 seconds does it go to the one before. A movie has neither that button nor the next one. The last episode has an empty place for it, so that Play stays in the middle.
 - **Panels are a part of the page,** and not windows like [on the other pages](ui-guide.md#panels). Android's bars would come back with a window. They are sheets on a phone, and cards over the buttons on a tablet. The episodes and the chapters are a sheet on both.
