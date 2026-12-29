@@ -32,6 +32,7 @@ import ephyra.mobile.components.audioOptions
 import ephyra.mobile.components.subtitlesOptions
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.beyondEdges
+import ephyra.mobile.ui.isWide
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
@@ -53,13 +54,16 @@ fun MediaChips(versions: List<MediaVersion>, file: SelectedMedia, actions: Detai
     val (version, tracks) = file
     val video = version.video
     val edges = sideEdges()
+    // One for each layout. The chips can all fit on a phone on its side, which would send the row of the upright phone back to its start
+    val narrowScroll = rememberScrollState()
+    val wideScroll = rememberScrollState()
 
     Row(
         modifier
             .beyondEdges(edges)
             .wrapContentWidth(Alignment.Start, unbounded = true) // As wide as the screen, also where the column of the texts is narrower
             .width(windowSize().width)
-            .horizontalScroll(rememberScrollState())
+            .horizontalScroll(if (isWide()) wideScroll else narrowScroll)
             .padding(edges),
         Arrangement.spacedBy(8.dp),
         Alignment.CenterVertically,
