@@ -1,11 +1,13 @@
 //! The core's own threads. Only the edges and commands are given them.
 
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use tokio::{
     runtime::{Builder, Handle, Runtime as Tokio},
     task::JoinHandle,
+    time::timeout,
 };
+use tokio_util::task::AbortOnDropHandle;
 
 use crate::Error;
 
@@ -52,6 +54,18 @@ impl Runtime {
         work: impl Future<Output = Result<T, Error>> + Send + 'static,
     ) -> Result<T, Error> {
         self.spawn(work).await.map_err(Error::internal)?
+    }
+
+    /// For what is not worth a long wait. It stops when the time is up, and when the caller stops waiting
+    pub async fn run_with_timeout<T: Send + 'static>(
+        &self,
+        limit: Duration,
+        work: impl Future<Output = Result<T, Error>> + Send + 'static,
+    ) -> Result<T, Error> {
+        // tokio's timers only work on its own threads
+        let work = AbortOnDropHandle::new(self.spawn(async move { timeout(limit, work).await }));
+        let late = |_| Error::Unreachable { detail: format!("no answer within {limit:?}") };
+        work.await.map_err(Error::internal)?.map_err(late)?
     }
 
     pub fn handle(&self) -> &Handle {

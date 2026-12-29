@@ -14,16 +14,25 @@ import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
+
+/** A track that the user chose in a menu, for one version of [item] */
+data class TrackChoice(val item: Item, val versionId: String, val selection: PlaybackSelection)
 
 /** The movies and shows of the open account. Each flow gives the stored answer, then the server's, then every change */
 class Library(
     private val core: CoreLibraryInterface,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
+    private val mutableTrackChoices = MutableSharedFlow<TrackChoice>()
+
+    /** Each choice as the user makes it, for the pages that are still open */
+    val trackChoices: Flow<TrackChoice> = mutableTrackChoices
+
     fun items(query: Query, limit: Int = 100): Flow<List<Item>> =
         answers(cached = { core.cachedItems(query, limit.toUInt()) }, request = { core.items(query, limit.toUInt()) })
 
@@ -43,10 +52,12 @@ class Library(
     @Throws(CoreException::class)
     suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 
-    /** Remembers a track that the user chose in a menu. In an episode, the others of its series then start with it too */
+    /** Remembers a track that the user chose. In an episode, the others of its series then start with it too */
     @Throws(CoreException::class)
-    suspend fun chooseTrack(itemId: ItemId, versionId: String, selection: PlaybackSelection) =
-        withContext(dispatcher) { core.chooseTrack(itemId, versionId, selection) }
+    suspend fun chooseTrack(choice: TrackChoice) {
+        mutableTrackChoices.emit(choice)
+        withContext(dispatcher) { core.chooseTrack(choice.item.id, choice.versionId, choice.selection) }
+    }
 
     /**
      * Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer

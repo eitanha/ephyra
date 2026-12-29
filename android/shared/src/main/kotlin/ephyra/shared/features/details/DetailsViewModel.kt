@@ -8,6 +8,7 @@ import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
+import ephyra.shared.core.TrackChoice
 import ephyra.shared.features.Retry
 import ephyra.shared.features.awaitFirst
 import ephyra.shared.features.stateInKeepingLast
@@ -31,6 +32,10 @@ class DetailsViewModel(
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(viewModelScope, retry.requests)
 
+    init {
+        viewModelScope.launch { library.trackChoices.collect(::follow) }
+    }
+
     fun retry() = retry.request()
 
     fun selectSeason(seasonId: ItemId) = selected.update { it.copy(seasonId = seasonId) }
@@ -38,22 +43,33 @@ class DetailsViewModel(
     /** Another file has other tracks */
     fun selectVersion(versionId: String) = selected.update { it.copy(versionId = versionId, audio = null, subtitles = null) }
 
-    /** It holds here until the page is left, and in an episode it is also remembered for the whole series */
+    /** In an episode it is also remembered for the whole series */
     fun select(selection: PlaybackSelection) {
-        selected.update {
-            when (selection) {
-                is PlaybackSelection.Audio -> it.copy(audio = selection)
-                is PlaybackSelection.Subtitles -> it.copy(subtitles = selection)
-            }
+        selected.update { it.with(selection) }
+
+        val page = page.value.value ?: return
+        val version = page.media?.version ?: return
+        rememberTrack(TrackChoice(page.details.item, version.id, selection))
+    }
+
+    /** What the user chooses later counts, also when that is in the player while this page is behind it */
+    private fun follow(choice: TrackChoice) {
+        val page = page.value.value ?: return
+        val item = page.details.item
+
+        val isThisFile = choice.item.id == item.id && choice.versionId == page.media?.version?.id
+        val isSameSeries = item.seriesId != null && choice.item.seriesId == item.seriesId
+        when {
+            isThisFile -> selected.update { it.with(choice.selection) }
+            isSameSeries -> selected.update { it.without(choice.selection) } // The new defaults have it
         }
-        page.value.value?.media?.let { rememberTrack(it.version.id, selection) }
     }
 
     /** When that fails, the choice still holds for this page */
-    private fun rememberTrack(versionId: String, selection: PlaybackSelection) {
+    private fun rememberTrack(choice: TrackChoice) {
         viewModelScope.launch {
             try {
-                library.chooseTrack(itemId, versionId, selection)
+                library.chooseTrack(choice)
             } catch (error: CoreException) {
                 Log.warn("details", "cannot remember the track: $error")
             }

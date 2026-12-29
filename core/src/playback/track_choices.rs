@@ -12,12 +12,15 @@ const SIGNS_WORDS: [&str; 4] = ["sign", "signs", "song", "songs"];
 /// Words that say that everything is there, such as in "Full with signs"
 const DIALOGUE_WORDS: [&str; 3] = ["full", "dialogue", "dialog"];
 
+/// What the title of a commentary has in it, in English and in many other languages
+const COMMENTARY: &str = "comment";
+
 /// Keeps what the user chose for a whole series
 #[async_trait]
 pub trait TrackChoiceStore: Send + Sync {
     /// Without choices when the user's account does not remember them
     async fn get(&self, series_id: &ItemId) -> Result<TrackChoices, Error>;
-    /// Does nothing when the user's account does not remember them
+    /// Does nothing when the user's account does not remember them. One at a time: two at once could lose one
     async fn save(&self, series_id: &ItemId, choice: TrackChoice) -> Result<(), Error>;
 }
 
@@ -32,7 +35,8 @@ impl TrackChoices {
     /// Makes them the defaults of a file. Where nothing fits, the server's stay
     pub fn apply(&self, version: &mut Version) {
         let audio = version.audio.iter().map(|track| (track.index, track.into()));
-        if let Some(index) = self.audio.as_ref().and_then(|choice| choice.find(audio)) {
+        let default = version.default_audio;
+        if let Some(index) = self.audio.as_ref().and_then(|choice| choice.find(audio, default)) {
             version.default_audio = Some(index);
         }
 
@@ -41,7 +45,8 @@ impl TrackChoices {
             None => {}
             Some(SubtitleChoice::Off) => version.default_subtitles = None,
             Some(SubtitleChoice::Track(choice)) => {
-                version.default_subtitles = choice.find(subtitles).or(version.default_subtitles);
+                version.default_subtitles =
+                    choice.find(subtitles, version.default_subtitles).or(version.default_subtitles);
             }
         }
     }
@@ -72,15 +77,26 @@ pub struct TrackDescription {
 }
 
 impl TrackDescription {
-    /// The number of the track that fits best, and of those that fit equally well the first in the file
-    fn find(&self, tracks: impl Iterator<Item = (u32, Self)>) -> Option<u32> {
+    /// The number of the track that fits best. Of those that fit equally well, the server's default, or else the first in
+    /// the file
+    fn find(&self, tracks: impl Iterator<Item = (u32, Self)>, default: Option<u32>) -> Option<u32> {
         tracks
-            .filter(|(_, track)| track.language == self.language && track.forced == self.forced)
-            .min_by_key(|(_, track)| {
-                let other_title = self.title.is_some() && track.title != self.title;
-                (other_title, track.codec != self.codec)
+            .filter(|(_, track)| self.is_same_kind(track))
+            .min_by_key(|(index, track)| {
+                let other_title = track.title != self.title;
+                // A choice without a title says little about it, so there the format counts first
+                (self.title.is_some() && other_title, track.codec != self.codec, other_title, Some(*index) != default)
             })
             .map(|(index, _)| index)
+    }
+
+    /// Otherwise it is never taken in place of this one, however well the rest fits
+    fn is_same_kind(&self, other: &Self) -> bool {
+        self.language == other.language && self.forced == other.forced && self.is_commentary() == other.is_commentary()
+    }
+
+    fn is_commentary(&self) -> bool {
+        self.title.as_ref().is_some_and(|title| title.to_lowercase().contains(COMMENTARY))
     }
 }
 
@@ -222,6 +238,37 @@ mod tests {
         let tracks = vec![subtitles(5, "eng", "ass", Some("A")), subtitles(6, "eng", "ass", Some("B"))];
 
         assert_eq!(select_subtitles(&choice, tracks), Some(5));
+    }
+
+    #[test]
+    fn a_choice_without_a_title_finds_itself_beside_one_with_a_title() {
+        let choice = subtitles(4, "eng", "subrip", None);
+        let tracks = vec![subtitles(3, "eng", "subrip", Some("SDH")), choice.clone()];
+
+        assert_eq!(select_subtitles(&choice, tracks), Some(4));
+    }
+
+    #[test]
+    fn of_equal_tracks_the_servers_default_comes_first() {
+        let choice = subtitles(9, "eng", "subrip", None);
+        let tracks = vec![subtitles(3, "eng", "subrip", None), choice.clone()];
+
+        assert_eq!(select_subtitles(&choice, tracks), Some(9));
+    }
+
+    #[test]
+    fn a_commentary_never_takes_the_place_of_the_film() {
+        let select = |choice: &AudioTrack, tracks| {
+            let mut version = version(tracks, Vec::new());
+            TrackChoices { audio: Some(choice.into()), subtitles: None }.apply(&mut version);
+            version.default_audio
+        };
+        let film = |index| audio(index, "eng", "dts", None);
+        let commentary = |index| audio(index, "eng", "aac", Some("Director's Commentary"));
+
+        assert_eq!(select(&audio(2, "eng", "aac", None), vec![film(5), commentary(6)]), Some(5));
+        assert_eq!(select(&commentary(2), vec![film(5), commentary(6)]), Some(6));
+        assert_eq!(select(&commentary(2), vec![film(5)]), Some(1), "the server's default");
     }
 
     #[test]

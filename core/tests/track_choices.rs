@@ -2,7 +2,10 @@
 
 mod common;
 
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::{Duration, Instant},
+};
 
 use common::{Jellyfin, Tv, json, stop_everywhere};
 use ephyra_core::{
@@ -13,6 +16,7 @@ use ephyra_core::{
 };
 use futures_util::{FutureExt, future::join};
 use serde_json::{Value, json};
+use tokio::time::sleep;
 use wiremock::{
     Mock, Request, ResponseTemplate,
     matchers::{method, path, query_param},
@@ -188,6 +192,65 @@ async fn two_choices_at_once_are_both_saved() {
     audio.unwrap();
     subtitles.unwrap();
     assert_eq!(show.defaults("both").await, (Some(2), None));
+}
+
+#[tokio::test]
+async fn of_two_quick_choices_the_last_one_stays() {
+    let show = Show::new().await;
+    // Nothing is stored yet, so both ask for the episode, and the first answer is the slower one
+    let answer = json(&item("both", "Episode", EPISODES[0].1)).set_delay(Duration::from_millis(300));
+    let slow = Mock::given(path("/Items/both")).respond_with(answer).with_priority(1);
+    slow.up_to_n_times(1).mount(&show.jellyfin.0).await;
+
+    let then_off = async {
+        sleep(Duration::from_millis(100)).await;
+        show.choose("both", Selection::Subtitles(None)).await
+    };
+    let (ass, off) = join(show.choose("both", Selection::Subtitles(Some(4))), then_off).await;
+
+    ass.unwrap();
+    off.unwrap();
+    assert_eq!(show.saved("subtitles"), Some("Off".into()));
+}
+
+#[tokio::test]
+async fn the_next_episode_waits_for_a_choice_that_is_still_being_saved() {
+    let show = Show::new().await;
+    let slow = Mock::given(method("GET")).and(path("/Users/Me"));
+    let answer = json(r#"{"Id":"a1","Name":"alice"}"#).set_delay(Duration::from_millis(300));
+    slow.respond_with(answer).with_priority(1).up_to_n_times(1).mount(&show.jellyfin.0).await;
+
+    let next = async {
+        sleep(Duration::from_millis(100)).await;
+        show.defaults("srt").await
+    };
+    let (saved, next) = join(show.choose("both", Selection::Subtitles(None)), next).await;
+
+    saved.unwrap();
+    assert_eq!(next, (Some(1), None));
+}
+
+#[tokio::test]
+async fn a_slow_answer_about_the_choices_does_not_hold_an_episode_up() {
+    let show = Show::new().await;
+    let slow =
+        Mock::given(path(PREFERENCES)).respond_with(ResponseTemplate::new(200).set_delay(Duration::from_secs(30)));
+    slow.with_priority(1).mount(&show.jellyfin.0).await;
+    let start = Instant::now();
+
+    assert_eq!(show.defaults("both").await, (Some(1), Some(3)));
+
+    assert!(start.elapsed() < Duration::from_secs(5), "it took {:?}", start.elapsed());
+}
+
+#[tokio::test]
+async fn choosing_in_an_open_episode_does_not_ask_for_it_again() {
+    let show = Show::new().await;
+    show.defaults("both").await;
+
+    show.choose("both", Selection::Subtitles(None)).await.unwrap();
+
+    assert_eq!(show.jellyfin.requests("/Items/both").await.len(), 1);
 }
 
 #[tokio::test]

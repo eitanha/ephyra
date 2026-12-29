@@ -12,7 +12,7 @@ pub use device::Device;
 pub use images::Images;
 pub use library::Library;
 pub use session::Session;
-use tokio::runtime::Handle;
+use tokio::{runtime::Handle, sync::RwLock};
 
 use crate::{
     Error,
@@ -109,13 +109,21 @@ impl Client {
     pub fn open_session(&self, account_id: String) -> Arc<Session> {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
-        let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
-        let choices = Arc::new(jellyfin::TrackChoiceStore::new(self.requests.clone(), account.clone()));
+        let server = Arc::new(jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() });
+        let choices =
+            Arc::new(jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() });
+        let saving = Arc::new(RwLock::new(()));
         // Inside the cache, so that stored answers have the choices in them
-        let server = WithTrackChoices { source: Arc::new(server), choices: choices.clone() };
-        let library = Arc::new(WithCaching::new(Arc::new(server), cache.clone()));
+        let source = WithTrackChoices {
+            source: server.clone(),
+            choices: choices.clone(),
+            saving: saving.clone(),
+            runtime: self.runtime.clone(),
+        };
+        let library = Arc::new(WithCaching::new(Arc::new(source), cache.clone()));
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || cache.invalidate());
-        let choose_track = ChooseTrack { library: library.clone(), choices, on_change: on_change.clone() };
+        let choose_track =
+            ChooseTrack { library: library.clone(), source: server, choices, saving, on_change: on_change.clone() };
 
         let streams = jellyfin::Streams {
             api: self.api.clone(),

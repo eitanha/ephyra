@@ -57,6 +57,7 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 | --- | --- |
 | A network request, a session's WebSocket | `spawn` inside `tokio-util`'s `AbortOnDropHandle`, which stops it when dropped |
 | A command | `Runtime::run_command`: `spawn` alone, which lets it finish |
+| What is not worth a long wait, such as [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) | `Runtime::run_with_timeout`: the same as a network request, with a limit |
 | SQLite, `SecretStore` | `Runtime::run_blocking` |
 
 - **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.

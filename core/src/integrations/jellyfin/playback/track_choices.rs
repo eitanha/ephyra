@@ -2,7 +2,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Serialize, de::DeserializeOwned};
-use tokio::sync::Mutex;
 
 use crate::{
     Error,
@@ -23,17 +22,11 @@ const SUBTITLES: &str = "subtitles";
 
 /// Keeps the choices in the user's account, so that all their devices know them
 pub struct TrackChoiceStore {
-    requests: Arc<Requests>,
-    credentials: Arc<dyn Credentials>,
-    /// Guards no data, only the order: a save sends everything back, so two at once could lose one
-    saving: Mutex<()>,
+    pub requests: Arc<Requests>,
+    pub credentials: Arc<dyn Credentials>,
 }
 
 impl TrackChoiceStore {
-    pub fn new(requests: Arc<Requests>, credentials: Arc<dyn Credentials>) -> Self {
-        Self { requests, credentials, saving: Mutex::new(()) }
-    }
-
     async fn send<T: Send + 'static>(&self, request: api::Request<T>) -> Result<T, Error> {
         let (server_id, token) = self.credentials.get().await?;
         self.requests.send(&server_id, Some(&token), request).await
@@ -58,8 +51,8 @@ impl playback::TrackChoiceStore for TrackChoiceStore {
         })
     }
 
+    /// Sends everything back, since a save replaces it
     async fn save(&self, series_id: &ItemId, choice: TrackChoice) -> Result<(), Error> {
-        let _order = self.saving.lock().await;
         let (remembers, mut preferences) = self.load(series_id).await?;
 
         let (is_remembered, name, value) = match &choice {

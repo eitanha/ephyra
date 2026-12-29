@@ -12,6 +12,7 @@ import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Log
 import ephyra.shared.core.Session
+import ephyra.shared.core.TrackChoice
 import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.features.Retry
 import ephyra.shared.features.asUiState
@@ -80,7 +81,7 @@ class PlayerViewModel(
     private fun rememberTrack(playing: NowPlaying, selection: PlaybackSelection) {
         viewModelScope.launch {
             try {
-                library.chooseTrack(playing.item.id, playing.version.id, selection)
+                library.chooseTrack(TrackChoice(playing.item, playing.version.id, selection))
             } catch (error: CoreException) {
                 Log.warn("player", "cannot remember the track: $error")
             }
