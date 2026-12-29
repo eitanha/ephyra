@@ -12,8 +12,8 @@ const SIGNS_WORDS: [&str; 4] = ["sign", "signs", "song", "songs"];
 /// Words that say that everything is there, such as in "Full with signs"
 const DIALOGUE_WORDS: [&str; 3] = ["full", "dialogue", "dialog"];
 
-/// What the title of a commentary has in it, in English and in many other languages
-const COMMENTARY: &str = "comment";
+/// What the title of a commentary has in it, such as "Commentary", "Kommentar", "Comentario" or "Komentarz"
+const COMMENTARY: [&str; 4] = ["comment", "komment", "coment", "koment"];
 
 /// Keeps what the user chose for a whole series
 #[async_trait]
@@ -96,7 +96,8 @@ impl TrackDescription {
     }
 
     fn is_commentary(&self) -> bool {
-        self.title.as_ref().is_some_and(|title| title.to_lowercase().contains(COMMENTARY))
+        let title = self.title.as_deref().unwrap_or_default().to_lowercase();
+        COMMENTARY.iter().any(|word| title.contains(word))
     }
 }
 
@@ -269,6 +270,9 @@ mod tests {
         assert_eq!(select(&audio(2, "eng", "aac", None), vec![film(5), commentary(6)]), Some(5));
         assert_eq!(select(&commentary(2), vec![film(5), commentary(6)]), Some(6));
         assert_eq!(select(&commentary(2), vec![film(5)]), Some(1), "the server's default");
+
+        let german = audio(6, "eng", "aac", Some("Audiokommentar"));
+        assert_eq!(select(&audio(2, "eng", "aac", None), vec![film(5), german]), Some(5));
     }
 
     #[test]

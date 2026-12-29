@@ -54,7 +54,10 @@ impl Source for WithTrackChoices {
         };
 
         // An episode plays without them too
-        let choices = self.choices(series_id).await.unwrap_or_default();
+        let choices = self.choices(series_id).await.unwrap_or_else(|error| {
+            tracing::warn!("{item_id} starts without the choices for its series: {error}");
+            TrackChoices::default()
+        });
         details.versions.iter_mut().for_each(|version| choices.apply(version));
         Ok(details)
     }

@@ -216,9 +216,11 @@ async fn of_two_quick_choices_the_last_one_stays() {
 #[tokio::test]
 async fn the_next_episode_waits_for_a_choice_that_is_still_being_saved() {
     let show = Show::new().await;
-    let slow = Mock::given(method("GET")).and(path("/Users/Me"));
-    let answer = json(r#"{"Id":"a1","Name":"alice"}"#).set_delay(Duration::from_millis(300));
-    slow.respond_with(answer).with_priority(1).up_to_n_times(1).mount(&show.jellyfin.0).await;
+    let before = show.preferences.lock().unwrap().to_string();
+    let slow = Mock::given(method("GET")).and(path(PREFERENCES));
+    let slow = slow.respond_with(json(&before).set_delay(Duration::from_millis(400)));
+    slow.with_priority(1).up_to_n_times(1).mount(&show.jellyfin.0).await;
+    let start = Instant::now();
 
     let next = async {
         sleep(Duration::from_millis(100)).await;
@@ -227,6 +229,7 @@ async fn the_next_episode_waits_for_a_choice_that_is_still_being_saved() {
     let (saved, next) = join(show.choose("both", Selection::Subtitles(None)), next).await;
 
     saved.unwrap();
+    assert!(start.elapsed() >= Duration::from_millis(400), "the save was not slow");
     assert_eq!(next, (Some(1), None));
 }
 
