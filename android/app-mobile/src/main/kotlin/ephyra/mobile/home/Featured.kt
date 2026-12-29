@@ -3,6 +3,7 @@ package ephyra.mobile.home
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
@@ -21,6 +22,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
@@ -43,6 +45,8 @@ import ephyra.mobile.ui.Cropped
 import ephyra.mobile.ui.Shade
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
+import ephyra.mobile.ui.press
+import ephyra.mobile.ui.ripple
 import ephyra.mobile.ui.windowSize
 import ephyra.shared.R as Shared
 import ephyra.shared.features.home.Featured
@@ -58,7 +62,10 @@ private val LargeLogoSize = DpSize(320.dp, 124.dp)
 private val Space = 10.dp
 private val LargeSpace = 14.dp
 
-/** What Home opens with: the text at the bottom of a high picture, or at the left of a wide one */
+/**
+ * What Home opens with: the text at the bottom of a high picture, or at the left of a wide one. A tap opens the page of the title, except
+ * on the button that plays
+ */
 @Composable
 fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, modifier: Modifier = Modifier) {
     val resources = LocalResources.current
@@ -66,8 +73,11 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
     val about = featured.title
     val facts = texts.facts(about)
     val playText = texts.playButton(featured.playItem)
+    val touch = remember { MutableInteractionSource() }
 
-    Frame(about.backdrop, modifier) {
+    // A keyboard only gets the buttons, since its arrows would not lead from the frame to what is in it
+    Frame(about.backdrop, modifier.focusProperties { canFocus = false }.press({ open(about) }, touch)) {
+        Box(Modifier.matchParentSize().ripple(touch, frameShape()))
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(LargeSpace)) {
                 FeaturedName(about, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace)
@@ -116,7 +126,7 @@ private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .9
 /** The [picture] is asked for at the least height, also when the text makes the frame higher, and then covers all of it */
 @Composable
 private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScope.() -> Unit) {
-    val shape = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
+    val shape = frameShape()
     val height = featuredHeight(windowSize())
 
     BoxWithConstraints(
@@ -132,6 +142,9 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
         text()
     }
 }
+
+@Composable
+private fun frameShape() = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
 
 /**
  * Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text. Large text can
