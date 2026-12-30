@@ -16,6 +16,10 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -61,6 +65,7 @@ fun Top(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
     val item = page.details.item
     val facts = texts.facts(page.details)
     val score = page.details.score?.let(texts::score)
+    var isOpen by rememberSaveable { mutableStateOf(false) } // Here, so that a phone still has it after it was on its side, as in the player
 
     if (isWide()) TopFrame(item) {
         Names(item)
@@ -69,7 +74,7 @@ fun Top(page: DetailsPage, texts: DetailsFormatter, actions: DetailsActions) {
         WideButtons(page, texts, actions)
         page.media?.let { MediaChips(page.details.versions, it, actions, Modifier.padding(top = 4.dp)) }
     } else TopFrame(item, below = {
-        Overview(item.overview)
+        Overview(item.overview, isOpen) { isOpen = !isOpen }
         page.media?.let { MediaChips(page.details.versions, it, actions) }
     }) {
         Names(item)
