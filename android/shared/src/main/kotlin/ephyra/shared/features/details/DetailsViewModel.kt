@@ -8,6 +8,7 @@ import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
+import ephyra.shared.core.Marks
 import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.TrackMemory
 import ephyra.shared.features.Retry
@@ -22,7 +23,8 @@ import kotlinx.coroutines.launch
 
 /** The page of one item, and what the user chooses on it before they play it. [initialImages] is what its loading screen waits for */
 class DetailsViewModel(
-    private val library: Library,
+    library: Library,
+    private val marks: Marks,
     private val trackMemory: TrackMemory,
     private val itemId: ItemId,
     private val retry: Retry,
@@ -71,7 +73,7 @@ class DetailsViewModel(
     fun mark(mark: Mark) {
         viewModelScope.launch {
             try {
-                library.mark(itemId, mark)
+                marks.set(itemId, mark)
             } catch (error: CoreException) {
                 Log.warn("details", "cannot mark it: $error")
             }

@@ -77,7 +77,7 @@ fun Screens(
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, session.trackMemory, page.itemId, retry, pictures::details) },
+                viewModel { DetailsViewModel(library, session.marks, session.trackMemory, page.itemId, retry, pictures::details) },
                 play = { navigator.openPlayer(page, it) },
                 open = { navigator.openDetails(page, it) },
                 openInSeries = { navigator.replaceInSeries(page, it) },

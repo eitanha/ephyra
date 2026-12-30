@@ -69,11 +69,3 @@ pub struct Item {
     /// Where the user stopped
     pub position: Duration,
 }
-
-/// What a user can say about an item
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum Mark {
-    Watched(bool),
-    Favorite(bool),
-}

@@ -4,6 +4,7 @@ mod databases;
 mod device;
 mod images;
 mod library;
+mod marks;
 mod session;
 mod track_memory;
 
@@ -12,6 +13,7 @@ use std::{path::Path, sync::Arc, time::SystemTime};
 pub use device::Device;
 pub use images::Images;
 pub use library::Library;
+pub use marks::Marks;
 pub use session::Session;
 use tokio::runtime::Handle;
 pub use track_memory::TrackMemory;
@@ -24,8 +26,8 @@ use crate::{
         self, Requests,
         api::{self, Identity},
     },
-    library::WithCaching,
-    playback::{self, Starter, WithRefresh, WithTrackChoices},
+    library::{WithCaching, WithRefresh},
+    playback::{self, Starter, WithTrackChoices},
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
@@ -120,6 +122,9 @@ impl Client {
         let source = WithTrackChoices { source: Arc::new(server), memory: memory.clone() };
         let library = Arc::new(WithCaching::new(Arc::new(source), cache));
 
+        let marks = jellyfin::Marks { requests: self.requests.clone(), credentials: account.clone() };
+        let marks = WithRefresh { marks: Arc::new(marks), on_change: on_change.clone() };
+
         let streams = jellyfin::Streams {
             api: self.api.clone(),
             requests: self.requests.clone(),
@@ -127,7 +132,7 @@ impl Client {
             addresses: self.addresses.clone(),
         };
         let reports = jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() };
-        let reports = WithRefresh { reports: Arc::new(reports), on_change };
+        let reports = playback::WithRefresh { reports: Arc::new(reports), on_change };
         let starter = Starter::new(
             library.clone(),
             Arc::new(streams),
@@ -136,6 +141,7 @@ impl Client {
             Arc::new(SystemTime::now),
         );
 
+        let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
         let sheets = jellyfin::SheetFinder {
             api: self.api.clone(),
             credentials: account.clone(),
@@ -143,9 +149,11 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library, self.runtime.clone())),
+            library: Arc::new(Library::new(library)),
+            marks: Arc::new(Marks::new(Arc::new(marks), self.runtime.clone())),
             track_memory: Arc::new(TrackMemory::new(memory, self.runtime.clone())),
             starter,
+            intros: Arc::new(intros),
             sheets: Arc::new(sheets),
             account,
         })

@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.media3.common.Player
 import ephyra.core.CoreLibrary
 import ephyra.core.CoreLibraryInterface
+import ephyra.core.CoreMarks
 import ephyra.core.CoreSessionInterface
 import ephyra.core.CoreTrackMemory
 import ephyra.core.CoreTrackMemoryInterface
@@ -84,6 +85,7 @@ private class FakeSession(
     val selected = mutableListOf<PlaybackSelection>()
 
     override fun library(): CoreLibrary = object : CoreLibrary(NoHandle), CoreLibraryInterface by library {}
+    override fun marks() = CoreMarks(NoHandle)
     override fun trackMemory(): CoreTrackMemory = object : CoreTrackMemory(NoHandle), CoreTrackMemoryInterface by memory {}
 
     override fun play(itemId: ItemId, player: PlayerBackend, config: PlaybackConfig) = object : PlaybackSession(NoHandle) {
@@ -96,6 +98,7 @@ private class FakeSession(
 
     override suspend fun account() = error("not asked for")
     override suspend fun savedAccount() = error("not asked for")
+    override suspend fun intro(versionId: String) = null
     override suspend fun previewSheet(previews: VideoPreviews, index: UInt) = error("not asked for")
 }
 

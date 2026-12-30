@@ -50,9 +50,14 @@ class Library(
             core.waitForChange(sinceVersion = version)
         }
     }.distinctUntilChanged().flowOn(dispatcher)
-
-    suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 }
+```
+
+What the user changes has classes of its own beside it, and all three come from the `Session`:
+
+```kotlin
+session.marks.set(itemId, Mark.Watched(true))
+session.trackMemory.choose(SelectedTrack(item, version, selection))
 ```
 
 A page asks for what it wants, and gets every update by itself:
@@ -331,7 +336,7 @@ class ExoPlayerBackend(
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
-- **Where the intro is** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
+- **[Where the intro is](../core/playback.md#intros)** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
 - **The page follows the item's details while it plays.** It opens with what is stored, which can be from before the server got another file, made the previews, or had a next episode. For a series, the server says which episode to play before anything opens.
 - **The episodes before and after the one that plays** come from one request, while it starts to play. Without an answer the page has no buttons for them.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.

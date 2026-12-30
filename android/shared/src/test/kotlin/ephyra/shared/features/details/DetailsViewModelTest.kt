@@ -1,12 +1,16 @@
 package ephyra.shared.features.details
 
 import androidx.lifecycle.viewModelScope
+import ephyra.core.CoreMarksInterface
+import ephyra.core.ItemId
 import ephyra.core.Kind
+import ephyra.core.Mark
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.FakeTrackMemory
 import ephyra.shared.core.Library
+import ephyra.shared.core.Marks
 import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.TrackMemory
 import ephyra.shared.core.details
@@ -78,11 +82,15 @@ class DetailsViewModelTest {
 
     private fun test(check: suspend TestScope.(DetailsViewModel) -> Unit) = runTest(main) {
         core.details[storm.id] = details(storm, listOf(file("v1"), file("v2")))
-        val viewModel = DetailsViewModel(Library(core, main), trackMemory, storm.id, Retry()) { InitialImages() }
+        val viewModel = DetailsViewModel(Library(core, main), Marks(NoMarks, main), trackMemory, storm.id, Retry()) { InitialImages() }
         backgroundScope.launch(main) { viewModel.page.collect {} }
         check(viewModel)
         viewModel.viewModelScope.cancel()
     }
 
     private fun file(id: String) = MediaVersion(id, id, null, null, null, null, emptyList(), emptyList(), 1u, 3u, emptyList())
+}
+
+private object NoMarks : CoreMarksInterface {
+    override suspend fun set(itemId: ItemId, mark: Mark) = error("not asked for")
 }

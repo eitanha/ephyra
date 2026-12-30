@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source};
+use super::{Cached, Details, Filter, Item, ItemId, Kind, Query, Source};
 use crate::{
     Error,
     cache::{Cache, Key},
@@ -98,17 +98,6 @@ impl Source for WithCaching {
 
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error> {
         self.get_or_fetch(item_id, self.source.details(item_id)).await
-    }
-
-    /// Not stored: only the player asks for it, which needs the server anyway
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        self.source.intro(version_id).await
-    }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.source.mark(item_id, mark).await?;
-        self.cache.invalidate();
-        Ok(())
     }
 }
 

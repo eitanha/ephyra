@@ -13,7 +13,7 @@ mod version;
 
 pub use accounts::{Auth, Codes};
 pub use images::{ImageFinder, SheetFinder};
-pub use library::Library;
-pub use playback::{Reports, Streams, TrackChoiceStore};
+pub use library::{Library, Marks};
+pub use playback::{IntroFinder, Reports, Streams, TrackChoiceStore};
 pub use requests::Requests;
 pub use servers::ServerFinder;

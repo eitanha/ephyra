@@ -1,9 +1,9 @@
 use async_trait::async_trait;
 
-use super::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query};
+use super::{Details, Filter, Item, ItemId, Kind, Query};
 use crate::Error;
 
-/// Where the library comes from: finds items and marks them
+/// Where the library comes from. It only reads
 #[async_trait]
 pub trait Source: Send + Sync {
     /// At most `limit` items. A list that is as long may have more
@@ -13,9 +13,6 @@ pub trait Source: Send + Sync {
     /// The genres that items of this kind have, by name
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error>;
-    /// Where the intro of one file is, when the server has marked it. `version_id` is the file's id
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error>;
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 
 /// A source that also remembers its answers, and knows when they changed

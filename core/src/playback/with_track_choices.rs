@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use super::TrackMemory;
 use crate::{
     Error,
-    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source},
+    library::{Details, Filter, Item, ItemId, Kind, Query, Source},
 };
 
 /// Makes what the user chose for a series the defaults of its episodes
@@ -33,13 +33,5 @@ impl Source for WithTrackChoices {
         let choices = self.memory.choices(&details.item).await;
         details.versions.iter_mut().for_each(|version| choices.apply(version));
         Ok(details)
-    }
-
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        self.source.intro(version_id).await
-    }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.source.mark(item_id, mark).await
     }
 }

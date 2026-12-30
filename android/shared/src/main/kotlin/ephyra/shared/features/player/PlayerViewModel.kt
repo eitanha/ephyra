@@ -121,7 +121,7 @@ class PlayerViewModel(
 
     /** Without an answer there is only no button for it. A server older than Jellyfin 10.10 has none */
     private suspend fun loadIntro(versionId: String): Intro? = try {
-        library.intro(versionId)
+        session.intro(versionId)
     } catch (_: CoreException) {
         null
     }

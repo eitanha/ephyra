@@ -1,7 +1,7 @@
 # Rust core: playback
 
 **Read when:** changing `playback`, a platform's player, or the player screen.
-**Covers:** the `PlayerBackend` interface, choosing a stream, what happens when playback fails, and reporting to the server.
+**Covers:** the `PlayerBackend` interface, choosing a stream, the tracks for a whole show, intros, what happens when playback fails, and reporting to the server.
 **The core as a whole:** [structure.md](structure.md).
 
 The core decides what to play and keeps the server informed; the platform's player opens a URL and reports events. Play, pause and seek go straight from the UI to the player, so the core only hears about them.
@@ -144,6 +144,16 @@ For example, the choice is English ASS:
 - **An episode starts also when the choices cannot be read,** with the server's default. It waits 3 seconds at most (provisional) for them. Also for a choice that is still being saved, since the same answer says whether the account remembers any. Its stored `Details` then have the server's default until they are out of date.
 - **It costs two small requests** for each episode's `Details`, sent together, after the one for the episode. A movie asks for nothing more.
 
+## Intros
+
+```rust
+let intro = session.intro(version_id).await?;    // Option<Intro>: where it starts and ends
+```
+
+- **A question of its own,** because it takes a request of its own and only the player needs it. It has an interface of its own too, `IntroFinder`. Nothing is stored, since the player needs the server anyway.
+- **None when the server has not marked it.** Each file has its own, since another cut can have another intro.
+- **Jellyfin marks no intros by itself.** A plugin does, such as Chapter Segments Provider or Intro Skipper. `jellyfin::IntroFinder` asks with `GET /MediaSegments/{version_id}` and `includeSegmentTypes=Intro`. Servers older than 10.10 do not know the address, and answer with `NotFound`.
+
 ## When playback fails
 
 When a stream fails, or ends well before the item's length, the core looks at whether it played at all:
@@ -183,7 +193,9 @@ The core reports the start, the progress and the stop, so the user can resume on
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
 | `TrackMemory` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and what is not saved yet |
 | `TrackChoiceStore` | Keeps those choices, and knows nothing of order. Implemented by `jellyfin::TrackChoiceStore` |
+| `TrackDescription` | Finds a chosen track again in another file, by the rules above |
 | `WithTrackChoices` | Makes what `TrackMemory` has the defaults of the show's episodes |
+| `IntroFinder` | Finds where the intro of a file is. Implemented by `jellyfin::IntroFinder` |
 
 ## Playback info overlay
 

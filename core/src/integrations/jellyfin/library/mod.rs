@@ -1,6 +1,9 @@
 mod details;
 mod item;
+mod marks;
 mod version;
+
+pub use marks::Marks;
 
 use std::sync::Arc;
 
@@ -13,7 +16,7 @@ use super::{
 use crate::{
     Error,
     account::Credentials,
-    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort, Source},
+    library::{Details, Filter, Item, ItemId, Kind, Query, Sort, Source},
 };
 
 /// Without it, a server can be set up to answer with a collection in place of the movies in it
@@ -89,19 +92,6 @@ impl Source for Library {
         let extras = self.extras(item_id, &details).await?;
         let unknown = || Error::Server { detail: format!("{item_id} is of a kind we do not know") };
         details::details(details, extras, &server_id).ok_or_else(unknown)
-    }
-
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        let intros = self.send(api::items::intros(version_id)).await?;
-        Ok(intros.items.first().and_then(version::intro))
-    }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        let request = match mark {
-            Mark::Watched(on) => api::items::set_played(&item_id.0, on),
-            Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
-        };
-        self.send(request).await
     }
 }
 

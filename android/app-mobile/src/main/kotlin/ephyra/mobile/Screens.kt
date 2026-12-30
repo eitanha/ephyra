@@ -79,7 +79,7 @@ fun Screens(user: SessionViewModel, appContainer: AppContainer, leave: Leave) {
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, session.trackMemory, page.itemId, retry) { pictures.details(it) } },
+                viewModel { DetailsViewModel(library, session.marks, session.trackMemory, page.itemId, retry) { pictures.details(it) } },
                 play = { navigator.openPlayer(page, it) },
                 open = { navigator.openDetails(page, it) },
                 openInSeries = { navigator.replaceInSeries(page, it) },

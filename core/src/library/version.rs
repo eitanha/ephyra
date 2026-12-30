@@ -1,5 +1,3 @@
-use std::time::Duration;
-
 use serde::{Deserialize, Serialize};
 
 use crate::image::Previews;
@@ -82,12 +80,4 @@ pub struct SubtitleTrack {
     pub forced: bool,
     /// In a file of its own
     pub external: bool,
-}
-
-/// The part of a video with the opening titles
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Record))]
-pub struct Intro {
-    pub start: Duration,
-    pub end: Duration,
 }

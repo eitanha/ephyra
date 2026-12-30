@@ -58,14 +58,7 @@ impl Source for WithCaching {
         self.get_or_fetch(&List { query, limit }, self.source.items(query, limit)).await
     }
 
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.source.mark(item_id, mark).await?;
-        self.cache.invalidate();
-        Ok(())
-    }
-
-    // count, genres and details are written like items, each with its own key.
-    // intro only asks the source: the player needs the server anyway
+    // count, genres and details are written like items, each with its own key
 }
 ```
 
@@ -102,7 +95,7 @@ What pages get from it:
 - **Kept in a [`Store`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
 - **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), [a track chosen in an episode](playback.md#tracks-for-a-whole-show), a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
-- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. `WithCaching` calls it after a mark. The WebSocket and `TrackMemory` do not know the cache: `client` gives them a function to call when something changed, and that function is `invalidate()`.
+- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. The WebSocket, `TrackMemory` and the two `WithRefresh`, of marks and of playback reports, do not know the cache: `client` gives them a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 
@@ -157,7 +150,7 @@ The user's own changes and changes from other devices reach a page the same way.
 | Decision | Buys | Costs |
 | --- | --- | --- |
 | Cache in the core, read with a plain call, kept behind a `Store` interface | Cache rules written once, whatever keeps the data; a cold start shows data before the server answers; no observers cross into Kotlin | A cached page is still copied from Rust to Kotlin; a new cache format empties the cache once |
-| Asking the server and storing are separate, joined by `WithCaching` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats seven short methods for Kotlin |
+| Asking the server and storing are separate, joined by `WithCaching` | Each does one job and is tested alone; the cache can hold anything | `client::Library` repeats ten short methods for Kotlin |
 | Any change makes every stored answer out of date | No rules for which answers a change affects, and none to get wrong | After a change, each list on screen is asked for again, and twice for the user's own marks, since Jellyfin reports those back too |
 | Pages wait for changes with a plain call and a version number | One mechanism for the user's changes and other devices; works for lists and items; no observer crosses into Kotlin | Each open list or item keeps one call waiting |
 | Stored answers in their own database file | No migrations for the cache; a broken cache repairs itself | Two files; signing out deletes from both |
