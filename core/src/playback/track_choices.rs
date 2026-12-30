@@ -19,10 +19,17 @@ const COMMENTARY: [&str; 4] = ["comment", "komment", "coment", "koment"];
 /// Keeps what the user chose for a whole series
 #[async_trait]
 pub trait TrackChoiceStore: Send + Sync {
-    /// Without choices when the user's account does not remember them
-    async fn get(&self, series_id: &ItemId) -> Result<TrackChoices, Error>;
+    /// What is kept, also when the user's account does not remember it any more
+    async fn get(&self, series_id: &ItemId) -> Result<(TrackChoices, Remembered), Error>;
     /// Does nothing when the user's account does not remember them. One at a time: two at once could lose one
     async fn save(&self, series_id: &ItemId, choice: TrackChoice) -> Result<(), Error>;
+}
+
+/// Which choices the user's account remembers at all
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Remembered {
+    pub audio: bool,
+    pub subtitles: bool,
 }
 
 /// What every episode of a series starts with. None when the user never chose
@@ -33,6 +40,20 @@ pub struct TrackChoices {
 }
 
 impl TrackChoices {
+    pub fn with(self, choice: TrackChoice) -> Self {
+        match choice {
+            TrackChoice::Audio(audio) => Self { audio: Some(audio), ..self },
+            TrackChoice::Subtitles(subtitles) => Self { subtitles: Some(subtitles), ..self },
+        }
+    }
+
+    pub fn only(self, remembered: Remembered) -> Self {
+        Self {
+            audio: self.audio.filter(|_| remembered.audio),
+            subtitles: self.subtitles.filter(|_| remembered.subtitles),
+        }
+    }
+
     /// Makes them the defaults of a file. Where nothing fits, the server's stay
     pub fn apply(&self, version: &mut Version) {
         let audio = version.audio.iter().map(|track| (track.index, track.into()));

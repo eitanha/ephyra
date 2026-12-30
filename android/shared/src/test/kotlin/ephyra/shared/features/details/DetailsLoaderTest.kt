@@ -154,10 +154,11 @@ class DetailsLoaderTest {
         assertEquals(SelectedMedia(file, PlaybackTracks(2u, null)), pages.last().media)
 
         choices.value = DetailsSelection(audio = PlaybackSelection.Audio(1u))
-        assertEquals(SelectedMedia(file, PlaybackTracks(1u, null), PlaybackTracks(1u, null)), pages.last().media)
+        assertEquals(SelectedMedia(file, PlaybackTracks(1u, null), listOf(PlaybackSelection.Audio(1u))), pages.last().media)
 
         choices.value = choices.value.copy(subtitles = PlaybackSelection.Subtitles(3u))
-        assertEquals(SelectedMedia(file, PlaybackTracks(1u, 3u), PlaybackTracks(1u, 3u)), pages.last().media)
+        val both = listOf(PlaybackSelection.Audio(1u), PlaybackSelection.Subtitles(3u))
+        assertEquals(SelectedMedia(file, PlaybackTracks(1u, 3u), both), pages.last().media)
     }
 
     @Test
@@ -170,7 +171,7 @@ class DetailsLoaderTest {
 
         choices.value = DetailsSelection(subtitles = PlaybackSelection.Subtitles(null))
 
-        assertEquals(SelectedMedia(subtitled, PlaybackTracks(2u, null), PlaybackTracks(2u, null)), pages.last().media)
+        assertEquals(SelectedMedia(subtitled, PlaybackTracks(2u, null), listOf(PlaybackSelection.Subtitles(null))), pages.last().media)
     }
 
     @Test

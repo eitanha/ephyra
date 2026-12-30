@@ -4,7 +4,6 @@ import androidx.lifecycle.viewModelScope
 import ephyra.core.Kind
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
-import ephyra.core.PlaybackTracks
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
 import ephyra.shared.core.SelectedTrack
@@ -48,7 +47,7 @@ class DetailsViewModelTest {
         viewModel.select(off)
 
         assertEquals(listOf(Triple(storm.id, "v2", off)), core.chosenTracks)
-        assertEquals(PlaybackTracks(1u, null), viewModel.chosenTracks())
+        assertEquals(listOf(off), viewModel.selections())
     }
 
     @Test
@@ -57,7 +56,7 @@ class DetailsViewModelTest {
 
         library.chooseTrack(SelectedTrack(storm, file("v1"), PlaybackSelection.Subtitles(4u)))
 
-        assertEquals(PlaybackTracks(1u, 4u), viewModel.chosenTracks())
+        assertEquals(listOf(PlaybackSelection.Subtitles(4u)), viewModel.selections())
     }
 
     @Test
@@ -66,13 +65,13 @@ class DetailsViewModelTest {
 
         val coast = SelectedTrack(item("coast", Kind.MOVIE), file("v1"), PlaybackSelection.Subtitles(4u))
         library.chooseTrack(coast)
-        assertEquals("another title changes nothing", PlaybackTracks(1u, null), viewModel.chosenTracks())
+        assertEquals("another title changes nothing", listOf(PlaybackSelection.Subtitles(null)), viewModel.selections())
 
         library.chooseTrack(coast.copy(item = item("calm", Kind.EPISODE, of = harbor)))
-        assertEquals(null, viewModel.chosenTracks())
+        assertEquals(emptyList<Any>(), viewModel.selections())
     }
 
-    private fun DetailsViewModel.chosenTracks() = page.value.value?.media?.chosenTracks
+    private fun DetailsViewModel.selections() = page.value.value?.media?.selections
 
     private fun test(check: suspend TestScope.(DetailsViewModel) -> Unit) = runTest(main) {
         core.details[storm.id] = details(storm, listOf(file("v1"), file("v2")))

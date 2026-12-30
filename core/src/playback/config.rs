@@ -1,6 +1,6 @@
 use std::time::Duration;
 
-use super::Tracks;
+use super::Selection;
 
 /// What a caller can choose about a playback. What it leaves out follows from the item and the user's account
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -14,6 +14,7 @@ pub struct Config {
     pub paused: bool,
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub version_id: Option<String>,
+    /// Only what the user chose. The rest are the defaults of the version
     #[cfg_attr(feature = "uniffi", uniffi(default))]
-    pub tracks: Option<Tracks>,
+    pub selections: Vec<Selection>,
 }

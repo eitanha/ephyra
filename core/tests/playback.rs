@@ -237,6 +237,19 @@ async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
 }
 
 #[tokio::test]
+async fn what_the_user_did_not_choose_follows_from_their_account() {
+    let evening = Evening::new(DIRECT).await;
+
+    for (selection, expected) in
+        [(Selection::Audio(2), tracks(2, Some(3))), (Selection::Subtitles(None), tracks(1, None))]
+    {
+        let _playback = evening.play(Config { selections: vec![selection], ..Config::default() }).await;
+
+        assert_eq!(evening.player.last().0.tracks, expected);
+    }
+}
+
+#[tokio::test]
 async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
     let evening = Evening::new(DIRECT).await;
     let library = evening.session.library();

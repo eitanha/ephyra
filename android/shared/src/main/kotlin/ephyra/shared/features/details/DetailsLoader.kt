@@ -93,7 +93,5 @@ private fun selectMedia(details: Details, selection: DetailsSelection): Selected
     val version = details.versions.find { it.id == selection.versionId } ?: details.versions.firstOrNull() ?: return null
     val audio = selection.audio?.v1 ?: version.defaultAudio ?: version.audio.firstOrNull()?.index
     val subtitles = if (selection.subtitles == null) version.defaultSubtitles else selection.subtitles.v1
-    val tracks = PlaybackTracks(audio, subtitles)
-    val hasChosen = selection.audio != null || selection.subtitles != null
-    return SelectedMedia(version, tracks, chosenTracks = tracks.takeIf { hasChosen })
+    return SelectedMedia(version, PlaybackTracks(audio, subtitles), listOfNotNull(selection.audio, selection.subtitles))
 }

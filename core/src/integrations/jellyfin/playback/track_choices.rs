@@ -11,7 +11,7 @@ use crate::{
         api::{self, DisplayPreferences, UserConfiguration, display_preferences, users},
     },
     library::ItemId,
-    playback::{self, TrackChoice, TrackChoices},
+    playback::{self, Remembered, TrackChoice, TrackChoices},
 };
 
 /// The name that the choices are saved under. Another one would lose those that users already have
@@ -43,12 +43,12 @@ impl TrackChoiceStore {
 
 #[async_trait]
 impl playback::TrackChoiceStore for TrackChoiceStore {
-    async fn get(&self, series_id: &ItemId) -> Result<TrackChoices, Error> {
-        let (remembers, preferences) = self.load(series_id).await?;
-        Ok(TrackChoices {
-            audio: remembers.remember_audio_selections.then(|| read(&preferences, AUDIO)).flatten(),
-            subtitles: remembers.remember_subtitle_selections.then(|| read(&preferences, SUBTITLES)).flatten(),
-        })
+    async fn get(&self, series_id: &ItemId) -> Result<(TrackChoices, Remembered), Error> {
+        let (user, preferences) = self.load(series_id).await?;
+        let choices = TrackChoices { audio: read(&preferences, AUDIO), subtitles: read(&preferences, SUBTITLES) };
+        let remembered =
+            Remembered { audio: user.remember_audio_selections, subtitles: user.remember_subtitle_selections };
+        Ok((choices, remembered))
     }
 
     /// Sends everything back, since a save replaces it

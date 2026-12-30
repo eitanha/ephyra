@@ -66,7 +66,7 @@ fun DetailsContent(
     val cards = remember(texts) { DetailsCards(texts) }
     val item = page.details.item
 
-    fun playFrom(start: Duration?) = play(PlaybackRequest(item.id, page.media?.version?.id, page.media?.chosenTracks, start))
+    fun playFrom(start: Duration?) = play(PlaybackRequest(item.id, page.media?.version?.id, page.media?.selections.orEmpty(), start))
 
     Sections(
         item.topHeight(),

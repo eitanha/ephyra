@@ -10,6 +10,7 @@ import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
+import ephyra.core.PlaybackTracks
 import ephyra.shared.core.Log
 import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.Session
@@ -111,7 +112,7 @@ class PlayerViewModel(
             start = (snapshot?.position ?: request.start)?.toJavaDuration(),
             paused = snapshot?.isPaused ?: false,
             versionId = request.versionId,
-            tracks = snapshot?.tracks ?: request.tracks,
+            selections = snapshot?.tracks?.toSelections() ?: request.selections,
         )
         emit(false)
         session.play(item.id, video, config, selections)
@@ -133,6 +134,10 @@ class PlayerViewModel(
     } catch (_: CoreException) {
         null
     }
+
+    /** All of them, since what played goes on */
+    private fun PlaybackTracks.toSelections() =
+        listOfNotNull(audio?.let { PlaybackSelection.Audio(it) }, PlaybackSelection.Subtitles(subtitles))
 
     private companion object {
         const val SNAPSHOT = "snapshot"

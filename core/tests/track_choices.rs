@@ -3,7 +3,10 @@
 mod common;
 
 use std::{
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::{Duration, Instant},
 };
 
@@ -14,7 +17,10 @@ use ephyra_core::{
     library::{ItemId, Version},
     playback::Selection,
 };
-use futures_util::{FutureExt, future::join};
+use futures_util::{
+    FutureExt,
+    future::{join, join3},
+};
 use serde_json::{Value, json};
 use tokio::time::sleep;
 use wiremock::{
@@ -224,24 +230,127 @@ async fn of_two_quick_choices_the_last_one_stays() {
     assert_eq!(show.saved("subtitles"), Some("Off".into()));
 }
 
+/// As if every request about the choices takes this long, so a save takes twice as long
+async fn slow_down(show: &Show, delay: Duration) {
+    let kept = show.preferences.clone();
+    let answer = move |_: &Request| json(&kept.lock().unwrap().to_string()).set_delay(delay);
+    let get = Mock::given(method("GET")).and(path(PREFERENCES)).respond_with(answer);
+    get.with_priority(1).mount(&show.jellyfin.0).await;
+
+    let kept = show.preferences.clone();
+    let save = move |request: &Request| {
+        *kept.lock().unwrap() = request.body_json().unwrap();
+        ResponseTemplate::new(204).set_delay(delay)
+    };
+    let save = Mock::given(method("POST")).and(path(PREFERENCES)).respond_with(save);
+    save.with_priority(1).mount(&show.jellyfin.0).await;
+}
+
+/// What the next episode starts with, when it is asked for right after a choice. And whether it came before the save
+async fn next_after(show: &Show, selection: Selection) -> ((Option<u32>, Option<u32>), bool, Result<(), Error>) {
+    let saved = AtomicBool::new(false);
+    let choose = async {
+        let result = show.choose("both", selection).await;
+        saved.store(true, Ordering::Relaxed);
+        result
+    };
+    let next = async {
+        sleep(Duration::from_millis(100)).await;
+        (show.defaults("srt").await, !saved.load(Ordering::Relaxed))
+    };
+    let (result, (defaults, came_first)) = join(choose, next).await;
+    (defaults, came_first, result)
+}
+
 #[tokio::test]
-async fn the_next_episode_waits_for_a_choice_that_is_still_being_saved() {
+async fn the_next_episode_has_a_choice_before_a_slow_server_saved_it() {
     let show = Show::new().await;
     // The first is what the menu has, and the second is stored too, as after its page was open
     show.defaults("both").await;
     show.defaults("srt").await;
-    show.slow_down_next_answer(Duration::from_millis(400)).await;
-    let start = Instant::now();
+    slow_down(&show, Duration::from_millis(1500)).await;
 
+    let (next, came_first, saved) = next_after(&show, Selection::Subtitles(None)).await;
+
+    saved.unwrap();
+    assert_eq!((next, came_first), ((Some(1), None), true));
+    assert_eq!(show.saved("subtitles"), Some("Off".into()));
+}
+
+#[tokio::test]
+async fn of_two_choices_that_are_not_saved_yet_the_last_one_counts() {
+    let show = Show::new().await;
+    show.defaults("both").await;
+    slow_down(&show, Duration::from_millis(500)).await;
+    let both = show.library.details(ItemId("both".into())).await.unwrap();
+    let choose = |selection| show.library.choose_track(both.item.clone(), both.versions[0].clone(), selection);
+
+    let off = async {
+        sleep(Duration::from_millis(50)).await;
+        choose(Selection::Subtitles(None)).await
+    };
     let next = async {
         sleep(Duration::from_millis(100)).await;
         show.defaults("srt").await
     };
-    let (saved, next) = join(show.choose("both", Selection::Subtitles(None)), next).await;
+    let (_, _, next) = join3(choose(Selection::Subtitles(Some(4))), off, next).await;
 
-    saved.unwrap();
-    assert!(start.elapsed() >= Duration::from_millis(400), "the save was not slow");
     assert_eq!(next, (Some(1), None));
+}
+
+#[tokio::test]
+async fn an_episode_that_got_no_answer_in_time_asks_again_after_the_save() {
+    let show = Show::new().await;
+    show.defaults("both").await;
+    slow_down(&show, Duration::from_millis(3200)).await;
+
+    let (next, ..) = next_after(&show, Selection::Subtitles(None)).await;
+    show.jellyfin.0.reset().await;
+    let episode = item("srt", "Episode", EPISODES[1].1);
+    show.jellyfin.answer("GET", "/Items/srt", json(&episode)).await;
+    show.jellyfin.answer("GET", "/Users/Me", json(r#"{ "Id": "a1", "Name": "alice" }"#)).await;
+    keep(&show.jellyfin, show.preferences.clone()).await;
+
+    assert_eq!(next, (Some(1), Some(3)));
+    assert_eq!(show.defaults("srt").await, (Some(1), None));
+}
+
+#[tokio::test]
+async fn a_setting_that_is_off_also_holds_while_a_choice_is_being_saved() {
+    let show = Show::with_configuration(json!({ "RememberSubtitleSelections": false })).await;
+    show.defaults("both").await;
+    slow_down(&show, Duration::from_millis(300)).await;
+
+    let (next, ..) = next_after(&show, Selection::Subtitles(None)).await;
+
+    assert_eq!(next, (Some(1), Some(3)));
+}
+
+#[tokio::test]
+async fn a_choice_that_could_not_be_saved_is_forgotten() {
+    let show = Show::new().await;
+    show.defaults("both").await;
+    let refused = ResponseTemplate::new(500).set_delay(Duration::from_millis(500));
+    let refused = Mock::given(method("POST")).and(path(PREFERENCES)).respond_with(refused);
+    refused.with_priority(1).mount(&show.jellyfin.0).await;
+
+    let (next, _, saved) = next_after(&show, Selection::Subtitles(None)).await;
+
+    assert!(saved.is_err());
+    assert_eq!(next, (Some(1), None), "it was still being saved");
+    assert_eq!(show.defaults("srt").await, (Some(1), Some(3)));
+}
+
+#[tokio::test]
+async fn a_later_choice_on_another_device_counts() {
+    let show = Show::new().await;
+    show.choose("both", Selection::Subtitles(None)).await.unwrap();
+
+    let phone = Tv::new();
+    let library = show.jellyfin.open(&phone.start()).await.library();
+    choose(&library, "both", Selection::Subtitles(Some(4))).await.unwrap();
+
+    assert_eq!(show.defaults("both").await, (Some(1), Some(4)));
 }
 
 #[tokio::test]
@@ -255,23 +364,6 @@ async fn a_slow_answer_about_the_choices_does_not_hold_an_episode_up() {
     assert_eq!(show.defaults("both").await, (Some(1), Some(3)));
 
     assert!(start.elapsed() < Duration::from_secs(5), "it took {:?}", start.elapsed());
-}
-
-#[tokio::test]
-async fn an_episode_that_stopped_waiting_for_a_slow_save_asks_again() {
-    let show = Show::new().await;
-    show.defaults("both").await;
-    show.slow_down_next_answer(Duration::from_millis(3500)).await;
-
-    let next = async {
-        sleep(Duration::from_millis(100)).await;
-        show.defaults("srt").await
-    };
-    let (saved, next) = join(show.choose("both", Selection::Subtitles(None)), next).await;
-
-    saved.unwrap();
-    assert_eq!(next, (Some(1), Some(3)), "it waits 3 seconds at most");
-    assert_eq!(show.defaults("srt").await, (Some(1), None));
 }
 
 #[tokio::test]
@@ -349,8 +441,10 @@ async fn a_choice_is_saved_when_the_page_closes() {
         },
         async |(show, _)| {
             show.library.wait_for_change(0).await;
-            // It waits for the save
             assert_eq!(show.defaults("srt").await, (Some(1), None));
+            while show.saves().await == 0 {
+                sleep(Duration::from_millis(1)).await;
+            }
             assert_eq!(show.saved("subtitles"), Some("Off".into()));
         },
     )

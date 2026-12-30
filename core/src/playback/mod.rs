@@ -23,6 +23,6 @@ pub use reports::{Report, Reports};
 pub use session::Session;
 pub(crate) use starter::Starter;
 pub use streams::{Method, SelectedStream, StreamRequest, Streams};
-pub use track_choices::{SubtitleChoice, TrackChoice, TrackChoiceStore, TrackChoices, TrackDescription};
+pub use track_choices::{Remembered, SubtitleChoice, TrackChoice, TrackChoiceStore, TrackChoices, TrackDescription};
 pub(crate) use track_memory::TrackMemory;
 pub(crate) use with_track_choices::WithTrackChoices;
