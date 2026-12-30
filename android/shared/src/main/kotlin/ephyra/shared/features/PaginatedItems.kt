@@ -27,8 +27,7 @@ class PaginatedItems(
     private val limit = MutableStateFlow(INITIAL_LIMIT)
 
     val items: StateFlow<UiState<List<Item>>> = limit
-        .flatMapLatest { library.items(Query.Items(filter), it) }
-        .catchErrors()
+        .flatMapLatest { library.items(Query.Items(filter), it).catchErrors() }
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(scope, retry.requests, library)
 

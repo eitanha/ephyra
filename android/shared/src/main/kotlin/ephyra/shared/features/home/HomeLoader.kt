@@ -7,6 +7,7 @@ import ephyra.core.Kind
 import ephyra.core.Query
 import ephyra.core.Sort
 import ephyra.shared.core.Library
+import ephyra.shared.core.flowOnInOrder
 import ephyra.shared.features.HomeRowType
 import ephyra.shared.features.catchErrors
 import ephyra.shared.features.filter
@@ -17,7 +18,6 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.transform
 
@@ -40,7 +40,7 @@ class HomeLoader(private val library: Library, private val dispatcher: Coroutine
 
         if (shown.isNotEmpty() || error == null) emit(Home(featured ?: shown.firstOrNull()?.featured(), shown))
         if (error != null) throw error
-    }.flowOn(dispatcher)
+    }.flowOnInOrder(dispatcher)
 
     /** What is known, and what went wrong with the rest */
     private class Loaded<T>(val value: T, val error: CoreException?)

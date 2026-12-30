@@ -38,7 +38,7 @@ class Library(
 
             core.waitForChange(sinceVersion = version)
         }
-    }.distinctUntilChanged().flowOn(dispatcher)
+    }.distinctUntilChanged().flowOnInOrder(dispatcher)
 
     fun details(itemId: ItemId): Flow<Details> = flow {
         while (true) {
@@ -49,7 +49,7 @@ class Library(
 
             core.waitForChange(sinceVersion = version)
         }
-    }.distinctUntilChanged().flowOn(dispatcher)
+    }.distinctUntilChanged().flowOnInOrder(dispatcher)
 
     suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 }
@@ -104,6 +104,7 @@ fun <T> Flow<UiState<T>>.stateInKeepingLast(
 - **"Try again" is for everything on the screen.** A session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is requested. The parts ask the same server, so they have usually failed together.
 - **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
 - **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
+- **A problem must not overtake the value before it.** Without a server, the stored answer and the error come right after each other. `flowOn` and `flatMapLatest` run what is before them in a coroutine of its own, and when that fails, a value that is still on its way is lost. So `flowOnInOrder` takes the place of `flowOn`, and `catchErrors` goes inside `flatMapLatest`.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
@@ -145,8 +146,7 @@ class PaginatedItems(
     private val limit = MutableStateFlow(100)
 
     val items: StateFlow<UiState<List<Item>>> = limit
-        .flatMapLatest { library.items(Query.Items(filter), it) }
-        .catchErrors()
+        .flatMapLatest { library.items(Query.Items(filter), it).catchErrors() }
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(scope, retry.requests, library)
 

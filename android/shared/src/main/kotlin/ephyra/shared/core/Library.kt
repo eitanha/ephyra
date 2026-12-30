@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
 /** The movies and shows of the open account. Each flow gives the stored answer, then the server's, then every change */
@@ -62,7 +61,7 @@ class Library(
 
             core.waitForChange(sinceVersion = version)
         }
-    }.distinctUntilChanged().flowOn(dispatcher)
+    }.distinctUntilChanged().flowOnInOrder(dispatcher)
 }
 
 private class UncachedLibrary(private val core: CoreLibraryInterface) : CoreLibraryInterface by core {

@@ -13,6 +13,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
@@ -113,7 +114,9 @@ class HomeLoaderTest {
         core.stored[Query.Items(HomeRowType.RecentlyAdded(Kind.MOVIE).filter())] = listOf(coast)
         val seen = mutableListOf<Home>()
 
-        val problem = runCatching { source().home().toList(seen) }.exceptionOrNull()
+        // On another thread, as in the app
+        val home = HomeLoader(Library(core, main), StandardTestDispatcher(testScheduler)).home()
+        val problem = runCatching { home.toList(seen) }.exceptionOrNull()
 
         assertEquals(refused, problem)
         assertEquals(listOf(HomeRowType.ContinueWatching, HomeRowType.RecentlyAdded(Kind.MOVIE)), seen.last().rows.map { it.type })

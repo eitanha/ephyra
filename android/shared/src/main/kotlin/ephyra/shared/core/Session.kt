@@ -14,7 +14,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -29,7 +28,7 @@ class Session(
     fun account(): Flow<Account> = flow {
         emit(core.savedAccount())
         emit(core.account())
-    }.distinctUntilChanged().flowOn(dispatcher)
+    }.distinctUntilChanged().flowOnInOrder(dispatcher)
 
     /** Where to download a sheet of previews. The first [index] is 0 */
     suspend fun previewSheet(previews: VideoPreviews, index: Int): PreviewSheet =
