@@ -50,7 +50,7 @@ class TrackFormatter(private val resources: Resources) {
     }
 
     /** Such as "English 5.1" */
-    fun summary(audio: AudioTrack) = listOfNotNull(language(audio.language), channels(audio)).joinToString(" ")
+    fun summary(audio: AudioTrack) = listOfNotNull(language(audio.language).isolated(), channels(audio)).joinToString(" ")
 
     /** Such as "Dolby Digital+ · 5.1" */
     fun detail(audio: AudioTrack) = joinParts(audioFormat(audio), channels(audio), audio.title)
