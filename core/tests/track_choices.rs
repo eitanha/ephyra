@@ -328,6 +328,19 @@ async fn a_setting_that_is_off_also_holds_while_a_choice_is_being_saved() {
 }
 
 #[tokio::test]
+async fn a_choice_that_is_being_saved_counts_before_an_older_saved_one() {
+    let show = Show::new().await;
+    show.choose("both", Selection::Audio(1)).await.unwrap();
+    show.defaults("both").await;
+    slow_down(&show, Duration::from_millis(300)).await;
+
+    let (next, came_first, saved) = next_after(&show, Selection::Audio(2)).await;
+
+    saved.unwrap();
+    assert_eq!((next, came_first), ((Some(2), Some(3)), true));
+}
+
+#[tokio::test]
 async fn a_choice_that_is_being_saved_leaves_the_other_one_as_it_was() {
     let show = Show::new().await;
     show.choose("both", Selection::Audio(2)).await.unwrap();
