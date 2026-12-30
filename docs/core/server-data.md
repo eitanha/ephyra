@@ -221,33 +221,25 @@ fn items_request(query: &Query, limit: u32) -> Request<api::Items> {
 session.marks().set(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
 ```
 
-They go through a trait of their own, `Marks`, also in `library`:
+They go through `library::Marks`. It is a [command](calls.md#calls-that-stop), so it finishes even if the page closes:
 
 ```rust
-/// What the user says about items
-#[async_trait]
-pub trait Marks: Send + Sync {
-    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
+pub async fn set(self: Arc<Self>, item_id: ItemId, mark: Mark) -> Result<(), Error> {
+    let runtime = self.runtime.clone();
+    let set = async move {
+        self.store.set(&item_id, mark).await?;
+        (self.on_change)();    // makes every stored answer out of date
+        Ok(())
+    };
+    runtime.run_command(set).await
 }
 ```
 
-| Implementation | What it does |
-| --- | --- |
-| `jellyfin::Marks` | Tells the server: `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite` |
-| `library::WithRefresh` | Takes any `Marks`, and makes every stored answer [out of date](caching.md) after a mark |
+Its `MarkStore` tells the server. `jellyfin::MarkStore` sends a `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite`.
 
-- **A [command](calls.md#calls-that-stop):** it finishes even if the page closes, because `client::Marks` spawns it:
-
-```rust
-pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-    let marks = self.inner.clone();
-    self.runtime.run_command(async move { marks.set(&item_id, mark).await }).await
-}
-```
-
-- **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
+- **Accepted:** every stored answer is [out of date](caching.md), so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
-- **Showing a mark before the server answers** can be added later as decorators around `Marks` and `Cached`, without changing the pages or the platforms.
+- **Showing a mark before the server answers** can be added later as decorators around `MarkStore` and `Cached`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
 
 ## Decisions

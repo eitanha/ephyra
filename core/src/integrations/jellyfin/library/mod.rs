@@ -3,7 +3,7 @@ mod item;
 mod marks;
 mod version;
 
-pub use marks::Marks;
+pub use marks::MarkStore;
 
 use std::sync::Arc;
 

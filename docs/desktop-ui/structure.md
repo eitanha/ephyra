@@ -77,7 +77,7 @@ impl Library {
 }
 ```
 
-QML does not call `items` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around the core's [`client::Marks`](../core/server-data.md#user-changes):
+QML does not call `items` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around the core's [`library::Marks`](../core/server-data.md#user-changes):
 
 ```qml
 onClicked: app.marks.setWatched(movie.id, true)

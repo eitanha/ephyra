@@ -1,11 +1,11 @@
 use std::sync::Arc;
 
-use super::{Library, Marks};
+use super::Library;
 use crate::{
     Error,
     account::{Account, OpenAccount},
     image::{Previews, Sheet, SheetFinder},
-    library::ItemId,
+    library::{ItemId, Marks},
     playback::{self, Intro, IntroFinder, PlayerBackend, SavedTracks, Starter},
 };
 
