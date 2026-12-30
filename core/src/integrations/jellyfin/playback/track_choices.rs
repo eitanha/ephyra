@@ -8,7 +8,7 @@ use crate::{
     account::Credentials,
     integrations::jellyfin::{
         Requests,
-        api::{self, DisplayPreferences, display_preferences, users},
+        api::{DisplayPreferences, display_preferences, users},
     },
     library::ItemId,
     playback::{self, Remembered, TrackChoices},
@@ -27,15 +27,10 @@ pub struct TrackChoiceStore {
 }
 
 impl TrackChoiceStore {
-    async fn send<T: Send + 'static>(&self, request: api::Request<T>) -> Result<T, Error> {
-        let (server_id, token) = self.credentials.get().await?;
-        self.requests.send(&server_id, Some(&token), request).await
-    }
-
     /// What is saved for the series, and what the account remembers
     async fn load(&self, series_id: &ItemId) -> Result<(DisplayPreferences, Remembered), Error> {
-        let user = self.send(users::me());
-        let preferences = self.send(display_preferences::get(&series_id.0, APP));
+        let user = self.requests.send_as(&*self.credentials, users::me());
+        let preferences = self.requests.send_as(&*self.credentials, display_preferences::get(&series_id.0, APP));
         let (user, preferences) = tokio::try_join!(user, preferences)?;
 
         let settings = user.configuration;
@@ -63,7 +58,8 @@ impl playback::TrackChoiceStore for TrackChoiceStore {
 
         write(&mut preferences, AUDIO, choices.audio.as_ref())?;
         write(&mut preferences, SUBTITLES, choices.subtitles.as_ref())?;
-        self.send(display_preferences::save(&series_id.0, APP, &preferences)).await
+        let request = display_preferences::save(&series_id.0, APP, &preferences);
+        self.requests.send_as(&*self.credentials, request).await
     }
 }
 

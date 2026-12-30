@@ -49,10 +49,8 @@ impl playback::Streams for Streams {
     }
 
     async fn release(&self, stream_id: &str) -> Result<(), Error> {
-        let (server_id, token) = self.credentials.get().await?;
-        self.requests
-            .send(&server_id, Some(&token), api::playback::stop_encoding(self.api.device_id(), stream_id))
-            .await
+        let request = api::playback::stop_encoding(self.api.device_id(), stream_id);
+        self.requests.send_as(&*self.credentials, request).await
     }
 }
 

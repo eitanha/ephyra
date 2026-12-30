@@ -18,8 +18,7 @@ pub struct IntroFinder {
 #[async_trait]
 impl playback::IntroFinder for IntroFinder {
     async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        let (server_id, token) = self.credentials.get().await?;
-        let intros = self.requests.send(&server_id, Some(&token), api::items::intros(version_id)).await?;
+        let intros = self.requests.send_as(&*self.credentials, api::items::intros(version_id)).await?;
         Ok(intros.items.first().and_then(intro))
     }
 }

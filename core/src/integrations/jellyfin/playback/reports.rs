@@ -18,25 +18,18 @@ pub struct Reports {
     pub credentials: Arc<dyn Credentials>,
 }
 
-impl Reports {
-    async fn send(&self, request: api::Request<()>) -> Result<(), Error> {
-        let (server_id, token) = self.credentials.get().await?;
-        self.requests.send(&server_id, Some(&token), request).await
-    }
-}
-
 #[async_trait]
 impl playback::Reports for Reports {
     async fn start(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::report_start(&to_api_report(report))).await
+        self.requests.send_as(&*self.credentials, api::playback::report_start(&to_api_report(report))).await
     }
 
     async fn progress(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::report_progress(&to_api_report(report))).await
+        self.requests.send_as(&*self.credentials, api::playback::report_progress(&to_api_report(report))).await
     }
 
     async fn stop(&self, report: &Report) -> Result<(), Error> {
-        self.send(api::playback::report_stop(&to_api_report(report))).await
+        self.requests.send_as(&*self.credentials, api::playback::report_stop(&to_api_report(report))).await
     }
 }
 

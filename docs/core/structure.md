@@ -81,6 +81,9 @@ pub fn details(item: &str) -> Request<ItemDetails> {
 
 // In the integration: any request, to a server by its id
 let details = self.requests.send(&server, Some(&token), api::items::details(&id.0)).await?;    // ItemDetails
+
+// The same, to the server of an account and with its token
+let details = self.requests.send_as(&*self.credentials, api::items::details(&id.0)).await?;
 ```
 
 - **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.

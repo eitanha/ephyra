@@ -22,7 +22,6 @@ impl library::MarkStore for MarkStore {
             Mark::Watched(on) => api::items::set_played(&item_id.0, on),
             Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
         };
-        let (server_id, token) = self.credentials.get().await?;
-        self.requests.send(&server_id, Some(&token), request).await
+        self.requests.send_as(&*self.credentials, request).await
     }
 }
