@@ -284,7 +284,7 @@ async fn of_two_choices_that_are_not_saved_yet_the_last_one_counts() {
     slow_down(&show, Duration::from_millis(500)).await;
     let both = show.session.library().details(ItemId("both".into())).await.unwrap();
     let tracks = show.session.saved_tracks();
-    let choose = |selection| tracks.choose(both.item.clone(), both.versions[0].clone(), selection);
+    let choose = |selection| tracks.clone().choose(both.item.clone(), both.versions[0].clone(), selection);
 
     let off = async {
         sleep(Duration::from_millis(50)).await;

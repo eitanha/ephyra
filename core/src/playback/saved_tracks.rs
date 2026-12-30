@@ -16,6 +16,7 @@ const TIMEOUT: Duration = Duration::from_secs(3);
 /// The tracks that the user chose in an episode, for its whole series.
 ///
 /// Choices are saved in their order. Until one is saved, it is known here, so nobody waits for the save.
+#[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreSavedTracks"))]
 pub struct SavedTracks {
     store: Arc<dyn TrackChoiceStore>,
     runtime: Runtime,
@@ -27,13 +28,26 @@ pub struct SavedTracks {
     saving: tokio::sync::Mutex<()>,
 }
 
+#[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreSavedTracks"))]
 impl SavedTracks {
-    pub fn new(store: Arc<dyn TrackChoiceStore>, runtime: Runtime, on_change: Arc<dyn Fn() + Send + Sync>) -> Self {
+    /// The user chose this track in a menu. In an episode, the others of its series then start with it too
+    pub async fn choose(self: Arc<Self>, item: Item, version: Version, selection: Selection) -> Result<(), Error> {
+        let runtime = self.runtime.clone();
+        runtime.run_command(async move { self.save(&item, &version, selection).await }).await
+    }
+}
+
+impl SavedTracks {
+    pub(crate) fn new(
+        store: Arc<dyn TrackChoiceStore>,
+        runtime: Runtime,
+        on_change: Arc<dyn Fn() + Send + Sync>,
+    ) -> Self {
         Self { store, runtime, on_change, unsaved: Mutex::default(), saving: tokio::sync::Mutex::default() }
     }
 
     /// Does nothing for a movie
-    pub async fn choose(&self, item: &Item, version: &Version, selection: Selection) -> Result<(), Error> {
+    async fn save(&self, item: &Item, version: &Version, selection: Selection) -> Result<(), Error> {
         let Some(series_id) = series_of(item) else {
             return Ok(());
         };
@@ -57,7 +71,7 @@ impl SavedTracks {
     }
 
     /// None of them for a movie, and when the answer fails or takes too long: an episode plays without them too
-    pub async fn choices(&self, item: &Item) -> TrackChoices {
+    pub(super) async fn choices(&self, item: &Item) -> TrackChoices {
         let Some(series_id) = series_of(item).cloned() else {
             return TrackChoices::default();
         };
