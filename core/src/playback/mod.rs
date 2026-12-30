@@ -34,7 +34,7 @@ pub use player::{Event, EventSender, PlayerBackend, Selection, Start, Stream, Su
 use playing_items::{Playing, PlayingItems};
 pub use reports::{Report, Reports};
 pub use saved_stop::{SavedStop, StopStore};
-pub(crate) use saved_stops::SavedStops;
+pub(crate) use saved_stops::{SavedStops, Stops};
 pub use saved_tracks::SavedTracks;
 pub use session::Session;
 pub(crate) use sqlite::SqliteStopStore;

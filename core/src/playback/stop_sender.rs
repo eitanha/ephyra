@@ -75,7 +75,7 @@ impl StopSender {
         if !self.start_round() {
             return;
         }
-        for stop in self.stops.all().await {
+        for stop in self.stops.all().await.saved {
             if !self.playing.contains(&stop.report.item_id) {
                 let _ = self.attempt(&stop, false).await; // It was logged, and stays saved
             }

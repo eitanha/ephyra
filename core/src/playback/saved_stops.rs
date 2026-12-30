@@ -30,11 +30,11 @@ pub struct SavedStops {
     writing: tokio::sync::Mutex<()>,
 }
 
-#[derive(Default)]
-struct Stops {
-    saved: Vec<SavedStop>,
+#[derive(Clone, Default)]
+pub struct Stops {
+    pub saved: Vec<SavedStop>,
     /// The server does not need them any more, but has not answered about their items since. So what is stored is older
-    settled: Vec<SavedStop>,
+    pub settled: Vec<SavedStop>,
 }
 
 impl SavedStops {
@@ -43,26 +43,14 @@ impl SavedStops {
         Self { store, on_change, stops, unsaved, read, writing }
     }
 
-    pub async fn all(&self) -> Vec<SavedStop> {
+    pub async fn all(&self) -> Stops {
         self.read().await;
-        self.stops.lock().unwrap().saved.clone()
+        self.stops.lock().unwrap().clone()
     }
 
-    /// Those that are newer than a stored answer: also the ones that the server got after it gave that answer
-    pub async fn newer_than_stored(&self) -> Vec<SavedStop> {
-        self.read().await;
-        let stops = self.stops.lock().unwrap();
-        [&stops.saved[..], &stops.settled].concat()
-    }
-
-    /// The server does not need them any more, and has not answered about their items since
-    pub fn settled(&self) -> Vec<SavedStop> {
-        self.stops.lock().unwrap().settled.clone()
-    }
-
-    /// The server has now answered about the items of these, so what is stored is newer
-    pub fn drop_settled(&self, answered: &[&SavedStop]) {
-        self.stops.lock().unwrap().settled.retain(|stop| !answered.contains(&stop));
+    /// The server has now answered about the item of this one, so what is stored is newer
+    pub fn drop_settled(&self, stop: &SavedStop) {
+        self.stops.lock().unwrap().settled.retain(|other| other != stop);
     }
 
     /// Until this is dropped, a stop of the item is still to come
@@ -78,7 +66,7 @@ impl SavedStops {
     /// Where Play goes on
     pub async fn find(&self, item_id: &ItemId) -> Option<SavedStop> {
         self.wait_until_saved(item_id).await;
-        self.all().await.into_iter().find(|stop| stop.report.item_id == *item_id)
+        self.all().await.saved.into_iter().find(|stop| stop.report.item_id == *item_id)
     }
 
     /// Whether exactly this one is still saved
@@ -117,7 +105,7 @@ impl SavedStops {
 
     /// Forgets that of an item, or those of the episodes in it
     pub async fn forget_in(&self, item_id: &ItemId) {
-        for stop in self.all().await.iter().filter(|stop| stop.is_in(item_id)) {
+        for stop in self.all().await.saved.iter().filter(|stop| stop.is_in(item_id)) {
             self.forget(stop).await;
         }
     }
@@ -165,14 +153,14 @@ mod tests {
         let (old, new) = (stop("m1", 100, 0, &[]), stop("m1", 200, 5, &[]));
         tv.stops.save(&old).await;
         tv.stops.save(&new).await;
-        assert_eq!((tv.stops.all().await, tv.stored()), (vec![new.clone()], vec![200]));
+        assert_eq!((tv.stops.all().await.saved, tv.stored()), (vec![new.clone()], vec![200]));
 
         tv.stops.forget(&old).await;
         tv.stops.write(&old).await; // It had to wait for the disk
-        assert_eq!((tv.stops.all().await, tv.stored()), (vec![new.clone()], vec![200]));
+        assert_eq!((tv.stops.all().await.saved, tv.stored()), (vec![new.clone()], vec![200]));
 
         tv.stops.forget(&new).await;
-        assert_eq!((tv.stops.all().await, tv.stored()), (vec![], vec![]));
+        assert_eq!((tv.stops.all().await.saved, tv.stored()), (vec![], vec![]));
     }
 
     #[tokio::test]
@@ -193,10 +181,10 @@ mod tests {
         tv.store.fails.store(true, Ordering::Relaxed);
 
         tv.stops.save_last(&stop("m1", 150, 5, &[])).await;
-        assert_eq!(tv.stops.all().await, [stop("m1", 150, 5, &[])]);
+        assert_eq!(tv.stops.all().await.saved, [stop("m1", 150, 5, &[])]);
 
         tv.store.fails.store(false, Ordering::Relaxed);
-        let positions: Vec<_> = tv.stops.all().await.iter().map(|stop| stop.report.position.as_secs()).collect();
+        let positions: Vec<_> = tv.stops.all().await.saved.iter().map(|stop| stop.report.position.as_secs()).collect();
         assert_eq!(positions, [150, 200], "it is read again, and what is in memory is newer");
     }
 }

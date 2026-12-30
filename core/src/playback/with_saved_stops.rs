@@ -1,8 +1,8 @@
-use std::sync::Arc;
+use std::{slice::from_mut, sync::Arc};
 
 use async_trait::async_trait;
 
-use super::{SavedStop, SavedStops, StopSender};
+use super::{SavedStop, SavedStops, StopSender, Stops};
 use crate::{
     Error,
     library::{Cached, Details, Filter, Item, ItemId, Kind, Query, Source},
@@ -24,25 +24,29 @@ impl WithSavedStops {
         Self { library, stops, sender, runtime }
     }
 
-    /// What the library answered. `stops` and `settled` are from before it was asked
-    fn receive(&self, stops: &[SavedStop], settled: &[SavedStop], mut items: Vec<&mut Item>) {
+    /// What the library answered. `stops` are from before it was asked
+    fn receive(&self, stops: &Stops, items: &mut [Item]) {
         let is_answered = |stop: &&SavedStop| items.iter().any(|item| item.id == stop.report.item_id);
-        self.stops.drop_settled(&settled.iter().filter(is_answered).collect::<Vec<_>>());
+        for stop in stops.settled.iter().filter(is_answered) {
+            self.stops.drop_settled(stop);
+        }
 
-        if !stops.is_empty() {
+        if !stops.saved.is_empty() {
             // The answer is 30 seconds old at most, so the server is probably there. Nobody waits for this
             let sender = self.sender.clone();
             self.runtime.spawn(async move { sender.send_saved().await });
         }
-        apply(stops, items.iter_mut().map(|item| &mut **item));
+        apply(&stops.saved, items);
     }
 }
 
-/// Most of the time nothing is saved
-fn apply<'a>(stops: &[SavedStop], items: impl IntoIterator<Item = &'a mut Item>) {
-    if stops.is_empty() {
-        return;
-    }
+/// What the library had stored. That is older than every stop here
+fn apply_to_stored(stops: &Stops, items: &mut [Item]) {
+    apply(&stops.saved, items);
+    apply(&stops.settled, items);
+}
+
+fn apply(stops: &[SavedStop], items: &mut [Item]) {
     for item in items {
         if let Some(stop) = stops.iter().find(|stop| stop.report.item_id == item.id) {
             item.position = stop.position(item);
@@ -54,9 +58,9 @@ fn apply<'a>(stops: &[SavedStop], items: impl IntoIterator<Item = &'a mut Item>)
 #[async_trait]
 impl Source for WithSavedStops {
     async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        let (stops, settled) = (self.stops.all().await, self.stops.settled());
+        let stops = self.stops.all().await;
         let mut items = self.library.items(query, limit).await?;
-        self.receive(&stops, &settled, items.iter_mut().collect());
+        self.receive(&stops, &mut items);
         Ok(items)
     }
 
@@ -69,9 +73,9 @@ impl Source for WithSavedStops {
     }
 
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error> {
-        let (stops, settled) = (self.stops.all().await, self.stops.settled());
+        let stops = self.stops.all().await;
         let mut details = self.library.details(item_id).await?;
-        self.receive(&stops, &settled, vec![&mut details.item]);
+        self.receive(&stops, from_mut(&mut details.item));
         Ok(details)
     }
 }
@@ -79,9 +83,9 @@ impl Source for WithSavedStops {
 #[async_trait]
 impl Cached for WithSavedStops {
     async fn cached_items(&self, query: &Query, limit: u32) -> Option<Vec<Item>> {
-        let stops = self.stops.newer_than_stored().await;
+        let stops = self.stops.all().await;
         let mut items = self.library.cached_items(query, limit).await?;
-        apply(&stops, &mut items);
+        apply_to_stored(&stops, &mut items);
         Some(items)
     }
 
@@ -94,9 +98,9 @@ impl Cached for WithSavedStops {
     }
 
     async fn cached_details(&self, item_id: &ItemId) -> Option<Details> {
-        let stops = self.stops.newer_than_stored().await;
+        let stops = self.stops.all().await;
         let mut details = self.library.cached_details(item_id).await?;
-        apply(&stops, [&mut details.item]);
+        apply_to_stored(&stops, from_mut(&mut details.item));
         Some(details)
     }
 
