@@ -7,10 +7,15 @@ import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
 import ephyra.shared.core.item
 import ephyra.shared.features.HomeRowType
+import ephyra.shared.features.UiState
 import ephyra.shared.features.filter
+import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
@@ -71,7 +76,7 @@ class HomeLoaderTest {
         core.items += listOf(harbor, coast)
         core.before = { query -> if (query is Query.Items && query.v1.kinds == listOf(Kind.MOVIE)) slow.await() }
         val seen = mutableListOf<Home>()
-        backgroundScope.launch { source().home().toList(seen) }
+        backgroundScope.launch { source().home().mapNotNull { it.value }.toList(seen) }
         assertEquals(emptyList<Home>(), seen)
 
         slow.complete(Unit)
@@ -112,21 +117,41 @@ class HomeLoaderTest {
         core.before = { throw refused }
         core.stored[Query.ContinueWatching] = listOf(episode)
         core.stored[Query.Items(HomeRowType.RecentlyAdded(Kind.MOVIE).filter())] = listOf(coast)
-        val seen = mutableListOf<Home>()
 
         // On another thread, as in the app
-        val home = HomeLoader(Library(core, main), StandardTestDispatcher(testScheduler)).home()
-        val problem = runCatching { home.toList(seen) }.exceptionOrNull()
+        val home = HomeLoader(Library(core, main), StandardTestDispatcher(testScheduler)).home().first { it.error != null }
 
-        assertEquals(refused, problem)
-        assertEquals(listOf(HomeRowType.ContinueWatching, HomeRowType.RecentlyAdded(Kind.MOVIE)), seen.last().rows.map { it.type })
+        assertEquals(refused, home.error)
+        assertEquals(listOf(HomeRowType.ContinueWatching, HomeRowType.RecentlyAdded(Kind.MOVIE)), home.value?.rows?.map { it.type })
     }
 
     @Test
     fun `without the server and anything stored, there is only the problem`() = test {
-        core.before = { throw CoreException.Unreachable("refused") }
+        val refused = CoreException.Unreachable("refused")
+        core.before = { throw refused }
 
-        assertTrue(runCatching { home() }.exceptionOrNull() is CoreException.Unreachable)
+        assertEquals(UiState<Home>(error = refused), source().home().first())
+    }
+
+    @Test
+    fun `without the server, each row asks for its items once, and once more after a change`() = test {
+        val genres = List(6) { "genre $it" }
+        core.stored[Query.Items(HomeRowType.RecentlyAdded(Kind.MOVIE).filter())] = genres.map { item(it, Kind.MOVIE, it) }
+        val asked = mutableListOf<Query>()
+        core.before = { query ->
+            asked += query
+            delay(10L * asked.size)
+            throw CoreException.Unreachable("refused")
+        }
+        backgroundScope.launch { source().home().collect() }
+
+        repeat(2) {
+            asked.clear()
+            core.version.value++
+            delay(5.seconds)
+            assertEquals(asked.distinct(), asked)
+            assertTrue("$asked", asked.size > genres.size)
+        }
     }
 
     @Test
@@ -138,7 +163,7 @@ class HomeLoaderTest {
 
     private fun source() = HomeLoader(Library(core, main), main)
 
-    private suspend fun home() = source().home().first()
+    private suspend fun home() = source().home().first().value!!
 
     private fun test(check: suspend TestScope.() -> Unit) = runTest(main) { check() }
 }

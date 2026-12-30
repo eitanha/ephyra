@@ -34,7 +34,7 @@ class DetailsViewModel(
 
     val page = DetailsLoader(library, itemId).page(selected)
         .awaitFirst { it.map(initialImages).load() }
-        .stateInKeepingLast(viewModelScope, retry.requests, library)
+        .stateInKeepingLast(viewModelScope, retry.requests)
 
     init {
         viewModelScope.launch { savedTracks.choices.collect(::follow) }

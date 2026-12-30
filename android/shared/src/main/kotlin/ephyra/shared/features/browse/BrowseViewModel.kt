@@ -10,7 +10,8 @@ import ephyra.core.Sort
 import ephyra.shared.core.Library
 import ephyra.shared.features.PaginatedItems
 import ephyra.shared.features.Retry
-import ephyra.shared.features.asUiState
+import ephyra.shared.features.stateInKeepingLast
+import ephyra.shared.features.toUiStates
 import ephyra.shared.images.InitialImages
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -39,7 +40,7 @@ class BrowseViewModel(
 ) : ViewModel() {
     private val itemsByFilter = mutableMapOf<BrowseFilter, PaginatedItems>()
 
-    val genres = library.genres(kind).asUiState(viewModelScope, retry.requests, library)
+    val genres = library.genres(kind).toUiStates().stateInKeepingLast(viewModelScope, retry.requests)
 
     val filter: StateFlow<BrowseFilter> =
         combine(savedState.getStateFlow<String?>(GENRE, null), savedState.getStateFlow(SORT, Sort.NAME), ::BrowseFilter)

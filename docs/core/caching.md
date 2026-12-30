@@ -144,7 +144,7 @@ The user's own changes and changes from other devices reach a page the same way.
 - **Waiting holds no thread.**
 - **The count is read first,** by the loop and by the cache, so a change while a page is loading makes `wait_for_change` return at once and is never missed.
 - **Storing an answer is not a change,** so two pages showing the same list cannot wake each other forever.
-- **An error ends the feed.** The page keeps what it shows; retrying is a reload. The page still waits for the next change, and then reloads too. Without a server it could otherwise never show where the user [just left a film](playback.md#where-the-user-left).
+- **An error does not end the loop.** The page keeps what it shows, with the error beside it, and the next change asks again. Without a server it could otherwise never show where the user [just left a film](playback.md#where-the-user-left). On the desktop an error still ends the [`Feed`](../desktop-ui/structure.md#loading-data), so only a reload asks again.
 - **Only the visible page listens.** Hiding a page stops its feeds; showing it loads again.
 
 ## Decisions

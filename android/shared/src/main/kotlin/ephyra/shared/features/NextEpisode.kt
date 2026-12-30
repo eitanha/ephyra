@@ -15,12 +15,14 @@ import kotlinx.coroutines.flow.map
 data class NextEpisode(val item: Item?)
 
 /** The episode to go on with in a series. When it is watched to its end, the first one */
-fun Library.nextEpisode(seriesId: ItemId): Flow<UiState<NextEpisode>> = items(Query.NextUp(seriesId), 1).catchErrors().flatMapValue { next ->
-    if (next.isEmpty()) firstEpisode(seriesId).catchErrors() else flowOf(UiState(NextEpisode(next.first())))
+fun Library.nextEpisode(seriesId: ItemId): Flow<UiState<NextEpisode>> = items(Query.NextUp(seriesId), 1).toUiStates().flatMapValue { next ->
+    if (next.isEmpty()) firstEpisode(seriesId).toUiStates() else flowOf(UiState(NextEpisode(next.first())))
 }
 
 /** The specials come before the first season, so they are passed over. A long series can have more than 100 of them */
-private fun Library.firstEpisode(seriesId: ItemId): Flow<NextEpisode> {
+private fun Library.firstEpisode(seriesId: ItemId): Flow<Result<NextEpisode>> {
     val episodes = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = seriesId, sort = Sort.NAME))
-    return items(episodes, MAX_EPISODES).map { found -> NextEpisode(found.find { it.seasonNumber != 0u } ?: found.firstOrNull()) }
+    return items(episodes, MAX_EPISODES).map { answer ->
+        answer.map { found -> NextEpisode(found.find { it.seasonNumber != 0u } ?: found.firstOrNull()) }
+    }
 }

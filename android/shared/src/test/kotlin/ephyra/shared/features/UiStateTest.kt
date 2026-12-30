@@ -1,8 +1,6 @@
 package ephyra.shared.features
 
 import ephyra.core.CoreException
-import ephyra.shared.core.FakeLibrary
-import ephyra.shared.core.Library
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.awaitCancellation
@@ -107,16 +105,12 @@ class UiStateTest {
     }
 
     @Test
-    fun `after a problem it loads again once something changes`() = page {
+    fun `the first value after a problem waits for its first screen too`() = page {
         val problem = CoreException.Unreachable("refused")
-        val core = FakeLibrary()
-        var position = "old"
-        val source = flow { delay(10); emit(position); delay(100); throw problem }
-        val state = source.asUiState(backgroundScope, library = Library(core, UnconfinedTestDispatcher(testScheduler)))
-        backgroundScope.launch { delay(1000); position = "new"; core.version.value++ }
+        val source = flow { emit(UiState(error = problem)); delay(1000); emit(UiState("first")) }
+        val state = source.awaitFirst { delay(500) }.stateInKeepingLast(backgroundScope)
 
-        val before = listOf(0L to UiState(), 10L to UiState("old"), 110L to UiState("old", problem))
-        assertEquals(before + listOf(1010L to UiState("new"), 1110L to UiState("new", problem)), seen(state))
+        assertEquals(listOf(0L to UiState(), 0L to UiState(error = problem), 1500L to UiState("first")), seen(state))
     }
 
     @Test
