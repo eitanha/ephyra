@@ -28,7 +28,8 @@ impl StopStore for SqliteStopStore {
     }
 
     async fn save(&self, stop: &SavedStop) -> Result<(), Error> {
-        let (account_id, item_id, json) = (self.account_id.clone(), stop.report.item_id.0.clone(), to_json(stop)?);
+        let (account_id, item_id) = (self.account_id.clone(), stop.report.item_id.0.clone());
+        let json = serde_json::to_string(stop).map_err(Error::internal)?;
         let saved = self.database.run(move |database| {
             database.execute(
                 "INSERT INTO saved_stop (account, item, content) SELECT id, ?2, ?3 FROM account WHERE id = ?1
@@ -59,10 +60,6 @@ impl StopStore for SqliteStopStore {
 /// One that cannot be read acts as if it were missing
 fn from_json(json: &str) -> Option<SavedStop> {
     serde_json::from_str(json).inspect_err(|error| tracing::warn!("cannot read a saved stop: {error}")).ok()
-}
-
-fn to_json(stop: &SavedStop) -> Result<String, Error> {
-    serde_json::to_string(stop).map_err(Error::internal)
 }
 
 #[cfg(test)]
