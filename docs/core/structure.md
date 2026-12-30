@@ -86,6 +86,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 let details = self.requests.send_as(&*self.credentials, api::items::details(&id.0)).await?;
 ```
 
+- **What is asked for an account goes through `send_as`.** Only what also needs the server's id or the token itself, such as for the address of a stream, gets them from the `Credentials`.
 - **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.
 - **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Its times are `Ticks`, which become a `Duration` in whole milliseconds, as players count. Only the files around it turn them into ours.
 
