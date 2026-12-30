@@ -81,8 +81,12 @@ pub fn details(item: &str) -> Request<ItemDetails> {
 
 // In the integration: any request, to a server by its id
 let details = self.requests.send(&server, Some(&token), api::items::details(&id.0)).await?;    // ItemDetails
+
+// The same, to the server of an account and with its token
+let details = self.requests.send_as(&*self.credentials, api::items::details(&id.0)).await?;
 ```
 
+- **What is asked for an account goes through `send_as`.** Only what also needs the server's id or the token itself, such as for the address of a stream, gets them from the `Credentials`.
 - **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.
 - **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Its times are `Ticks`, which become a `Duration` in whole milliseconds, as players count. Only the files around it turn them into ours.
 
@@ -92,7 +96,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | --- | --- | --- | --- |
 | `library::Source` | [Finding items](server-data.md#library) | `items`, `count`, `genres`, `details` | `jellyfin::Library`; `playback::WithTrackChoices` and `library::WithCaching`, over any other `Source`; `playback::WithSavedStops`, over a `Cached` |
 | `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching`; `playback::WithSavedStops`, over any other `Cached` |
-| `library::Marks` | [Marking items](server-data.md#user-changes) as watched or favorite | `set` | `jellyfin::Marks`; `library::WithRefresh` and `playback::WithForgottenStops`, over any other `Marks` |
+| `library::MarkStore` | Keeping [the marks](server-data.md#user-changes) of items, as watched or favorite | `save` | `jellyfin::MarkStore`; `playback::WithForgottenStops`, over any other `MarkStore` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
 | `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `candidates`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
@@ -148,7 +152,7 @@ let items = session.library().items(query, 100).await?;
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
 - **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`.
-- **What the user changes has objects of its own,** beside the library, which only reads: `session.marks()` for [marks](server-data.md#user-changes), and `session.saved_tracks()` for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `client::Marks` and `client::SavedTracks` spawn each call as a [command](calls.md#calls-that-stop).
+- **What the user changes has objects of its own,** beside the library, which only reads: `session.marks()` for [marks](server-data.md#user-changes), and `session.saved_tracks()` for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `library::Marks` and `playback::SavedTracks` run each call as a [command](calls.md#calls-that-stop).
 
 ## Public API rules
 

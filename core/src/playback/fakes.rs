@@ -23,7 +23,7 @@ use super::{
 use crate::{
     Error,
     cache::{Cache, MemoryStore},
-    library::{Details, Filter, Item, ItemId, Kind, Mark, Marks, Query, Source, WithCaching},
+    library::{Details, Filter, Item, ItemId, Kind, Mark, MarkStore, Query, Source, WithCaching},
     runtime::Runtime,
 };
 
@@ -149,8 +149,8 @@ impl Source for Server {
 }
 
 #[async_trait]
-impl Marks for Server {
-    async fn set(&self, _: &ItemId, _: Mark) -> Result<(), Error> {
+impl MarkStore for Server {
+    async fn save(&self, _: &ItemId, _: Mark) -> Result<(), Error> {
         self.hear("mark", Duration::ZERO);
         sleep(Duration::from_secs(2)).await;
         Ok(())
@@ -193,7 +193,7 @@ impl Tv {
         let stops = Arc::new(SavedStops::new(store.clone(), on_change));
         let sender = Arc::new(StopSender::new(stops.clone(), server.clone(), server.clone(), server.clone()));
         let library = WithSavedStops::new(cached, stops.clone(), sender.clone(), Runtime::start().unwrap());
-        let marks = WithForgottenStops { marks: server.clone(), stops: stops.clone(), sender: sender.clone() };
+        let marks = WithForgottenStops { store: server.clone(), stops: stops.clone(), sender: sender.clone() };
         Self { server, store, stops, sender, library, marks, changes }
     }
 

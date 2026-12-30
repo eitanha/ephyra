@@ -3,7 +3,7 @@ mod item;
 mod marks;
 mod version;
 
-pub use marks::Marks;
+pub use marks::MarkStore;
 
 use std::sync::Arc;
 
@@ -31,11 +31,7 @@ pub struct Library {
 }
 
 impl Library {
-    async fn send<T: Send + 'static>(&self, request: Request<T>) -> Result<T, Error> {
-        Ok(self.send_with_server_id(request).await?.1)
-    }
-
-    /// Also says which server answered, since pictures have to know
+    /// Also says which server answered, since pictures have to know. What has none goes through `Requests::send_as`
     async fn send_with_server_id<T: Send + 'static>(&self, request: Request<T>) -> Result<(String, T), Error> {
         let (server_id, token) = self.credentials.get().await?;
         let answer = self.requests.send(&server_id, Some(&token), request).await?;
@@ -60,7 +56,7 @@ impl Library {
         if count.is_none_or(|count| count <= 0) {
             return Ok(Vec::new());
         }
-        self.send(request).await
+        self.requests.send_as(&*self.credentials, request).await
     }
 }
 
@@ -74,7 +70,8 @@ impl Source for Library {
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
         let count_only = [("limit", "0".into()), ("enableTotalRecordCount", "true".into())];
         let params = filter_params(filter).into_iter().chain(count_only).collect();
-        Ok(self.send(api::items::count(params)).await?.total_record_count)
+        let count = self.requests.send_as(&*self.credentials, api::items::count(params)).await?;
+        Ok(count.total_record_count)
     }
 
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
@@ -83,7 +80,7 @@ impl Source for Library {
             ("sortBy", "SortName".into()),
             ("enableTotalRecordCount", "false".into()),
         ];
-        let genres = self.send(api::items::genres(params)).await?;
+        let genres = self.requests.send_as(&*self.credentials, api::items::genres(params)).await?;
         Ok(genres.items.into_iter().map(|genre| genre.name).collect())
     }
 

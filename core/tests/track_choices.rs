@@ -284,7 +284,7 @@ async fn of_two_choices_that_are_not_saved_yet_the_last_one_counts() {
     slow_down(&show, Duration::from_millis(500)).await;
     let both = show.session.library().details(ItemId("both".into())).await.unwrap();
     let tracks = show.session.saved_tracks();
-    let choose = |selection| tracks.choose(both.item.clone(), both.versions[0].clone(), selection);
+    let choose = |selection| tracks.clone().choose(both.item.clone(), both.versions[0].clone(), selection);
 
     let off = async {
         sleep(Duration::from_millis(50)).await;
@@ -325,6 +325,20 @@ async fn a_setting_that_is_off_also_holds_while_a_choice_is_being_saved() {
     let (next, ..) = next_after(&show, Selection::Subtitles(None)).await;
 
     assert_eq!(next, (Some(1), Some(3)));
+}
+
+#[tokio::test]
+async fn a_choice_that_is_being_saved_leaves_the_other_one_as_it_was() {
+    let show = Show::new().await;
+    show.choose("both", Selection::Audio(2)).await.unwrap();
+    show.defaults("both").await;
+    slow_down(&show, Duration::from_millis(300)).await;
+
+    let (next, came_first, saved) = next_after(&show, Selection::Subtitles(None)).await;
+
+    saved.unwrap();
+    assert_eq!((next, came_first), ((Some(2), None), true));
+    assert_eq!(show.saved("audio").unwrap()["language"], "spa");
 }
 
 #[tokio::test]

@@ -5,26 +5,26 @@ use async_trait::async_trait;
 use super::{SavedStops, StopSender};
 use crate::{
     Error,
-    library::{ItemId, Mark, Marks},
+    library::{ItemId, Mark, MarkStore},
 };
 
 /// Once something is marked as watched or not, it does not matter any more where the user left it. So its stops are
 /// forgotten, and none arrives after the mark and undoes it
 pub struct WithForgottenStops {
-    pub marks: Arc<dyn Marks>,
+    pub store: Arc<dyn MarkStore>,
     pub stops: Arc<SavedStops>,
     pub sender: Arc<StopSender>,
 }
 
 #[async_trait]
-impl Marks for WithForgottenStops {
-    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
+impl MarkStore for WithForgottenStops {
+    async fn save(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
         if let Mark::Favorite(_) = mark {
-            return self.marks.set(item_id, mark).await;
+            return self.store.save(item_id, mark).await;
         }
         self.stops.wait_until_saved(item_id).await;
         let _paused = self.sender.pause().await;
-        self.marks.set(item_id, mark).await?;
+        self.store.save(item_id, mark).await?;
         self.stops.forget_in(item_id).await;
         Ok(())
     }
@@ -56,7 +56,7 @@ mod tests {
                 sleep(Duration::from_millis(100)).await;
                 assert_eq!(tv.stored().is_empty(), is_closing);
 
-                tv.marks.set(&ItemId(marked.into()), Mark::Watched(true)).await.unwrap();
+                tv.marks.save(&ItemId(marked.into()), Mark::Watched(true)).await.unwrap();
 
                 assert_eq!(reporting.await.unwrap(), Ok(()));
                 assert_eq!(tv.server.heard_in_order(), [("start", 100), ("progress", 100), ("mark", 0)]);
@@ -74,7 +74,7 @@ mod tests {
         leave_at(playback, 700);
         sleep(Duration::from_millis(900)).await; // The next attempt is a second after the first
 
-        tv.marks.set(&ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
+        tv.marks.save(&ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
 
         assert_eq!(reporting.await.unwrap(), Ok(()));
         assert_eq!(tv.server.heard_in_order(), [("start", 100), ("stop", 700), ("mark", 0)]);

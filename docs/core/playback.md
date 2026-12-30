@@ -237,7 +237,7 @@ Known limits:
 | `StopStore` | Keeps them on the device. Implemented by `SqliteStopStore` |
 | `StopSender` | Decides when to send a saved stop, and whether it still counts |
 | `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, and has them sent when one came. A decorator around `library::Cached` |
-| `WithForgottenStops` | Lets a mark as watched or unwatched delete the saved stops, and none arrive after it. A decorator around `library::Marks` |
+| `WithForgottenStops` | Lets a mark as watched or unwatched delete the saved stops, and none arrive after it. A decorator around `library::MarkStore` |
 | `Clock` | Tells the time by the clock of the server. Implemented by `jellyfin::Clock` |
 | `SavedTracks` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and what is not saved yet |
 | `TrackChoiceStore` | Keeps those choices, and knows nothing of order. Implemented by `jellyfin::TrackChoiceStore` |

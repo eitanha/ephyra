@@ -223,36 +223,27 @@ fn items_request(query: &Query, limit: u32) -> Request<api::Items> {
 session.marks().set(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
 ```
 
-They go through a trait of their own, `Marks`, also in `library`:
-
-```rust
-/// What the user says about items
-#[async_trait]
-pub trait Marks: Send + Sync {
-    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
-}
-```
-
-| Implementation | What it does |
-| --- | --- |
-| `jellyfin::Marks` | Tells the server: `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite` |
-| `library::WithRefresh` | Takes any `Marks`, and makes every stored answer [out of date](caching.md) after a mark |
-| [`playback::WithForgottenStops`](playback.md#sending-it-later) | Takes any `Marks`, and deletes where the user left something that is marked as watched or unwatched. This is what pages use |
-
-- **A [command](calls.md#calls-that-stop):** it finishes even if the page closes, because `client::Marks` spawns it:
+They go through `library::Marks`. It is a [command](calls.md#calls-that-stop), so it finishes even if the page closes:
 
 ```rust
 pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-    let marks = self.inner.clone();
-    self.runtime.run_command(async move { marks.set(&item_id, mark).await }).await
+    let (store, on_change) = (self.store.clone(), self.on_change.clone());
+    let save = async move {
+        store.save(&item_id, mark).await?;
+        on_change();    // makes every stored answer out of date
+        Ok(())
+    };
+    self.runtime.run_command(save).await
 }
 ```
 
+Its `MarkStore` tells the server. `jellyfin::MarkStore` sends a `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite`. [`playback::WithForgottenStops`](playback.md#sending-it-later) is around it, and deletes where the user left something that is marked as watched or unwatched.
+
 - **A mark as watched or unwatched** first waits for a [stop](playback.md#where-the-user-left) that is still to be saved or on its way, and then deletes the position that is saved for the item.
 - **A mark as watched says when,** with `datePlayed` by the clock of the server, as Jellyfin's own web app does. Otherwise something that was played before keeps its old date, and another device cannot tell that the mark is newer than a [position that waits there](playback.md#sending-it-later). So the item moves to the front of `History`, and Jellyfin counts it as played once more. For a series or season that goes for each episode.
-- **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
+- **Accepted:** every stored answer is [out of date](caching.md), so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue for marks.
-- **Showing a mark before the server answers** can be added later as decorators around `Marks` and `Cached`, without changing the pages or the platforms.
+- **Showing a mark before the server answers** can be added later as decorators around `MarkStore` and `Cached`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is [saved on the device](playback.md#where-the-user-left) until the server has it, so the resume point is not lost.
 
 ## Decisions

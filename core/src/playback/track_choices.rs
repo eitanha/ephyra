@@ -12,8 +12,9 @@ use crate::{
 pub trait TrackChoiceStore: Send + Sync {
     /// What is kept, also when the user's account does not remember it any more
     async fn get(&self, series_id: &ItemId) -> Result<(TrackChoices, Remembered), Error>;
-    /// Does nothing when the user's account does not remember them. One at a time: two at once could lose one
-    async fn save(&self, series_id: &ItemId, choice: TrackChoice) -> Result<(), Error>;
+    /// Leaves out what the user's account does not remember, and keeps what is saved where nothing is chosen here. One at
+    /// a time: two at once could lose one
+    async fn save(&self, series_id: &ItemId, choices: TrackChoices) -> Result<(), Error>;
 }
 
 /// Which choices the user's account remembers at all
@@ -23,7 +24,7 @@ pub struct Remembered {
     pub subtitles: bool,
 }
 
-/// What every episode of a series starts with. None when the user never chose
+/// What the user chose for a series. None where they did not choose
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct TrackChoices {
     pub audio: Option<TrackDescription>,
@@ -31,11 +32,26 @@ pub struct TrackChoices {
 }
 
 impl TrackChoices {
-    pub fn with(self, choice: TrackChoice) -> Self {
-        match choice {
-            TrackChoice::Audio(audio) => Self { audio: Some(audio), ..self },
-            TrackChoice::Subtitles(subtitles) => Self { subtitles: Some(subtitles), ..self },
+    /// The one that the user made in a file. None when it has no such track
+    pub fn new(version: &Version, selection: Selection) -> Option<Self> {
+        let mut choices = Self::default();
+        match selection {
+            Selection::Audio(index) => {
+                let track = version.audio.iter().find(|track| track.index == index)?;
+                choices.audio = Some(track.into());
+            }
+            Selection::Subtitles(None) => choices.subtitles = Some(SubtitleChoice::Off),
+            Selection::Subtitles(Some(index)) => {
+                let track = version.subtitles.iter().find(|track| track.index == index)?;
+                choices.subtitles = Some(SubtitleChoice::Track(track.into()));
+            }
         }
+        Some(choices)
+    }
+
+    /// These, and the older ones where nothing is chosen here
+    pub fn or(self, older: Self) -> Self {
+        Self { audio: self.audio.or(older.audio), subtitles: self.subtitles.or(older.subtitles) }
     }
 
     pub fn only(self, remembered: Remembered) -> Self {
@@ -47,43 +63,17 @@ impl TrackChoices {
 
     /// Makes them the defaults of a file. Where nothing fits, the server's stay
     pub fn apply(&self, version: &mut Version) {
-        let audio = version.audio.iter().map(|track| (track.index, track.into()));
-        let default = version.default_audio;
-        if let Some(index) = self.audio.as_ref().and_then(|choice| choice.find(audio, default)) {
-            version.default_audio = Some(index);
+        if let Some(choice) = &self.audio {
+            let tracks = version.audio.iter().map(|track| (track.index, track.into()));
+            version.default_audio = choice.find(tracks, version.default_audio).or(version.default_audio);
         }
-
-        let subtitles = version.subtitles.iter().map(|track| (track.index, track.into()));
         match &self.subtitles {
             None => {}
             Some(SubtitleChoice::Off) => version.default_subtitles = None,
             Some(SubtitleChoice::Track(choice)) => {
+                let tracks = version.subtitles.iter().map(|track| (track.index, track.into()));
                 version.default_subtitles =
-                    choice.find(subtitles, version.default_subtitles).or(version.default_subtitles);
-            }
-        }
-    }
-}
-
-/// One thing that the user chose
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TrackChoice {
-    Audio(TrackDescription),
-    Subtitles(SubtitleChoice),
-}
-
-impl TrackChoice {
-    /// None when the file has no such track
-    pub fn new(version: &Version, selection: Selection) -> Option<Self> {
-        match selection {
-            Selection::Audio(index) => {
-                let track = version.audio.iter().find(|track| track.index == index)?;
-                Some(Self::Audio(track.into()))
-            }
-            Selection::Subtitles(None) => Some(Self::Subtitles(SubtitleChoice::Off)),
-            Selection::Subtitles(Some(index)) => {
-                let track = version.subtitles.iter().find(|track| track.index == index)?;
-                Some(Self::Subtitles(SubtitleChoice::Track(track.into())))
+                    choice.find(tracks, version.default_subtitles).or(version.default_subtitles);
             }
         }
     }

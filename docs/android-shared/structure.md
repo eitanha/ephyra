@@ -103,7 +103,7 @@ fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow
 - **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
 - **The stored answer comes again only when it differs** from what the flow gave last. Otherwise the notice that the server is away would go and come back with every change.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
-- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
+- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data. Only `SavedTracks.choose` logs its own, because the Details page and the player would both do just that.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/caching.md).
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/calls.md#calls-that-stop).
