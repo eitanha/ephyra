@@ -18,7 +18,7 @@ QML pages declare the data they show. Loading, cancelling and reaching the GUI t
 
 | Part | Does |
 | --- | --- |
-| [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `items`, `details` and `mark`. The first two return a `Feed` |
+| [`Library`](#library) | Wraps the core's library, as [Kotlin's does](../android-shared/structure.md#core-library): `items` and `details`, which return a `Feed` |
 | `Feed` | Values that arrive over time, until an error ends it. `receive` awaits them on the core's [async workers](../core/calls.md#runtime-and-threads), through `client.runtime()`, and calls a function with each one that differs from the one before. Knows nothing about Qt, so it is tested without it |
 | `Load` | A running load, returned by `receive`. Dropping it stops the load |
 | `on_ui` | One shared function. Turns a `QObject`'s method into one any thread can call: it runs on the GUI thread, through CXX-Qt's `queue`, and does nothing if the object is gone |
@@ -74,17 +74,13 @@ impl Library {
 
     // details is the same loop, with cached_details and details
     pub fn details(&self, id: ItemId) -> Feed<Details> { ... }
-
-    pub async fn mark(&self, id: ItemId, mark: Mark) -> Result<(), Error> {
-        self.core.mark(id, mark).await
-    }
 }
 ```
 
-QML does not call `items` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around this library:
+QML does not call `items` or `details`; it declares a `MediaList` or `MediaDetails`. It marks items on the `QObject` around the core's [`library::Marks`](../core/server-data.md#user-changes):
 
 ```qml
-onClicked: app.library.markWatched(movie.id, true)
+onClicked: app.marks.setWatched(movie.id, true)
 ```
 
 The call returns at once. When the server has answered, the signal `marked(id, error)` says how it went, so a button can show that it is busy. `error` is empty if it worked.

@@ -30,6 +30,8 @@ async fn sign_out(&self, account_id: String) -> Result<(), Error> {
 }
 ```
 
+A command takes along only what it needs, as here. One that changes the component's own state takes all of it: `SavedTracks::choose` is called on `self: Arc<Self>`.
+
 Since a call can stop at any `.await`, the state must be valid at every one:
 
 - **Memory changes in one step,** after the waiting is done. A standard lock held across an `.await` does not compile, because the core's futures must be `Send`.
@@ -51,12 +53,13 @@ Network calls use `await` and hold no thread while waiting. Rust ships no event 
 
 - Two workers, not one, so parsing a large response never delays a button press; no more, to stay light on the TV.
 - **Name lookups have threads of their own.** Without internet Android can take half a minute to give up on a name, and nothing can stop that earlier. On the threads of SQLite, two of them would keep every page from what is stored. So the blocking pool is a second, very small runtime.
-- **Only the edges and commands use the runtime.** `jellyfin`, `database`, the `SecretStore` calls and commands are given a share of it. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
+- **Only the edges, commands and what has a time limit use the runtime.** `jellyfin`, `database`, the `SecretStore` calls and commands are given a share of it, and so is `SavedTracks`, since tokio's timers only work on its threads. Everything between them is plain async code that runs on whichever thread awaits it, so callers need no tokio of their own.
 
 | Work | Uses |
 | --- | --- |
 | A network request, a session's WebSocket | `spawn` inside `tokio-util`'s `AbortOnDropHandle`, which stops it when dropped |
 | A command | `Runtime::run_command`: `spawn` alone, which lets it finish |
+| What is not worth a long wait, such as [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) | `Runtime::run_with_timeout`: the same as a network request, with a limit |
 | SQLite, `SecretStore` | `Runtime::run_blocking` |
 
 - **Code between the edges never uses tokio's timers or `tokio::spawn`.** It may run on a Kotlin thread, where they panic.

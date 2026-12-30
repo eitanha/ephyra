@@ -5,6 +5,7 @@ use secrecy::SecretString;
 use super::{api, error};
 use crate::{
     Error,
+    account::Credentials,
     server::{Address, Connection},
 };
 
@@ -17,6 +18,16 @@ pub struct Requests {
 impl Requests {
     pub fn new(api: api::Client, connection: Connection) -> Self {
         Self { api, connection }
+    }
+
+    /// As one account, to its server
+    pub async fn send_as<T: Send + 'static>(
+        &self,
+        account: &dyn Credentials,
+        request: api::Request<T>,
+    ) -> Result<T, Error> {
+        let (server_id, token) = account.get().await?;
+        self.send(&server_id, Some(&token), request).await
     }
 
     /// Without a token, the request is signed out

@@ -8,6 +8,9 @@ import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
+import ephyra.shared.core.Marks
+import ephyra.shared.core.SavedTracks
+import ephyra.shared.core.SelectedTrack
 import ephyra.shared.features.Retry
 import ephyra.shared.features.awaitFirst
 import ephyra.shared.features.stateInKeepingLast
@@ -20,7 +23,9 @@ import kotlinx.coroutines.launch
 
 /** The page of one item, and what the user chooses on it before they play it. [initialImages] is what its loading screen waits for */
 class DetailsViewModel(
-    private val library: Library,
+    library: Library,
+    private val marks: Marks,
+    private val savedTracks: SavedTracks,
     private val itemId: ItemId,
     private val retry: Retry,
     initialImages: (DetailsPage) -> InitialImages,
@@ -31,6 +36,10 @@ class DetailsViewModel(
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(viewModelScope, retry.requests)
 
+    init {
+        viewModelScope.launch { savedTracks.choices.collect(::follow) }
+    }
+
     fun retry() = retry.request()
 
     fun selectSeason(seasonId: ItemId) = selected.update { it.copy(seasonId = seasonId) }
@@ -38,10 +47,25 @@ class DetailsViewModel(
     /** Another file has other tracks */
     fun selectVersion(versionId: String) = selected.update { it.copy(versionId = versionId, audio = null, subtitles = null) }
 
-    fun select(selection: PlaybackSelection) = selected.update {
-        when (selection) {
-            is PlaybackSelection.Audio -> it.copy(audio = selection)
-            is PlaybackSelection.Subtitles -> it.copy(subtitles = selection)
+    /** In an episode it is also remembered for the whole series */
+    fun select(selection: PlaybackSelection) {
+        selected.update { it.with(selection) }
+
+        val page = page.value.value ?: return
+        val version = page.media?.version ?: return
+        viewModelScope.launch { savedTracks.choose(SelectedTrack(page.details.item, version, selection)) }
+    }
+
+    /** What the user chooses later counts, also when that is in the player while this page is behind it */
+    private fun follow(track: SelectedTrack) {
+        val page = page.value.value ?: return
+        val item = page.details.item
+
+        val isThisFile = track.item.id == item.id && track.version.id == page.media?.version?.id
+        val isSameSeries = item.seriesId != null && track.item.seriesId == item.seriesId
+        when {
+            isThisFile -> selected.update { it.with(track.selection) }
+            isSameSeries -> selected.update { it.without(track.selection) } // The new defaults have it
         }
     }
 
@@ -49,7 +73,7 @@ class DetailsViewModel(
     fun mark(mark: Mark) {
         viewModelScope.launch {
             try {
-                library.mark(itemId, mark)
+                marks.set(itemId, mark)
             } catch (error: CoreException) {
                 Log.warn("details", "cannot mark it: $error")
             }

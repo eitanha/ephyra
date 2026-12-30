@@ -4,6 +4,7 @@ import ephyra.core.Details
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.MediaVersion
+import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.features.SeasonEpisodes
 
@@ -20,5 +21,5 @@ data class DetailsPage(
     val media: SelectedMedia? = null,
 )
 
-/** The version and the tracks that will play. A series has none */
-data class SelectedMedia(val version: MediaVersion, val tracks: PlaybackTracks)
+/** The version and the tracks that will play. [selections] are only those that the user chose here. A series has none */
+data class SelectedMedia(val version: MediaVersion, val tracks: PlaybackTracks, val selections: List<PlaybackSelection> = emptyList())

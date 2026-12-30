@@ -1,6 +1,9 @@
 mod details;
 mod item;
+mod marks;
 mod version;
+
+pub use marks::MarkStore;
 
 use std::sync::Arc;
 
@@ -13,7 +16,7 @@ use super::{
 use crate::{
     Error,
     account::Credentials,
-    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort, Source},
+    library::{Details, Filter, Item, ItemId, Kind, Query, Sort, Source},
 };
 
 /// Without it, a server can be set up to answer with a collection in place of the movies in it
@@ -28,11 +31,7 @@ pub struct Library {
 }
 
 impl Library {
-    async fn send<T: Send + 'static>(&self, request: Request<T>) -> Result<T, Error> {
-        Ok(self.send_with_server_id(request).await?.1)
-    }
-
-    /// Also says which server answered, since pictures have to know
+    /// Also says which server answered, since pictures have to know. What has none goes through `Requests::send_as`
     async fn send_with_server_id<T: Send + 'static>(&self, request: Request<T>) -> Result<(String, T), Error> {
         let (server_id, token) = self.credentials.get().await?;
         let answer = self.requests.send(&server_id, Some(&token), request).await?;
@@ -57,7 +56,7 @@ impl Library {
         if count.is_none_or(|count| count <= 0) {
             return Ok(Vec::new());
         }
-        self.send(request).await
+        self.requests.send_as(&*self.credentials, request).await
     }
 }
 
@@ -71,7 +70,8 @@ impl Source for Library {
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
         let count_only = [("limit", "0".into()), ("enableTotalRecordCount", "true".into())];
         let params = filter_params(filter).into_iter().chain(count_only).collect();
-        Ok(self.send(api::items::count(params)).await?.total_record_count)
+        let count = self.requests.send_as(&*self.credentials, api::items::count(params)).await?;
+        Ok(count.total_record_count)
     }
 
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error> {
@@ -80,7 +80,7 @@ impl Source for Library {
             ("sortBy", "SortName".into()),
             ("enableTotalRecordCount", "false".into()),
         ];
-        let genres = self.send(api::items::genres(params)).await?;
+        let genres = self.requests.send_as(&*self.credentials, api::items::genres(params)).await?;
         Ok(genres.items.into_iter().map(|genre| genre.name).collect())
     }
 
@@ -89,19 +89,6 @@ impl Source for Library {
         let extras = self.extras(item_id, &details).await?;
         let unknown = || Error::Server { detail: format!("{item_id} is of a kind we do not know") };
         details::details(details, extras, &server_id).ok_or_else(unknown)
-    }
-
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        let intros = self.send(api::items::intros(version_id)).await?;
-        Ok(intros.items.first().and_then(version::intro))
-    }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        let request = match mark {
-            Mark::Watched(on) => api::items::set_played(&item_id.0, on),
-            Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
-        };
-        self.send(request).await
     }
 }
 

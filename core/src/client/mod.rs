@@ -22,8 +22,8 @@ use crate::{
         self, Requests,
         api::{self, Identity},
     },
-    library::WithCaching,
-    playback::{Starter, WithRefresh},
+    library::{Marks, WithCaching},
+    playback::{SavedTracks, Starter, WithRefresh, WithTrackChoices},
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
@@ -110,7 +110,16 @@ impl Client {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
         let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
-        let library = Arc::new(WithCaching::new(Arc::new(server), cache.clone()));
+        let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
+        let changed = cache.clone();
+        let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
+        let saved_tracks = Arc::new(SavedTracks::new(Arc::new(choices), self.runtime.clone(), on_change.clone()));
+        // Inside the cache, so that stored answers have the choices in them
+        let source = WithTrackChoices { source: Arc::new(server), saved: saved_tracks.clone() };
+        let library = Arc::new(WithCaching::new(Arc::new(source), cache));
+
+        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone() };
+        let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change: on_change.clone() };
 
         let streams = jellyfin::Streams {
             api: self.api.clone(),
@@ -119,7 +128,7 @@ impl Client {
             addresses: self.addresses.clone(),
         };
         let reports = jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() };
-        let reports = WithRefresh { reports: Arc::new(reports), on_change: Arc::new(move || cache.invalidate()) };
+        let reports = WithRefresh { reports: Arc::new(reports), on_change };
         let starter = Starter::new(
             library.clone(),
             Arc::new(streams),
@@ -128,6 +137,7 @@ impl Client {
             Arc::new(SystemTime::now),
         );
 
+        let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
         let sheets = jellyfin::SheetFinder {
             api: self.api.clone(),
             credentials: account.clone(),
@@ -135,8 +145,11 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library, self.runtime.clone())),
+            library: Arc::new(Library::new(library)),
+            marks: Arc::new(marks),
+            saved_tracks,
             starter,
+            intros: Arc::new(intros),
             sheets: Arc::new(sheets),
             account,
         })

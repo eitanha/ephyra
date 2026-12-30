@@ -33,7 +33,18 @@ data class DetailsSelection(
     val versionId: String? = null,
     val audio: PlaybackSelection.Audio? = null,
     val subtitles: PlaybackSelection.Subtitles? = null,
-)
+) {
+    fun with(selection: PlaybackSelection) = when (selection) {
+        is PlaybackSelection.Audio -> copy(audio = selection)
+        is PlaybackSelection.Subtitles -> copy(subtitles = selection)
+    }
+
+    /** Nothing is chosen any more of what [selection] is about */
+    fun without(selection: PlaybackSelection) = when (selection) {
+        is PlaybackSelection.Audio -> copy(audio = null)
+        is PlaybackSelection.Subtitles -> copy(subtitles = null)
+    }
+}
 
 /** Puts the page of one item together from the library. When a part of it fails, the rest stays, and so does every choice */
 class DetailsLoader(private val library: Library, private val itemId: ItemId) {
@@ -82,5 +93,5 @@ private fun selectMedia(details: Details, selection: DetailsSelection): Selected
     val version = details.versions.find { it.id == selection.versionId } ?: details.versions.firstOrNull() ?: return null
     val audio = selection.audio?.v1 ?: version.defaultAudio ?: version.audio.firstOrNull()?.index
     val subtitles = if (selection.subtitles == null) version.defaultSubtitles else selection.subtitles.v1
-    return SelectedMedia(version, PlaybackTracks(audio, subtitles))
+    return SelectedMedia(version, PlaybackTracks(audio, subtitles), listOfNotNull(selection.audio, selection.subtitles))
 }

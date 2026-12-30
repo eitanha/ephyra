@@ -6,7 +6,7 @@ use super::to_u32;
 use crate::{
     image::Previews,
     integrations::jellyfin::api,
-    library::{AudioTrack, Intro, Range, SubtitleTrack, Version, VideoTrack},
+    library::{AudioTrack, Range, SubtitleTrack, Version, VideoTrack},
 };
 
 /// `server_id` is who sent it
@@ -93,8 +93,4 @@ fn range(name: &str) -> Range {
         _ if name.starts_with("DOVI") && name != "DOVIInvalid" => Range::DolbyVision,
         _ => Range::Sdr,
     }
-}
-
-pub fn intro(segment: &api::Segment) -> Option<Intro> {
-    Some(Intro { start: segment.start.duration()?, end: segment.end.duration()? })
 }

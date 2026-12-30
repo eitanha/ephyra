@@ -50,9 +50,14 @@ class Library(
             core.waitForChange(sinceVersion = version)
         }
     }.distinctUntilChanged().flowOn(dispatcher)
-
-    suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 }
+```
+
+What the user changes has classes of its own beside it, and all three come from the `Session`:
+
+```kotlin
+session.marks.set(itemId, Mark.Watched(true))
+session.savedTracks.choose(SelectedTrack(item, version, selection))
 ```
 
 A page asks for what it wants, and gets every update by itself:
@@ -98,7 +103,7 @@ fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow
 - **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
 - **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
-- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
+- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data. Only `SavedTracks.choose` logs its own, because the Details page and the player would both do just that.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/caching.md).
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/calls.md#calls-that-stop).
@@ -209,7 +214,9 @@ data class Featured(val title: Item, val playItem: Item)
 
 - **The seasons are the same part on both pages, and in the player:** `Library.seasonEpisodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
-- **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Without a choice, the core takes the defaults of the user's account.
+- **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Only what they chose goes along: after a choice of audio alone, the core still takes [the default](../core/playback.md#tracks-for-a-whole-show) for the subtitles. The page can still show an older one, from a stored answer.
+- **A track chosen here or in the player is also remembered for the whole show,** with `SavedTracks.choose`. When that fails, it is only logged, and the choice holds for what plays now.
+- **The last choice counts, wherever it was made.** `SavedTracks.choices` tells the pages that are still open. The page behind the player takes over a choice for its own file. After a choice in another episode of its show, it has the new defaults again.
 - **The page only waits for its top:** the picture and the logo. No section is a part of its [first screen](#the-first-screen), although the first one looks in at the bottom. The user can play without it, so it appears when it is there.
 - **`sections()` says what is below the top, and in which order.** Both apps build their page from it.
 - **Other parts come later.** Seasons and "More like this" are null until they arrive. `sections()` ends before a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.
@@ -329,10 +336,11 @@ class ExoPlayerBackend(
 - **`Paused` means someone paused,** so it follows `playWhenReady`. `isPlaying` also turns false while buffering.
 - **The player page's view model creates the player and releases it,** so its memory is only used while something plays.
 - **The UI plays, pauses and seeks** on ExoPlayer directly.
-- **Where the intro is** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
+- **[Where the intro is](../core/playback.md#intros)** is asked once for each file of an episode, while it starts to play, and never for a movie. Without an answer the page has no button for it.
 - **The page follows the item's details while it plays.** It opens with what is stored, which can be from before the server got another file, made the previews, or had a next episode. For a series, the server says which episode to play before anything opens.
 - **The episodes before and after the one that plays** come from one request, while it starts to play. Without an answer the page has no buttons for them.
 - **The seasons in the player load when the user opens the list,** and it starts at the episode that plays each time. So starting a film does not wait for more requests.
+- **New default tracks during playback change nothing that plays.** They come after each choice of the user, and `SeekPreviewState` only starts again when the pictures are others.
 - **The backend says which tracks play,** as a `StateFlow`. The menus show those, so a selection that failed never shows as selected.
 - **ExoPlayer selects tracks once it has read them from the file,** which is after `load`. So `StreamTrackSelector` keeps what is wanted, and selects it each time the tracks change.
 - **A playback lasts as long as the page is visible.** When the app is left, it stops, and the TV has its decoder back. Coming back starts again at the same position, with the same tracks, and still paused if it was. This also holds after Android closed the app in the background: `PlaybackSnapshot` is in `SavedStateHandle`, read from the player when Android asks for it.

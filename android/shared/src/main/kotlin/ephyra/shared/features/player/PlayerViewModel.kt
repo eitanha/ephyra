@@ -10,6 +10,8 @@ import ephyra.core.Item
 import ephyra.core.Kind
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
+import ephyra.core.PlaybackTracks
+import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.Session
 import ephyra.shared.features.PlaybackRequest
 import ephyra.shared.features.Retry
@@ -32,6 +34,7 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.mapLatest
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
 
 /** Plays one item for as long as its page is visible. Coming back to the page goes on from the same place */
 class PlayerViewModel(
@@ -47,7 +50,7 @@ class PlayerViewModel(
     private val selections = MutableSharedFlow<PlaybackSelection>(extraBufferCapacity = 1)
 
     val player = video.player
-    val assSubtitles = video.assSubtitles
+    val assSubtitles get() = video.assSubtitles
     val status = player.status().stateIn(viewModelScope, SharingStarted.WhileSubscribed(), PlayerStatus())
 
     /** Null until the film is open. It closes when the page goes away, and what the user does before it is open again would be lost */
@@ -69,8 +72,12 @@ class PlayerViewModel(
         savedState.setSavedStateProvider(SNAPSHOT) { snapshot()?.toBundle() ?: Bundle() }
     }
 
+    /** In an episode it is also remembered for the whole series */
     fun select(selection: PlaybackSelection) {
         selections.tryEmit(selection)
+
+        val playing = nowPlaying.value.value ?: return
+        viewModelScope.launch { session.savedTracks.choose(SelectedTrack(playing.item, playing.version, selection)) }
     }
 
     fun retry() = retry.request()
@@ -96,7 +103,7 @@ class PlayerViewModel(
             start = (snapshot?.position ?: request.start)?.toJavaDuration(),
             paused = snapshot?.isPaused ?: false,
             versionId = request.versionId,
-            tracks = snapshot?.tracks ?: request.tracks,
+            selections = snapshot?.tracks?.toSelections() ?: request.selections,
         )
         emit(false)
         session.play(item.id, video, config, selections)
@@ -114,10 +121,14 @@ class PlayerViewModel(
 
     /** Without an answer there is only no button for it. A server older than Jellyfin 10.10 has none */
     private suspend fun loadIntro(versionId: String): Intro? = try {
-        library.intro(versionId)
+        session.intro(versionId)
     } catch (_: CoreException) {
         null
     }
+
+    /** All of them, since what played goes on */
+    private fun PlaybackTracks.toSelections() =
+        listOfNotNull(audio?.let { PlaybackSelection.Audio(it) }, PlaybackSelection.Subtitles(subtitles))
 
     private companion object {
         const val SNAPSHOT = "snapshot"

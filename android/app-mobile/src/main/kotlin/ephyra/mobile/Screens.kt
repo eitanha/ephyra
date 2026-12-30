@@ -52,7 +52,8 @@ class Leave(val switchUser: () -> Unit, val signIn: () -> Unit)
 @Composable
 fun Screens(user: SessionViewModel, appContainer: AppContainer, leave: Leave) {
     val navigator = rememberNavigator(Destination.Home)
-    val library = user.session.library
+    val session = user.session
+    val library = session.library
     val retry = user.retry
     val pictures by rememberUpdatedState(rememberFirstPictures()) // A view model stays when the screen turns
 
@@ -78,7 +79,7 @@ fun Screens(user: SessionViewModel, appContainer: AppContainer, leave: Leave) {
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.itemId, retry) { pictures.details(it) } },
+                viewModel { DetailsViewModel(library, session.marks, session.savedTracks, page.itemId, retry) { pictures.details(it) } },
                 play = { navigator.openPlayer(page, it) },
                 open = { navigator.openDetails(page, it) },
                 openInSeries = { navigator.replaceInSeries(page, it) },
@@ -91,8 +92,8 @@ fun Screens(user: SessionViewModel, appContainer: AppContainer, leave: Leave) {
 
             PlayerScreen(
                 viewModel {
-                    val previews = appContainer.seekPreviewLoader(user.session, previewWidth)
-                    PlayerViewModel(user.session, page.toPlaybackRequest(), appContainer.createVideoPlayer(), previews, createSavedStateHandle())
+                    val previews = appContainer.seekPreviewLoader(session, previewWidth)
+                    PlayerViewModel(session, page.toPlaybackRequest(), appContainer.createVideoPlayer(), previews, createSavedStateHandle())
                 },
                 settings,
                 leaves = navigator.current != page,

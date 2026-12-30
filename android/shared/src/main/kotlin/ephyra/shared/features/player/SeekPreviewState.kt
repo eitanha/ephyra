@@ -7,7 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
-import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.distinctUntilChangedBy
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.merge
@@ -27,7 +27,7 @@ class SeekPreviewState(
     private val position = MutableStateFlow<Duration?>(null)
 
     @OptIn(ExperimentalCoroutinesApi::class)
-    val preview = version.distinctUntilChanged()
+    val preview = version.distinctUntilChangedBy { it.previews } // Its default tracks can change while it plays
         .flatMapLatest { merge(loader.preview(it, position), downloadSheets(it)) }
         .stateIn(scope, SharingStarted.WhileSubscribed(), null)
 

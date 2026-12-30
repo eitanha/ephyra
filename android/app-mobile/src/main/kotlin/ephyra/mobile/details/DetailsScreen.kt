@@ -135,5 +135,6 @@ private fun LazyListScope.sections(page: DetailsPage, texts: DetailsFormatter, a
 /** What the page plays: the item with the chosen tracks, or a series' next episode */
 fun DetailsPage.choice(start: Duration? = null): PlaybackRequest {
     val next = playItem?.takeIf { details.item.kind == Kind.SERIES }
-    return if (next != null) PlaybackRequest(next.id) else PlaybackRequest(details.item.id, media?.version?.id, media?.tracks, start)
+    if (next != null) return PlaybackRequest(next.id)
+    return PlaybackRequest(details.item.id, media?.version?.id, media?.selections.orEmpty(), start)
 }

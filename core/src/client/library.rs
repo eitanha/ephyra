@@ -2,20 +2,18 @@ use std::sync::Arc;
 
 use crate::{
     Error,
-    library::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query},
-    runtime::Runtime,
+    library::{Cached, Details, Filter, Item, ItemId, Kind, Query},
 };
 
 /// A session's library, for the UIs. Passes each call on
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreLibrary"))]
 pub struct Library {
     inner: Arc<dyn Cached>,
-    runtime: Runtime,
 }
 
 impl Library {
-    pub(super) fn new(inner: Arc<dyn Cached>, runtime: Runtime) -> Self {
-        Self { inner, runtime }
+    pub(super) fn new(inner: Arc<dyn Cached>) -> Self {
+        Self { inner }
     }
 }
 
@@ -52,15 +50,6 @@ impl Library {
 
     pub async fn details(&self, item_id: ItemId) -> Result<Details, Error> {
         self.inner.details(&item_id).await
-    }
-
-    pub async fn intro(&self, version_id: String) -> Result<Option<Intro>, Error> {
-        self.inner.intro(&version_id).await
-    }
-
-    pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-        let library = self.inner.clone();
-        self.runtime.run_command(async move { library.mark(&item_id, mark).await }).await
     }
 
     pub fn version(&self) -> u64 {

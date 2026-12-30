@@ -51,10 +51,11 @@ impl Starter {
     ) -> Result<(ActivePlayback, Reporter), Error> {
         let details = self.library.details(&item_id).await?;
         let version = select_version(&details, config.version_id.as_deref())?;
-        let tracks = config.tracks.unwrap_or(Tracks {
+        let defaults = Tracks {
             audio: version.default_audio.or_else(|| Some(version.audio.first()?.index)),
             subtitles: version.default_subtitles,
-        });
+        };
+        let tracks = config.selections.into_iter().fold(defaults, Tracks::with);
         let start = Start { position: config.start.unwrap_or(details.item.position), paused: config.paused };
 
         let request = StreamRequest { item_id: item_id.clone(), version_id: version.id.clone(), tracks };

@@ -3,6 +3,7 @@
 //! A function makes a [`Request`], such as `items::details(id)`. A [`Client`] sends it to an address.
 
 mod client;
+pub mod display_preferences;
 mod error;
 mod identity;
 pub mod items;
@@ -16,6 +17,7 @@ mod tls;
 pub mod users;
 
 pub use client::Client;
+pub use display_preferences::DisplayPreferences;
 pub use error::Error;
 pub use identity::Identity;
 pub use items::{Chapter, Extra, Item, ItemDetails, Items, Person, Segment};
