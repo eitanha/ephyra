@@ -5,10 +5,7 @@ use std::time::SystemTime;
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{
-    MediaSource, Params, Request, Ticks, Trickplay,
-    date::{date, to_text},
-};
+use super::{MediaSource, Params, Request, Ticks, Trickplay, date};
 
 pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
@@ -60,8 +57,8 @@ pub fn intros(source_id: &str) -> Request<Segments> {
 
 /// `now` is by the clock of the server. Without it, something that was played before keeps its old date
 pub fn set_played(item_id: &str, enabled: bool, now: SystemTime) -> Request<()> {
-    let date = enabled.then(|| ("datePlayed", to_text(now)));
-    set_flag(enabled, format!("/UserPlayedItems/{item_id}")).params(date.into_iter().collect())
+    let date_played = enabled.then(|| ("datePlayed", date::to_text(now)));
+    set_flag(enabled, format!("/UserPlayedItems/{item_id}")).params(date_played.into_iter().collect())
 }
 
 pub fn set_favorite(item_id: &str, enabled: bool) -> Request<()> {
@@ -163,7 +160,7 @@ pub struct UserData {
     #[serde(rename = "PlaybackPositionTicks")]
     pub playback_position: Ticks,
     /// By the clock of the server
-    #[serde(deserialize_with = "date")]
+    #[serde(deserialize_with = "date::from_json")]
     pub last_played_date: Option<SystemTime>,
 }
 

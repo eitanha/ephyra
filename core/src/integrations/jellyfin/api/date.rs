@@ -10,7 +10,7 @@ use time::{
 };
 
 /// None for one that makes no sense, such as the year 1, which stands for never
-pub fn date<'de, D: Deserializer<'de>>(json: D) -> Result<Option<SystemTime>, D::Error> {
+pub fn from_json<'de, D: Deserializer<'de>>(json: D) -> Result<Option<SystemTime>, D::Error> {
     let text = Option::<String>::deserialize(json)?;
     let date = text.and_then(|text| OffsetDateTime::parse(&text, &Rfc3339).ok());
     Ok(date.map(SystemTime::from).filter(|date| *date > SystemTime::UNIX_EPOCH))
@@ -39,7 +39,7 @@ mod tests {
 
     #[test]
     fn a_date_without_sense_is_none() {
-        let read = |json: &str| date(&mut serde_json::Deserializer::from_str(json)).unwrap();
+        let read = |json: &str| from_json(&mut serde_json::Deserializer::from_str(json)).unwrap();
         assert_eq!(read(r#""1970-01-12T13:46:40.5000000Z""#), Some(at(1_000_000) + Duration::from_millis(500)));
         assert_eq!(to_text(at(1_000_000)), "1970-01-12T13:46:40Z");
         assert_eq!(read(r#""0001-01-01T00:00:00.0000000Z""#), None);
