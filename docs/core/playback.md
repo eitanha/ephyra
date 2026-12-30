@@ -194,7 +194,7 @@ Play goes on where the user left the video on this device, also when the server 
 
 ### Sending it later
 
-The first attempt is made at once. The others follow after 1, 5, 20 and 60 seconds, and then when a page gets an answer, also after a restart, but at most once a minute (all provisional). Nothing runs in the background, so when nobody opens a page, the server hears of it the next time somebody does.
+The first attempt is made at once. Four more follow after 1, 5, 20 and 60 seconds. Beside those, a page that gets an answer has all saved stops sent, also after a restart, but at most once a minute (all provisional). Nothing runs in the background, so when nobody opens a page, the server hears of it the next time somebody does.
 
 **A saved position never undoes what was watched elsewhere.** Every attempt after the first asks the server for the item, and so does the first when it is made more than 10 seconds after the user left, since a TV can sleep in between:
 
