@@ -1,105 +1,46 @@
 use std::{
-    sync::{Arc, Mutex},
+    sync::Arc,
     time::{Duration, SystemTime},
 };
 
-use tokio::{
-    sync::MutexGuard,
-    time::{Instant, sleep},
-};
+use async_trait::async_trait;
 
-use super::{Clock, Playing, PlayingItems, Reports, SavedStop, SavedStops};
+use super::{Clock, Reports, SavedStop};
 use crate::{
     Error,
     library::{Filter, Item, Query, Source},
 };
 
-/// How long to wait before each new attempt. After that it waits until a page gets an answer. Provisional
-const RETRY_DELAYS: [Duration; 4] =
-    [Duration::from_secs(1), Duration::from_secs(5), Duration::from_secs(20), Duration::from_secs(60)];
-
 /// How soon after the user left nobody can have watched on elsewhere. A TV that goes to sleep can send much later. Provisional
 const MAX_UNCHECKED_AGE: Duration = Duration::from_secs(10);
 
-/// How long to leave the server alone after everything was tried. It can refuse a stop forever. Provisional
-const ROUND_INTERVAL: Duration = Duration::from_secs(60);
-
-/// Brings the last position of each playback to the server, unless the user has watched on elsewhere
-pub struct StopSender {
-    stops: Arc<SavedStops>,
-    /// The server itself, since a stored answer does not say what happened elsewhere
-    server: Arc<dyn Source>,
-    reports: Arc<dyn Reports>,
-    clock: Arc<dyn Clock>,
-    /// What plays now. Its stop is not over yet
-    playing: PlayingItems,
-    /// Guards no data, only the order: a late stop would undo the one after it, or a mark
-    order: tokio::sync::Mutex<()>,
-    last_round: Mutex<Option<Instant>>,
+/// Brings a stop to the server
+#[async_trait]
+pub trait StopSender: Send + Sync {
+    /// `Ok` also when it does not count any more, since the user has watched on elsewhere
+    async fn send(&self, stop: &SavedStop, is_first_attempt: bool) -> Result<(), Error>;
 }
 
-impl StopSender {
-    pub fn new(
-        stops: Arc<SavedStops>,
-        server: Arc<dyn Source>,
-        reports: Arc<dyn Reports>,
-        clock: Arc<dyn Clock>,
-    ) -> Self {
-        let (playing, order, last_round) = Default::default();
-        Self { stops, server, reports, clock, playing, order, last_round }
-    }
+/// Asks the server first whether a stop still counts, unless the user has only just left
+pub struct CheckedStopSender {
+    /// The server itself, since a stored answer does not say what happened elsewhere
+    pub server: Arc<dyn Source>,
+    pub reports: Arc<dyn Reports>,
+    pub clock: Arc<dyn Clock>,
+}
 
-    /// Until this is dropped, nothing that is saved for the item is sent
-    pub fn start_playing(&self, item: &Item) -> Playing {
-        self.playing.start(item)
-    }
-
-    /// Tries for a while. Then `send_saved` takes over. `Ok` also when it is no longer needed
-    pub async fn send(&self, stop: &SavedStop) -> Result<(), Error> {
-        let mut result = self.attempt(stop, true).await;
-        for delay in RETRY_DELAYS {
-            if !matches!(result, Err(Error::Unreachable { .. } | Error::Server { .. })) {
-                break;
-            }
-            sleep(delay).await;
-            result = self.attempt(stop, false).await;
-        }
-        result
-    }
-
-    /// Sends what is left of earlier playbacks. For when a page just got an answer
-    pub async fn send_saved(&self) {
-        if !self.start_round() {
-            return;
-        }
-        for stop in self.stops.all().await.saved {
-            if !self.playing.contains(&stop.report.item_id) {
-                let _ = self.attempt(&stop, false).await; // It was logged, and stays saved
-            }
-        }
-    }
-
-    /// Waits for the one that is on its way. Until this is dropped, no other is sent
-    pub async fn pause(&self) -> MutexGuard<'_, ()> {
-        self.order.lock().await
-    }
-
-    /// Not while the item plays. It can reach the server twice when an answer is lost, which does no harm
-    async fn attempt(&self, stop: &SavedStop, is_first: bool) -> Result<(), Error> {
-        self.playing.wait_until_over(&stop.report.item_id).await;
-        let _order = self.order.lock().await;
-        // It arrived meanwhile, or the item was played or marked since
-        if !self.stops.contains(stop) {
+#[async_trait]
+impl StopSender for CheckedStopSender {
+    async fn send(&self, stop: &SavedStop, is_first_attempt: bool) -> Result<(), Error> {
+        let has_just_left = is_first_attempt && is_new(stop, self.clock.now().await);
+        if !has_just_left && !self.is_wanted(stop).await? {
             return Ok(());
         }
-        let must_ask = !is_first || !is_new(stop, self.clock.now().await);
-        if !must_ask || self.is_wanted(stop).await? {
-            self.reports.stop(&stop.report).await?;
-        }
-        self.stops.forget(stop).await;
-        Ok(())
+        self.reports.stop(&stop.report).await
     }
+}
 
+impl CheckedStopSender {
     async fn is_wanted(&self, stop: &SavedStop) -> Result<bool, Error> {
         let is_wanted = |item: &Item| !stop.is_outdated(item) && !stop.was_set_to_unwatched(item);
         let item_id = &stop.report.item_id;
@@ -115,16 +56,6 @@ impl StopSender {
             Err(error) => Err(error),
         }
     }
-
-    /// Whether the last one is long enough ago
-    fn start_round(&self) -> bool {
-        let mut last = self.last_round.lock().unwrap();
-        if last.is_some_and(|last| last.elapsed() < ROUND_INTERVAL) {
-            return false;
-        }
-        *last = Some(Instant::now());
-        true
-    }
 }
 
 /// The clock of the server is read again with each answer, so it can also be a moment before the stop
@@ -137,29 +68,10 @@ fn is_new(stop: &SavedStop, now: SystemTime) -> bool {
 mod tests {
     use std::sync::atomic::Ordering;
 
+    use tokio::time::sleep;
+
     use super::*;
-    use crate::playback::fakes::{Tv, item, leave_at, stop, unreachable};
-
-    /// Opens a film at 0:05 and leaves it a moment later, at this second. The server is told once it is ready
-    async fn leave(tv: &Tv, position: u64) -> Result<(), Error> {
-        let (playback, reporting) = tv.play("m1", 5).await;
-        sleep(Duration::from_millis(100)).await;
-        leave_at(playback, position);
-        reporting.await.unwrap()
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_stop_that_does_not_arrive_is_sent_again() {
-        let tv = Tv::new();
-        tv.server.lost_stops.store(2, Ordering::Relaxed);
-
-        assert_eq!(leave(&tv, 7).await, Ok(()));
-
-        let expected =
-            [(0, "start", 5), (0, "stop", 7), (1, "question", 0), (1, "stop", 7), (6, "question", 0), (6, "stop", 7)];
-        assert_eq!(tv.server.heard(), expected);
-        assert_eq!(tv.stored(), [0; 0]);
-    }
+    use crate::playback::fakes::{Tv, item, leave, leave_at, stop, unreachable};
 
     /// The progress of the pause brought the server to the same position
     #[tokio::test(start_paused = true)]
@@ -176,34 +88,6 @@ mod tests {
 
         assert_eq!(reporting.await.unwrap(), Ok(()));
         assert_eq!(tv.server.heard_in_order()[2..], [("stop", 100), ("question", 0), ("stop", 100)]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_server_that_stays_away_gets_it_later() {
-        let tv = Tv::new();
-        tv.server.lost_stops.store(5, Ordering::Relaxed);
-
-        assert_eq!(leave(&tv, 7).await, Err(unreachable()));
-        assert_eq!(tv.stored(), [7]);
-
-        tv.sender.send_saved().await;
-        assert_eq!(tv.server.heard().last(), Some(&(86, "stop", 7)));
-        assert_eq!(tv.stored(), [0; 0]);
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn a_server_that_always_refuses_is_asked_once_a_minute() {
-        let tv = Tv::new();
-        tv.server.lost_stops.store(1000, Ordering::Relaxed);
-        tv.stops.save(&stop("m1", 100, 0, &[])).await;
-
-        for _ in 0..120 {
-            tv.sender.send_saved().await;
-            sleep(Duration::from_secs(1)).await;
-        }
-
-        assert_eq!(tv.server.heard().iter().filter(|(_, what, _)| *what == "stop").count(), 2);
-        assert_eq!(tv.stored(), [100]);
     }
 
     #[tokio::test(start_paused = true)]
@@ -242,7 +126,7 @@ mod tests {
             assert_eq!(leave(&tv, 7).await, Err(unreachable()));
             *tv.server.listed.lock().unwrap() = Ok(Some(item("m1", 0, last_played)));
 
-            tv.sender.send_saved().await;
+            tv.stops.send_all().await;
 
             assert_eq!(tv.server.heard().last(), Some(&(86, "question", 0)), "{last_played:?}");
             assert_eq!(tv.stored(), [0; 0]);
@@ -264,7 +148,7 @@ mod tests {
             *tv.server.page.lock().unwrap() = page;
             tv.stops.save(&stop("m1", 100, 0, &[])).await;
 
-            tv.sender.send_saved().await;
+            tv.stops.send_all().await;
 
             assert_eq!(tv.server.heard_in_order().contains(&("stop", 100)), is_sent, "{what}");
             assert_eq!(tv.stored(), stored, "{what}");

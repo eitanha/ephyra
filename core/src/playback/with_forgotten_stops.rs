@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::{SavedStops, StopSender};
+use super::SavedStops;
 use crate::{
     Error,
     library::{ItemId, Mark, MarkStore},
@@ -13,20 +13,16 @@ use crate::{
 pub struct WithForgottenStops {
     pub store: Arc<dyn MarkStore>,
     pub stops: Arc<SavedStops>,
-    pub sender: Arc<StopSender>,
 }
 
 #[async_trait]
 impl MarkStore for WithForgottenStops {
     async fn save(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        if let Mark::Favorite(_) = mark {
-            return self.store.save(item_id, mark).await;
+        let save = self.store.save(item_id, mark);
+        match mark {
+            Mark::Watched(_) => self.stops.forget_after(item_id, save).await,
+            Mark::Favorite(_) => save.await,
         }
-        self.stops.wait_until_saved(item_id).await;
-        let _paused = self.sender.pause().await;
-        self.store.save(item_id, mark).await?;
-        self.stops.forget_in(item_id).await;
-        Ok(())
     }
 }
 

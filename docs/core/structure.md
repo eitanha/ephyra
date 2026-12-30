@@ -115,6 +115,7 @@ let details = self.requests.send_as(&*self.credentials, api::items::details(&id.
 | `playback::TrackChoiceStore` | Keeping [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) | `get`, `save` | `jellyfin::TrackChoiceStore` |
 | `playback::IntroFinder` | [Where an intro is](playback.md#intros) | `intro` | `jellyfin::IntroFinder` |
 | `playback::StopStore` | Keeping [where the user left](playback.md#where-the-user-left) | `all`, `save`, `delete` | `playback::SqliteStopStore` |
+| `playback::StopSender` | Bringing [a stop](playback.md#sending-it-later) to the server, if it still counts | `send` | `playback::CheckedStopSender`, over `Source`, `Reports` and `Clock` |
 | `playback::Clock` | What time it is on the server | `now` | `jellyfin::Clock` |
 | `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
 

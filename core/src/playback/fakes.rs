@@ -17,7 +17,7 @@ use tokio::{
 };
 
 use super::{
-    Clock, Method, Report, Reports, SavedStop, SavedStops, StopSender, StopStore, Tracks, WithForgottenStops,
+    CheckedStopSender, Clock, Method, Report, Reports, SavedStop, SavedStops, StopStore, Tracks, WithForgottenStops,
     WithSavedStops, reporter::Reporter,
 };
 use crate::{
@@ -162,7 +162,6 @@ pub struct Tv {
     pub server: Arc<Server>,
     pub store: Arc<MemoryStopStore>,
     pub stops: Arc<SavedStops>,
-    pub sender: Arc<StopSender>,
     /// What its pages use
     pub library: WithSavedStops,
     pub marks: WithForgottenStops,
@@ -190,12 +189,11 @@ impl Tv {
             count.fetch_add(1, Ordering::Relaxed);
             cache.invalidate();
         });
-        let stops = Arc::new(SavedStops::new(store.clone(), on_change));
-        let sender = Arc::new(StopSender::new(stops.clone(), server.clone(), server.clone(), server.clone()));
-        let runtime = Runtime::start().unwrap();
-        let library = WithSavedStops { library: cached, stops: stops.clone(), sender: sender.clone(), runtime };
-        let marks = WithForgottenStops { store: server.clone(), stops: stops.clone(), sender: sender.clone() };
-        Self { server, store, stops, sender, library, marks, changes }
+        let sender = CheckedStopSender { server: server.clone(), reports: server.clone(), clock: server.clone() };
+        let stops = Arc::new(SavedStops::new(store.clone(), Arc::new(sender), on_change));
+        let library = WithSavedStops { library: cached, stops: stops.clone(), runtime: Runtime::start().unwrap() };
+        let marks = WithForgottenStops { store: server.clone(), stops: stops.clone() };
+        Self { server, store, stops, library, marks, changes }
     }
 
     /// Opens a film at this second. Dropping the first is leaving it
@@ -208,7 +206,6 @@ impl Tv {
         let reporter = Reporter {
             reports: self.server.clone(),
             stops: self.stops.clone(),
-            sender: self.sender.clone(),
             clock: self.server.clone(),
             saved: self.stops.find(&report.item_id).await,
             item: Item { series_id: Some(ItemId("series".into())), ..item },
@@ -229,6 +226,14 @@ pub async fn play_for(playback: &watch::Sender<Report>, duration: Duration) {
         sleep(Duration::from_secs(1)).await;
         playback.send_modify(|report| report.position += Duration::from_secs(1));
     }
+}
+
+/// Opens a film at 0:05 and leaves it a moment later, at this second. The server is told once it is ready
+pub async fn leave(tv: &Tv, position: u64) -> Result<(), Error> {
+    let (playback, reporting) = tv.play("m1", 5).await;
+    sleep(Duration::from_millis(100)).await;
+    leave_at(playback, position);
+    reporting.await.unwrap()
 }
 
 /// Jumps there, and leaves

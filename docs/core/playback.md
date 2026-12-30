@@ -206,7 +206,7 @@ The first attempt is made at once. The others follow after 1, 5, 20 and 60 secon
 | The item is in no list and has no page | Delete it |
 | Any other error, also `NotFound` for the list, which a proxy can answer while the server is off | Keep it |
 
-Play and the pages follow the first row too: then they use the server's position. The second row is only for `StopSender`, which asks the server itself: a stored answer can be from before the item had a date. So after that mark the pages are right once the stop is deleted.
+Play and the pages follow the first row too: then they use the server's position. The second row is only for `CheckedStopSender`, which asks the server itself: a stored answer can be from before the item had a date. So after that mark the pages are right once the stop is deleted.
 
 - **The date alone is not enough.** When a device goes silent for more than 5 minutes, Jellyfin ends the playback itself, and from 12.2 on it sets a new date with that. The item is then still at a position that this device knows: the one from before the playback, or one that it reported since, also when that report seemed to fail. 0 never counts as known, since something that was watched to the end is there too.
 - **That the server is at the position of the stop does not mean that it has arrived.** The progress report of a pause brings it there too.
@@ -233,9 +233,9 @@ Known limits:
 | `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
 | `Reporter` | Decides when to report, and in what order, and saves the stop |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
-| `SavedStops` | Knows every stop that the server does not have yet, or that the stored answers do not have, and tells the pages when that changes |
+| `SavedStops` | Keeps where the user left each video, until the server has it. The one place that knows when a stop is sent, in what order, and what the stored answers do not have yet |
 | `StopStore` | Keeps them on the device. Implemented by `SqliteStopStore` |
-| `StopSender` | Decides when to send a saved stop, and whether it still counts |
+| `StopSender` | Brings one stop to the server, and knows nothing of order. Implemented by `CheckedStopSender`, which first asks whether it still counts |
 | `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, and has them sent when one came. A decorator around `library::Cached` |
 | `WithForgottenStops` | Lets a mark as watched or unwatched delete the saved stops, and none arrive after it. A decorator around `library::MarkStore` |
 | `Clock` | Tells the time by the clock of the server. Implemented by `jellyfin::Clock` |

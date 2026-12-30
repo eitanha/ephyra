@@ -9,7 +9,7 @@ use std::{
 use futures_util::future::join;
 use tokio::{sync::watch, time::timeout};
 
-use super::{Clock, Playing, Report, Reports, SavedStop, SavedStops, StopSender};
+use super::{Clock, Playing, Report, Reports, SavedStop, SavedStops};
 use crate::{Error, library::Item};
 
 /// How often to say how far a playback is. Provisional
@@ -22,7 +22,6 @@ pub type ReporterFactory = Arc<dyn Fn(Item, Option<SavedStop>) -> Reporter + Sen
 pub struct Reporter {
     pub reports: Arc<dyn Reports>,
     pub stops: Arc<SavedStops>,
-    pub sender: Arc<StopSender>,
     pub clock: Arc<dyn Clock>,
     /// What an earlier playback of the item left behind
     pub saved: Option<SavedStop>,
@@ -33,15 +32,14 @@ pub struct Reporter {
 impl Reporter {
     /// Reports until nobody can change `latest` any more, then reports the stop. Returns whether the server got that
     pub async fn run(self, latest: watch::Receiver<Report>) -> Result<(), Error> {
-        let playing = self.sender.start_playing(&self.item);
-        let unsaved = self.stops.expect(&self.item);
+        let (unsaved, playing) = self.stops.start_playing(&self.item);
         let server = ServerState::new(&self.item, self.saved.as_ref());
         // At the same time: a server that is slow to answer must not hold up what the user sees next
         let reporting = self.report(latest.clone(), &server);
         let ((), stop) = join(reporting, self.save_at_end(latest, &server, unsaved)).await;
         drop(playing);
 
-        self.sender.send(&stop).await
+        self.stops.send(&stop).await
     }
 
     async fn report(&self, mut latest: watch::Receiver<Report>, server: &ServerState) {
@@ -213,7 +211,7 @@ mod tests {
         let saved = tv.store.stops.lock().unwrap()[0].clone();
         assert!(saved.report.position >= Duration::from_secs(20) && saved.server_positions.len() >= 2, "{saved:?}");
         assert_eq!(tv.changes.load(Ordering::Relaxed), 0, "no page has to know");
-        tv.sender.send_saved().await;
+        tv.stops.send_all().await;
         assert!(tv.server.heard().iter().all(|(_, what, _)| *what != "stop"), "it still plays");
     }
 

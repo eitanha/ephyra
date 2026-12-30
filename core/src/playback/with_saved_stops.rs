@@ -2,7 +2,7 @@ use std::{slice::from_mut, sync::Arc};
 
 use async_trait::async_trait;
 
-use super::{SavedStop, SavedStops, StopSender, Stops};
+use super::{SavedStop, SavedStops, Stops};
 use crate::{
     Error,
     library::{Cached, Details, Filter, Item, ItemId, Kind, Query, Source},
@@ -15,7 +15,6 @@ use crate::{
 pub struct WithSavedStops {
     pub library: Arc<dyn Cached>,
     pub stops: Arc<SavedStops>,
-    pub sender: Arc<StopSender>,
     pub runtime: Runtime,
 }
 
@@ -29,8 +28,8 @@ impl WithSavedStops {
 
         if !stops.saved.is_empty() {
             // The answer is 30 seconds old at most, so the server is probably there. Nobody waits for this
-            let sender = self.sender.clone();
-            self.runtime.spawn(async move { sender.send_saved().await });
+            let stops = self.stops.clone();
+            self.runtime.spawn(async move { stops.send_all().await });
         }
         apply(&stops.saved, items);
     }

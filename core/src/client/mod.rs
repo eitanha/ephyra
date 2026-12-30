@@ -25,8 +25,8 @@ use crate::{
     },
     library::{Marks, WithCaching},
     playback::{
-        Reporter, ReporterFactory, SavedStops, SavedTracks, SqliteStopStore, Starter, StopSender, WithForgottenStops,
-        WithSavedStops, WithTrackChoices,
+        CheckedStopSender, Reporter, ReporterFactory, SavedStops, SavedTracks, SqliteStopStore, Starter,
+        WithForgottenStops, WithSavedStops, WithTrackChoices,
     },
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
@@ -145,13 +145,12 @@ impl Client {
         let reports = Arc::new(jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() });
         let clock = Arc::new(jellyfin::Clock { requests: self.requests.clone(), credentials: account.clone() });
 
-        let stops = Arc::new(SavedStops::new(Arc::new(stop_store), on_change.clone()));
-        let sender = Arc::new(StopSender::new(stops.clone(), server, reports.clone(), clock.clone()));
-        let (reporter_stops, reporter_sender) = (stops.clone(), sender.clone());
+        let sender = CheckedStopSender { server, reports: reports.clone(), clock: clock.clone() };
+        let stops = Arc::new(SavedStops::new(Arc::new(stop_store), Arc::new(sender), on_change.clone()));
+        let reporter_stops = stops.clone();
         let reporters: ReporterFactory = Arc::new(move |item, saved| Reporter {
             reports: reports.clone(),
             stops: reporter_stops.clone(),
-            sender: reporter_sender.clone(),
             clock: clock.clone(),
             saved,
             item,
@@ -165,9 +164,9 @@ impl Client {
         };
 
         let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone() };
-        let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone(), sender: sender.clone() };
+        let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone() };
         let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change };
-        let library = WithSavedStops { library, stops, sender, runtime: self.runtime.clone() };
+        let library = WithSavedStops { library, stops, runtime: self.runtime.clone() };
 
         let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
         let sheets = jellyfin::SheetFinder {
