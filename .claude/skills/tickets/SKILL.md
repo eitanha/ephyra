@@ -51,16 +51,16 @@ Write for someone who knows Ephyra but not the conversation the ticket came from
 
 ## Write its plan
 
-1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code: every file that will change, and what calls it. For a change in the UI, also open the source of each artboard under "Design", which has its layout, sizes, colors, texts and states.
-2. Write one step for each component, in the order they can be built: the docs, the core, the shared layer, the apps. A step says in words what changes, and in which file or type.
+1. Read the docs the work needs, as step 1 of the skill `working-on-ephyra` says, and then the code: every file that will change, what calls it, and [how similar problems are solved now](../../../docs/code-guide.md#before-writing-something-new). For a change in the UI, also open the source of each artboard under "Design", which has its layout, sizes, colors, texts and states.
+2. Write one step for each component, in the order they can be built: the docs, the core, the shared layer, the apps. A step says in words what changes, and in which file or type. The design follows the [code guide](../../../docs/code-guide.md): a step that adds a type with behaviour names its one job, and the existing code it is built like, or says that there is nothing like it.
 3. Add a short code snippet to each step where code settles something words leave open: the signature of a new type or function, the shape of new data, a call that changes, or the few lines that are easy to get wrong. The rest of the step stays in words.
 
    A snippet shows the code as it will be after the work, so much of it can be new. It is based on the code of today: it fits where it will go, follows the guide for that code, and builds on the types, functions and components that are there. What it uses and does not add is real, with the name and parameters it has in the repo, or in the version of the library the repo uses. Layout and values are those of the artboard. The step names what is new. What you could not find out, it says in words.
 4. Put every point that no doc answers under "To decide", with your recommendation.
 5. End with **Check**: the tests to add, and what to try where, so that anyone can tell whether the work is done.
-6. Hold every snippet against what it builds on: find each name the work does not add in the repo or the library, compare each call to it with its definition, and compare layout and values with the artboard. Correct what differs.
+6. Hold every snippet against what it builds on: find each name the work does not add in the repo or the library, compare each call to it with its definition, and compare layout and values with the artboard. Then go through each guide you read, rule by rule, and compare the plan with it. Correct what differs.
 
-Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet fits the code and the artboards it builds on, and every point the steps depend on is either in the docs or under "To decide".
+Done when every file, type, function, doc section and artboard in the ticket exists or is named as new, every snippet fits the code and the artboards it builds on, every rule of those guides is followed or its exception is under "To decide", and every point the steps depend on is either in the docs or under "To decide".
 
 ## Start the work of one
 

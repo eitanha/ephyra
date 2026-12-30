@@ -1,16 +1,25 @@
 # Code guide
 
 **Read when:** writing, designing or reviewing code in any component.
-**Covers:** what clean code means in this project: components, interfaces, dependencies, composition and naming.
+**Covers:** what clean code means in this project: looking at what is there first, components, interfaces, dependencies, composition and naming.
 **UI code:** each UI has its own guide, since frameworks differ too much: [Android TV](android-tv/ui-guide.md) and [Android mobile](android-mobile/ui-guide.md). The others are not written yet.
 **Project overview:** [structure.md](structure.md).
 
 A **component** is a type with behaviour that other code depends on. Plain data (records, enums, ids) and pure functions are not components: they need no interface and are never injected.
 
+## Before writing something new
+
+Search the code for how it is done now, before designing it and again before writing it: what already does this job, and what solves a similar problem for something else.
+
+- **What does the job is used.** When it almost fits, it is made more general, not written a second time, unless a doc says that each place has its own.
+- **A similar problem gets the same solution:** the same shape, the same kind of name, the same place. The tracks that a user chose are kept the way the accounts were kept before them.
+- **A better way replaces the old one everywhere,** or it waits. Two ways to do one thing never stay side by side, except while old code that breaks this guide waits to be replaced. When replacing it is more than the task, propose it to the user.
+- **This guide comes before the code.** Code that breaks it is not a pattern to repeat, however often it is there: new code follows the guide, and you name the old code to the user.
+
 ## Components
 
 - **One responsibility each.** If describing a component takes an "and", it is two components.
-- **Split into components, not private helpers.** A private helper is fine for naming a step. When helpers pile up, or a helper uses only some of the fields, there is a second component inside the first: move it to its own type and inject it.
+- **Split into components, not private helpers.** A private helper is fine for naming a step. When helpers pile up, there can be a second component inside the first. First [simplify](#when-not-to-split); if a whole job is left in them, move it to its own type and inject it.
 
 ```rust
 // Bad: three jobs hidden behind private helpers
@@ -29,10 +38,62 @@ pub struct Session {
 }
 ```
 
+### A new feature adds a component
+
+- **A new job gets a new component,** also when an existing one has the connection or the data it needs. Those are passed to both.
+- **A method joins a component only when it is part of the job that one has.** First see whether a [general method](#interfaces) can do it with a new value.
+- **Other components change only when their own job does.** What connects them gets a few lines: the wiring, and the facade that hands the new component out.
+
+```rust
+// Bad: every feature left a method in the component that was there
+impl Library {
+    pub async fn items(&self, query: Query, limit: u32) -> Result<Vec<Item>, Error> { ... }
+    pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> { ... }
+    pub async fn choose_track(&self, item: Item, version: Version, selection: Selection) -> Result<(), Error> { ... }
+}
+
+// Good: Library only reads, and what the user changes has components of its own
+session.library().items(query, 100).await?;
+session.marks().set(item_id, mark).await?;
+session.saved_tracks().choose(item, version, selection).await?;
+```
+
+### When not to split
+
+Splitting moves logic to another file. It does not make it less, and each component is one more thing to connect and to know about. So these rules come before the ones that split:
+
+- **Simplify first.** When a component has too much logic, look for cases, state and options it can do without.
+- **Split only when a part has a whole job,** which you can describe without the part it came from.
+- **Two are one component when their users always need both,** and have to call them in the right order.
+- **Logic without state or dependencies is a function,** or a method of the data it is about.
+
+### Components that keep data
+
+A new component in the core that keeps track of something is built like `SavedTracks`:
+
+- **It is named after what it holds:** `SavedAccounts`, `SavedTracks`.
+- **What has to outlast the app is behind a [`Store`](#rust),** which reads and writes it. The rules about the data are in the component.
+- **It is a plain struct, and the wiring puts one `Arc` around it.** A field for its own state has no `Arc`, unless work that outlives a call needs that field too.
+- **It calls `on_change` when the open pages have to ask again.** That is a function from the wiring, so it does not know who listens.
+- **It has no interface of its own.** Other components hold it as it is, and tests can give it a fake `Store`. Its methods still follow the rules for [interfaces](#interfaces): a handful, and general.
+
+```rust
+pub struct SavedTracks {
+    store: Arc<dyn TrackChoiceStore>,
+    on_change: Arc<dyn Fn() + Send + Sync>,
+    unsaved: Mutex<Vec<(ItemId, TrackChoice)>>,
+    ...
+}
+
+// Where the app is wired
+let on_change = Arc::new(move || cache.invalidate());
+let tracks = Arc::new(SavedTracks::new(Arc::new(store), runtime, on_change));
+```
+
 ## Control flow
 
 - **Flat.** Handle the failure or empty case first and return early, so the main path reads top to bottom.
-- **At most two levels of nesting in a function.** Past that, split it, usually into a new component.
+- **At most two levels of nesting in a function.** Past that, [simplify it](#when-not-to-split), and split it only when that is not enough.
 
 ```rust
 // Bad
@@ -84,8 +145,8 @@ pub trait Library: Send + Sync {
 ## Dependencies
 
 - **Injected.** A component receives its dependencies from whoever creates it. It never builds them, looks them up or reads a global.
-- **Abstract.** Components depend on each other's interfaces, never on concrete types: `Arc<dyn Trait>` in Rust, an interface in Kotlin.
-- **Wired in one place.** Concrete types are named only where the app is put together, so that code shows the whole composition.
+- **Abstract.** Components depend on each other's interfaces, never on concrete types: `Arc<dyn Trait>` in Rust, an interface in Kotlin. The exception is a component that [keeps data](#components-that-keep-data).
+- **Wired in one place.** Concrete types are created only where the app is put together, so that code shows the whole composition.
 - **No dependency injection framework.** Constructors are enough.
 
 ### Settings in Rust: a config struct with `Default`
