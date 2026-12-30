@@ -138,17 +138,16 @@ private fun PlayerContent(
             GestureSigns(gestures, skipInterval)
             Controls(controls, now, status, tracks, preview, skipInterval, actions)
         }
-        TextSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize()) // Over what darkens the film behind the controls
-        if (small) return@Box
-
-        OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
-        if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
+        // Over what darkens the film behind the controls, and under Skip intro, the next episode and the panels
+        TextSubtitles(player, subtitleRoom(controls, small), Modifier.fillMaxSize())
+        if (!small) {
+            OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
+            if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
+        }
     }
 }
 
-/** Neither a locked screen nor a small window has controls at the bottom */
+/** Neither a locked screen nor a [small] window has controls at the bottom */
 @Composable
-private fun subtitleRoom(controls: ControlsState): SubtitleArea {
-    val small = isInSmallWindow()
-    return SubtitleArea(playerSizes().high, areControlsVisible = controls.shown && !controls.locked && !small, controls.seeking, small)
-}
+private fun subtitleRoom(controls: ControlsState, small: Boolean) =
+    SubtitleArea(playerSizes().high, areControlsVisible = controls.shown && !controls.locked && !small, controls.seeking, small)
