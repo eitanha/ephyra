@@ -34,6 +34,9 @@ Modifier.press(play, color = Colors.OnPrimary)
 - **Everything the user can press uses `press`.** It has Android's ripple, in the colour of what is written on it, and fills its shape, which is a pill or a circle unless you say so.
 - **A line of a page or a panel uses `pressLine`.** Its ripple goes a little beyond the text at both sides, and the text stays in line with what is around it.
 - **A picture with texts below it has the ripple on the picture.** All of it can be pressed, but it has no edge that the ripple could fill. So `press` and the picture's `ripple` get the same `touch`.
+- **A picture with texts on it does the same,** because the ripple of `press` alone would be drawn over the texts and buttons.
+- **What can be pressed and has buttons in it is left out for a keyboard,** with `canFocus = false`. Arrow keys do not lead from it to its buttons.
+- **What lies over a page keeps the taps on it,** with `keepTaps`. Otherwise they reach what is below.
 - **What draws to the corners comes before `press`,** such as the line between two options, because `press` cuts them off.
 - **The ripple is all we use of Material:** its library `material-ripple` has nothing else in it, and is made for apps with a look of their own. For the rest, [the TV's reasons](../android-tv/ui-guide.md#decisions) hold here too.
 - **Something small can still be hit:** Compose lets a finger press 48 dp around it. So "See all" is only as big as its text.

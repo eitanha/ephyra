@@ -9,11 +9,6 @@ import kotlin.time.Duration
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.toKotlinDuration
 
-private const val DOT = " · "
-
-/** Puts the parts of a line together that there are */
-fun joinParts(vararg parts: String?) = parts.filterNotNull().filter { it.isNotEmpty() }.joinToString(DOT)
-
 /** What the user reads about an item, in their language */
 class ItemFormatter(private val resources: Resources) {
 
@@ -29,7 +24,7 @@ class ItemFormatter(private val resources: Resources) {
         item.rating,
         item.seasonCount?.toInt()?.let { resources.getQuantityString(R.plurals.item_seasons, it, it) },
         item.duration?.takeIf { item.kind == Kind.MOVIE }?.let { duration(it.toKotlinDuration()) },
-        item.genres.take(2).joinToString().ifEmpty { null },
+        item.genres.take(2).joinList(),
     )
 
     /** Such as "2008 · 5 seasons" or "2014 · 1 h 52 min", for the line under a poster */

@@ -11,4 +11,4 @@ fun Server.displayAddress() = addresses.first().substringAfter("://")
 
 /** Names in one text, as people say them: "alice and bob". In the language of the texts, which can be another one than the device's */
 fun List<String>.joinLocalized(resources: Resources): String =
-    ListFormatter.getInstance(Locale.forLanguageTag(resources.getString(R.string.language))).format(this)
+    ListFormatter.getInstance(Locale.forLanguageTag(resources.getString(R.string.language))).format(map { it.isolated() })
