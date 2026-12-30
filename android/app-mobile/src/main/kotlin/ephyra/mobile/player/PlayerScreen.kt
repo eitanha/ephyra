@@ -18,7 +18,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.zIndex
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.media3.common.Player
 import ephyra.core.Intro
@@ -120,11 +119,11 @@ private fun PlayerContent(
     val controls = rememberControls(player, open = tracks != null, status, length, intro, actions.seekingTo)
     val gestures = rememberGestures(player, controls)
     val name = stringResource(R.string.player_controls)
+    val small = isInSmallWindow()
 
     BackHandler(controls.backStays, controls::back)
     Box(Modifier.fillMaxSize()) {
         VideoSurface(player, assSubtitles, isPlaying = !status.isPaused && !now.hasEnded, controls.seeking, Modifier.fillMaxSize())
-        TextSubtitles(player, subtitleRoom(controls), Modifier.fillMaxSize().zIndex(1f)) // Over what darkens the film behind the controls
         Spacer(
             Modifier
                 .fillMaxSize()
@@ -135,18 +134,20 @@ private fun PlayerContent(
                 },
         )
         if (status.isBuffering && !now.hasEnded) Spinner(playerSizes().play.icon, Modifier.align(Alignment.Center))
-        if (isInSmallWindow()) return@Box
-
-        GestureSigns(gestures, skipInterval)
-        Controls(controls, now, status, tracks, preview, skipInterval, actions)
-        OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
-        if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
+        if (!small) {
+            GestureSigns(gestures, skipInterval)
+            Controls(controls, now, status, tracks, preview, skipInterval, actions)
+        }
+        // Over what darkens the film behind the controls, and under Skip intro, the next episode and the panels
+        TextSubtitles(player, subtitleRoom(controls, small), Modifier.fillMaxSize())
+        if (!small) {
+            OverTheEnd(controls, now.next.takeIf { playsNext }, actions, Modifier.align(Alignment.BottomEnd))
+            if (tracks != null) PlayerPanels(controls, now.version, tracks, actions.select) { list(controls) }
+        }
     }
 }
 
-/** Neither a locked screen nor a small window has controls at the bottom */
+/** Neither a locked screen nor a [small] window has controls at the bottom */
 @Composable
-private fun subtitleRoom(controls: ControlsState): SubtitleArea {
-    val small = isInSmallWindow()
-    return SubtitleArea(playerSizes().high, areControlsVisible = controls.shown && !controls.locked && !small, controls.seeking, small)
-}
+private fun subtitleRoom(controls: ControlsState, small: Boolean) =
+    SubtitleArea(playerSizes().high, areControlsVisible = controls.shown && !controls.locked && !small, controls.seeking, small)
