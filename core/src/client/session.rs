@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use super::{Library, Marks, TrackMemory};
+use super::{Library, Marks, SavedTracks};
 use crate::{
     Error,
     account::{Account, OpenAccount},
@@ -14,7 +14,7 @@ use crate::{
 pub struct Session {
     pub(super) library: Arc<Library>,
     pub(super) marks: Arc<Marks>,
-    pub(super) track_memory: Arc<TrackMemory>,
+    pub(super) saved_tracks: Arc<SavedTracks>,
     pub(super) starter: Starter,
     pub(super) intros: Arc<dyn IntroFinder>,
     pub(super) sheets: Arc<dyn SheetFinder>,
@@ -31,8 +31,8 @@ impl Session {
         self.marks.clone()
     }
 
-    pub fn track_memory(&self) -> Arc<TrackMemory> {
-        self.track_memory.clone()
+    pub fn saved_tracks(&self) -> Arc<SavedTracks> {
+        self.saved_tracks.clone()
     }
 
     /// Plays an item on the platform's player. It returns at once, and what goes wrong comes out of

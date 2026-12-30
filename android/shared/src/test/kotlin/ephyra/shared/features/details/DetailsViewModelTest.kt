@@ -8,11 +8,11 @@ import ephyra.core.Mark
 import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.FakeLibrary
-import ephyra.shared.core.FakeTrackMemory
+import ephyra.shared.core.FakeSavedTracks
 import ephyra.shared.core.Library
 import ephyra.shared.core.Marks
+import ephyra.shared.core.SavedTracks
 import ephyra.shared.core.SelectedTrack
-import ephyra.shared.core.TrackMemory
 import ephyra.shared.core.details
 import ephyra.shared.core.item
 import ephyra.shared.features.Retry
@@ -35,8 +35,8 @@ import org.junit.Test
 class DetailsViewModelTest {
     private val main = UnconfinedTestDispatcher()
     private val core = FakeLibrary()
-    private val memory = FakeTrackMemory()
-    private val trackMemory = TrackMemory(memory, main)
+    private val saved = FakeSavedTracks()
+    private val savedTracks = SavedTracks(saved, main)
 
     private val harbor = item("harbor", Kind.SERIES)
     private val storm = item("storm", Kind.EPISODE, of = harbor)
@@ -50,10 +50,10 @@ class DetailsViewModelTest {
         val off = PlaybackSelection.Subtitles(null)
 
         viewModel.selectVersion("v2")
-        assertEquals(emptyList<Any>(), memory.choices)
+        assertEquals(emptyList<Any>(), saved.choices)
         viewModel.select(off)
 
-        assertEquals(listOf(Triple(storm.id, "v2", off)), memory.choices)
+        assertEquals(listOf(Triple(storm.id, "v2", off)), saved.choices)
         assertEquals(listOf(off), viewModel.selections())
     }
 
@@ -61,7 +61,7 @@ class DetailsViewModelTest {
     fun `a later choice in the player takes the place of the one on the page`() = test { viewModel ->
         viewModel.select(PlaybackSelection.Subtitles(null))
 
-        trackMemory.choose(SelectedTrack(storm, file("v1"), PlaybackSelection.Subtitles(4u)))
+        savedTracks.choose(SelectedTrack(storm, file("v1"), PlaybackSelection.Subtitles(4u)))
 
         assertEquals(listOf(PlaybackSelection.Subtitles(4u)), viewModel.selections())
     }
@@ -71,10 +71,10 @@ class DetailsViewModelTest {
         viewModel.select(PlaybackSelection.Subtitles(null))
 
         val coast = SelectedTrack(item("coast", Kind.MOVIE), file("v1"), PlaybackSelection.Subtitles(4u))
-        trackMemory.choose(coast)
+        savedTracks.choose(coast)
         assertEquals("another title changes nothing", listOf(PlaybackSelection.Subtitles(null)), viewModel.selections())
 
-        trackMemory.choose(coast.copy(item = item("calm", Kind.EPISODE, of = harbor)))
+        savedTracks.choose(coast.copy(item = item("calm", Kind.EPISODE, of = harbor)))
         assertEquals(emptyList<Any>(), viewModel.selections())
     }
 
@@ -82,7 +82,7 @@ class DetailsViewModelTest {
 
     private fun test(check: suspend TestScope.(DetailsViewModel) -> Unit) = runTest(main) {
         core.details[storm.id] = details(storm, listOf(file("v1"), file("v2")))
-        val viewModel = DetailsViewModel(Library(core, main), Marks(NoMarks, main), trackMemory, storm.id, Retry()) { InitialImages() }
+        val viewModel = DetailsViewModel(Library(core, main), Marks(NoMarks, main), savedTracks, storm.id, Retry()) { InitialImages() }
         backgroundScope.launch(main) { viewModel.page.collect {} }
         check(viewModel)
         viewModel.viewModelScope.cancel()

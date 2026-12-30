@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use super::TrackMemory;
+use super::SavedTracks;
 use crate::{
     Error,
     library::{Details, Filter, Item, ItemId, Kind, Query, Source},
@@ -11,7 +11,7 @@ use crate::{
 /// Makes what the user chose for a series the defaults of its episodes
 pub struct WithTrackChoices {
     pub source: Arc<dyn Source>,
-    pub memory: TrackMemory,
+    pub saved: Arc<SavedTracks>,
 }
 
 #[async_trait]
@@ -30,7 +30,7 @@ impl Source for WithTrackChoices {
 
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error> {
         let mut details = self.source.details(item_id).await?;
-        let choices = self.memory.choices(&details.item).await;
+        let choices = self.saved.choices(&details.item).await;
         details.versions.iter_mut().for_each(|version| choices.apply(version));
         Ok(details)
     }

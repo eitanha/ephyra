@@ -5,8 +5,8 @@ mod device;
 mod images;
 mod library;
 mod marks;
+mod saved_tracks;
 mod session;
-mod track_memory;
 
 use std::{path::Path, sync::Arc, time::SystemTime};
 
@@ -14,9 +14,9 @@ pub use device::Device;
 pub use images::Images;
 pub use library::Library;
 pub use marks::Marks;
+pub use saved_tracks::SavedTracks;
 pub use session::Session;
 use tokio::runtime::Handle;
-pub use track_memory::TrackMemory;
 
 use crate::{
     Error,
@@ -117,9 +117,10 @@ impl Client {
         let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
         let changed = cache.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
-        let memory = playback::TrackMemory::new(Arc::new(choices), self.runtime.clone(), on_change.clone());
+        let tracks = playback::SavedTracks::new(Arc::new(choices), self.runtime.clone(), on_change.clone());
+        let tracks = Arc::new(tracks);
         // Inside the cache, so that stored answers have the choices in them
-        let source = WithTrackChoices { source: Arc::new(server), memory: memory.clone() };
+        let source = WithTrackChoices { source: Arc::new(server), saved: tracks.clone() };
         let library = Arc::new(WithCaching::new(Arc::new(source), cache));
 
         let marks = jellyfin::Marks { requests: self.requests.clone(), credentials: account.clone() };
@@ -151,7 +152,7 @@ impl Client {
         Arc::new(Session {
             library: Arc::new(Library::new(library)),
             marks: Arc::new(Marks::new(Arc::new(marks), self.runtime.clone())),
-            track_memory: Arc::new(TrackMemory::new(memory, self.runtime.clone())),
+            saved_tracks: Arc::new(SavedTracks::new(tracks, self.runtime.clone())),
             starter,
             intros: Arc::new(intros),
             sheets: Arc::new(sheets),

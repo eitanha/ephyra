@@ -77,7 +77,7 @@ class PlayerViewModel(
         selections.tryEmit(selection)
 
         val playing = nowPlaying.value.value ?: return
-        viewModelScope.launch { session.trackMemory.choose(SelectedTrack(playing.item, playing.version, selection)) }
+        viewModelScope.launch { session.savedTracks.choose(SelectedTrack(playing.item, playing.version, selection)) }
     }
 
     fun retry() = retry.request()

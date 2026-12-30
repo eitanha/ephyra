@@ -9,8 +9,8 @@ import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
 import ephyra.shared.core.Marks
+import ephyra.shared.core.SavedTracks
 import ephyra.shared.core.SelectedTrack
-import ephyra.shared.core.TrackMemory
 import ephyra.shared.features.Retry
 import ephyra.shared.features.awaitFirst
 import ephyra.shared.features.stateInKeepingLast
@@ -25,7 +25,7 @@ import kotlinx.coroutines.launch
 class DetailsViewModel(
     library: Library,
     private val marks: Marks,
-    private val trackMemory: TrackMemory,
+    private val savedTracks: SavedTracks,
     private val itemId: ItemId,
     private val retry: Retry,
     initialImages: (DetailsPage) -> InitialImages,
@@ -37,7 +37,7 @@ class DetailsViewModel(
         .stateInKeepingLast(viewModelScope, retry.requests)
 
     init {
-        viewModelScope.launch { trackMemory.selectedTracks.collect(::follow) }
+        viewModelScope.launch { savedTracks.choices.collect(::follow) }
     }
 
     fun retry() = retry.request()
@@ -53,7 +53,7 @@ class DetailsViewModel(
 
         val page = page.value.value ?: return
         val version = page.media?.version ?: return
-        viewModelScope.launch { trackMemory.choose(SelectedTrack(page.details.item, version, selection)) }
+        viewModelScope.launch { savedTracks.choose(SelectedTrack(page.details.item, version, selection)) }
     }
 
     /** What the user chooses later counts, also when that is in the player while this page is behind it */

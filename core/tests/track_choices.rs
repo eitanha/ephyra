@@ -108,7 +108,7 @@ impl Show {
 /// The menu has the tracks of an episode that is open
 async fn choose(session: &Session, id: &str, selection: Selection) -> Result<(), Error> {
     let mut details = session.library().details(ItemId(id.into())).await?;
-    session.track_memory().choose(details.item, details.versions.remove(0), selection).await
+    session.saved_tracks().choose(details.item, details.versions.remove(0), selection).await
 }
 
 async fn defaults(session: &Session, id: &str) -> (Option<u32>, Option<u32>) {
@@ -283,8 +283,8 @@ async fn of_two_choices_that_are_not_saved_yet_the_last_one_counts() {
     show.defaults("both").await;
     slow_down(&show, Duration::from_millis(500)).await;
     let both = show.session.library().details(ItemId("both".into())).await.unwrap();
-    let memory = show.session.track_memory();
-    let choose = |selection| memory.choose(both.item.clone(), both.versions[0].clone(), selection);
+    let tracks = show.session.saved_tracks();
+    let choose = |selection| tracks.choose(both.item.clone(), both.versions[0].clone(), selection);
 
     let off = async {
         sleep(Duration::from_millis(50)).await;
@@ -437,9 +437,9 @@ async fn a_choice_is_saved_when_the_page_closes() {
     stop_everywhere(
         prepare,
         |(show, details)| {
-            let (memory, item, version) =
-                (show.session.track_memory(), details.item.clone(), details.versions[0].clone());
-            async move { memory.choose(item, version, Selection::Subtitles(None)).await }
+            let (tracks, item, version) =
+                (show.session.saved_tracks(), details.item.clone(), details.versions[0].clone());
+            async move { tracks.choose(item, version, Selection::Subtitles(None)).await }
         },
         async |(show, _)| {
             show.session.library().wait_for_change(0).await;

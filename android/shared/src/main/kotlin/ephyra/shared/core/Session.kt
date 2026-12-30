@@ -26,7 +26,7 @@ class Session(
 ) {
     val library = Library(core.library(), dispatcher)
     val marks = Marks(core.marks(), dispatcher)
-    val trackMemory = TrackMemory(core.trackMemory(), dispatcher)
+    val savedTracks = SavedTracks(core.savedTracks(), dispatcher)
 
     /** The account as this device knows it, then as the server has it */
     fun account(): Flow<Account> = flow {
