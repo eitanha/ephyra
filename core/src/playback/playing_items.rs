@@ -45,3 +45,20 @@ impl Drop for Playing {
         });
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::playback::fakes::item;
+
+    #[test]
+    fn an_item_that_plays_again_still_plays_when_the_older_playback_is_over() {
+        let (items, item) = (PlayingItems::default(), item("m1", 0, None));
+        let (older, newer) = (items.start(&item), items.start(&item));
+
+        drop(older);
+        assert!(items.contains(&item.id));
+        drop(newer);
+        assert!(!items.contains(&item.id));
+    }
+}

@@ -193,6 +193,7 @@ mod tests {
         sleep(Duration::from_millis(100)).await;
         leave_at(playback, 7);
         sleep(Duration::from_millis(100)).await;
+        tv.stops.send_all().await;
 
         assert_eq!(tv.stored(), [7]);
         assert_eq!(tv.server.heard().last(), Some(&(1, "progress", 0)));

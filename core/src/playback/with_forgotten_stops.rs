@@ -46,7 +46,7 @@ mod tests {
                 sleep(Duration::from_millis(100)).await;
                 tokio::spawn(async move {
                     // The page of the player can go away slowly. Then its stop waits for the report of the pause
-                    sleep(Duration::from_millis(if is_closing { 500 } else { 0 })).await;
+                    sleep(Duration::from_millis(if is_closing { 900 } else { 0 })).await;
                     leave_at(playback, 700);
                 });
                 sleep(Duration::from_millis(100)).await;
@@ -56,6 +56,11 @@ mod tests {
 
                 assert_eq!(reporting.await.unwrap(), Ok(()));
                 assert_eq!(tv.server.heard_in_order(), [("start", 100), ("progress", 100), ("mark", 0)]);
+                assert_eq!(
+                    tv.server.heard()[2].0,
+                    u64::from(is_closing),
+                    "it waits for the stop, which can come later"
+                );
                 assert_eq!(tv.stored(), [0; 0]);
             }
         }

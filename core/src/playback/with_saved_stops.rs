@@ -134,6 +134,12 @@ mod tests {
         tv.stops.forget(&saved).await;
         assert_eq!(position(&tv.library.cached_items(&list(), 1).await.unwrap()), 900);
 
+        // Watched on here meanwhile
+        let newer = stop("m1", 1200, 1300, &[900]);
+        tv.stops.save_last(&newer).await;
+        assert_eq!(position(&tv.library.cached_items(&list(), 1).await.unwrap()), 1200);
+        tv.stops.forget(&newer).await;
+
         // Somebody set it to unwatched, so it has no date to compare
         says(0, None);
         assert_eq!(position(&tv.library.items(&list(), 1).await.unwrap()), 0);
