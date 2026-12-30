@@ -9,7 +9,7 @@ import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.constrainWidth
 import androidx.compose.ui.unit.offset
 
-/** Takes the space beside the page too, which its list keeps free with [edges]. For a row that scrolls there */
+/** Takes the space beside the page too, which its list keeps free with [edges], and that above and below when they have some. For a row that scrolls there */
 fun Modifier.beyondEdges(edges: PaddingValues) = layout { content, space ->
     val start = edges.calculateStartPadding(layoutDirection).roundToPx()
     val end = edges.calculateEndPadding(layoutDirection).roundToPx()
