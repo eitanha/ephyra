@@ -103,7 +103,7 @@ fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow
 - **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
 - **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
-- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data.
+- **A command's error is caught where it is called,** since it belongs to a button, not to the page's data. Only `SavedTracks.choose` logs its own, because the Details page and the player would both do just that.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
 - **No cache rules.** Those are [the core's](../core/caching.md).
 - Clearing a view model cancels its `viewModelScope`, which [stops its reads and lets its commands finish](../core/calls.md#calls-that-stop).
