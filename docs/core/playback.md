@@ -234,6 +234,7 @@ Known limits:
 | `Reporter` | Decides when to report, and in what order, and saves the stop |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
 | `SavedStops` | Keeps where the user left each video, until the server has it. The one place that knows when a stop is sent, in what order, and what the stored answers do not have yet |
+| `PlayingItems` | Knows which items play now, and waits until one no longer does |
 | `StopStore` | Keeps them on the device. Implemented by `SqliteStopStore` |
 | `StopSender` | Brings one stop to the server, and knows nothing of order. Implemented by `CheckedStopSender`, which first asks whether it still counts |
 | `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, and has them sent when one came. A decorator around `library::Cached` |

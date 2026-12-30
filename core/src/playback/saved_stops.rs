@@ -53,6 +53,26 @@ pub struct Stops {
     pub settled: Vec<SavedStop>,
 }
 
+impl Stops {
+    /// Takes the place of the one that its item had
+    fn replace(&mut self, stop: &SavedStop) {
+        let is_other = |other: &SavedStop| other.report.item_id != stop.report.item_id;
+        self.saved.retain(is_other);
+        self.settled.retain(is_other);
+        self.saved.push(stop.clone());
+    }
+
+    fn settle(&mut self, stop: &SavedStop) {
+        self.settled.extend(self.saved.extract_if(.., |other| other == stop));
+    }
+
+    /// Adds what an earlier start of the app has stored. What was saved since then is newer
+    fn add_stored(&mut self, mut stored: Vec<SavedStop>) {
+        stored.retain(|stop| !self.saved.iter().any(|other| other.report.item_id == stop.report.item_id));
+        self.saved.extend(stored);
+    }
+}
+
 impl SavedStops {
     pub fn new(store: Arc<dyn StopStore>, sender: Arc<dyn StopSender>, on_change: Arc<dyn Fn() + Send + Sync>) -> Self {
         let (stops, unsaved, playing, read, writing, sending, last_round) = Default::default();
@@ -83,14 +103,14 @@ impl SavedStops {
     /// Saves where a playback is that goes on. No page hears of it
     pub async fn save(&self, stop: &SavedStop) {
         self.read().await;
-        self.replace(stop);
+        self.stops.lock().unwrap().replace(stop);
         self.write(stop).await;
     }
 
     /// The user left. From now on the pages and Play go on from here
     pub async fn save_last(&self, stop: &SavedStop) {
         self.read().await;
-        self.replace(stop);
+        self.stops.lock().unwrap().replace(stop);
         (self.on_change)();
         self.write(stop).await;
     }
@@ -100,8 +120,7 @@ impl SavedStops {
     pub async fn forget(&self, stop: &SavedStop) {
         {
             let mut stops = self.stops.lock().unwrap();
-            let settled: Vec<_> = stops.saved.extract_if(.., |other| other == stop).collect();
-            stops.settled.extend(settled);
+            stops.settle(stop);
             // Before anyone can see that it is gone, or they could go on from a stored answer that is older
             (self.on_change)();
         }
@@ -187,22 +206,10 @@ impl SavedStops {
     async fn read(&self) {
         let read = self.read.get_or_try_init(async || {
             let stored = self.store.all().await?;
-            let mut stops = self.stops.lock().unwrap();
-            let is_new =
-                |stop: &SavedStop| !stops.saved.iter().any(|other| other.report.item_id == stop.report.item_id);
-            let stored: Vec<_> = stored.into_iter().filter(is_new).collect();
-            stops.saved.extend(stored);
+            self.stops.lock().unwrap().add_stored(stored);
             Ok::<_, Error>(())
         });
         let _ = read.await; // It was logged
-    }
-
-    fn replace(&self, stop: &SavedStop) {
-        let mut stops = self.stops.lock().unwrap();
-        let is_other = |other: &SavedStop| other.report.item_id != stop.report.item_id;
-        stops.saved.retain(is_other);
-        stops.settled.retain(is_other);
-        stops.saved.push(stop.clone());
     }
 
     async fn write(&self, stop: &SavedStop) {
