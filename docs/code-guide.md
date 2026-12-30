@@ -224,6 +224,8 @@ let library = WithLogging::new(Arc::new(library));
 
 In Kotlin, `by` forwards everything the decorator does not change: `class RetryingLibrary(private val inner: Library) : Library by inner`.
 
+**Telling the open pages about a change is not always a decorator.** For a component that changes the user's data, such as `Marks` or `SavedTracks`, it is part of the job, so it calls `on_change` itself. A decorator does it only around an interface that has another job, as `playback::WithRefresh` does around `Reports`: that only sends reports, and only the last one changes what the pages show.
+
 ### Factories
 
 A component that must create others while running cannot name their concrete type, so it is given a function that creates them. A factory is just a virtual constructor: use a function or lambda, not a factory type. The function captures the shared dependencies, so the caller passes only what differs.
