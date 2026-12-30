@@ -39,10 +39,11 @@ impl Starter {
         let saved = self.stops.find(&item_id).await;
         let details = self.library.details(&item_id).await?;
         let version = select_version(&details, config.version_id.as_deref())?;
-        let tracks = config.tracks.unwrap_or(Tracks {
+        let defaults = Tracks {
             audio: version.default_audio.or_else(|| Some(version.audio.first()?.index)),
             subtitles: version.default_subtitles,
-        });
+        };
+        let tracks = config.selections.into_iter().fold(defaults, Tracks::with);
         let position = saved.as_ref().map_or(details.item.position, |stop| stop.position(&details.item));
         let start = Start { position: config.start.unwrap_or(position), paused: config.paused };
 

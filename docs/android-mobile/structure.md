@@ -58,6 +58,7 @@ At the top of Home, Movies and TV Shows: the server with [its dot](../android-tv
 - **Featured is high on a phone and wide on a tablet,** with the word "Featured", the logo, facts and buttons at its bottom. It takes 71% of the screen's height, so that the first row looks in below it. Only a tablet has room for the overview.
 - **"Featured" is right above the logo, whatever its shape,** and appears with it, [as on the TV](../android-tv/structure.md#home).
 - **One title is featured.** The tablet's design has dots for several, which the shared layer does not have.
+- **A tap anywhere on Featured outside its buttons opens the page of the title,** as "More info" does. For an episode that is its series. A keyboard has the two buttons only.
 - **Continue watching has wide pictures,** with what is left of each. All other rows have posters. A tap opens the page of the item, and only the button on Featured plays at once.
 - **"See all" is beside the name of a row** that has more than it shows. Continue watching has none, since it is never cut short in a way that has a page.
 
@@ -86,7 +87,9 @@ Finds movies and series by their name. The TV app does not have it yet, so only 
 The page of a movie, a series or an episode. What it shows and chooses [comes from the shared layer](../android-shared/structure.md#details).
 
 - **It shows once its picture and its logo [have loaded](../android-shared/structure.md#details).** The sections come when they are there. Back is there from the start.
-- **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
+- **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that.
+- **Video, Audio and Subtitles are always in one row of chips.** When they do not fit, the row scrolls sideways, from one edge of the screen to the other, also on a wide screen, where the texts above it are narrower. The info icon in front of them scrolls away too, since it is not a button.
+- **Play stays in its place on a phone, however long the overview is.** Under the buttons is always room for 4 lines of it and a line of chips, also when there is less to show. A longer overview ends in "…", and a tap on it shows all of it, or cuts it off again. It grows downwards. On a wide screen the overview is over the buttons and always whole.
 - **A phone chooses the season from a panel,** and a wide screen has them all in a row.
 - **The chosen version and tracks go with the user to the player,** also from a chapter.
 - **A series and its episodes take each other's place,** so Back leaves them all at once.
@@ -109,7 +112,7 @@ Our own controls over the picture and the subtitles, which [both apps share](../
 - **A tap brings the controls and takes them away.** They also go after 5 seconds (provisional), but not while the film is paused or waits, or while a panel is open.
 - **Until the film is open there is only the way back.** The player is at 0 then, so skipping would lose the place where the film goes on.
 - **A finger on the bar moves only its mark.** The film goes on meanwhile, without its subtitles, and jumps once the finger is lifted. A picture of the place shows over the mark. The bar keeps its length whatever time is left, or the mark would move under the finger.
-- **Subtitles move above the controls,** except [styled ones](../android-shared/structure.md#styled-subtitles), which the controls cover.
+- **Subtitles move above the controls,** except [styled ones](../android-shared/structure.md#styled-subtitles), which the controls cover. Skip intro, the next episode and the panels cover all of them.
 - **Skipping goes at once,** as far as [the user has set](#settings), and does not end a pause.
 - **"Previous episode" first starts this one again.** Only in its first 5 seconds does it go to the one before. A movie has neither that button nor the next one. The last episode has an empty place for it, so that Play stays in the middle.
 - **Panels are a part of the page,** and not windows like [on the other pages](ui-guide.md#panels). Android's bars would come back with a window. They are sheets on a phone, and cards over the buttons on a tablet. The episodes and the chapters are a sheet on both.

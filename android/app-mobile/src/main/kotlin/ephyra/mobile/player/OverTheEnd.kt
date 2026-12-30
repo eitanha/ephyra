@@ -19,7 +19,6 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.IntOffset
@@ -30,6 +29,7 @@ import ephyra.mobile.components.ButtonSize
 import ephyra.mobile.components.GlassButton
 import ephyra.mobile.components.PrimaryButton
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.keepTaps
 import ephyra.shared.R as Shared
 import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.format.ItemFormatter
@@ -81,7 +81,7 @@ private fun UpNext(next: Item, seconds: Int, play: () -> Unit, decline: () -> Un
             .width(320.dp)
             .background(Colors.OverFilm, CardShape)
             .border(1.dp, Colors.GlassLine, CardShape)
-            .pointerInput(Unit) {} // A tap on it is not one on the film
+            .keepTaps()
             .padding(16.dp),
         Arrangement.spacedBy(6.dp),
     ) {

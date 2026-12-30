@@ -95,4 +95,6 @@ object TextStyles {
 @Composable
 fun heightOf(vararg lines: TextStyle): Dp = LocalDensity.current.heightOf(*lines)
 
-fun Density.heightOf(vararg lines: TextStyle): Dp = lines.fold(0.dp) { height, line -> height + line.lineHeight.toDp() }
+/** Android makes big text grow less than small text. So a line grows with the letters in it, as Compose draws it, and not by its own height */
+fun Density.heightOf(vararg lines: TextStyle): Dp =
+    lines.fold(0.dp) { height, line -> height + line.fontSize.toDp() * line.lineHeight.value / line.fontSize.value }

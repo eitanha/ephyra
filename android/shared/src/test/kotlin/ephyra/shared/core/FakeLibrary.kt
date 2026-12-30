@@ -7,7 +7,6 @@ import ephyra.core.Filter
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.Mark
 import ephyra.core.MediaVersion
 import ephyra.core.Query
 import java.time.Duration
@@ -54,8 +53,6 @@ class FakeLibrary : CoreLibraryInterface {
     override suspend fun cachedGenres(kind: Kind) = null
     override suspend fun cachedDetails(itemId: ItemId) = storedDetails[itemId]
     override suspend fun details(itemId: ItemId) = details[itemId] ?: throw CoreException.Unreachable("no $itemId")
-    override suspend fun intro(versionId: String) = null
-    override suspend fun mark(itemId: ItemId, mark: Mark) = Unit
 }
 
 fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null, season: Item? = null) = Item(

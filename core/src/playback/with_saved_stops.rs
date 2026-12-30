@@ -5,12 +5,11 @@ use async_trait::async_trait;
 use super::{SavedStop, SavedStops, StopSender};
 use crate::{
     Error,
-    library::{Cached, Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source},
+    library::{Cached, Details, Filter, Item, ItemId, Kind, Query, Source},
     runtime::Runtime,
 };
 
-/// The library with the saved stops in it: shows where the user left something while the server does not have it yet, and
-/// forgets it with a mark.
+/// The library with the saved stops in it: shows where the user left something while the server does not have it yet.
 ///
 /// It is in front of the cache, so what is stored is only ever what the server said
 pub struct WithSavedStops {
@@ -36,15 +35,6 @@ impl WithSavedStops {
             self.runtime.spawn(async move { sender.send_saved().await });
         }
         apply(stops, items.iter_mut().map(|item| &mut **item));
-    }
-
-    /// After that it does not matter any more where the user was in it
-    async fn mark_watched(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        self.stops.wait_until_saved(item_id).await;
-        let _paused = self.sender.pause().await;
-        self.library.mark(item_id, mark).await?;
-        self.stops.forget_in(item_id).await;
-        Ok(())
     }
 }
 
@@ -84,17 +74,6 @@ impl Source for WithSavedStops {
         self.receive(&stops, &settled, vec![&mut details.item]);
         Ok(details)
     }
-
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error> {
-        self.library.intro(version_id).await
-    }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        match mark {
-            Mark::Watched(_) => self.mark_watched(item_id, mark).await,
-            Mark::Favorite(_) => self.library.mark(item_id, mark).await,
-        }
-    }
 }
 
 #[async_trait]
@@ -132,12 +111,8 @@ impl Cached for WithSavedStops {
 
 #[cfg(test)]
 mod tests {
-    use std::sync::atomic::Ordering;
-
-    use tokio::time::{Duration, sleep};
-
     use super::*;
-    use crate::playback::fakes::{Tv, item, leave_at, stop};
+    use crate::playback::fakes::{Tv, item, stop};
 
     fn list() -> Query {
         Query::Items(Filter::default())
@@ -164,46 +139,5 @@ mod tests {
         says(0, None);
         assert_eq!(position(&tv.library.items(&list(), 1).await.unwrap()), 0);
         assert_eq!(position(&tv.library.cached_items(&list(), 1).await.unwrap()), 0, "the server has answered since");
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn no_stop_follows_a_mark() {
-        for marked in ["m1", "series"] {
-            for is_closing in [false, true] {
-                let tv = Tv::new();
-                let (playback, reporting) = tv.play("m1", 100).await;
-                sleep(Duration::from_millis(100)).await;
-                playback.send_modify(|report| report.paused = true);
-                sleep(Duration::from_millis(100)).await;
-                tokio::spawn(async move {
-                    // The page of the player can go away slowly. Then its stop waits for the report of the pause
-                    sleep(Duration::from_millis(if is_closing { 500 } else { 0 })).await;
-                    leave_at(playback, 700);
-                });
-                sleep(Duration::from_millis(100)).await;
-                assert_eq!(tv.stored().is_empty(), is_closing);
-
-                tv.library.mark(&ItemId(marked.into()), Mark::Watched(true)).await.unwrap();
-
-                assert_eq!(reporting.await.unwrap(), Ok(()));
-                assert_eq!(tv.server.heard_in_order(), [("start", 100), ("progress", 100), ("mark", 0)]);
-                assert_eq!(tv.stored(), [0; 0]);
-            }
-        }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn no_stop_is_sent_while_the_server_works_on_a_mark() {
-        let tv = Tv::new();
-        tv.server.lost_stops.store(1, Ordering::Relaxed);
-        let (playback, reporting) = tv.play("m1", 100).await;
-        sleep(Duration::from_millis(100)).await;
-        leave_at(playback, 700);
-        sleep(Duration::from_millis(900)).await; // The next attempt is a second after the first
-
-        tv.library.mark(&ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
-
-        assert_eq!(reporting.await.unwrap(), Ok(()));
-        assert_eq!(tv.server.heard_in_order(), [("start", 100), ("stop", 700), ("mark", 0)]);
     }
 }

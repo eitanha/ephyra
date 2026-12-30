@@ -1,14 +1,11 @@
 package ephyra.shared.core
 
-import ephyra.core.CoreException
 import ephyra.core.CoreLibraryInterface
 import ephyra.core.Details
 import ephyra.core.Filter
-import ephyra.core.Intro
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.Mark
 import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -33,13 +30,6 @@ class Library(
     fun genres(kind: Kind): Flow<List<String>> = answers(cached = { core.cachedGenres(kind) }, request = { core.genres(kind) })
 
     fun details(itemId: ItemId): Flow<Details> = answers(cached = { core.cachedDetails(itemId) }, request = { core.details(itemId) })
-
-    /** Where the intro of a file is, when the server has marked it. Asked once, since it does not change while the file plays */
-    @Throws(CoreException::class)
-    suspend fun intro(versionId: String): Intro? = withContext(dispatcher) { core.intro(versionId) }
-
-    @Throws(CoreException::class)
-    suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 
     /** Goes up with every change */
     fun version(): ULong = core.version()

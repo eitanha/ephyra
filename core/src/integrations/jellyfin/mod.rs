@@ -14,7 +14,7 @@ mod version;
 
 pub use accounts::{Auth, Codes};
 pub use images::{ImageFinder, SheetFinder};
-pub use library::Library;
-pub use playback::{Clock, Reports, Streams};
+pub use library::{Library, Marks};
+pub use playback::{Clock, IntroFinder, Reports, Streams, TrackChoiceStore};
 pub use requests::Requests;
 pub use servers::ServerFinder;

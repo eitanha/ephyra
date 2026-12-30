@@ -244,6 +244,19 @@ async fn it_goes_on_where_the_user_stopped_with_the_tracks_of_their_account() {
 }
 
 #[tokio::test]
+async fn what_the_user_did_not_choose_follows_from_their_account() {
+    let evening = Evening::new(DIRECT).await;
+
+    for (selection, expected) in
+        [(Selection::Audio(2), tracks(2, Some(3))), (Selection::Subtitles(None), tracks(1, None))]
+    {
+        let _playback = evening.play(Config { selections: vec![selection], ..Config::default() }).await;
+
+        assert_eq!(evening.player.last().0.tracks, expected);
+    }
+}
+
+#[tokio::test]
 async fn the_server_hears_of_the_start_the_pause_and_the_stop() {
     let evening = Evening::new(DIRECT).await;
     let library = evening.session.library();
@@ -633,14 +646,14 @@ async fn a_mark_forgets_where_the_user_was_unless_it_is_refused() {
     let evening = Evening::new(DIRECT).await;
     evening.loses(&[START, PROGRESS, STOP]).await;
     evening.watch_until(LEFT).await;
-    let library = evening.session.library();
+    let marks = evening.session.marks();
 
     evening.answers("POST", "/UserPlayedItems/m1", ResponseTemplate::new(500)).await;
-    assert!(library.mark(ItemId("m1".into()), Mark::Watched(true)).await.is_err());
+    assert!(marks.set(ItemId("m1".into()), Mark::Watched(true)).await.is_err());
     assert_eq!(position(&evening.session).await, LEFT);
 
     evening.answers("POST", "/UserPlayedItems/m1", json("{}")).await;
-    library.mark(ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
+    marks.set(ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
     assert_eq!(position(&evening.session).await, BEFORE);
     assert_eq!(position(&*evening.restart().await).await, BEFORE);
 }

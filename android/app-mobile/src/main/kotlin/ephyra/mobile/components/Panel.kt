@@ -60,6 +60,7 @@ import androidx.compose.ui.window.PopupPositionProvider
 import androidx.compose.ui.window.PopupProperties
 import ephyra.mobile.ui.TextStyles
 import ephyra.mobile.ui.isWide
+import ephyra.mobile.ui.keepTaps
 import ephyra.shared.ui.components.Label
 import ephyra.shared.ui.theme.Colors
 import ephyra.shared.ui.theme.moveSpec
@@ -133,7 +134,7 @@ fun SheetFrame(
                     .fillMaxWidth()
                     .background(Colors.Panel, SheetShape)
                     .border(1.dp, Colors.PanelLine, SheetShape)
-                    .pointerInput(Unit) {} // Keeps the taps on it
+                    .keepTaps()
                     .windowInsetsPadding(WindowInsets.navigationBars)
                     .padding(bottom = 10.dp),
             ) {
@@ -185,7 +186,7 @@ fun PopoverCard(title: String, detail: String?, content: @Composable ColumnScope
             .heightIn(max = 420.dp)
             .background(Colors.Panel, PopoverShape)
             .border(1.dp, Colors.PanelLine, PopoverShape)
-            .pointerInput(Unit) {} // Keeps the taps on it
+            .keepTaps()
             .padding(start = 16.dp, top = 16.dp, end = 16.dp, bottom = 6.dp),
     ) {
         PanelTitle(title, detail, Modifier.padding(bottom = 12.dp))

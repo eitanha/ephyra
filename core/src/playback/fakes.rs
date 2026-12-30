@@ -17,13 +17,13 @@ use tokio::{
 };
 
 use super::{
-    Clock, Method, Report, Reports, SavedStop, SavedStops, StopSender, StopStore, Tracks, WithSavedStops,
-    reporter::Reporter,
+    Clock, Method, Report, Reports, SavedStop, SavedStops, StopSender, StopStore, Tracks, WithForgottenStops,
+    WithSavedStops, reporter::Reporter,
 };
 use crate::{
     Error,
     cache::{Cache, MemoryStore},
-    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source, WithCaching},
+    library::{Details, Filter, Item, ItemId, Kind, Mark, Marks, Query, Source, WithCaching},
     runtime::Runtime,
 };
 
@@ -139,12 +139,6 @@ impl Source for Server {
         .unwrap())
     }
 
-    async fn mark(&self, _: &ItemId, _: Mark) -> Result<(), Error> {
-        self.hear("mark", Duration::ZERO);
-        sleep(Duration::from_secs(2)).await;
-        Ok(())
-    }
-
     async fn count(&self, _: &Filter) -> Result<u32, Error> {
         unreachable!()
     }
@@ -152,9 +146,14 @@ impl Source for Server {
     async fn genres(&self, _: Kind) -> Result<Vec<String>, Error> {
         unreachable!()
     }
+}
 
-    async fn intro(&self, _: &str) -> Result<Option<Intro>, Error> {
-        unreachable!()
+#[async_trait]
+impl Marks for Server {
+    async fn set(&self, _: &ItemId, _: Mark) -> Result<(), Error> {
+        self.hear("mark", Duration::ZERO);
+        sleep(Duration::from_secs(2)).await;
+        Ok(())
     }
 }
 
@@ -166,6 +165,7 @@ pub struct Tv {
     pub sender: Arc<StopSender>,
     /// What its pages use
     pub library: WithSavedStops,
+    pub marks: WithForgottenStops,
     /// How often the pages had to ask again
     pub changes: Arc<AtomicUsize>,
 }
@@ -193,7 +193,8 @@ impl Tv {
         let stops = Arc::new(SavedStops::new(store.clone(), on_change));
         let sender = Arc::new(StopSender::new(stops.clone(), server.clone(), server.clone(), server.clone()));
         let library = WithSavedStops::new(cached, stops.clone(), sender.clone(), Runtime::start().unwrap());
-        Self { server, store, stops, sender, library, changes }
+        let marks = WithForgottenStops { marks: server.clone(), stops: stops.clone(), sender: sender.clone() };
+        Self { server, store, stops, sender, library, marks, changes }
     }
 
     /// Opens a film at this second. Dropping the first is leaving it

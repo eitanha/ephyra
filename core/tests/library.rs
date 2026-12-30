@@ -8,7 +8,8 @@ use common::{Jellyfin, TOKEN, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
     image::Image,
-    library::{Filter, Intro, Item, ItemId, Kind, Mark, Query, Sort},
+    library::{Filter, Item, ItemId, Kind, Mark, Query, Sort},
+    playback::Intro,
 };
 use futures_util::{FutureExt, future::join};
 use wiremock::{Mock, ResponseTemplate, matchers::any};
@@ -209,12 +210,13 @@ async fn a_mark_wakes_the_open_pages() {
     let jellyfin = Jellyfin::start().await;
     jellyfin.answer("GET", "/UserItems/Resume", json(EPISODE)).await;
     jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
-    let library = jellyfin.open(&Tv::new().start()).await.library();
+    let session = jellyfin.open(&Tv::new().start()).await;
+    let library = session.library();
     library.items(Query::ContinueWatching, 20).await.unwrap();
 
     let version = library.version();
     let (_, marked) =
-        join(library.wait_for_change(version), library.mark(ItemId("e8".into()), Mark::Watched(true))).await;
+        join(library.wait_for_change(version), session.marks().set(ItemId("e8".into()), Mark::Watched(true))).await;
 
     marked.unwrap();
     library.items(Query::ContinueWatching, 20).await.unwrap();
@@ -229,11 +231,11 @@ async fn a_mark_as_watched_says_when_by_the_clock_of_the_server() {
     jellyfin.answer("GET", "/UserItems/Resume", answer).await;
     jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
     jellyfin.answer("DELETE", "/UserPlayedItems/e8", json("{}")).await;
-    let library = jellyfin.open(&Tv::new().start()).await.library();
-    library.items(Query::ContinueWatching, 20).await.unwrap();
+    let session = jellyfin.open(&Tv::new().start()).await;
+    session.library().items(Query::ContinueWatching, 20).await.unwrap();
 
-    library.mark(ItemId("e8".into()), Mark::Watched(true)).await.unwrap();
-    library.mark(ItemId("e8".into()), Mark::Watched(false)).await.unwrap();
+    session.marks().set(ItemId("e8".into()), Mark::Watched(true)).await.unwrap();
+    session.marks().set(ItemId("e8".into()), Mark::Watched(false)).await.unwrap();
 
     let marks = jellyfin.requests("/UserPlayedItems/e8").await;
     let dates: Vec<_> =
@@ -246,9 +248,10 @@ async fn a_mark_as_watched_says_when_by_the_clock_of_the_server() {
 async fn a_mark_that_was_refused_changes_nothing() {
     let jellyfin = Jellyfin::start().await;
     jellyfin.answer("DELETE", "/UserFavoriteItems/e8", ResponseTemplate::new(500)).await;
-    let library = jellyfin.open(&Tv::new().start()).await.library();
+    let session = jellyfin.open(&Tv::new().start()).await;
+    let library = session.library();
 
-    let refused = library.mark(ItemId("e8".into()), Mark::Favorite(false)).await;
+    let refused = session.marks().set(ItemId("e8".into()), Mark::Favorite(false)).await;
 
     assert!(matches!(refused, Err(Error::Server { .. })));
     assert_eq!(library.wait_for_change(library.version()).now_or_never(), None);
@@ -260,15 +263,15 @@ async fn a_mark_finishes_when_the_page_closes() {
         async || {
             let jellyfin = Jellyfin::start().await;
             jellyfin.answer("POST", "/UserPlayedItems/e8", json("{}")).await;
-            let library = jellyfin.open(&Tv::new().start()).await.library();
-            (jellyfin, library)
+            let session = jellyfin.open(&Tv::new().start()).await;
+            (jellyfin, session)
         },
-        |(_, library)| {
-            let library = library.clone();
-            async move { library.mark(ItemId("e8".into()), Mark::Watched(true)).await }
+        |(_, session)| {
+            let marks = session.marks();
+            async move { marks.set(ItemId("e8".into()), Mark::Watched(true)).await }
         },
-        async |(jellyfin, library)| {
-            library.wait_for_change(0).await;
+        async |(jellyfin, session)| {
+            session.library().wait_for_change(0).await;
             assert_eq!(jellyfin.requests("/UserPlayedItems/e8").await.len(), 1);
         },
     )
@@ -370,13 +373,13 @@ async fn the_intro_is_what_the_server_marked() {
     let marked = r#"{"Items":[{"Id":"m1","ItemId":"e8","Type":"Intro","StartTicks":601230000,"EndTicks":905000000}],"TotalRecordCount":1,"StartIndex":0}"#;
     jellyfin.answer("GET", "/MediaSegments/e8", json(marked)).await;
     jellyfin.answer("GET", "/MediaSegments/e9", json(EMPTY)).await;
-    let library = jellyfin.open(&Tv::new().start()).await.library();
+    let session = jellyfin.open(&Tv::new().start()).await;
 
     assert_eq!(
-        library.intro("e8".into()).await.unwrap(),
+        session.intro("e8".into()).await.unwrap(),
         Some(Intro { start: Duration::from_millis(60_123), end: Duration::from_millis(90_500) })
     );
-    assert_eq!(library.intro("e9".into()).await.unwrap(), None);
+    assert_eq!(session.intro("e9".into()).await.unwrap(), None);
 
     let request = &jellyfin.requests("/MediaSegments/e8").await[0];
     assert!(request.url.query_pairs().any(|(name, value)| name == "includeSegmentTypes" && value == "Intro"));

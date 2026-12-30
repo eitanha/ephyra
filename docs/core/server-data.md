@@ -8,25 +8,24 @@ The server is the source of truth.
 
 ## Library
 
-Everything the app reads or marks goes through one trait, `Source`. It is defined in `library`, and knows nothing about HTTP:
+Everything a page shows of the library comes through one trait, `Source`. It is defined in `library`, and knows nothing about HTTP. It only reads: [marks](#user-changes), [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) and [intros](playback.md#intros) have interfaces of their own.
 
 ```rust
-/// Where the library comes from: finds items and marks them
+/// Where the library comes from. It only reads
 #[async_trait]
 pub trait Source: Send + Sync {
     async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error>;
     async fn count(&self, filter: &Filter) -> Result<u32, Error>;
     async fn genres(&self, kind: Kind) -> Result<Vec<String>, Error>;
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error>;
-    async fn intro(&self, version_id: &str) -> Result<Option<Intro>, Error>;
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 ```
 
 | Implementation | What it does |
 | --- | --- |
 | [`jellyfin::Library`](#asking-jellyfin), in `integrations/jellyfin/library/` | Asks the server, and stores nothing |
-| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers |
+| [`WithTrackChoices`](playback.md#tracks-for-a-whole-show), in `playback/` | Takes any `Source`, and makes the tracks that the user chose for a show the defaults of its episodes. It is inside the cache, so stored answers have them too |
+| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers. |
 | [`playback::WithSavedStops`](playback.md#where-the-user-left) | Takes what remembers its answers, and shows where the user left each video that the server does not know about yet. This is what pages use |
 
 ## Asking for items
@@ -132,7 +131,7 @@ pub struct Version {
     pub video: Option<VideoTrack>,          // its size, codec, range, frame rate and bitrate
     pub audio: Vec<AudioTrack>,             // each with its number, language, codec and channels
     pub subtitles: Vec<SubtitleTrack>,      // each with its number, language, codec, and whether it is forced or external
-    pub default_audio: Option<u32>,         // what plays when the user chooses nothing, from their account's preferences
+    pub default_audio: Option<u32>,         // what plays when the user chooses nothing here: their choice for the show, or from their account's preferences
     pub default_subtitles: Option<u32>,
 }
 ```
@@ -140,7 +139,6 @@ pub struct Version {
 - **Two types, because Jellyfin leaves things out of lists,** such as the cast. With one type, a page could not tell "none" from "not asked for".
 - **A track has the number the server gives it,** which [playback](playback.md#the-player) uses too. Codecs have the names ffmpeg gives them, such as `eac3`. Each platform turns those and the languages into text.
 - **An extra is an item too,** of the kind `Extra`. Lists never have one, and it has no page. Its own `Details` are what the player asks for.
-- **Where the intro is** is a question of its own, `intro(version_id)`, because it takes a request of its own and only the player needs it. The answer is where it starts and ends, or nothing when the server has not marked it. Each file has its own, since another cut can have another intro.
 - **A field is added when a page needs it,** to `Item` only if lists show it. `last_played` is the exception: the core itself needs it, to know [whether a saved position still counts](playback.md#sending-it-later).
 
 ### Big lists
@@ -175,14 +173,6 @@ impl Source for Library {
         let unknown = || Error::Server { detail: format!("{item_id} is of a kind we do not know") };
         details::details(details, extras, &server_id).ok_or_else(unknown)
     }
-
-    async fn mark(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
-        let request = match mark {
-            Mark::Watched(on) => api::items::set_played(&item_id.0, on),
-            Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
-        };
-        self.send(request).await
-    }
 }
 ```
 
@@ -197,9 +187,6 @@ impl Source for Library {
 | `count(filter)` | `GET /Items` with the same filter, `limit=0` and `enableTotalRecordCount=true` |
 | `genres(kind)` | `GET /Genres`, only those that items of this kind have, by name |
 | `details(item_id)` | `GET /Items/{item_id}`. Then `/Items/{item_id}/LocalTrailers` and `/Items/{item_id}/SpecialFeatures`, at the same time, but only when the first answer says there are any |
-| `intro(version_id)` | `GET /MediaSegments/{version_id}`, with `includeSegmentTypes=Intro` |
-| `mark(item_id, Mark::Watched(on))` | `POST /UserPlayedItems/{item_id}` with `datePlayed`, or `DELETE` |
-| `mark(item_id, Mark::Favorite(on))` | `POST` or `DELETE /UserFavoriteItems/{item_id}` |
 
 `items_request` says where each list comes from:
 
@@ -228,21 +215,36 @@ fn items_request(query: &Query, limit: u32) -> Request<api::Items> {
 - **Continue watching asks for movies and episodes only.** Otherwise Jellyfin 12.4 also returns whole series and seasons.
 - **Next up for every series** has only those that the user has started, and does not say when. `History` gives the order.
 - **Next up for one series** is the episode to go on with: the one that was started, or the first one that is not watched. A series that is watched to the end has none.
-- **Jellyfin marks no intros by itself.** A plugin does, such as Chapter Segments Provider or Intro Skipper. Servers older than 10.10 do not know the address, and answer with `NotFound`.
 - **A list does not ask for the total,** which saves the server from counting.
 
 ## User changes
 
 ```rust
-session.library().mark(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
+session.marks().set(item.id, Mark::Watched(true)).await?;    // or Mark::Favorite(true)
 ```
 
-- **A [command](calls.md#calls-that-stop):** it finishes even if the page closes, because `client::Library` spawns it:
+They go through a trait of their own, `Marks`, also in `library`:
 
 ```rust
-pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-    let library = self.inner.clone();
-    self.runtime.run_command(async move { library.mark(&item_id, mark).await }).await
+/// What the user says about items
+#[async_trait]
+pub trait Marks: Send + Sync {
+    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
+}
+```
+
+| Implementation | What it does |
+| --- | --- |
+| `jellyfin::Marks` | Tells the server: `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite` |
+| `library::WithRefresh` | Takes any `Marks`, and makes every stored answer [out of date](caching.md) after a mark |
+| [`playback::WithForgottenStops`](playback.md#sending-it-later) | Takes any `Marks`, and deletes where the user left something that is marked as watched or unwatched. This is what pages use |
+
+- **A [command](calls.md#calls-that-stop):** it finishes even if the page closes, because `client::Marks` spawns it:
+
+```rust
+pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
+    let marks = self.inner.clone();
+    self.runtime.run_command(async move { marks.set(&item_id, mark).await }).await
 }
 ```
 
@@ -250,7 +252,7 @@ pub async fn mark(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
 - **A mark as watched says when,** with `datePlayed` by the clock of the server, as Jellyfin's own web app does. Otherwise something that was played before keeps its old date, and another device cannot tell that the mark is newer than a [position that waits there](playback.md#sending-it-later). So the item moves to the front of `History`, and Jellyfin counts it as played once more. For a series or season that goes for each episode.
 - **Accepted:** every stored answer is out of date, so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
 - **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue for marks.
-- **Showing a mark before the server answers** can be added later as a decorator around `Cached`, without changing the pages or the platforms.
+- **Showing a mark before the server answers** can be added later as decorators around `Marks` and `Cached`, without changing the pages or the platforms.
 - **Playback position:** a failed progress report is replaced by the next one; the final stop report is [saved on the device](playback.md#where-the-user-left) until the server has it, so the resume point is not lost.
 
 ## Decisions

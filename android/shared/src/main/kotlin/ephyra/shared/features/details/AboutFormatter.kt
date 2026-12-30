@@ -10,6 +10,7 @@ import ephyra.core.PersonJob
 import ephyra.core.VideoTrack
 import ephyra.shared.R
 import ephyra.shared.ui.format.TrackFormatter
+import ephyra.shared.ui.format.joinList
 import ephyra.shared.ui.format.joinParts
 import java.text.NumberFormat
 import java.time.LocalDate
@@ -129,7 +130,7 @@ class AboutFormatter(private val resources: Resources) {
         }
     }
 
-    private fun listFact(name: Int, values: List<String>) = fact(name, values.take(MAX_LISTED).joinToString())
+    private fun listFact(name: Int, values: List<String>) = fact(name, values.take(MAX_LISTED).joinList())
 
     private fun fact(name: Int, value: String?) = value?.ifEmpty { null }?.let { Fact(resources.getString(name), it) }
 }

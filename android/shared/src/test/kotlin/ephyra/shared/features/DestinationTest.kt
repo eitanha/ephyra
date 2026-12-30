@@ -1,6 +1,7 @@
 package ephyra.shared.features
 
 import ephyra.core.Kind
+import ephyra.core.PlaybackSelection
 import ephyra.shared.navigation.Navigator
 import ephyra.shared.navigation.initialEntries
 import org.junit.Assert.assertEquals
@@ -76,6 +77,24 @@ class DestinationTest {
         navigator.openDetails(movie, "b")
 
         assertOpen(Destination.Home, movie, Destination.Player("a"))
+    }
+
+    @Test
+    fun `the player gets only the tracks that the user chose, and off is one of them`() {
+        val audio = PlaybackSelection.Audio(2u)
+        val off = PlaybackSelection.Subtitles(null)
+
+        for (selections in listOf(emptyList(), listOf(audio), listOf(off), listOf(audio, PlaybackSelection.Subtitles(3u)))) {
+            val request = PlaybackRequest("a", selections = selections)
+            assertEquals(request, request.toDestination().toPlaybackRequest())
+        }
+    }
+
+    @Test
+    fun `what an older version of the app saved keeps the subtitles off`() {
+        val player = Destination.Player("a", tracks = SelectedTracks(audio = 1, subtitles = null))
+
+        assertEquals(listOf(PlaybackSelection.Audio(1u), PlaybackSelection.Subtitles(null)), player.toPlaybackRequest().selections)
     }
 
     private fun visit() = navigator.entries.last().id

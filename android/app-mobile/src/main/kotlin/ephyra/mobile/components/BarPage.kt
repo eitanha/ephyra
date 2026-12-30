@@ -24,10 +24,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.nestedscroll.NestedScrollConnection
 import androidx.compose.ui.input.nestedscroll.NestedScrollSource
 import androidx.compose.ui.input.nestedscroll.nestedScroll
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.Velocity
+import ephyra.mobile.ui.keepTaps
 import ephyra.mobile.ui.sideEdges
 import ephyra.mobile.ui.sizes
 import ephyra.shared.ui.theme.Colors
@@ -54,7 +54,7 @@ fun BarPage(bar: @Composable () -> Unit, height: Dp = sizes().bar, shows: Any? =
             Modifier
                 .graphicsLayer { translationY = -leaving.gone }
                 .background(Colors.Ground)
-                .pointerInput(Unit) {} // A finger beside its buttons must not reach the page below it
+                .keepTaps()
                 .statusBarsPadding()
                 .padding(sideEdges())
                 .fillMaxWidth()

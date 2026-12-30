@@ -1,19 +1,22 @@
 use std::sync::Arc;
 
-use super::Library;
+use super::{Library, Marks, TrackMemory};
 use crate::{
     Error,
     account::{Account, OpenAccount},
     image::{Previews, Sheet, SheetFinder},
     library::ItemId,
-    playback::{self, PlayerBackend, Starter},
+    playback::{self, Intro, IntroFinder, PlayerBackend, Starter},
 };
 
 /// One user's open account. It is theirs for life: another user gets another session
 #[cfg_attr(feature = "uniffi", derive(uniffi::Object), uniffi(name = "CoreSession"))]
 pub struct Session {
     pub(super) library: Arc<Library>,
+    pub(super) marks: Arc<Marks>,
+    pub(super) track_memory: Arc<TrackMemory>,
     pub(super) starter: Starter,
+    pub(super) intros: Arc<dyn IntroFinder>,
     pub(super) sheets: Arc<dyn SheetFinder>,
     pub(super) account: Arc<OpenAccount>,
 }
@@ -22,6 +25,14 @@ pub struct Session {
 impl Session {
     pub fn library(&self) -> Arc<Library> {
         self.library.clone()
+    }
+
+    pub fn marks(&self) -> Arc<Marks> {
+        self.marks.clone()
+    }
+
+    pub fn track_memory(&self) -> Arc<TrackMemory> {
+        self.track_memory.clone()
     }
 
     /// Plays an item on the platform's player. It returns at once, and what goes wrong comes out of
@@ -33,6 +44,11 @@ impl Session {
         config: playback::Config,
     ) -> Arc<playback::Session> {
         self.starter.play(item_id, player, config)
+    }
+
+    /// Where the intro of a file is. None when the server has not marked it
+    pub async fn intro(&self, version_id: String) -> Result<Option<Intro>, Error> {
+        self.intros.intro(&version_id).await
     }
 
     /// Where to download a sheet of previews. The first is 0

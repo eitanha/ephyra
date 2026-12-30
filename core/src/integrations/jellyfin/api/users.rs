@@ -13,6 +13,23 @@ pub struct User {
     pub id: String,
     pub name: String,
     pub primary_image_tag: Option<String>,
+    #[serde(default)]
+    pub configuration: UserConfiguration,
+}
+
+/// The user's own settings, which all their apps share
+#[derive(Deserialize)]
+#[serde(rename_all = "PascalCase", default)]
+pub struct UserConfiguration {
+    pub remember_audio_selections: bool,
+    pub remember_subtitle_selections: bool,
+}
+
+impl Default for UserConfiguration {
+    /// As the server has them until the user changes them
+    fn default() -> Self {
+        Self { remember_audio_selections: true, remember_subtitle_selections: true }
+    }
 }
 
 #[derive(Deserialize)]

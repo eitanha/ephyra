@@ -4,7 +4,7 @@ import androidx.annotation.StringRes
 import androidx.navigation3.runtime.NavKey
 import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.PlaybackTracks
+import ephyra.core.PlaybackSelection
 import ephyra.shared.R
 import ephyra.shared.navigation.Navigator
 import kotlin.time.Duration
@@ -43,9 +43,12 @@ enum class Tab(@StringRes val title: Int) {
 /** The page of the bar that items of this kind belong to */
 fun Kind.tab() = if (this == Kind.MOVIE) Tab.Movies else Tab.Shows
 
-/** What the user chose to hear and to read, by the server's numbers */
+/**
+ * What the user chose to hear and to read, by the server's numbers. Without an [audio] they did not choose any. Without [subtitles]
+ * they turned them off, or did not choose any when [hasChosenSubtitles] is false. Older versions of the app saved it without that
+ */
 @Serializable
-data class SelectedTracks(val audio: Int?, val subtitles: Int?)
+data class SelectedTracks(val audio: Int?, val subtitles: Int?, val hasChosenSubtitles: Boolean = true)
 
 /** Another title, such as one that is similar. Back then shows a title from its top again, and other pages where the user was */
 fun Navigator.openDetails(from: Destination, itemId: ItemId) =
@@ -73,13 +76,25 @@ fun Destination.SeeAll.toRowType() = if (genre == null) HomeRowType.RecentlyAdde
 fun PlaybackRequest.toDestination() = Destination.Player(
     itemId,
     versionId,
-    tracks?.let { SelectedTracks(it.audio?.toInt(), it.subtitles?.toInt()) },
+    selections.toSelectedTracks(),
     start,
 )
 
 fun Destination.Player.toPlaybackRequest() = PlaybackRequest(
     itemId,
     versionId,
-    tracks?.let { PlaybackTracks(it.audio?.toUInt(), it.subtitles?.toUInt()) },
+    tracks?.toSelections().orEmpty(),
     start,
+)
+
+private fun List<PlaybackSelection>.toSelectedTracks(): SelectedTracks? {
+    if (isEmpty()) return null
+    val audio = filterIsInstance<PlaybackSelection.Audio>().lastOrNull()
+    val subtitles = filterIsInstance<PlaybackSelection.Subtitles>().lastOrNull()
+    return SelectedTracks(audio?.v1?.toInt(), subtitles?.v1?.toInt(), hasChosenSubtitles = subtitles != null)
+}
+
+private fun SelectedTracks.toSelections() = listOfNotNull(
+    audio?.let { PlaybackSelection.Audio(it.toUInt()) },
+    PlaybackSelection.Subtitles(subtitles?.toUInt()).takeIf { hasChosenSubtitles },
 )

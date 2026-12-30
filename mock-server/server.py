@@ -149,6 +149,10 @@ class Handler(BaseHTTPRequestHandler):
             else: library.items[id]["UserData"]["IsFavorite"] = self.command == "POST"
         self.answer(library.items[id]["UserData"])
 
+    def save_preferences(self, id):
+        with lock: library.preferences[id] = self.sent
+        self.nothing()
+
     # Playing
 
     def film(self, id):
@@ -197,6 +201,8 @@ ROUTES = [
     ("GET", f"/MediaSegments/{ID}", Handler.intro),
     ("CHANGE", "/Sessions/Playing", Handler.start),
     ("CHANGE", "/Sessions/Playing/(?:Progress|Stopped)", Handler.progress),
+    ("GET", f"/DisplayPreferences/{ID}", lambda h, id: h.answer(library.preferences.get(id, dict(CustomPrefs={})))),
+    ("CHANGE", f"/DisplayPreferences/{ID}", Handler.save_preferences),
     ("CHANGE", ".*", lambda h: h.nothing()),
 ]
 

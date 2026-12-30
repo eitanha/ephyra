@@ -51,7 +51,8 @@ fun Screens(
     signIn: () -> Unit,
 ) {
     val navigator = rememberNavigator(Destination.Home)
-    val library = user.session.library
+    val session = user.session
+    val library = session.library
     val retry = user.retry
     val pictures = rememberFirstPictures()
     val previewWidth = with(LocalDensity.current) { PreviewSize.width.roundToPx() }
@@ -75,7 +76,7 @@ fun Screens(
         }
         entry<Destination.Details> { page ->
             DetailsScreen(
-                viewModel { DetailsViewModel(library, page.itemId, retry, pictures::details) },
+                viewModel { DetailsViewModel(library, session.marks, session.trackMemory, page.itemId, retry, pictures::details) },
                 play = { navigator.openPlayer(page, it) },
                 open = { navigator.openDetails(page, it) },
                 openInSeries = { navigator.replaceInSeries(page, it) },
@@ -85,8 +86,8 @@ fun Screens(
         entry<Destination.Player> { page ->
             PlayerScreen(
                 viewModel {
-                    val previews = seekPreviews(user.session, previewWidth)
-                    PlayerViewModel(user.session, page.toPlaybackRequest(), videoPlayer(), previews, createSavedStateHandle())
+                    val previews = seekPreviews(session, previewWidth)
+                    PlayerViewModel(session, page.toPlaybackRequest(), videoPlayer(), previews, createSavedStateHandle())
                 },
                 playNext = { navigator.replace(page, Destination.Player(it)) },
                 leave = { navigator.goBack(page) },

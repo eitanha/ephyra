@@ -75,11 +75,3 @@ pub struct Item {
     #[cfg_attr(feature = "uniffi", uniffi(default))]
     pub last_played: Option<SystemTime>,
 }
-
-/// What a user can say about an item
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-#[cfg_attr(feature = "uniffi", derive(uniffi::Enum))]
-pub enum Mark {
-    Watched(bool),
-    Favorite(bool),
-}

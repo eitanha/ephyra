@@ -38,7 +38,7 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | `account` | Signing in and out, the saved accounts, and their preferences |
 | `library` | What items are, how a page asks for them, and marking them |
 | `image` | Which picture something has, and where it is |
-| `playback` | Deciding how to play an item, and reporting progress |
+| `playback` | Deciding how to play an item, with which tracks and where its intro is, and reporting progress |
 | `log` | Writing the log files, and sending them |
 
 **Integrations** connect the features to a kind of server. There is one, `integrations/jellyfin/`. Private.
@@ -90,8 +90,9 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 
 | Interface | What it is for | Methods | Implemented by |
 | --- | --- | --- | --- |
-| `library::Source` | [Finding and marking items](server-data.md#library) | `items`, `count`, `genres`, `details`, `intro`, `mark` | `jellyfin::Library`; `library::WithCaching`, over any other `Source`; `playback::WithSavedStops`, over a `Cached` |
+| `library::Source` | [Finding items](server-data.md#library) | `items`, `count`, `genres`, `details` | `jellyfin::Library`; `playback::WithTrackChoices` and `library::WithCaching`, over any other `Source`; `playback::WithSavedStops`, over a `Cached` |
 | `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching`; `playback::WithSavedStops`, over any other `Cached` |
+| `library::Marks` | [Marking items](server-data.md#user-changes) as watched or favorite | `set` | `jellyfin::Marks`; `library::WithRefresh` and `playback::WithForgottenStops`, over any other `Marks` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
 | `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `candidates`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |
@@ -107,6 +108,8 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 | `log::Upload` | Sending the logs | `send` | `jellyfin` |
 | `playback::Streams` | Selecting a stream | `select`, `release` | `jellyfin::Streams` |
 | `playback::Reports` | Reporting a playback | `start`, `progress`, `stop` | `jellyfin::Reports` |
+| `playback::TrackChoiceStore` | Keeping [the tracks chosen for a show](playback.md#tracks-for-a-whole-show) | `get`, `save` | `jellyfin::TrackChoiceStore` |
+| `playback::IntroFinder` | [Where an intro is](playback.md#intros) | `intro` | `jellyfin::IntroFinder` |
 | `playback::StopStore` | Keeping [where the user left](playback.md#where-the-user-left) | `all`, `save`, `delete` | `playback::SqliteStopStore` |
 | `playback::Clock` | What time it is on the server | `now` | `jellyfin::Clock` |
 | `playback::PlayerBackend` | Playing a stream | `capabilities`, `load`, `select`, `stop` | Each platform's player |
@@ -120,7 +123,7 @@ The core exposes two facades.
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
 | `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Starts [the runtime](calls.md#runtime-and-threads) and works signed out |
-| `Session` | One per opened account | That user's library, playback and [previews](images.md#previews) | Until it is closed |
+| `Session` | One per opened account | That user's library, [marks](server-data.md#user-changes) and [chosen tracks](playback.md#tracks-for-a-whole-show), playback, [intros](playback.md#intros) and [previews](images.md#previews) | Until it is closed |
 
 ```rust
 let client = Client::new(secrets, folder, device)?;                 // at launch
@@ -144,7 +147,8 @@ let items = session.library().items(query, 100).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also [spawns `mark`](server-data.md#user-changes), which is a command.
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`.
+- **What the user changes has objects of its own,** beside the library, which only reads: `session.marks()` for [marks](server-data.md#user-changes), and `session.track_memory()` for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `client::Marks` and `client::TrackMemory` spawn each call as a [command](calls.md#calls-that-stop).
 
 ## Public API rules
 
@@ -165,6 +169,7 @@ let items = session.library().items(query, 100).await?;
 | [Device id](servers.md#device-id) | Android: given by the system. Desktop: `QSettings` |
 | Access token | Behind the `SecretStore` trait: the core asks, the platform stores |
 | Playback preferences: audio and subtitle language, subtitle mode, remembering track choices | The user's Jellyfin account, on the server |
+| [The audio and subtitles chosen for each show](playback.md#tracks-for-a-whole-show) | The same account, in its display preferences for that show |
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
 - **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0004_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
