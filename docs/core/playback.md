@@ -168,9 +168,9 @@ Play and the pages follow the first row too: then they use the server's position
 Known limits:
 
 - Jellyfin takes the moment when a stop arrives as its date. So an item whose stop arrives late moves to the front of Continue watching.
-- A mark as watched in an app that sends no date with it leaves the old one. The server's answer then looks the same as after a playback that it ended itself near the end, so the position that waits here comes back. Ephyra and Jellyfin's web app send the date.
+- A mark as watched in an app that sends no date with it leaves the old one. The server's answer then looks the same as after a playback that it ended itself near the end, so the position that waits here comes back. Ephyra and Jellyfin's web app send the date. From 12.2 on the mark wins anyway once Jellyfin has ended the silent playback, which gave the item a new date.
 - An item that is set to unwatched elsewhere looks like one that was never played when the server has not heard that the playback here started. The position comes back then too.
-- A mark that is made while Jellyfin still counts on the silent playback, about the first 5 to 10 minutes, is followed by Jellyfin's own end of it. That puts the last reported position back, whatever Ephyra does.
+- What is marked or watched elsewhere while Jellyfin still counts on the silent playback, about the first 5 to 10 minutes, is undone by Jellyfin itself: it ends that playback, and puts its position back.
 - A film that was first started just before the server went away is not in Continue watching until its stop has arrived.
 - A film that was reported past 90%, and then moved back without the server, is watched for Jellyfin, with a new date. Its saved position is deleted.
 
