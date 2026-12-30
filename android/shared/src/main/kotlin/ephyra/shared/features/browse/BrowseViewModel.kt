@@ -39,7 +39,7 @@ class BrowseViewModel(
 ) : ViewModel() {
     private val itemsByFilter = mutableMapOf<BrowseFilter, PaginatedItems>()
 
-    val genres = library.genres(kind).asUiState(viewModelScope, retry.requests)
+    val genres = library.genres(kind).asUiState(viewModelScope, retry.requests, library)
 
     val filter: StateFlow<BrowseFilter> =
         combine(savedState.getStateFlow<String?>(GENRE, null), savedState.getStateFlow(SORT, Sort.NAME), ::BrowseFilter)

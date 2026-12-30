@@ -42,6 +42,11 @@ class Library(
     @Throws(CoreException::class)
     suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
 
+    /** Goes up with every change */
+    fun version(): ULong = core.version()
+
+    suspend fun waitForChange(sinceVersion: ULong) = withContext(dispatcher) { core.waitForChange(sinceVersion) }
+
     /**
      * Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer
      * that is at most 30 seconds old

@@ -27,7 +27,6 @@ import ephyra.shared.features.browse.BrowseViewModel
 import ephyra.shared.features.browse.SeeAllViewModel
 import ephyra.shared.features.details.DetailsViewModel
 import ephyra.shared.features.filter
-import ephyra.shared.features.home.HomeLoader
 import ephyra.shared.features.home.HomeViewModel
 import ephyra.shared.features.openDetails
 import ephyra.shared.features.openPlayer
@@ -68,7 +67,7 @@ fun Screens(user: SessionViewModel, appContainer: AppContainer, leave: Leave) {
     NavigationHost(navigator, Fading) {
         entry<Destination.Home> { page ->
             HomeScreen(
-                viewModel { HomeViewModel(HomeLoader(library), retry) { pictures.home(it) } },
+                viewModel { HomeViewModel(library, retry) { pictures.home(it) } },
                 bar = { UserBar(page, Tab.Home) },
                 play = { navigator.openPlayer(page, PlaybackRequest(it.id)) },
                 open = { navigator.openDetails(page, it.id) },

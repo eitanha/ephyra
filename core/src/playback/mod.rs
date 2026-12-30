@@ -7,6 +7,7 @@ mod config;
 #[cfg(test)]
 mod fakes;
 mod player;
+mod playing_items;
 mod reporter;
 mod reports;
 mod saved_stop;
@@ -22,6 +23,7 @@ pub use capabilities::{AudioCodec, AudioSupport, Capabilities, Container, Subtit
 pub use clock::Clock;
 pub use config::Config;
 pub use player::{Event, EventSender, PlayerBackend, Selection, Start, Stream, SubtitleFile, Subtitles, Tracks};
+use playing_items::{Playing, PlayingItems};
 pub use reports::{Report, Reports};
 pub use saved_stop::{SavedStop, StopStore};
 pub(crate) use saved_stops::SavedStops;

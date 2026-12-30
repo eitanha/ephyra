@@ -545,6 +545,22 @@ async fn play_goes_on_where_the_user_just_left() {
 }
 
 #[tokio::test]
+async fn play_can_be_pressed_before_the_last_playback_has_closed() {
+    let evening = Evening::new(DIRECT).await;
+    let closing = evening.play(Config::default()).await;
+    evening.player.send(Event::Position { position: LEFT });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    let starting = evening.start(Config::default());
+    tokio::time::sleep(Duration::from_millis(300)).await; // The page of the player goes away slowly
+    drop(closing);
+
+    eventually("the film again", async || evening.player.loads() == 2).await;
+    assert_eq!(evening.player.last().1.position, LEFT);
+    drop(starting);
+}
+
+#[tokio::test]
 async fn it_is_sent_after_a_restart() {
     let evening = Evening::new(DIRECT).await;
     evening.has(MOVIE).await;

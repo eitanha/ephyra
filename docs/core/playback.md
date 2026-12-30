@@ -136,8 +136,9 @@ The core reports the start, the progress and the stop, so the user can resume on
 Play goes on where the user left the video on this device, also when the server has not heard of it yet. So the core saves the stop on the device **before** it sends it, and deletes it once the server has it.
 
 - **Play and the pages use the saved position** while there is one, also in the first 5% and the last 10% of a video, where Jellyfin keeps none. Jellyfin's rule applies once it has the stop. Only in the last 10 seconds the video starts from the beginning.
+- **Play can be pressed before the last playback has closed,** since the player's page goes away slowly. For the same item it first waits for that stop to be saved, for 1 second at most (provisional).
 - **The [cache](caching.md) never holds a saved position.** `WithSavedStops` is in front of it, and lays the saved positions over what it says. No item is added to a list, and the order stays.
-- **Saving a stop, and deleting it, makes every stored answer out of date,** so the open page asks again after both.
+- **Saving a stop, and deleting it, makes every stored answer out of date,** so the open page asks again after both, also when its [last answer was an error](caching.md#live-changes).
 - **During playback a position is only saved when a progress report fails,** and only when it has changed. So a normal film writes nothing to the disk, and an app that is killed without a server loses little.
 - **What is in memory counts.** The store, a table in `ephyra.db`, is read once and is for the next start of the app. One that fails loses nothing before that.
 

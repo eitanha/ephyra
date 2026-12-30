@@ -9,7 +9,7 @@ use std::{
 use futures_util::future::join;
 use tokio::{sync::watch, time::timeout};
 
-use super::{Clock, Report, Reports, SavedStop, SavedStops, StopSender};
+use super::{Clock, Playing, Report, Reports, SavedStop, SavedStops, StopSender};
 use crate::{Error, library::Item};
 
 /// How often to say how far a playback is. Provisional
@@ -31,10 +31,11 @@ impl Reporter {
     /// Reports until nobody can change `latest` any more, then reports the stop. Returns whether the server got that
     pub async fn run(self, latest: watch::Receiver<Report>) -> Result<(), Error> {
         let playing = self.sender.start_playing(self.item.id.clone());
+        let unsaved = self.stops.expect(self.item.id.clone());
         let server = ServerState::new(self.item.position, self.saved.as_ref());
         // At the same time: a server that is slow to answer must not hold up what the user sees next
         let reporting = self.report(latest.clone(), &server);
-        let ((), stop) = join(reporting, self.save_at_end(latest, &server)).await;
+        let ((), stop) = join(reporting, self.save_at_end(latest, &server, unsaved)).await;
         drop(playing);
 
         self.sender.send(&stop).await
@@ -83,11 +84,17 @@ impl Reporter {
         Some(stop)
     }
 
-    async fn save_at_end(&self, mut latest: watch::Receiver<Report>, server: &ServerState) -> SavedStop {
+    async fn save_at_end(
+        &self,
+        mut latest: watch::Receiver<Report>,
+        server: &ServerState,
+        unsaved: Playing,
+    ) -> SavedStop {
         while latest.changed().await.is_ok() {}
         let last = latest.borrow().clone();
         let stop = self.stop(last, server).await;
         self.stops.save_last(&stop).await;
+        drop(unsaved);
         stop
     }
 

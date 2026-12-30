@@ -29,7 +29,7 @@ class DetailsViewModel(
 
     val page = DetailsLoader(library, itemId).page(selected)
         .awaitFirst { it.map(initialImages).load() }
-        .stateInKeepingLast(viewModelScope, retry.requests)
+        .stateInKeepingLast(viewModelScope, retry.requests, library)
 
     fun retry() = retry.request()
 

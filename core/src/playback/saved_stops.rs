@@ -1,9 +1,15 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
-use tokio::sync::OnceCell;
+use tokio::{sync::OnceCell, time::timeout};
 
-use super::{SavedStop, StopStore};
+use super::{Playing, PlayingItems, SavedStop, StopStore};
 use crate::{Error, library::ItemId};
+
+/// How long Play waits for the playback before it, which closes at the same moment. Provisional
+const MAX_CLOSING_TIME: Duration = Duration::from_secs(1);
 
 /// Where the user left each video that the server does not know about yet.
 ///
@@ -13,6 +19,8 @@ pub struct SavedStops {
     /// Makes the stored answers out of date, and the open pages ask again
     on_change: Arc<dyn Fn() + Send + Sync>,
     stops: Mutex<Vec<SavedStop>>,
+    /// What plays, or is closing. Its stop is still to come
+    unsaved: PlayingItems,
     /// Set once the store was read
     read: OnceCell<()>,
     /// Guards no data, only the order in which the store hears of changes
@@ -21,8 +29,8 @@ pub struct SavedStops {
 
 impl SavedStops {
     pub fn new(store: Arc<dyn StopStore>, on_change: Arc<dyn Fn() + Send + Sync>) -> Self {
-        let (stops, read, writing) = Default::default();
-        Self { store, on_change, stops, read, writing }
+        let (stops, unsaved, read, writing) = Default::default();
+        Self { store, on_change, stops, unsaved, read, writing }
     }
 
     pub async fn all(&self) -> Vec<SavedStop> {
@@ -30,7 +38,14 @@ impl SavedStops {
         self.stops.lock().unwrap().clone()
     }
 
+    /// Until this is dropped, a stop of the item is still to come
+    pub fn expect(&self, item_id: ItemId) -> Playing {
+        self.unsaved.start(item_id)
+    }
+
+    /// Where Play goes on. It can be pressed before the last playback has closed
     pub async fn find(&self, item_id: &ItemId) -> Option<SavedStop> {
+        let _ = timeout(MAX_CLOSING_TIME, self.unsaved.wait_until_over(item_id)).await;
         self.all().await.into_iter().find(|stop| stop.report.item_id == *item_id)
     }
 

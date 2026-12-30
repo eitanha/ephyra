@@ -1,6 +1,7 @@
 package ephyra.shared.features
 
 import ephyra.core.CoreException
+import ephyra.shared.core.Library
 import kotlin.time.Duration.Companion.seconds
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -21,6 +22,8 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.takeWhile
+import kotlinx.coroutines.flow.transformLatest
 import kotlinx.coroutines.flow.transformWhile
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
@@ -79,15 +82,45 @@ private fun <T : Any> Flow<UiState<T>>.valuesUntilError(): Flow<T> = transformWh
     state.error == null
 }
 
-/** Keeps the last value on the page when something goes wrong. [retries] loads once more, for "Try again" */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> = catchErrors().stateInKeepingLast(scope, retries)
+/**
+ * After something went wrong it hears of no change any more. So the next one loads everything again. Without a server, the pages learn
+ * that way where the user left a film
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+private fun <T> Flow<UiState<T>>.reloadOnChangeAfterError(library: Library): Flow<UiState<T>> = flow {
+    do {
+        val version = library.version()
+        var hasChanged = false
+
+        val untilChange = transformLatest<UiState<T>, UiState<T>?> { state ->
+            emit(state)
+            if (state.error != null) {
+                library.waitForChange(version)
+                emit(null)
+            }
+        }
+        untilChange.takeWhile { state -> (state != null).also { hasChanged = !it } }.collect { state -> state?.let { emit(it) } }
+    } while (hasChanged)
+}
+
+/**
+ * Keeps the last value on the page when something goes wrong. [retries] loads once more, for "Try again". What comes from a [library] is
+ * also loaded again when something in it changes after that
+ */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow(), library: Library? = null): StateFlow<UiState<T>> =
+    catchErrors().stateInKeepingLast(scope, retries, library)
 
 /** The same for a page of parts that already say what went wrong */
 @OptIn(ExperimentalCoroutinesApi::class)
-fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> {
+fun <T> Flow<UiState<T>>.stateInKeepingLast(
+    scope: CoroutineScope,
+    retries: Flow<Unit> = emptyFlow(),
+    library: Library? = null,
+): StateFlow<UiState<T>> {
     var last: T? = null
 
-    val loading = onStart { emit(UiState()) }.map { state ->
+    val states = if (library == null) this else reloadOnChangeAfterError(library)
+    val loading = states.onStart { emit(UiState()) }.map { state ->
         last = state.value ?: last
         UiState(last, state.error)
     }

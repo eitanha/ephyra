@@ -3,12 +3,9 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use tokio::{
-    sync::watch,
-    time::{Instant, sleep},
-};
+use tokio::time::{Instant, sleep};
 
-use super::{Clock, Reports, SavedStop, SavedStops};
+use super::{Clock, Playing, PlayingItems, Reports, SavedStop, SavedStops};
 use crate::{
     Error,
     library::{Filter, Item, ItemId, Mark, Query, Source},
@@ -32,7 +29,7 @@ pub struct StopSender {
     reports: Arc<dyn Reports>,
     clock: Arc<dyn Clock>,
     /// What plays now. Its stop is not over yet
-    playing: watch::Sender<Vec<ItemId>>,
+    playing: PlayingItems,
     /// Guards no data, only the order: a late stop would undo the one after it, or a mark
     order: tokio::sync::Mutex<()>,
     last_round: Mutex<Option<Instant>>,
@@ -50,14 +47,13 @@ impl StopSender {
     }
 
     /// Until this is dropped, nothing that is saved for the item is sent
-    pub fn start_playing(self: &Arc<Self>, item_id: ItemId) -> Playing {
-        self.playing.send_modify(|items| items.push(item_id.clone()));
-        Playing { sender: self.clone(), item_id }
+    pub fn start_playing(&self, item_id: ItemId) -> Playing {
+        self.playing.start(item_id)
     }
 
     /// Tries for a while. Then `send_saved` takes over. `Ok` also when it is no longer needed
     pub async fn send(&self, stop: &SavedStop) -> Result<(), Error> {
-        self.wait_until_over(&stop.report.item_id).await;
+        self.playing.wait_until_over(&stop.report.item_id).await;
         let mut result = self.attempt(stop, true).await;
 
         for delay in RETRY_DELAYS {
@@ -65,7 +61,7 @@ impl StopSender {
                 break;
             }
             sleep(delay).await;
-            self.wait_until_over(&stop.report.item_id).await;
+            self.playing.wait_until_over(&stop.report.item_id).await;
             result = self.attempt(stop, false).await;
         }
         result
@@ -77,7 +73,7 @@ impl StopSender {
             return;
         }
         for stop in self.stops.all().await {
-            if !self.playing.borrow().contains(&stop.report.item_id) {
+            if !self.playing.contains(&stop.report.item_id) {
                 let _ = self.attempt(&stop, false).await; // It was logged, and stays saved
             }
         }
@@ -124,11 +120,6 @@ impl StopSender {
         }
     }
 
-    async fn wait_until_over(&self, item_id: &ItemId) {
-        // It cannot fail: this holds the sender
-        let _ = self.playing.subscribe().wait_for(|items| !items.contains(item_id)).await;
-    }
-
     /// Whether the last one is long enough ago
     fn start_round(&self) -> bool {
         let mut last = self.last_round.lock().unwrap();
@@ -144,23 +135,6 @@ impl StopSender {
 fn is_new(stop: &SavedStop, now: SystemTime) -> bool {
     let age = now.duration_since(stop.stopped_at).unwrap_or_else(|earlier| earlier.duration());
     age <= MAX_UNCHECKED_AGE
-}
-
-/// An item plays for as long as this exists
-pub struct Playing {
-    sender: Arc<StopSender>,
-    item_id: ItemId,
-}
-
-impl Drop for Playing {
-    fn drop(&mut self) {
-        self.sender.playing.send_modify(|items| {
-            // Only one of them: the same item can already play again
-            if let Some(index) = items.iter().position(|item_id| *item_id == self.item_id) {
-                items.swap_remove(index);
-            }
-        });
-    }
 }
 
 #[cfg(test)]

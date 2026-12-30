@@ -62,7 +62,7 @@ class SeasonViewModel(library: Library, seasonId: ItemId) : ViewModel() {
     private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = seasonId, sort = Sort.NAME))
 
     val episodes = library.items(query)
-        .asUiState(viewModelScope)
+        .asUiState(viewModelScope, library = library)
 }
 ```
 
@@ -81,18 +81,25 @@ fun <T, R> Flow<UiState<T>>.flatMapValue(transform: (T) -> Flow<UiState<R>>): Fl
 /** Holds the first value back until [load] is done with it, for 3 seconds at most. After that everything goes straight on */
 fun <T : Any> Flow<UiState<T>>.awaitFirst(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>>
 
-/** Keeps the last value on the page when something goes wrong. [retries] load once more, for "Try again" */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+/**
+ * Keeps the last value on the page when something goes wrong. [retries] load once more, for "Try again". What comes from a [library] is
+ * also loaded again when something in it changes after that
+ */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow(), library: Library? = null): StateFlow<UiState<T>>
 
 /** The same for a page of parts that already say what went wrong */
-fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+fun <T> Flow<UiState<T>>.stateInKeepingLast(
+    scope: CoroutineScope,
+    retries: Flow<Unit> = emptyFlow(),
+    library: Library? = null,
+): StateFlow<UiState<T>>
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
 - **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
-- **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
+- **After an error the page keeps what it shows,** and asks again the next time it is shown, when the user presses "Try again", or after the next [change in the library](../core/caching.md#live-changes). The last one is how a page without a server learns where the user left a film: the player closes after the page has asked.
 - **[A page has no value until its first screen has loaded](#the-first-screen),** which `awaitFirst` sees to.
 - **"Try again" is for everything on the screen.** A session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is requested. The parts ask the same server, so they have usually failed together.
 - **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
@@ -108,7 +115,9 @@ fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow
 Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other. Only Details does not wait for all of it: [its top is enough](#details).
 
 ```kotlin
-val home = loader.home().catchErrors().awaitFirst { it.map(initialImages).load() }.stateInKeepingLast(viewModelScope, retry.requests)
+val home = HomeLoader(library).home().catchErrors()
+    .awaitFirst { it.map(initialImages).load() }
+    .stateInKeepingLast(viewModelScope, retry.requests, library)
 ```
 
 - **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
@@ -139,10 +148,10 @@ class PaginatedItems(
         .flatMapLatest { library.items(Query.Items(filter), it) }
         .catchErrors()
         .awaitFirst { it.map(initialImages).load() }
-        .stateInKeepingLast(scope, retry.requests)
+        .stateInKeepingLast(scope, retry.requests, library)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
-    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.requests)
+    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.requests, library)
 
     /** Called when the user nears the end */
     fun loadMore() {
