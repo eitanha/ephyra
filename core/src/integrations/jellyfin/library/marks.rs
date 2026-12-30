@@ -17,7 +17,7 @@ pub struct MarkStore {
 
 #[async_trait]
 impl library::MarkStore for MarkStore {
-    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
+    async fn save(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error> {
         let request = match mark {
             Mark::Watched(on) => api::items::set_played(&item_id.0, on),
             Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),

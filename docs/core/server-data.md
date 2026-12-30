@@ -224,14 +224,14 @@ session.marks().set(item.id, Mark::Watched(true)).await?;    // or Mark::Favorit
 They go through `library::Marks`. It is a [command](calls.md#calls-that-stop), so it finishes even if the page closes:
 
 ```rust
-pub async fn set(self: Arc<Self>, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-    let runtime = self.runtime.clone();
-    let set = async move {
-        self.store.set(&item_id, mark).await?;
-        (self.on_change)();    // makes every stored answer out of date
+pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
+    let (store, on_change) = (self.store.clone(), self.on_change.clone());
+    let save = async move {
+        store.save(&item_id, mark).await?;
+        on_change();    // makes every stored answer out of date
         Ok(())
     };
-    runtime.run_command(set).await
+    self.runtime.run_command(save).await
 }
 ```
 

@@ -33,6 +33,7 @@ impl SavedTracks {
     /// The user chose this track in a menu. In an episode, the others of its series then start with it too
     pub async fn choose(self: Arc<Self>, item: Item, version: Version, selection: Selection) -> Result<(), Error> {
         let runtime = self.runtime.clone();
+        // It keeps all of `self`, since what is not saved yet and the order of the saves are shared with later choices
         runtime.run_command(async move { self.save(&item, &version, selection).await }).await
     }
 }

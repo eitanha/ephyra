@@ -16,7 +16,7 @@ pub enum Mark {
 /// Keeps what the user says about items
 #[async_trait]
 pub trait MarkStore: Send + Sync {
-    async fn set(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
+    async fn save(&self, item_id: &ItemId, mark: Mark) -> Result<(), Error>;
 }
 
 /// What the user says about items. The library shows it once the server has it
@@ -30,13 +30,13 @@ pub struct Marks {
 
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "CoreMarks"))]
 impl Marks {
-    pub async fn set(self: Arc<Self>, item_id: ItemId, mark: Mark) -> Result<(), Error> {
-        let runtime = self.runtime.clone();
-        let set = async move {
-            self.store.set(&item_id, mark).await?;
-            (self.on_change)();
+    pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
+        let (store, on_change) = (self.store.clone(), self.on_change.clone());
+        let save = async move {
+            store.save(&item_id, mark).await?;
+            on_change();
             Ok(())
         };
-        runtime.run_command(set).await
+        self.runtime.run_command(save).await
     }
 }

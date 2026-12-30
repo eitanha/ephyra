@@ -96,7 +96,7 @@ let details = self.requests.send_as(&*self.credentials, api::items::details(&id.
 | --- | --- | --- | --- |
 | `library::Source` | [Finding items](server-data.md#library) | `items`, `count`, `genres`, `details` | `jellyfin::Library`; `playback::WithTrackChoices` and `library::WithCaching`, over any other `Source` |
 | `library::Cached`, which extends `Source` | [What pages use](caching.md) | `cached_items`, `cached_count`, `cached_genres`, `cached_details`, `version`, `wait_for_change` | `library::WithCaching` |
-| `library::MarkStore` | Keeping [the marks](server-data.md#user-changes) of items, as watched or favorite | `set` | `jellyfin::MarkStore` |
+| `library::MarkStore` | Keeping [the marks](server-data.md#user-changes) of items, as watched or favorite | `save` | `jellyfin::MarkStore` |
 | `image::Finder` | [Where a picture is](images.md) | `url` | `jellyfin::ImageFinder` |
 | `image::SheetFinder` | [Where the previews of a video are](images.md#previews) | `sheet` | `jellyfin::SheetFinder` |
 | `server::Finder` | Finding servers of one kind, and what a typed address can mean | `discover`, `candidates`, `info` | `jellyfin::ServerFinder`, over UDP and HTTP |

@@ -30,6 +30,8 @@ async fn sign_out(&self, account_id: String) -> Result<(), Error> {
 }
 ```
 
+A command takes along only what it needs, as here. One that changes the component's own state takes all of it: `SavedTracks::choose` is called on `self: Arc<Self>`.
+
 Since a call can stop at any `.await`, the state must be valid at every one:
 
 - **Memory changes in one step,** after the waiting is done. A standard lock held across an `.await` does not compile, because the core's futures must be `Send`.
