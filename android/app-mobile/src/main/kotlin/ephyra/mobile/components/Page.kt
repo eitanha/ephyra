@@ -21,6 +21,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.keepTaps
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.features.UiState
@@ -74,7 +75,11 @@ private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Uni
     val (text, press) = wayOut(error, tryAgain, signIn)
 
     Row(
-        modifier.heightIn(min = 48.dp).background(Colors.Surface, CircleShape).padding(start = 18.dp, end = 6.dp),
+        modifier
+            .keepTaps()
+            .heightIn(min = 48.dp)
+            .background(Colors.Surface, CircleShape)
+            .padding(start = 18.dp, end = 6.dp),
         Arrangement.spacedBy(4.dp),
         Alignment.CenterVertically,
     ) {

@@ -15,6 +15,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -33,11 +34,17 @@ fun Modifier.pressLine(press: () -> Unit, role: Role = Role.Button, beyond: Padd
 
 private val BesideText = PaddingValues(horizontal = 10.dp)
 
-/** The same for a picture with texts below it, which has no shape as a whole. The ripple is on the part that has [ripple] with this [touch] */
+/**
+ * The same for a picture with texts below it or on it. The ripple is only on the part that has [ripple] with this [touch], and so not over
+ * the texts
+ */
 fun Modifier.press(press: () -> Unit, touch: MutableInteractionSource) =
     clickable(touch, indication = null, role = Role.Button, onClick = press)
 
 fun Modifier.ripple(touch: InteractionSource, shape: Shape) = clip(shape).indication(touch, Ripple(Colors.Text, OnPicture))
+
+/** For what lies over a page or a film. A tap on it, beside its buttons, does not reach what is below */
+fun Modifier.keepTaps() = pointerInput(Unit) {}
 
 /** How much of its color is seen: what Material has on a dark ground, and on strong colors. A keyboard's focus and a mouse show too */
 private val OnGround = RippleAlpha(pressedAlpha = .1f, focusedAlpha = .1f, hoveredAlpha = .08f, draggedAlpha = .16f)
