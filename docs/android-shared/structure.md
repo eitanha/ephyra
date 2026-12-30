@@ -210,8 +210,8 @@ data class Featured(val title: Item, val playItem: Item)
 - **The seasons are the same part on both pages, and in the player:** `Library.seasonEpisodes`. It opens at the season of the episode that will play. The specials come last.
 - **A series plays its [next episode](../core/server-data.md#asking-jellyfin),** or its first one when it is watched to the end.
 - **What the user chooses before playing,** a version, audio or subtitles, is kept by the view model and goes along to the player. Only what they chose goes along: after a choice of audio alone, the core still takes [the default](../core/playback.md#tracks-for-a-whole-show) for the subtitles. The page can still show an older one, from a stored answer.
-- **A track chosen here or in the player is also remembered for the whole show,** with `Library.chooseTrack`. When that fails, it is only logged, and the choice holds for what plays now.
-- **The last choice counts, wherever it was made.** `Library.selectedTracks` tells the pages that are still open. The page behind the player takes over a choice for its own file. After a choice in another episode of its show, it has the new defaults again.
+- **A track chosen here or in the player is also remembered for the whole show,** with `TrackMemory.choose`. When that fails, it is only logged, and the choice holds for what plays now.
+- **The last choice counts, wherever it was made.** `TrackMemory.selectedTracks` tells the pages that are still open. The page behind the player takes over a choice for its own file. After a choice in another episode of its show, it has the new defaults again.
 - **The page only waits for its top:** the picture and the logo. No section is a part of its [first screen](#the-first-screen), although the first one looks in at the bottom. The user can play without it, so it appears when it is there.
 - **`sections()` says what is below the top, and in which order.** Both apps build their page from it.
 - **Other parts come later.** Seasons and "More like this" are null until they arrive. `sections()` ends before a part that is missing, so nothing moves when it arrives. Without an answer, "More like this" is empty.

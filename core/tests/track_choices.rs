@@ -13,7 +13,7 @@ use std::{
 use common::{Jellyfin, Tv, json, stop_everywhere};
 use ephyra_core::{
     Error,
-    client::Library,
+    client::Session,
     library::{ItemId, Version},
     playback::Selection,
 };
@@ -47,7 +47,7 @@ type Preferences = Arc<Mutex<Value>>;
 struct Show {
     jellyfin: Jellyfin,
     preferences: Preferences,
-    library: Arc<Library>,
+    session: Arc<Session>,
     _tv: Tv,
 }
 
@@ -74,17 +74,17 @@ impl Show {
         keep(&jellyfin, preferences.clone()).await;
 
         let tv = Tv::new();
-        let library = jellyfin.open(&tv.start()).await.library();
-        Self { jellyfin, preferences, library, _tv: tv }
+        let session = jellyfin.open(&tv.start()).await;
+        Self { jellyfin, preferences, session, _tv: tv }
     }
 
     async fn choose(&self, episode: &str, selection: Selection) -> Result<(), Error> {
-        choose(&self.library, episode, selection).await
+        choose(&self.session, episode, selection).await
     }
 
     /// The audio and the subtitles it starts with
     async fn defaults(&self, id: &str) -> (Option<u32>, Option<u32>) {
-        defaults(&self.library, id).await
+        defaults(&self.session, id).await
     }
 
     fn saved(&self, name: &str) -> Option<Value> {
@@ -106,14 +106,14 @@ impl Show {
 }
 
 /// The menu has the tracks of an episode that is open
-async fn choose(library: &Library, id: &str, selection: Selection) -> Result<(), Error> {
-    let mut details = library.details(ItemId(id.into())).await?;
-    library.choose_track(details.item, details.versions.remove(0), selection).await
+async fn choose(session: &Session, id: &str, selection: Selection) -> Result<(), Error> {
+    let mut details = session.library().details(ItemId(id.into())).await?;
+    session.track_memory().choose(details.item, details.versions.remove(0), selection).await
 }
 
-async fn defaults(library: &Library, id: &str) -> (Option<u32>, Option<u32>) {
+async fn defaults(session: &Session, id: &str) -> (Option<u32>, Option<u32>) {
     let Version { default_audio, default_subtitles, .. } =
-        library.details(ItemId(id.into())).await.unwrap().versions.remove(0);
+        session.library().details(ItemId(id.into())).await.unwrap().versions.remove(0);
     (default_audio, default_subtitles)
 }
 
@@ -185,9 +185,9 @@ async fn another_device_knows_the_choice_too() {
     show.choose("both", Selection::Subtitles(Some(4))).await.unwrap();
 
     let phone = Tv::new();
-    let library = show.jellyfin.open(&phone.start()).await.library();
+    let phone = show.jellyfin.open(&phone.start()).await;
 
-    assert_eq!(defaults(&library, "both").await, (Some(1), Some(4)));
+    assert_eq!(defaults(&phone, "both").await, (Some(1), Some(4)));
 }
 
 #[tokio::test]
@@ -282,8 +282,9 @@ async fn of_two_choices_that_are_not_saved_yet_the_last_one_counts() {
     let show = Show::new().await;
     show.defaults("both").await;
     slow_down(&show, Duration::from_millis(500)).await;
-    let both = show.library.details(ItemId("both".into())).await.unwrap();
-    let choose = |selection| show.library.choose_track(both.item.clone(), both.versions[0].clone(), selection);
+    let both = show.session.library().details(ItemId("both".into())).await.unwrap();
+    let memory = show.session.track_memory();
+    let choose = |selection| memory.choose(both.item.clone(), both.versions[0].clone(), selection);
 
     let off = async {
         sleep(Duration::from_millis(50)).await;
@@ -347,8 +348,8 @@ async fn a_later_choice_on_another_device_counts() {
     show.choose("both", Selection::Subtitles(None)).await.unwrap();
 
     let phone = Tv::new();
-    let library = show.jellyfin.open(&phone.start()).await.library();
-    choose(&library, "both", Selection::Subtitles(Some(4))).await.unwrap();
+    let phone = show.jellyfin.open(&phone.start()).await;
+    choose(&phone, "both", Selection::Subtitles(Some(4))).await.unwrap();
 
     assert_eq!(show.defaults("both").await, (Some(1), Some(4)));
 }
@@ -423,24 +424,25 @@ async fn a_track_that_the_file_does_not_have_is_not_saved() {
 
     assert!(matches!(missing, Err(Error::NotFound { .. })));
     assert_eq!(show.saves().await, 0);
-    assert_eq!(show.library.wait_for_change(show.library.version()).now_or_never(), None);
+    assert_eq!(show.session.library().wait_for_change(show.session.library().version()).now_or_never(), None);
 }
 
 #[tokio::test]
 async fn a_choice_is_saved_when_the_page_closes() {
     let prepare = async || {
         let show = Show::new().await;
-        let details = show.library.details(ItemId("both".into())).await.unwrap();
+        let details = show.session.library().details(ItemId("both".into())).await.unwrap();
         (show, details)
     };
     stop_everywhere(
         prepare,
         |(show, details)| {
-            let (library, item, version) = (show.library.clone(), details.item.clone(), details.versions[0].clone());
-            async move { library.choose_track(item, version, Selection::Subtitles(None)).await }
+            let (memory, item, version) =
+                (show.session.track_memory(), details.item.clone(), details.versions[0].clone());
+            async move { memory.choose(item, version, Selection::Subtitles(None)).await }
         },
         async |(show, _)| {
-            show.library.wait_for_change(0).await;
+            show.session.library().wait_for_change(0).await;
             assert_eq!(show.defaults("srt").await, (Some(1), None));
             while show.saves().await == 0 {
                 sleep(Duration::from_millis(1)).await;

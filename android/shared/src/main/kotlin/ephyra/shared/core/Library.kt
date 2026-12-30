@@ -9,31 +9,20 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
-import ephyra.core.MediaVersion
-import ephyra.core.PlaybackSelection
 import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
-
-/** A track that the user chose in a menu, for one version of [item] */
-data class SelectedTrack(val item: Item, val version: MediaVersion, val selection: PlaybackSelection)
 
 /** The movies and shows of the open account. Each flow gives the stored answer, then the server's, then every change */
 class Library(
     private val core: CoreLibraryInterface,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    private val mutableSelectedTracks = MutableSharedFlow<SelectedTrack>()
-
-    /** Each track as the user chooses it, for the pages that are still open */
-    val selectedTracks: Flow<SelectedTrack> = mutableSelectedTracks
-
     fun items(query: Query, limit: Int = 100): Flow<List<Item>> =
         answers(cached = { core.cachedItems(query, limit.toUInt()) }, request = { core.items(query, limit.toUInt()) })
 
@@ -52,13 +41,6 @@ class Library(
 
     @Throws(CoreException::class)
     suspend fun mark(itemId: ItemId, mark: Mark) = withContext(dispatcher) { core.mark(itemId, mark) }
-
-    /** Remembers a track that the user chose. In an episode, the others of its series then start with it too */
-    @Throws(CoreException::class)
-    suspend fun chooseTrack(track: SelectedTrack) {
-        mutableSelectedTracks.emit(track)
-        withContext(dispatcher) { core.chooseTrack(track.item, track.version, track.selection) }
-    }
 
     /**
      * Without the stored answer that comes first, for what must not be old, such as which episode to play. The core gives an answer

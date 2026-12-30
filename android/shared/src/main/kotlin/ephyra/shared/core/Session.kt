@@ -24,6 +24,7 @@ class Session(
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
     val library = Library(core.library(), dispatcher)
+    val trackMemory = TrackMemory(core.trackMemory(), dispatcher)
 
     /** The account as this device knows it, then as the server has it */
     fun account(): Flow<Account> = flow {

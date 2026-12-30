@@ -119,7 +119,7 @@ The core exposes two facades.
 | Facade | How many | Offers | Lives |
 | --- | --- | --- | --- |
 | `Client` | One per app, created at launch | The servers, the accounts, image URLs, opening a session | The process. Starts [the runtime](calls.md#runtime-and-threads) and works signed out |
-| `Session` | One per opened account | That user's library, playback and [previews](images.md#previews) | Until it is closed |
+| `Session` | One per opened account | That user's library, [chosen tracks](playback.md#tracks-for-a-whole-show), playback and [previews](images.md#previews) | Until it is closed |
 
 ```rust
 let client = Client::new(secrets, folder, device)?;                 // at launch
@@ -143,7 +143,8 @@ let items = session.library().items(query, 100).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also spawns the commands: [`mark`](server-data.md#user-changes), and `choose_track`, which goes to [`TrackMemory`](playback.md#tracks-for-a-whole-show).
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also spawns the command [`mark`](server-data.md#user-changes).
+- **`session.track_memory()` returns one too,** for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `client::TrackMemory` spawns each choice as a [command](calls.md#calls-that-stop).
 
 ## Public API rules
 

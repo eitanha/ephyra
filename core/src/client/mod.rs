@@ -5,6 +5,7 @@ mod device;
 mod images;
 mod library;
 mod session;
+mod track_memory;
 
 use std::{path::Path, sync::Arc, time::SystemTime};
 
@@ -13,6 +14,7 @@ pub use images::Images;
 pub use library::Library;
 pub use session::Session;
 use tokio::runtime::Handle;
+pub use track_memory::TrackMemory;
 
 use crate::{
     Error,
@@ -23,7 +25,7 @@ use crate::{
         api::{self, Identity},
     },
     library::WithCaching,
-    playback::{Starter, TrackMemory, WithRefresh, WithTrackChoices},
+    playback::{self, Starter, WithRefresh, WithTrackChoices},
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
@@ -113,9 +115,9 @@ impl Client {
         let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
         let changed = cache.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
-        let tracks = TrackMemory::new(Arc::new(choices), self.runtime.clone(), on_change.clone());
+        let memory = playback::TrackMemory::new(Arc::new(choices), self.runtime.clone(), on_change.clone());
         // Inside the cache, so that stored answers have the choices in them
-        let source = WithTrackChoices { source: Arc::new(server), memory: tracks.clone() };
+        let source = WithTrackChoices { source: Arc::new(server), memory: memory.clone() };
         let library = Arc::new(WithCaching::new(Arc::new(source), cache));
 
         let streams = jellyfin::Streams {
@@ -141,7 +143,8 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library, tracks, self.runtime.clone())),
+            library: Arc::new(Library::new(library, self.runtime.clone())),
+            track_memory: Arc::new(TrackMemory::new(memory, self.runtime.clone())),
             starter,
             sheets: Arc::new(sheets),
             account,

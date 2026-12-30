@@ -9,7 +9,6 @@ import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
 import ephyra.core.MediaVersion
-import ephyra.core.PlaybackSelection
 import ephyra.core.Query
 import java.time.Duration
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +24,6 @@ class FakeLibrary : CoreLibraryInterface {
     val version = MutableStateFlow(0UL)
     val stored = mutableMapOf<Query, List<Item>>()
     val storedDetails = mutableMapOf<ItemId, Details>()
-    val chosenTracks = mutableListOf<Triple<ItemId, String, PlaybackSelection>>()
     var before: suspend (Query) -> Unit = {}
 
     override suspend fun items(query: Query, limit: UInt): List<Item> {
@@ -58,10 +56,6 @@ class FakeLibrary : CoreLibraryInterface {
     override suspend fun details(itemId: ItemId) = details[itemId] ?: throw CoreException.Unreachable("no $itemId")
     override suspend fun intro(versionId: String) = null
     override suspend fun mark(itemId: ItemId, mark: Mark) = Unit
-
-    override suspend fun chooseTrack(item: Item, version: MediaVersion, selection: PlaybackSelection) {
-        chosenTracks += Triple(item.id, version.id, selection)
-    }
 }
 
 fun item(id: String, kind: Kind, vararg genres: String, of: Item? = null, season: Item? = null) = Item(

@@ -11,7 +11,6 @@ import ephyra.core.Kind
 import ephyra.core.PlaybackConfig
 import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
-import ephyra.shared.core.Log
 import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.Session
 import ephyra.shared.features.PlaybackRequest
@@ -73,20 +72,12 @@ class PlayerViewModel(
         savedState.setSavedStateProvider(SNAPSHOT) { snapshot()?.toBundle() ?: Bundle() }
     }
 
+    /** In an episode it is also remembered for the whole series */
     fun select(selection: PlaybackSelection) {
         selections.tryEmit(selection)
-        nowPlaying.value.value?.let { rememberTrack(it, selection) }
-    }
 
-    /** For the whole series, when it is an episode. When that fails, the choice still holds for what plays now */
-    private fun rememberTrack(playing: NowPlaying, selection: PlaybackSelection) {
-        viewModelScope.launch {
-            try {
-                library.chooseTrack(SelectedTrack(playing.item, playing.version, selection))
-            } catch (error: CoreException) {
-                Log.warn("player", "cannot remember the track: $error")
-            }
-        }
+        val playing = nowPlaying.value.value ?: return
+        viewModelScope.launch { session.trackMemory.choose(SelectedTrack(playing.item, playing.version, selection)) }
     }
 
     fun retry() = retry.request()

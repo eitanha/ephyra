@@ -9,6 +9,7 @@ import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
 import ephyra.shared.core.SelectedTrack
+import ephyra.shared.core.TrackMemory
 import ephyra.shared.features.Retry
 import ephyra.shared.features.awaitFirst
 import ephyra.shared.features.stateInKeepingLast
@@ -22,6 +23,7 @@ import kotlinx.coroutines.launch
 /** The page of one item, and what the user chooses on it before they play it. [initialImages] is what its loading screen waits for */
 class DetailsViewModel(
     private val library: Library,
+    private val trackMemory: TrackMemory,
     private val itemId: ItemId,
     private val retry: Retry,
     initialImages: (DetailsPage) -> InitialImages,
@@ -33,7 +35,7 @@ class DetailsViewModel(
         .stateInKeepingLast(viewModelScope, retry.requests)
 
     init {
-        viewModelScope.launch { library.selectedTracks.collect(::follow) }
+        viewModelScope.launch { trackMemory.selectedTracks.collect(::follow) }
     }
 
     fun retry() = retry.request()
@@ -49,7 +51,7 @@ class DetailsViewModel(
 
         val page = page.value.value ?: return
         val version = page.media?.version ?: return
-        rememberTrack(SelectedTrack(page.details.item, version, selection))
+        viewModelScope.launch { trackMemory.choose(SelectedTrack(page.details.item, version, selection)) }
     }
 
     /** What the user chooses later counts, also when that is in the player while this page is behind it */
@@ -62,17 +64,6 @@ class DetailsViewModel(
         when {
             isThisFile -> selected.update { it.with(track.selection) }
             isSameSeries -> selected.update { it.without(track.selection) } // The new defaults have it
-        }
-    }
-
-    /** When that fails, the choice still holds for this page */
-    private fun rememberTrack(track: SelectedTrack) {
-        viewModelScope.launch {
-            try {
-                library.chooseTrack(track)
-            } catch (error: CoreException) {
-                Log.warn("details", "cannot remember the track: $error")
-            }
         }
     }
 
