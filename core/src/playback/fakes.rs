@@ -141,6 +141,7 @@ impl Source for Server {
 
     async fn mark(&self, _: &ItemId, _: Mark) -> Result<(), Error> {
         self.hear("mark", Duration::ZERO);
+        sleep(Duration::from_secs(2)).await;
         Ok(())
     }
 

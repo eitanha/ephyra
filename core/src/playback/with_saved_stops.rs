@@ -132,6 +132,8 @@ impl Cached for WithSavedStops {
 
 #[cfg(test)]
 mod tests {
+    use std::sync::atomic::Ordering;
+
     use tokio::time::{Duration, sleep};
 
     use super::*;
@@ -188,5 +190,20 @@ mod tests {
                 assert_eq!(tv.stored(), [0; 0]);
             }
         }
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn no_stop_is_sent_while_the_server_works_on_a_mark() {
+        let tv = Tv::new();
+        tv.server.lost_stops.store(1, Ordering::Relaxed);
+        let (playback, reporting) = tv.play("m1", 100).await;
+        sleep(Duration::from_millis(100)).await;
+        leave_at(playback, 700);
+        sleep(Duration::from_millis(900)).await; // The next attempt is a second after the first
+
+        tv.library.mark(&ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
+
+        assert_eq!(reporting.await.unwrap(), Ok(()));
+        assert_eq!(tv.server.heard_in_order(), [("start", 100), ("stop", 700), ("mark", 0)]);
     }
 }
