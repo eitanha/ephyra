@@ -15,6 +15,9 @@ use crate::{Error, library::Item};
 /// How often to say how far a playback is. Provisional
 const REPORT_INTERVAL: Duration = Duration::from_secs(10);
 
+/// Makes the reporter for one playback, from its item and what an earlier playback of that left behind
+pub type ReporterFactory = Arc<dyn Fn(Item, Option<SavedStop>) -> Reporter + Send + Sync>;
+
 /// Decides when to report. One report at a time, always the latest, and nothing after the stop
 pub struct Reporter {
     pub reports: Arc<dyn Reports>,

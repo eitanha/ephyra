@@ -32,6 +32,7 @@ pub use config::Config;
 pub use intro::{Intro, IntroFinder};
 pub use player::{Event, EventSender, PlayerBackend, Selection, Start, Stream, SubtitleFile, Subtitles, Tracks};
 use playing_items::{Playing, PlayingItems};
+pub(crate) use reporter::{Reporter, ReporterFactory};
 pub use reports::{Report, Reports};
 pub use saved_stop::{SavedStop, StopStore};
 pub(crate) use saved_stops::{SavedStops, Stops};

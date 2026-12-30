@@ -1,8 +1,8 @@
 use std::sync::Arc;
 
 use super::{
-    Clock, Config, PlayerBackend, Reports, SavedStops, Session, Start, StopSender, StreamRequest, Streams, Tracks,
-    active_playback::ActivePlayback, reporter::Reporter,
+    Config, PlayerBackend, Reporter, ReporterFactory, SavedStops, Session, Start, StreamRequest, Streams, Tracks,
+    active_playback::ActivePlayback,
 };
 use crate::{
     Error,
@@ -16,10 +16,8 @@ pub struct Starter {
     /// As the server and the cache have it, without what is saved
     pub library: Arc<dyn Source>,
     pub streams: Arc<dyn Streams>,
-    pub reports: Arc<dyn Reports>,
     pub stops: Arc<SavedStops>,
-    pub sender: Arc<StopSender>,
-    pub clock: Arc<dyn Clock>,
+    pub reporters: ReporterFactory,
     pub runtime: Runtime,
 }
 
@@ -50,14 +48,7 @@ impl Starter {
         let request = StreamRequest { item_id, version_id: version.id.clone(), tracks };
         let selected = self.streams.select(&request, &player.capabilities()).await?;
 
-        let reporter = Reporter {
-            reports: self.reports,
-            stops: self.stops,
-            sender: self.sender,
-            clock: self.clock,
-            saved,
-            item: details.item,
-        };
+        let reporter = (self.reporters)(details.item, saved);
         Ok((ActivePlayback::start(self.streams, player, request, selected, start), reporter))
     }
 }

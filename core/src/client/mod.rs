@@ -25,8 +25,8 @@ use crate::{
     },
     library::{Marks, WithCaching},
     playback::{
-        SavedStops, SavedTracks, SqliteStopStore, Starter, StopSender, WithForgottenStops, WithSavedStops,
-        WithTrackChoices,
+        Reporter, ReporterFactory, SavedStops, SavedTracks, SqliteStopStore, Starter, StopSender, WithForgottenStops,
+        WithSavedStops, WithTrackChoices,
     },
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
@@ -147,13 +147,20 @@ impl Client {
 
         let stops = Arc::new(SavedStops::new(Arc::new(stop_store), on_change.clone()));
         let sender = Arc::new(StopSender::new(stops.clone(), server, reports.clone(), clock.clone()));
+        let (reporter_stops, reporter_sender) = (stops.clone(), sender.clone());
+        let reporters: ReporterFactory = Arc::new(move |item, saved| Reporter {
+            reports: reports.clone(),
+            stops: reporter_stops.clone(),
+            sender: reporter_sender.clone(),
+            clock: clock.clone(),
+            saved,
+            item,
+        });
         let starter = Starter {
             library: library.clone(),
             streams: Arc::new(streams),
-            reports,
             stops: stops.clone(),
-            sender: sender.clone(),
-            clock,
+            reporters,
             runtime: self.runtime.clone(),
         };
 
