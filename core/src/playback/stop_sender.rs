@@ -56,15 +56,12 @@ impl StopSender {
 
     /// Tries for a while. Then `send_saved` takes over. `Ok` also when it is no longer needed
     pub async fn send(&self, stop: &SavedStop) -> Result<(), Error> {
-        self.playing.wait_until_over(&stop.report.item_id).await;
         let mut result = self.attempt(stop, true).await;
-
         for delay in RETRY_DELAYS {
             if !matches!(result, Err(Error::Unreachable { .. } | Error::Server { .. })) {
                 break;
             }
             sleep(delay).await;
-            self.playing.wait_until_over(&stop.report.item_id).await;
             result = self.attempt(stop, false).await;
         }
         result
@@ -87,8 +84,9 @@ impl StopSender {
         self.order.lock().await
     }
 
-    /// It can reach the server twice when an answer is lost, which does no harm
+    /// Not while the item plays. It can reach the server twice when an answer is lost, which does no harm
     async fn attempt(&self, stop: &SavedStop, is_first: bool) -> Result<(), Error> {
+        self.playing.wait_until_over(&stop.report.item_id).await;
         let _order = self.order.lock().await;
         // It arrived meanwhile, or the item was played or marked since
         if !self.stops.contains(stop) {
