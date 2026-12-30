@@ -81,7 +81,7 @@ A new component in the core that keeps track of something is built like `SavedTr
 pub struct SavedTracks {
     store: Arc<dyn TrackChoiceStore>,
     on_change: Arc<dyn Fn() + Send + Sync>,
-    unsaved: Mutex<Vec<(ItemId, TrackChoice)>>,
+    unsaved: Mutex<Vec<(ItemId, TrackChoices)>>,
     ...
 }
 
@@ -286,6 +286,8 @@ pub struct Session { ... }
 #[cfg_attr(feature = "uniffi", uniffi::export(name = "PlaybackSession"))]
 impl Session { ... }
 ```
+
+A struct is exported from its own module, as `account::Accounts` and `playback::SavedTracks` are. It needs no second one in `client` that passes calls on.
 
 Traits have no such attribute (UniFFI 0.33):
 
