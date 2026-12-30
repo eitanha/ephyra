@@ -73,7 +73,7 @@ impl Show {
     }
 
     async fn choose(&self, episode: &str, selection: Selection) -> Result<(), Error> {
-        self.library.choose_track(ItemId(episode.into()), "v1".into(), selection).await
+        choose(&self.library, episode, selection).await
     }
 
     /// The audio and the subtitles it starts with
@@ -86,10 +86,23 @@ impl Show {
         Some(serde_json::from_str(preferences["CustomPrefs"][name].as_str()?).unwrap())
     }
 
+    /// About what is saved, as it is now
+    async fn slow_down_next_answer(&self, delay: Duration) {
+        let answer = json(&self.preferences.lock().unwrap().to_string()).set_delay(delay);
+        let slow = Mock::given(method("GET")).and(path(PREFERENCES)).respond_with(answer);
+        slow.with_priority(1).up_to_n_times(1).mount(&self.jellyfin.0).await;
+    }
+
     async fn saves(&self) -> usize {
         let requests = self.jellyfin.requests(PREFERENCES).await;
         requests.iter().filter(|request| request.method.as_str() == "POST").count()
     }
+}
+
+/// The menu has the tracks of an episode that is open
+async fn choose(library: &Library, id: &str, selection: Selection) -> Result<(), Error> {
+    let mut details = library.details(ItemId(id.into())).await?;
+    library.choose_track(details.item, details.versions.remove(0), selection).await
 }
 
 async fn defaults(library: &Library, id: &str) -> (Option<u32>, Option<u32>) {
@@ -197,10 +210,8 @@ async fn two_choices_at_once_are_both_saved() {
 #[tokio::test]
 async fn of_two_quick_choices_the_last_one_stays() {
     let show = Show::new().await;
-    // Nothing is stored yet, so both ask for the episode, and the first answer is the slower one
-    let answer = json(&item("both", "Episode", EPISODES[0].1)).set_delay(Duration::from_millis(300));
-    let slow = Mock::given(path("/Items/both")).respond_with(answer).with_priority(1);
-    slow.up_to_n_times(1).mount(&show.jellyfin.0).await;
+    show.defaults("both").await;
+    show.slow_down_next_answer(Duration::from_millis(300)).await;
 
     let then_off = async {
         sleep(Duration::from_millis(100)).await;
@@ -216,10 +227,10 @@ async fn of_two_quick_choices_the_last_one_stays() {
 #[tokio::test]
 async fn the_next_episode_waits_for_a_choice_that_is_still_being_saved() {
     let show = Show::new().await;
-    let before = show.preferences.lock().unwrap().to_string();
-    let slow = Mock::given(method("GET")).and(path(PREFERENCES));
-    let slow = slow.respond_with(json(&before).set_delay(Duration::from_millis(400)));
-    slow.with_priority(1).up_to_n_times(1).mount(&show.jellyfin.0).await;
+    // The first is what the menu has, and the second is stored too, as after its page was open
+    show.defaults("both").await;
+    show.defaults("srt").await;
+    show.slow_down_next_answer(Duration::from_millis(400)).await;
     let start = Instant::now();
 
     let next = async {
@@ -247,13 +258,20 @@ async fn a_slow_answer_about_the_choices_does_not_hold_an_episode_up() {
 }
 
 #[tokio::test]
-async fn choosing_in_an_open_episode_does_not_ask_for_it_again() {
+async fn an_episode_that_stopped_waiting_for_a_slow_save_asks_again() {
     let show = Show::new().await;
     show.defaults("both").await;
+    show.slow_down_next_answer(Duration::from_millis(3500)).await;
 
-    show.choose("both", Selection::Subtitles(None)).await.unwrap();
+    let next = async {
+        sleep(Duration::from_millis(100)).await;
+        show.defaults("srt").await
+    };
+    let (saved, next) = join(show.choose("both", Selection::Subtitles(None)), next).await;
 
-    assert_eq!(show.jellyfin.requests("/Items/both").await.len(), 1);
+    saved.unwrap();
+    assert_eq!(next, (Some(1), Some(3)), "it waits 3 seconds at most");
+    assert_eq!(show.defaults("srt").await, (Some(1), None));
 }
 
 #[tokio::test]
@@ -318,14 +336,21 @@ async fn a_track_that_the_file_does_not_have_is_not_saved() {
 
 #[tokio::test]
 async fn a_choice_is_saved_when_the_page_closes() {
+    let prepare = async || {
+        let show = Show::new().await;
+        let details = show.library.details(ItemId("both".into())).await.unwrap();
+        (show, details)
+    };
     stop_everywhere(
-        Show::new,
-        |show| {
-            let library = show.library.clone();
-            async move { library.choose_track(ItemId("both".into()), "v1".into(), Selection::Subtitles(None)).await }
+        prepare,
+        |(show, details)| {
+            let (library, item, version) = (show.library.clone(), details.item.clone(), details.versions[0].clone());
+            async move { library.choose_track(item, version, Selection::Subtitles(None)).await }
         },
-        async |show| {
+        async |(show, _)| {
             show.library.wait_for_change(0).await;
+            // It waits for the save
+            assert_eq!(show.defaults("srt").await, (Some(1), None));
             assert_eq!(show.saved("subtitles"), Some("Off".into()));
         },
     )

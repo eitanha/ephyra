@@ -7,7 +7,7 @@ import ephyra.core.PlaybackSelection
 import ephyra.core.PlaybackTracks
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
-import ephyra.shared.core.TrackChoice
+import ephyra.shared.core.SelectedTrack
 import ephyra.shared.core.details
 import ephyra.shared.core.item
 import ephyra.shared.features.Retry
@@ -55,7 +55,7 @@ class DetailsViewModelTest {
     fun `a later choice in the player takes the place of the one on the page`() = test { viewModel ->
         viewModel.select(PlaybackSelection.Subtitles(null))
 
-        library.chooseTrack(TrackChoice(storm, "v1", PlaybackSelection.Subtitles(4u)))
+        library.chooseTrack(SelectedTrack(storm, file("v1"), PlaybackSelection.Subtitles(4u)))
 
         assertEquals(PlaybackTracks(1u, 4u), viewModel.chosenTracks())
     }
@@ -64,7 +64,7 @@ class DetailsViewModelTest {
     fun `after a later choice in another episode, the page has the defaults again`() = test { viewModel ->
         viewModel.select(PlaybackSelection.Subtitles(null))
 
-        val coast = TrackChoice(item("coast", Kind.MOVIE), "v1", PlaybackSelection.Subtitles(4u))
+        val coast = SelectedTrack(item("coast", Kind.MOVIE), file("v1"), PlaybackSelection.Subtitles(4u))
         library.chooseTrack(coast)
         assertEquals("another title changes nothing", PlaybackTracks(1u, null), viewModel.chosenTracks())
 

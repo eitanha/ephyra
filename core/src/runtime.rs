@@ -1,4 +1,4 @@
-//! The core's own threads. Only the edges and commands are given them.
+//! The core's own threads. Only the edges, commands and what has a time limit are given them.
 
 use std::{sync::Arc, time::Duration};
 

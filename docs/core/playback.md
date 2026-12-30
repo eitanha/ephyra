@@ -111,13 +111,13 @@ What the user picks in a menu, on a Details page or in the player, holds for eve
 
 Each episode is compared with the choice for the show, and not with the episode before it:
 
-1. **The same language and the same forced setting.** Both have to match. Subtitles whose title says that they are only for signs or songs, such as "Signs & Songs", count as forced, also when the file does not mark them. Otherwise they could be taken in place of the full dialogue, only because their format fits. A commentary, which its title says, is only taken when the choice is one too, for the same reason.
+1. **The same language and the same forced setting.** Both have to match. Subtitles whose title says that they are forced, or only for signs or songs, such as "Signs & Songs", count as forced, also when the file does not mark them. Otherwise they could be taken in place of the full dialogue, only because their format fits. A commentary, which its title says, is only taken when the choice is one too, for the same reason.
 2. **The same title,** when several are left. A choice without a title skips this step.
 3. **The same format,** when there are still several. This tells an ASS and an SRT track in the same language apart.
 4. **When nothing passes the first step,** the server's default for that episode.
 
 - **A title or format that differs never rules a track out.** It only decides between several.
-- **Of those that fit equally well,** a choice without a title takes one without a title. Then the server's default comes first, and then the first in the file. So the episode in which the user chose finds the same track again.
+- **Of those that fit equally well,** a choice without a title takes one without a title. Then what else the menu shows decides: the kind of format (such as DTS-HD), the channels, and whether subtitles are in a file of their own. Then the server's default comes first, and then the first in the file. So the episode in which the user chose finds the same track again, unless the file has two that differ in none of this.
 - **Audio follows the same steps,** without "forced" and without "Off".
 - **Languages are compared as the server says them.** Two names for one language count as different.
 - **Only the user changes the choice.** What an episode falls back to is never saved.
@@ -139,7 +139,7 @@ For example, the choice is English ASS:
 - **Two settings of the account decide whether choices are remembered:** `RememberSubtitleSelections` and `RememberAudioSelections`. They are on unless the user turned them off. When one is off, that choice is neither saved nor used.
 - **Jellyfin 12.4 has no place of its own for this.** It only remembers tracks per episode. So the choice is in `CustomPrefs` of `/DisplayPreferences/{id}`, with the id of the show and the client name `Ephyra`. Other Jellyfin apps do not use it. That the server keeps it, also after a restart, was tried on 12.4.0.
 - **A save replaces everything there,** so the core reads it first, changes one value, and sends all of it back. Saves go one after the other, in the order the user chose. Otherwise one of two at once could be lost, or the older one could stay.
-- **The next episode waits for a choice that is still being saved,** or it would start with the old one.
+- **The next episode waits for a choice that is still being saved,** or it would start with the old one. So the stored `Details` are [out of date](caching.md) from the moment a save starts, and not only after it. When a save takes longer than an episode waits, they are again after it.
 - **An episode starts also when the choice cannot be read,** with the server's default. It waits 3 seconds at most (provisional), for the save and the answer together. Its stored `Details` then have the server's default until they are [out of date](caching.md).
 - **It costs two small requests** for each episode's `Details`, sent together, after the one for the episode. A movie asks for nothing more.
 
@@ -180,9 +180,9 @@ The core reports the start, the progress and the stop, so the user can resume on
 | `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
 | `Reporter` | Decides when to report, and in what order |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
-| `ChooseTrack` | Remembers a track that the user chose in an episode, for the whole show |
-| `TrackChoiceStore` | Keeps those choices. Implemented by `jellyfin::TrackChoiceStore` |
-| `WithTrackChoices` | Makes them the defaults of the show's episodes |
+| `TrackMemory` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and who waits for them |
+| `TrackChoiceStore` | Keeps those choices, and knows nothing of order. Implemented by `jellyfin::TrackChoiceStore` |
+| `WithTrackChoices` | Makes what `TrackMemory` has the defaults of the show's episodes |
 
 ## Playback info overlay
 

@@ -9,6 +9,7 @@ import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.Mark
+import ephyra.core.MediaVersion
 import ephyra.core.PlaybackSelection
 import ephyra.core.Query
 import kotlinx.coroutines.CoroutineDispatcher
@@ -21,17 +22,17 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.withContext
 
 /** A track that the user chose in a menu, for one version of [item] */
-data class TrackChoice(val item: Item, val versionId: String, val selection: PlaybackSelection)
+data class SelectedTrack(val item: Item, val version: MediaVersion, val selection: PlaybackSelection)
 
 /** The movies and shows of the open account. Each flow gives the stored answer, then the server's, then every change */
 class Library(
     private val core: CoreLibraryInterface,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    private val mutableTrackChoices = MutableSharedFlow<TrackChoice>()
+    private val mutableSelectedTracks = MutableSharedFlow<SelectedTrack>()
 
-    /** Each choice as the user makes it, for the pages that are still open */
-    val trackChoices: Flow<TrackChoice> = mutableTrackChoices
+    /** Each track as the user chooses it, for the pages that are still open */
+    val selectedTracks: Flow<SelectedTrack> = mutableSelectedTracks
 
     fun items(query: Query, limit: Int = 100): Flow<List<Item>> =
         answers(cached = { core.cachedItems(query, limit.toUInt()) }, request = { core.items(query, limit.toUInt()) })
@@ -54,9 +55,9 @@ class Library(
 
     /** Remembers a track that the user chose. In an episode, the others of its series then start with it too */
     @Throws(CoreException::class)
-    suspend fun chooseTrack(choice: TrackChoice) {
-        mutableTrackChoices.emit(choice)
-        withContext(dispatcher) { core.chooseTrack(choice.item.id, choice.versionId, choice.selection) }
+    suspend fun chooseTrack(track: SelectedTrack) {
+        mutableSelectedTracks.emit(track)
+        withContext(dispatcher) { core.chooseTrack(track.item, track.version, track.selection) }
     }
 
     /**

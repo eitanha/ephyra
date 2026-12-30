@@ -1,16 +1,17 @@
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
+use super::Selection;
 use crate::{
     Error,
     library::{AudioTrack, ItemId, SubtitleTrack, Version},
 };
 
-/// Words in the title of subtitles that leave out what is said
-const SIGNS_WORDS: [&str; 4] = ["sign", "signs", "song", "songs"];
+/// Words in the title of subtitles that leave out most of what is said
+const PARTIAL_WORDS: [&str; 5] = ["sign", "signs", "song", "songs", "forced"];
 
-/// Words that say that everything is there, such as in "Full with signs"
-const DIALOGUE_WORDS: [&str; 3] = ["full", "dialogue", "dialog"];
+/// Words that say that everything is there, such as in "Full with signs" or "Non-forced"
+const DIALOGUE_WORDS: [&str; 4] = ["full", "dialogue", "dialog", "non"];
 
 /// What the title of a commentary has in it, such as "Commentary", "Kommentar", "Comentario" or "Komentarz"
 const COMMENTARY: [&str; 4] = ["comment", "komment", "coment", "koment"];
@@ -59,6 +60,23 @@ pub enum TrackChoice {
     Subtitles(SubtitleChoice),
 }
 
+impl TrackChoice {
+    /// None when the file has no such track
+    pub fn new(version: &Version, selection: Selection) -> Option<Self> {
+        match selection {
+            Selection::Audio(index) => {
+                let track = version.audio.iter().find(|track| track.index == index)?;
+                Some(Self::Audio(track.into()))
+            }
+            Selection::Subtitles(None) => Some(Self::Subtitles(SubtitleChoice::Off)),
+            Selection::Subtitles(Some(index)) => {
+                let track = version.subtitles.iter().find(|track| track.index == index)?;
+                Some(Self::Subtitles(SubtitleChoice::Track(track.into())))
+            }
+        }
+    }
+}
+
 /// Saved on the server, so another version of the app has to be able to read it
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub enum SubtitleChoice {
@@ -70,10 +88,16 @@ pub enum SubtitleChoice {
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TrackDescription {
     pub language: Option<String>,
-    /// Also for subtitles of signs and songs only. Never for audio
+    /// Also when only the title says so, or that it is for signs and songs. Never for audio
     pub forced: bool,
     pub title: Option<String>,
     pub codec: String,
+    /// Only for audio, like the channels. It tells DTS-HD from DTS, which have the same codec
+    pub profile: Option<String>,
+    pub channels: Option<u32>,
+    /// Only for subtitles
+    #[serde(default)]
+    pub external: bool,
 }
 
 impl TrackDescription {
@@ -85,7 +109,15 @@ impl TrackDescription {
             .min_by_key(|(index, track)| {
                 let other_title = track.title != self.title;
                 // A choice without a title says little about it, so there the format counts first
-                (self.title.is_some() && other_title, track.codec != self.codec, other_title, Some(*index) != default)
+                (
+                    self.title.is_some() && other_title,
+                    track.codec != self.codec,
+                    other_title,
+                    track.profile != self.profile,
+                    track.channels != self.channels,
+                    track.external != self.external,
+                    Some(*index) != default,
+                )
             })
             .map(|(index, _)| index)
     }
@@ -103,7 +135,15 @@ impl TrackDescription {
 
 impl From<&AudioTrack> for TrackDescription {
     fn from(track: &AudioTrack) -> Self {
-        Self { language: track.language.clone(), forced: false, title: track.title.clone(), codec: track.codec.clone() }
+        Self {
+            language: track.language.clone(),
+            forced: false,
+            title: track.title.clone(),
+            codec: track.codec.clone(),
+            profile: track.profile.clone(),
+            channels: track.channels,
+            external: false,
+        }
     }
 }
 
@@ -111,18 +151,21 @@ impl From<&SubtitleTrack> for TrackDescription {
     fn from(track: &SubtitleTrack) -> Self {
         Self {
             language: track.language.clone(),
-            forced: track.forced || track.title.as_deref().is_some_and(is_signs_only),
+            forced: track.forced || track.title.as_deref().is_some_and(is_partial),
             title: track.title.clone(),
             codec: track.codec.clone(),
+            profile: None,
+            channels: None,
+            external: track.external,
         }
     }
 }
 
 /// Files often do not mark such a track as forced, and only its title says it
-fn is_signs_only(title: &str) -> bool {
+fn is_partial(title: &str) -> bool {
     let title = title.to_lowercase();
     let has_any = |wanted: &[&str]| title.split(|c: char| !c.is_alphanumeric()).any(|word| wanted.contains(&word));
-    has_any(&SIGNS_WORDS) && !has_any(&DIALOGUE_WORDS)
+    has_any(&PARTIAL_WORDS) && !has_any(&DIALOGUE_WORDS)
 }
 
 #[cfg(test)]
@@ -199,12 +242,14 @@ mod tests {
     }
 
     #[test]
-    fn a_title_says_whether_only_signs_are_in_it() {
-        for title in ["Signs & Songs", "SIGNS", "English (Songs/Signs)", "Sign"] {
-            assert!(is_signs_only(title), "{title}");
+    fn a_title_says_whether_the_dialogue_is_missing() {
+        for title in ["Signs & Songs", "SIGNS", "English (Songs/Signs)", "Sign", "Forced", "English [Forced]"] {
+            assert!(is_partial(title), "{title}");
         }
-        for title in ["Full", "Dialogue + Signs", "Full Subtitles [Signs, Songs]", "Designs", "Songbird", ""] {
-            assert!(!is_signs_only(title), "{title}");
+        for title in
+            ["Full", "Dialogue + Signs", "Full Subtitles [Signs, Songs]", "Designs", "Songbird", "Non-forced", ""]
+        {
+            assert!(!is_partial(title), "{title}");
         }
     }
 
@@ -255,6 +300,23 @@ mod tests {
         let tracks = vec![subtitles(3, "eng", "subrip", None), choice.clone()];
 
         assert_eq!(select_subtitles(&choice, tracks), Some(9));
+    }
+
+    #[test]
+    fn what_the_menu_shows_tells_equal_tracks_apart() {
+        let find = |choice: TrackDescription, tracks: Vec<TrackDescription>| choice.find((1..).zip(tracks), Some(1));
+        let sound = |profile: Option<&str>, channels| {
+            let track = AudioTrack { channels: Some(channels), ..audio(1, "eng", "dts", None) };
+            TrackDescription::from(&AudioTrack { profile: profile.map(Into::into), ..track })
+        };
+        let text =
+            |external| TrackDescription::from(&SubtitleTrack { external, ..subtitles(1, "eng", "subrip", None) });
+
+        assert_eq!(find(sound(None, 2), vec![sound(None, 6), sound(None, 2)]), Some(2));
+        assert_eq!(find(sound(None, 2), vec![sound(None, 6)]), Some(1), "it rules nothing out");
+        let hd = || sound(Some("DTS-HD MA"), 6);
+        assert_eq!(find(hd(), vec![sound(Some("DTS"), 6), hd()]), Some(2));
+        assert_eq!(find(text(true), vec![text(false), text(true)]), Some(2));
     }
 
     #[test]
@@ -315,10 +377,12 @@ mod tests {
     #[test]
     fn the_saved_text_never_changes() {
         let track = SubtitleChoice::Track((&subtitles(3, "eng", "ass", None)).into());
-        let saved = r#"{"Track":{"language":"eng","forced":false,"title":null,"codec":"ass"}}"#;
+        let saved = r#"{"Track":{"language":"eng","forced":false,"title":null,"codec":"ass","profile":null,"channels":null,"external":false}}"#;
 
         assert_eq!(serde_json::to_string(&track).unwrap(), saved);
         assert_eq!(serde_json::from_str::<SubtitleChoice>(saved).unwrap(), track);
+        let older = r#"{"Track":{"language":"eng","forced":false,"title":null,"codec":"ass"}}"#;
+        assert_eq!(serde_json::from_str::<SubtitleChoice>(older).unwrap(), track);
         assert_eq!(serde_json::to_string(&SubtitleChoice::Off).unwrap(), r#""Off""#);
     }
 }

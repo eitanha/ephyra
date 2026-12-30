@@ -12,7 +12,7 @@ pub use device::Device;
 pub use images::Images;
 pub use library::Library;
 pub use session::Session;
-use tokio::{runtime::Handle, sync::RwLock};
+use tokio::runtime::Handle;
 
 use crate::{
     Error,
@@ -23,7 +23,7 @@ use crate::{
         api::{self, Identity},
     },
     library::WithCaching,
-    playback::{ChooseTrack, Starter, WithRefresh, WithTrackChoices},
+    playback::{Starter, TrackMemory, WithRefresh, WithTrackChoices},
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
@@ -109,21 +109,14 @@ impl Client {
     pub fn open_session(&self, account_id: String) -> Arc<Session> {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
-        let server = Arc::new(jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() });
-        let choices =
-            Arc::new(jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() });
-        let saving = Arc::new(RwLock::new(()));
+        let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
+        let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
+        let changed = cache.clone();
+        let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
+        let tracks = TrackMemory::new(Arc::new(choices), self.runtime.clone(), on_change.clone());
         // Inside the cache, so that stored answers have the choices in them
-        let source = WithTrackChoices {
-            source: server.clone(),
-            choices: choices.clone(),
-            saving: saving.clone(),
-            runtime: self.runtime.clone(),
-        };
-        let library = Arc::new(WithCaching::new(Arc::new(source), cache.clone()));
-        let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || cache.invalidate());
-        let choose_track =
-            ChooseTrack { library: library.clone(), source: server, choices, saving, on_change: on_change.clone() };
+        let source = WithTrackChoices { source: Arc::new(server), memory: tracks.clone() };
+        let library = Arc::new(WithCaching::new(Arc::new(source), cache));
 
         let streams = jellyfin::Streams {
             api: self.api.clone(),
@@ -148,7 +141,7 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library, choose_track, self.runtime.clone())),
+            library: Arc::new(Library::new(library, tracks, self.runtime.clone())),
             starter,
             sheets: Arc::new(sheets),
             account,

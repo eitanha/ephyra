@@ -59,8 +59,8 @@ class FakeLibrary : CoreLibraryInterface {
     override suspend fun intro(versionId: String) = null
     override suspend fun mark(itemId: ItemId, mark: Mark) = Unit
 
-    override suspend fun chooseTrack(itemId: ItemId, versionId: String, selection: PlaybackSelection) {
-        chosenTracks += Triple(itemId, versionId, selection)
+    override suspend fun chooseTrack(item: Item, version: MediaVersion, selection: PlaybackSelection) {
+        chosenTracks += Triple(item.id, version.id, selection)
     }
 }
 

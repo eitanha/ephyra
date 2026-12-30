@@ -8,7 +8,7 @@ import ephyra.core.Mark
 import ephyra.core.PlaybackSelection
 import ephyra.shared.core.Library
 import ephyra.shared.core.Log
-import ephyra.shared.core.TrackChoice
+import ephyra.shared.core.SelectedTrack
 import ephyra.shared.features.Retry
 import ephyra.shared.features.awaitFirst
 import ephyra.shared.features.stateInKeepingLast
@@ -33,7 +33,7 @@ class DetailsViewModel(
         .stateInKeepingLast(viewModelScope, retry.requests)
 
     init {
-        viewModelScope.launch { library.trackChoices.collect(::follow) }
+        viewModelScope.launch { library.selectedTracks.collect(::follow) }
     }
 
     fun retry() = retry.request()
@@ -49,27 +49,27 @@ class DetailsViewModel(
 
         val page = page.value.value ?: return
         val version = page.media?.version ?: return
-        rememberTrack(TrackChoice(page.details.item, version.id, selection))
+        rememberTrack(SelectedTrack(page.details.item, version, selection))
     }
 
     /** What the user chooses later counts, also when that is in the player while this page is behind it */
-    private fun follow(choice: TrackChoice) {
+    private fun follow(track: SelectedTrack) {
         val page = page.value.value ?: return
         val item = page.details.item
 
-        val isThisFile = choice.item.id == item.id && choice.versionId == page.media?.version?.id
-        val isSameSeries = item.seriesId != null && choice.item.seriesId == item.seriesId
+        val isThisFile = track.item.id == item.id && track.version.id == page.media?.version?.id
+        val isSameSeries = item.seriesId != null && track.item.seriesId == item.seriesId
         when {
-            isThisFile -> selected.update { it.with(choice.selection) }
-            isSameSeries -> selected.update { it.without(choice.selection) } // The new defaults have it
+            isThisFile -> selected.update { it.with(track.selection) }
+            isSameSeries -> selected.update { it.without(track.selection) } // The new defaults have it
         }
     }
 
     /** When that fails, the choice still holds for this page */
-    private fun rememberTrack(choice: TrackChoice) {
+    private fun rememberTrack(track: SelectedTrack) {
         viewModelScope.launch {
             try {
-                library.chooseTrack(choice)
+                library.chooseTrack(track)
             } catch (error: CoreException) {
                 Log.warn("details", "cannot remember the track: $error")
             }

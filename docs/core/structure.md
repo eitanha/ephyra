@@ -143,7 +143,7 @@ let items = session.library().items(query, 100).await?;
 - **Closing a `Session` ends it.** Its WebSocket belongs to it and stops with it. There is no ended state: `Unauthorized` always means the UI should show sign-in.
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
-- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also spawns the commands: [`mark`](server-data.md#user-changes), and `choose_track`, which goes to [`ChooseTrack`](playback.md#tracks-for-a-whole-show).
+- **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`. It also spawns the commands: [`mark`](server-data.md#user-changes), and `choose_track`, which goes to [`TrackMemory`](playback.md#tracks-for-a-whole-show).
 
 ## Public API rules
 
