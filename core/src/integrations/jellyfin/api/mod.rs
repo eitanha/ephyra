@@ -25,4 +25,4 @@ pub use playback::{PlayMethod, PlaybackInfo};
 pub use request::{Params, Request};
 pub use sources::{MediaAttachment, MediaSource, MediaStream, Trickplay, TrickplayInfo};
 pub use ticks::Ticks;
-pub use users::{User, UserConfiguration};
+pub use users::User;

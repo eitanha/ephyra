@@ -3,7 +3,7 @@ use std::{
     time::{Duration, Instant},
 };
 
-use super::{Selection, TrackChoice, TrackChoiceStore, TrackChoices};
+use super::{Selection, TrackChoiceStore, TrackChoices};
 use crate::{
     Error,
     library::{Item, ItemId, Kind, Version},
@@ -23,7 +23,7 @@ pub struct SavedTracks {
     /// Makes the stored episodes out of date, since they have other defaults after a choice
     on_change: Arc<dyn Fn() + Send + Sync>,
     /// The newest last
-    unsaved: Mutex<Vec<(ItemId, TrackChoice)>>,
+    unsaved: Mutex<Vec<(ItemId, TrackChoices)>>,
     /// Held by the choice that is being saved
     saving: tokio::sync::Mutex<()>,
 }
@@ -52,7 +52,7 @@ impl SavedTracks {
             return Ok(());
         };
         let missing = || Error::NotFound { detail: format!("{} has no {selection:?} in {}", item.id, version.id) };
-        let choice = TrackChoice::new(version, selection).ok_or_else(missing)?;
+        let choice = TrackChoices::new(version, selection).ok_or_else(missing)?;
 
         let unsaved = (series_id.clone(), choice.clone());
         self.unsaved.lock().unwrap().push(unsaved.clone());
@@ -81,7 +81,7 @@ impl SavedTracks {
         let store = self.store.clone();
         let get = async move {
             let (saved, remembered) = store.get(&series_id).await?;
-            Ok(unsaved.into_iter().fold(saved, TrackChoices::with).only(remembered))
+            Ok(unsaved.or(saved).only(remembered))
         };
         self.runtime.run_with_timeout(TIMEOUT, get).await.unwrap_or_else(|error| {
             tracing::warn!("{} starts without the choices for its series: {error}", item.id);
@@ -89,13 +89,14 @@ impl SavedTracks {
         })
     }
 
-    fn unsaved(&self, series_id: &ItemId) -> Vec<TrackChoice> {
+    fn unsaved(&self, series_id: &ItemId) -> TrackChoices {
         let unsaved = self.unsaved.lock().unwrap();
-        unsaved.iter().filter(|(id, _)| id == series_id).map(|(_, choice)| choice.clone()).collect()
+        let choices = unsaved.iter().filter(|(id, _)| id == series_id).map(|(_, choice)| choice.clone());
+        choices.fold(TrackChoices::default(), |older, newer| newer.or(older))
     }
 
     /// Only the oldest of two that are the same, since the other still has to be saved
-    fn forget(&self, saved: &(ItemId, TrackChoice)) {
+    fn forget(&self, saved: &(ItemId, TrackChoices)) {
         let mut unsaved = self.unsaved.lock().unwrap();
         if let Some(index) = unsaved.iter().position(|one| one == saved) {
             unsaved.remove(index);

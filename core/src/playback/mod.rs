@@ -28,6 +28,6 @@ pub use saved_tracks::SavedTracks;
 pub use session::Session;
 pub(crate) use starter::Starter;
 pub use streams::{Method, SelectedStream, StreamRequest, Streams};
-pub use track_choices::{Remembered, SubtitleChoice, TrackChoice, TrackChoiceStore, TrackChoices};
+pub use track_choices::{Remembered, SubtitleChoice, TrackChoiceStore, TrackChoices};
 pub use track_description::TrackDescription;
 pub(crate) use with_track_choices::WithTrackChoices;
