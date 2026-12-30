@@ -2,17 +2,15 @@ use tokio::sync::watch;
 
 use crate::library::{Item, ItemId};
 
-/// What plays now: each with its season and its series
+/// What plays now
 #[derive(Default)]
-pub struct PlayingItems(watch::Sender<Vec<Vec<ItemId>>>);
+pub struct PlayingItems(watch::Sender<Vec<Item>>);
 
 impl PlayingItems {
     /// The item plays until this is dropped
     pub fn start(&self, item: &Item) -> Playing {
-        let ids: Vec<_> =
-            [Some(&item.id), item.season_id.as_ref(), item.series_id.as_ref()].into_iter().flatten().cloned().collect();
-        self.0.send_modify(|items| items.push(ids.clone()));
-        Playing { items: self.0.clone(), ids }
+        self.0.send_modify(|items| items.push(item.clone()));
+        Playing { items: self.0.clone(), item_id: item.id.clone() }
     }
 
     /// Whether this plays, or an episode of it
@@ -27,21 +25,21 @@ impl PlayingItems {
     }
 }
 
-fn is_in(items: &[Vec<ItemId>], item_id: &ItemId) -> bool {
-    items.iter().any(|ids| ids.contains(item_id))
+fn is_in(items: &[Item], item_id: &ItemId) -> bool {
+    items.iter().any(|item| [Some(&item.id), item.series_id.as_ref(), item.season_id.as_ref()].contains(&Some(item_id)))
 }
 
 /// An item plays for as long as this exists
 pub struct Playing {
-    items: watch::Sender<Vec<Vec<ItemId>>>,
-    ids: Vec<ItemId>,
+    items: watch::Sender<Vec<Item>>,
+    item_id: ItemId,
 }
 
 impl Drop for Playing {
     fn drop(&mut self) {
         self.items.send_modify(|items| {
             // Only one of them: the same item can already play again
-            if let Some(index) = items.iter().position(|ids| *ids == self.ids) {
+            if let Some(index) = items.iter().position(|item| item.id == self.item_id) {
                 items.swap_remove(index);
             }
         });
