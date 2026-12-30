@@ -13,24 +13,23 @@ use crate::{
 /// How long an episode waits for the choices. A slow answer about them must not keep it from playing
 const TIMEOUT: Duration = Duration::from_secs(3);
 
-/// Remembers the tracks that the user chose in an episode, for its whole series.
+/// The tracks that the user chose in an episode, for its whole series.
 ///
 /// Choices are saved in their order. Until one is saved, it is known here, so nobody waits for the save.
-#[derive(Clone)]
-pub struct TrackMemory {
+pub struct SavedTracks {
     store: Arc<dyn TrackChoiceStore>,
     runtime: Runtime,
     /// Makes the stored episodes out of date, since they have other defaults after a choice
     on_change: Arc<dyn Fn() + Send + Sync>,
     /// The newest last
-    unsaved: Arc<Mutex<Vec<(ItemId, TrackChoice)>>>,
+    unsaved: Mutex<Vec<(ItemId, TrackChoice)>>,
     /// Held by the choice that is being saved
-    saving: Arc<tokio::sync::Mutex<()>>,
+    saving: tokio::sync::Mutex<()>,
 }
 
-impl TrackMemory {
+impl SavedTracks {
     pub fn new(store: Arc<dyn TrackChoiceStore>, runtime: Runtime, on_change: Arc<dyn Fn() + Send + Sync>) -> Self {
-        Self { store, runtime, on_change, unsaved: Arc::default(), saving: Arc::default() }
+        Self { store, runtime, on_change, unsaved: Mutex::default(), saving: tokio::sync::Mutex::default() }
     }
 
     /// Does nothing for a movie

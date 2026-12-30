@@ -139,7 +139,7 @@ For example, the choice is English ASS:
 - **Two settings of the account decide whether choices are remembered:** `RememberSubtitleSelections` and `RememberAudioSelections`. They are on unless the user turned them off. When one is off, that choice is neither saved nor used.
 - **Jellyfin 12.4 has no place of its own for this.** It only remembers tracks per episode. So the choice is in `CustomPrefs` of `/DisplayPreferences/{id}`, with the id of the show and the client name `Ephyra`. Other Jellyfin apps do not use it. That the server keeps it, also after a restart, was tried on 12.4.0.
 - **A save replaces everything there,** so the core reads it first, changes one value, and sends all of it back. Saves go one after the other, in the order the user chose. Otherwise one of two at once could be lost, or the older one could stay.
-- **The next episode has a choice at once, also while it is still being saved.** `TrackMemory` knows it until then, and it counts before what the server says. After that the server's answer counts again, so a later choice on another device does too. The stored `Details` are [out of date](caching.md) from the moment the user chose.
+- **The next episode has a choice at once, also while it is still being saved.** `SavedTracks` knows it until then, and it counts before what the server says. After that the server's answer counts again, so a later choice on another device does too. The stored `Details` are [out of date](caching.md) from the moment the user chose.
 - **A choice that could not be saved is forgotten,** and the stored `Details` are out of date again. It still holds for what plays now. They are also out of date again after a save that took longer than an episode waits.
 - **An episode starts also when the choices cannot be read,** with the server's default. It waits 3 seconds at most (provisional) for them. Also for a choice that is still being saved, since the same answer says whether the account remembers any. Its stored `Details` then have the server's default until they are out of date.
 - **It costs two small requests** for each episode's `Details`, sent together, after the one for the episode. A movie asks for nothing more.
@@ -239,10 +239,10 @@ Known limits:
 | `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, and has them sent when one came. A decorator around `library::Cached` |
 | `WithForgottenStops` | Lets a mark as watched or unwatched delete the saved stops, and none arrive after it. A decorator around `library::Marks` |
 | `Clock` | Tells the time by the clock of the server. Implemented by `jellyfin::Clock` |
-| `TrackMemory` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and what is not saved yet |
+| `SavedTracks` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and what is not saved yet |
 | `TrackChoiceStore` | Keeps those choices, and knows nothing of order. Implemented by `jellyfin::TrackChoiceStore` |
 | `TrackDescription` | Finds a chosen track again in another file, by the rules above |
-| `WithTrackChoices` | Makes what `TrackMemory` has the defaults of the show's episodes |
+| `WithTrackChoices` | Makes what `SavedTracks` has the defaults of the show's episodes |
 | `IntroFinder` | Finds where the intro of a file is. Implemented by `jellyfin::IntroFinder` |
 
 ## Playback info overlay

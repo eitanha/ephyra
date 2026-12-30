@@ -148,7 +148,7 @@ let items = session.library().items(query, 100).await?;
 - **One call after a gap.** The platform calls `client.reconnect()` when the network changes and when the app becomes visible again. Every open session listens for it, finds an address that works, opens its WebSocket again and marks its stored data as out of date.
 - **The facades hold no logic.** Core modules never reach each other through `Client` or `Session`.
 - **`session.library()` returns a small object,** `client::Library`, that passes each call on to the `library::Cached`, one line per method. UniFFI leaves out the methods a trait gets from the one it extends, so exporting the trait would give Kotlin no `items`.
-- **What the user changes has objects of its own,** beside the library, which only reads: `session.marks()` for [marks](server-data.md#user-changes), and `session.track_memory()` for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `client::Marks` and `client::TrackMemory` spawn each call as a [command](calls.md#calls-that-stop).
+- **What the user changes has objects of its own,** beside the library, which only reads: `session.marks()` for [marks](server-data.md#user-changes), and `session.saved_tracks()` for [the tracks chosen for a show](playback.md#tracks-for-a-whole-show). `client::Marks` and `client::SavedTracks` spawn each call as a [command](calls.md#calls-that-stop).
 
 ## Public API rules
 

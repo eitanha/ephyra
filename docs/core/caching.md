@@ -97,7 +97,7 @@ What pages get from it:
 - **Kept in a [`Store`](#storage),** which survives a restart, so the first page after a cold start has data to show.
 - **Kept per user,** and deleted when that user [signs out](servers.md#signing-in).
 - **Any change makes every stored answer out of date.** `invalidate()` does this, for the user's own [marks](server-data.md#user-changes), [a track chosen in an episode](playback.md#tracks-for-a-whole-show), a [stop](playback.md#where-the-user-left) that is saved or has arrived, a change the server reports over the WebSocket (`UserDataChanged`, `LibraryChanged`), and each time the WebSocket connects again, since changes reported during the gap are lost. The core never works out which pages a change affects. Only the pages on screen are asked for again; the others wait until they are opened.
-- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. The WebSocket, `WithRefresh` for marks, `TrackMemory` and `SavedStops` do not know the cache: `client` gives them a function to call when something changed, and that function is `invalidate()`.
+- **`invalidate()` is a method of `Cache`,** not of either library trait, so a page cannot call it. The WebSocket, `WithRefresh` for marks, `SavedTracks` and `SavedStops` do not know the cache: `client` gives them a function to call when something changed, and that function is `invalidate()`.
 - **Out of date does not mean deleted.** A page still shows its stored copy first, then the server's answer.
 - **After a restart everything stored is out of date,** so this is kept in memory only.
 

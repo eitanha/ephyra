@@ -6,9 +6,9 @@ import androidx.media3.common.Player
 import ephyra.core.CoreLibrary
 import ephyra.core.CoreLibraryInterface
 import ephyra.core.CoreMarks
+import ephyra.core.CoreSavedTracks
+import ephyra.core.CoreSavedTracksInterface
 import ephyra.core.CoreSessionInterface
-import ephyra.core.CoreTrackMemory
-import ephyra.core.CoreTrackMemoryInterface
 import ephyra.core.ItemId
 import ephyra.core.Kind
 import ephyra.core.MediaVersion
@@ -24,7 +24,7 @@ import ephyra.core.PlayerCapabilities
 import ephyra.core.PlayerEventSender
 import ephyra.core.VideoPreviews
 import ephyra.shared.core.FakeLibrary
-import ephyra.shared.core.FakeTrackMemory
+import ephyra.shared.core.FakeSavedTracks
 import ephyra.shared.core.Session
 import ephyra.shared.core.details
 import ephyra.shared.core.item
@@ -51,7 +51,7 @@ import org.junit.Test
 class PlayerViewModelTest {
     private val main = UnconfinedTestDispatcher()
     private val core = FakeLibrary()
-    private val memory = FakeTrackMemory()
+    private val saved = FakeSavedTracks()
 
     @Before fun start() = Dispatchers.setMain(main)
 
@@ -61,7 +61,7 @@ class PlayerViewModelTest {
     fun `a track that the user chooses plays, and is remembered`() = runTest(main) {
         val storm = item("storm", Kind.EPISODE, of = item("harbor", Kind.SERIES))
         core.details[storm.id] = details(storm, listOf(file))
-        val session = FakeSession(core, memory)
+        val session = FakeSession(core, saved)
         val previews = SeekPreviewLoader(targetWidth = 500, downloadSheet = { _, _ -> }, loadSheet = { _, _ -> null })
         val viewModel = PlayerViewModel(Session(session, main), PlaybackRequest(storm.id), IdlePlayer(), previews, SavedStateHandle())
         backgroundScope.launch(main) { viewModel.nowPlaying.collect {} }
@@ -70,7 +70,7 @@ class PlayerViewModelTest {
         viewModel.select(dutch)
 
         assertEquals(listOf(dutch), session.selected)
-        assertEquals(listOf(Triple(storm.id, "v1", dutch)), memory.choices)
+        assertEquals(listOf(Triple(storm.id, "v1", dutch)), saved.choices)
         viewModel.viewModelScope.cancel()
     }
 
@@ -80,13 +80,13 @@ class PlayerViewModelTest {
 /** Its playbacks never end */
 private class FakeSession(
     private val library: CoreLibraryInterface,
-    private val memory: CoreTrackMemoryInterface,
+    private val saved: CoreSavedTracksInterface,
 ) : CoreSessionInterface {
     val selected = mutableListOf<PlaybackSelection>()
 
     override fun library(): CoreLibrary = object : CoreLibrary(NoHandle), CoreLibraryInterface by library {}
     override fun marks() = CoreMarks(NoHandle)
-    override fun trackMemory(): CoreTrackMemory = object : CoreTrackMemory(NoHandle), CoreTrackMemoryInterface by memory {}
+    override fun savedTracks(): CoreSavedTracks = object : CoreSavedTracks(NoHandle), CoreSavedTracksInterface by saved {}
 
     override fun play(itemId: ItemId, player: PlayerBackend, config: PlaybackConfig) = object : PlaybackSession(NoHandle) {
         override fun select(selection: PlaybackSelection) {
