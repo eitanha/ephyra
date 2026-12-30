@@ -17,11 +17,11 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import ephyra.core.CoreException
 import ephyra.mobile.ui.TextStyles
+import ephyra.mobile.ui.keepTaps
 import ephyra.mobile.ui.press
 import ephyra.shared.R as Shared
 import ephyra.shared.features.UiState
@@ -76,7 +76,7 @@ private fun Notice(error: CoreException, tryAgain: () -> Unit, signIn: () -> Uni
 
     Row(
         modifier
-            .pointerInput(Unit) {} // A finger beside its button must not reach the page below it
+            .keepTaps()
             .heightIn(min = 48.dp)
             .background(Colors.Surface, CircleShape)
             .padding(start = 18.dp, end = 6.dp),

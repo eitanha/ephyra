@@ -3,6 +3,7 @@ package ephyra.mobile.home
 import android.content.Context
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.interaction.InteractionSource
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -76,8 +77,7 @@ fun Featured(featured: Featured, play: (Item) -> Unit, open: (Item) -> Unit, mod
     val touch = remember { MutableInteractionSource() }
 
     // A keyboard only gets the buttons, since its arrows would not lead from the frame to what is in it
-    Frame(about.backdrop, modifier.focusProperties { canFocus = false }.press({ open(about) }, touch)) {
-        Box(Modifier.matchParentSize().ripple(touch, frameShape()))
+    Frame(about.backdrop, modifier.focusProperties { canFocus = false }.press({ open(about) }, touch), touch) {
         if (isWide()) {
             Column(Modifier.align(Alignment.BottomStart).padding(32.dp).width(460.dp), Arrangement.spacedBy(LargeSpace)) {
                 FeaturedName(about, LargeLogoSize, TextStyles.LargeItemTitle, LargeSpace)
@@ -123,10 +123,18 @@ private val Phone = Cropped("featured on a phone", Shade(across = false, .3f to 
 /** It keeps more of the picture's upper part, where the faces are */
 private val Wide = Cropped("featured on a tablet", Shade(across = true, 0f to .94f, .34f to .7f, .66f to 0f), show = .3f)
 
-/** The [picture] is asked for at the least height, also when the text makes the frame higher, and then covers all of it */
+/**
+ * The [picture] is asked for at the least height, also when the text makes the frame higher, and then covers all of it. The ripple of [touch]
+ * is on it, below the text
+ */
 @Composable
-private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScope.() -> Unit) {
-    val shape = frameShape()
+private fun Frame(
+    picture: Image?,
+    modifier: Modifier,
+    touch: InteractionSource = remember { MutableInteractionSource() },
+    text: @Composable BoxScope.() -> Unit,
+) {
+    val shape = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
     val height = featuredHeight(windowSize())
 
     BoxWithConstraints(
@@ -138,13 +146,10 @@ private fun Frame(picture: Image?, modifier: Modifier, text: @Composable BoxScop
         if (picture != null) {
             Backdrop(picture, DpSize(maxWidth, height), if (isWide()) Wide else Phone, Modifier.matchParentSize().clip(shape))
         }
-        Box(Modifier.matchParentSize().border(1.dp, Colors.FeaturedLine, shape))
+        Box(Modifier.matchParentSize().border(1.dp, Colors.FeaturedLine, shape).ripple(touch, shape))
         text()
     }
 }
-
-@Composable
-private fun frameShape() = RoundedCornerShape(if (isWide()) 20.dp else 16.dp)
 
 /**
  * Most of the screen, so that the first row looks in below it. On a phone on its side it is higher than that, for the text. Large text can
