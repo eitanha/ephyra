@@ -192,7 +192,8 @@ impl Tv {
         });
         let stops = Arc::new(SavedStops::new(store.clone(), on_change));
         let sender = Arc::new(StopSender::new(stops.clone(), server.clone(), server.clone(), server.clone()));
-        let library = WithSavedStops::new(cached, stops.clone(), sender.clone(), Runtime::start().unwrap());
+        let runtime = Runtime::start().unwrap();
+        let library = WithSavedStops { library: cached, stops: stops.clone(), sender: sender.clone(), runtime };
         let marks = WithForgottenStops { store: server.clone(), stops: stops.clone(), sender: sender.clone() };
         Self { server, store, stops, sender, library, marks, changes }
     }

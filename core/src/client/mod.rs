@@ -167,7 +167,7 @@ impl Client {
         let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone() };
         let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone(), sender: sender.clone() };
         let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change };
-        let library = Arc::new(WithSavedStops::new(library, stops, sender, self.runtime.clone()));
+        let library = WithSavedStops { library, stops, sender, runtime: self.runtime.clone() };
 
         let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
         let sheets = jellyfin::SheetFinder {
@@ -177,7 +177,7 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library)),
+            library: Arc::new(Library::new(Arc::new(library))),
             marks: Arc::new(marks),
             saved_tracks,
             starter,

@@ -13,17 +13,13 @@ use crate::{
 ///
 /// It is in front of the cache, so no saved position is ever stored there
 pub struct WithSavedStops {
-    library: Arc<dyn Cached>,
-    stops: Arc<SavedStops>,
-    sender: Arc<StopSender>,
-    runtime: Runtime,
+    pub library: Arc<dyn Cached>,
+    pub stops: Arc<SavedStops>,
+    pub sender: Arc<StopSender>,
+    pub runtime: Runtime,
 }
 
 impl WithSavedStops {
-    pub fn new(library: Arc<dyn Cached>, stops: Arc<SavedStops>, sender: Arc<StopSender>, runtime: Runtime) -> Self {
-        Self { library, stops, sender, runtime }
-    }
-
     /// What the library answered. `stops` are from before it was asked
     fn receive(&self, stops: &Stops, items: &mut [Item]) {
         let is_answered = |stop: &&SavedStop| items.iter().any(|item| item.id == stop.report.item_id);
