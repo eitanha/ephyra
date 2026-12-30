@@ -55,8 +55,11 @@ impl Requests {
         Ok(answer.content)
     }
 
-    /// What time it is on this server. The time of this device until the server has said it
-    pub fn now(&self, server_id: &str) -> SystemTime {
-        self.clocks.get(server_id, SystemTime::now())
+    /// What time it is on the server of an account. The time of this device until the server has said it
+    pub async fn now(&self, account: &dyn Credentials) -> SystemTime {
+        match account.get().await {
+            Ok((server_id, _)) => self.clocks.get(&server_id, SystemTime::now()),
+            Err(_) => SystemTime::now(),
+        }
     }
 }

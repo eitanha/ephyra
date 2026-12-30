@@ -13,9 +13,6 @@ pub struct Clock {
 #[async_trait]
 impl playback::Clock for Clock {
     async fn now(&self) -> SystemTime {
-        match self.credentials.get().await {
-            Ok((server_id, _)) => self.requests.now(&server_id),
-            Err(_) => SystemTime::now(),
-        }
+        self.requests.now(&*self.credentials).await
     }
 }
