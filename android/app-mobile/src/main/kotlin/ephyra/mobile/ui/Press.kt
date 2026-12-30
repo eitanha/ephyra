@@ -27,9 +27,9 @@ val LineShape = RoundedCornerShape(10.dp)
 fun Modifier.press(press: () -> Unit, shape: Shape = CircleShape, color: Color = Colors.Text, role: Role = Role.Button) =
     clip(shape).clickable(interactionSource = null, indication = Ripple(color), role = role, onClick = press)
 
-/** The same for a whole line of a page or a panel. The ripple goes a little beyond its text, which stays in line with what is around it */
-fun Modifier.pressLine(press: () -> Unit, role: Role = Role.Button) =
-    beyondEdges(BesideText).press(press, LineShape, role = role).padding(BesideText)
+/** The same for a whole line of a page or a panel. The ripple goes a little [beyond] its text, which stays in line with what is around it */
+fun Modifier.pressLine(press: () -> Unit, role: Role = Role.Button, beyond: PaddingValues = BesideText) =
+    beyondEdges(beyond).press(press, LineShape, role = role).padding(beyond)
 
 private val BesideText = PaddingValues(horizontal = 10.dp)
 

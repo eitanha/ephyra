@@ -86,8 +86,9 @@ Finds movies and series by their name. The TV app does not have it yet, so only 
 The page of a movie, a series or an episode. What it shows and chooses [comes from the shared layer](../android-shared/structure.md#details).
 
 - **It shows once its picture and its logo [have loaded](../android-shared/structure.md#details).** The sections come when they are there. Back is there from the start.
-- **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that, since nothing of the overview is cut off.
+- **The picture is part of the page and scrolls with it,** and so does Back. Most of the screen is for the top, so the first section looks in below it. The top is higher when its text needs that.
 - **Video, Audio and Subtitles are always in one row of chips.** When they do not fit, the row scrolls sideways, from one edge of the screen to the other, also on a wide screen, where the texts above it are narrower. The info icon in front of them scrolls away too, since it is not a button.
+- **Play stays in its place on a phone, however long the overview is.** Under the buttons is always room for 4 lines of it and a line of chips, also when there is less to show. A longer overview ends in "…", and a tap on it shows all of it, or cuts it off again. It grows downwards. On a wide screen the overview is over the buttons and always whole.
 - **A phone chooses the season from a panel,** and a wide screen has them all in a row.
 - **The chosen version and tracks go with the user to the player,** also from a chapter.
 - **A series and its episodes take each other's place,** so Back leaves them all at once.

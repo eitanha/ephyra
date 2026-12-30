@@ -9,6 +9,7 @@ FIRST = "Silent Paper Northern Golden Last Hidden Broken Distant Winter Electric
 LAST = "Harbor Garden Signal Orchard Letters River Kingdom Winter Machine Island Mirror Highway Station Summer Voyage".split()
 STORY = ("After a letter arrives that should have been lost thirty years ago, a lighthouse keeper leaves the island and follows its trail "
          "through a town that would rather forget. What was hidden in the harbor changes everyone who helps to look.")
+LONG_STORY = " ".join([STORY] * 3)
 
 VIDEO = dict(Type="Video", Index=0, Codec="h264", Profile="High", Width=1920, Height=1080, VideoRangeType="SDR", BitDepth=8, RealFrameRate=24.0, BitRate=8_000_000, AspectRatio="16:9")
 
@@ -44,6 +45,8 @@ class Library:
         for id, part in [("m2", .4), ("s1a2e4", .3), ("s4a2e4", .72), ("m9", .1)]:
             self.items[id]["UserData"]["PlaybackPositionTicks"] = int(FILM * part)
             self.items[id]["watched_at"] = time.time() - ord(id[1])
+        for id, story in [("m10", None), ("m11", "A short story."), ("m12", LONG_STORY), ("s10", None), ("s11", "A short story."), ("s12", LONG_STORY)]:
+            self.items[id]["Overview"] = story
         self.count_unwatched()
 
     def add(self, Id, **more):
