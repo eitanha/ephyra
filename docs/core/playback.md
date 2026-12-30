@@ -138,6 +138,7 @@ Play goes on where the user left the video on this device, also when the server 
 - **Play and the pages use the saved position** while there is one, also in the first 5% and the last 10% of a video, where Jellyfin keeps none. Jellyfin's rule applies once it has the stop. Only in the last 10 seconds the video starts from the beginning.
 - **Play can be pressed before the last playback has closed,** since the player's page goes away slowly. For the same item it first waits for that stop to be saved, for 1 second at most (provisional).
 - **The [cache](caching.md) never holds a saved position.** `WithSavedStops` is in front of it, and lays the saved positions over what it says. No item is added to a list, and the order stays.
+- **Over stored answers a position also stays after it is deleted,** in memory, until the server has answered about that item once. The answers from before do not have it, and a page shows those first. Otherwise it would go back to the old position for a moment, just when the stop arrives.
 - **Saving a stop, and deleting it, makes every stored answer out of date,** so the open page asks again after both, also when its [last answer was an error](caching.md#live-changes).
 - **During playback a position is only saved when a progress report fails,** and only when it has changed. So a normal film writes nothing to the disk, and an app that is killed without a server loses little.
 - **What is in memory counts.** The store, a table in `ephyra.db`, is read once and is for the next start of the app. One that fails loses nothing before that.
@@ -151,7 +152,7 @@ The first attempt is made at once. The others follow after 1, 5, 20 and 60 secon
 | The server says | Then |
 | --- | --- |
 | It was last played after the user left it here, **and** it is at a position that this device does not know | It was watched elsewhere, or the stop has arrived already: delete it, send nothing |
-| It has no date, although the server had heard that the playback started, **and** it is at a position that this device does not know | It was set to unwatched elsewhere: delete it, send nothing |
+| It has no date, although it had one: from before the playback, or because the server had heard that the playback started, **and** it is at a position that this device does not know | It was set to unwatched elsewhere: delete it, send nothing |
 | Anything else | Send it, then delete it |
 | The item is in no list and has no page | Delete it |
 | Any other error, also `NotFound` for the list, which a proxy can answer while the server is off | Keep it |
@@ -162,14 +163,14 @@ Play and the pages follow the first row too: then they use the server's position
 - **That the server is at the position of the stop does not mean that it has arrived.** The progress report of a pause brings it there too.
 - **Dates are by the clock of the server,** also when the user left. A TV can be hours off. `Clock` tells the server's time, which each answer says in its `Date` header.
 - **One stop at a time, and never while the item plays again.** The first progress report of the new playback that arrives deletes the older stop, and leaving again replaces it. An attempt that had to wait first looks whether its stop is still saved.
-- **A [mark](server-data.md#user-changes) as watched or unwatched deletes the saved stop,** and for a series or season those of its episodes. It waits for a stop that is on its way, so none arrives after it.
+- **A [mark](server-data.md#user-changes) as watched or unwatched deletes the saved stop,** and for a series or season those of its episodes. It can be pressed before the player has closed, so it first waits for that stop to be saved, for 1 second at most, as Play does. Then it waits for a stop that is on its way, and holds the others back until the server has the mark. So none arrives after it, unless the player takes longer to close.
 - **Signing out deletes them,** with the account.
 
 Known limits:
 
 - Jellyfin takes the moment when a stop arrives as its date. So an item whose stop arrives late moves to the front of Continue watching.
 - A mark as watched in an app that sends no date with it leaves the old one. The server's answer then looks the same as after a playback that it ended itself near the end, so the position that waits here comes back. Ephyra and Jellyfin's web app send the date. From 12.2 on the mark wins anyway once Jellyfin has ended the silent playback, which gave the item a new date.
-- An item that is set to unwatched elsewhere looks like one that was never played when the server has not heard that the playback here started. The position comes back then too.
+- An item that is set to unwatched elsewhere looks like one that was never played, when it had no date before and the server has not heard that the playback here started. The position comes back then too.
 - What is marked or watched elsewhere while Jellyfin still counts on the silent playback, about the first 5 to 10 minutes, is undone by Jellyfin itself: it ends that playback, and puts its position back.
 - A film that was first started just before the server went away is not in Continue watching until its stop has arrived.
 - A film that was reported past 90%, and then moved back without the server, is watched for Jellyfin, with a new date. Its saved position is deleted.
@@ -183,10 +184,10 @@ Known limits:
 | `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
 | `Reporter` | Decides when to report, and in what order, and saves the stop |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
-| `SavedStops` | Knows every stop that the server does not have yet, and tells the pages when that changes |
+| `SavedStops` | Knows every stop that the server does not have yet, or that the stored answers do not have, and tells the pages when that changes |
 | `StopStore` | Keeps them on the device. Implemented by `SqliteStopStore` |
 | `StopSender` | Decides when to send a saved stop, and whether it still counts |
-| `WithSavedStops` | Shows the saved positions on the pages, and starts sending when a page got an answer. A decorator around `library::Cached` |
+| `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, has them sent when one came, and lets a mark delete them. A decorator around `library::Cached` |
 | `Clock` | Tells the time by the clock of the server. Implemented by `jellyfin::Clock` |
 
 ## Playback info overlay

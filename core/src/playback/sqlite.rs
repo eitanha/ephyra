@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use rusqlite::OptionalExtension;
 
 use super::{SavedStop, StopStore};
 use crate::{Error, database::Database};
@@ -20,7 +21,7 @@ impl StopStore for SqliteStopStore {
     async fn all(&self) -> Result<Vec<SavedStop>, Error> {
         let account_id = self.account_id.clone();
         let rows = self.database.run(move |database| {
-            let mut stops = database.prepare("SELECT stop FROM stop WHERE account = ?1")?;
+            let mut stops = database.prepare("SELECT content FROM saved_stop WHERE account = ?1")?;
             stops.query_map([account_id], |row| row.get(0))?.collect::<rusqlite::Result<Vec<String>>>()
         });
         Ok(rows.await?.iter().filter_map(|json| from_json(json)).collect())
@@ -30,8 +31,8 @@ impl StopStore for SqliteStopStore {
         let (account_id, item_id, json) = (self.account_id.clone(), stop.report.item_id.0.clone(), to_json(stop)?);
         let saved = self.database.run(move |database| {
             database.execute(
-                "INSERT INTO stop (account, item, stop) SELECT id, ?2, ?3 FROM account WHERE id = ?1
-                 ON CONFLICT (account, item) DO UPDATE SET stop = ?3",
+                "INSERT INTO saved_stop (account, item, content) SELECT id, ?2, ?3 FROM account WHERE id = ?1
+                 ON CONFLICT (account, item) DO UPDATE SET content = ?3",
                 (account_id, item_id, json),
             )
         });
@@ -39,12 +40,19 @@ impl StopStore for SqliteStopStore {
     }
 
     async fn delete(&self, stop: &SavedStop) -> Result<(), Error> {
-        let (account_id, item_id, json) = (self.account_id.clone(), stop.report.item_id.0.clone(), to_json(stop)?);
+        let (account_id, stop) = (self.account_id.clone(), stop.clone());
         let deleted = self.database.run(move |database| {
-            let sql = "DELETE FROM stop WHERE account = ?1 AND item = ?2 AND stop = ?3";
-            database.execute(sql, (account_id, item_id, json))
+            let row = (&account_id, &stop.report.item_id.0);
+            let sql = "SELECT content FROM saved_stop WHERE account = ?1 AND item = ?2";
+            let json: Option<String> = database.query_row(sql, row, |row| row.get(0)).optional()?;
+
+            // Not compared as text: another version of the app can have written the same stop differently
+            if json.and_then(|json| from_json(&json)).as_ref() == Some(&stop) {
+                database.execute("DELETE FROM saved_stop WHERE account = ?1 AND item = ?2", row)?;
+            }
+            Ok(())
         });
-        deleted.await.map(drop)
+        deleted.await
     }
 }
 
@@ -62,6 +70,8 @@ mod tests {
     use std::sync::Arc;
 
     use include_dir::{Dir, include_dir};
+    use rusqlite::Transaction;
+    use tempfile::TempDir;
 
     use super::*;
     use crate::{
@@ -80,12 +90,17 @@ mod tests {
         Account { id: "1/a".into(), name: "alice".into(), image: None, server }
     }
 
-    #[test]
-    fn it_keeps_the_last_stop_of_each_item_as_long_as_the_account_is_there() {
+    fn open() -> (TempDir, Runtime, Database) {
         let folder = tempfile::tempdir().unwrap();
         let runtime = Runtime::start().unwrap();
         let schema = Schema::Migrated(Migrations::from(&MIGRATIONS));
         let database = Database::new(folder.path().join("test.db"), schema, runtime.clone());
+        (folder, runtime, database)
+    }
+
+    #[test]
+    fn it_keeps_the_last_stop_of_each_item_as_long_as_the_account_is_there() {
+        let (_folder, runtime, database) = open();
         let servers = Arc::new(server::SqliteStore::new(database.clone()));
         let accounts = account::SqliteStore::new(database.clone(), servers.clone());
         let stops = SqliteStopStore::new(database, "1/a".into());
@@ -110,6 +125,29 @@ mod tests {
             assert_eq!(stops.all().await.unwrap().len(), 1);
             accounts.delete("1/a").await.unwrap();
             stops.save(&new).await.unwrap();
+            assert_eq!(stops.all().await.unwrap(), []);
+        });
+    }
+
+    /// As the first version with saved stops wrote it, in another order. When this fails, a new field needs a default
+    #[test]
+    fn what_an_older_version_saved_can_be_read_and_deleted() {
+        const CONTENT: &str = r#"{"stopped_at":{"secs_since_epoch":1000,"nanos_since_epoch":5},"server_positions":[{"secs":60,"nanos":0}],"is_dated":true,"series_id":"s1","season_id":null,
+            "report":{"item_id":"m1","version_id":"v1","tracks":{"audio":1,"subtitles":null},"stream_id":"p1","method":"Direct","position":{"secs":906,"nanos":0},"paused":false}}"#;
+        let (_folder, runtime, database) = open();
+        let stops = SqliteStopStore::new(database.clone(), "1/a".into());
+
+        runtime.handle().block_on(async {
+            let add = |database: &Transaction| {
+                database.execute("INSERT INTO server (id, name) VALUES ('1', '')", ())?;
+                database.execute("INSERT INTO account (id, server, name) VALUES ('1/a', '1', '')", ())?;
+                database.execute("INSERT INTO saved_stop (account, item, content) VALUES ('1/a', 'm1', ?1)", [CONTENT])
+            };
+            database.run(add).await.unwrap();
+
+            let saved = stops.all().await.unwrap();
+            assert_eq!(saved[0].report.position.as_secs(), 906);
+            stops.delete(&saved[0]).await.unwrap();
             assert_eq!(stops.all().await.unwrap(), []);
         });
     }

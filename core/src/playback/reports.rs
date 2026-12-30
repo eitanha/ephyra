@@ -17,7 +17,7 @@ pub trait Reports: Send + Sync {
 
 /// Where a playback is.
 ///
-/// It is also kept on the device: a new field needs a default for serde, or what was saved before cannot be read
+/// It is also kept on the device, in a [`SavedStop`](super::SavedStop), which says what a new field needs
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Report {
     pub item_id: ItemId,

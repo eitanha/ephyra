@@ -30,9 +30,9 @@ pub struct Reporter {
 impl Reporter {
     /// Reports until nobody can change `latest` any more, then reports the stop. Returns whether the server got that
     pub async fn run(self, latest: watch::Receiver<Report>) -> Result<(), Error> {
-        let playing = self.sender.start_playing(self.item.id.clone());
-        let unsaved = self.stops.expect(self.item.id.clone());
-        let server = ServerState::new(self.item.position, self.saved.as_ref());
+        let playing = self.sender.start_playing(&self.item);
+        let unsaved = self.stops.expect(&self.item);
+        let server = ServerState::new(&self.item, self.saved.as_ref());
         // At the same time: a server that is slow to answer must not hold up what the user sees next
         let reporting = self.report(latest.clone(), &server);
         let ((), stop) = join(reporting, self.save_at_end(latest, &server, unsaved)).await;
@@ -45,9 +45,9 @@ impl Reporter {
         let mut saved = self.saved.clone();
         let mut sent = latest.borrow().clone();
         server.add(sent.position);
-        // One that fails is made up for by the next one
-        if self.reports.start(&sent).await.is_ok() {
-            server.is_dated.store(self.gets_date(), Ordering::Relaxed);
+        // One that fails is made up for by the next one. From Jellyfin 12.2 on, one that was watched keeps the date it had
+        if self.reports.start(&sent).await.is_ok() && !self.item.watched {
+            server.is_dated.store(true, Ordering::Relaxed);
         }
 
         while let Some(report) = next_report(&sent, &mut latest).await {
@@ -62,11 +62,6 @@ impl Reporter {
         }
     }
 
-    /// A start gives the item a date, except from Jellyfin 12.2 on when it was watched already. Then it keeps the one it had
-    fn gets_date(&self) -> bool {
-        !self.item.watched || self.item.last_played.is_some()
-    }
-
     /// The server is further than what an earlier playback left
     async fn forget(&self, saved: Option<SavedStop>) {
         if let Some(stop) = saved {
@@ -76,7 +71,7 @@ impl Reporter {
 
     /// In case the app is killed while the server is away. None when the playback is over, since the end saves a newer one
     async fn save(&self, report: Report, latest: &watch::Receiver<Report>, server: &ServerState) -> Option<SavedStop> {
-        let stop = self.stop(report, server).await;
+        let stop = self.to_saved_stop(report, server).await;
         if is_over(latest) {
             return None;
         }
@@ -92,13 +87,13 @@ impl Reporter {
     ) -> SavedStop {
         while latest.changed().await.is_ok() {}
         let last = latest.borrow().clone();
-        let stop = self.stop(last, server).await;
+        let stop = self.to_saved_stop(last, server).await;
         self.stops.save_last(&stop).await;
         drop(unsaved);
         stop
     }
 
-    async fn stop(&self, report: Report, server: &ServerState) -> SavedStop {
+    async fn to_saved_stop(&self, report: Report, server: &ServerState) -> SavedStop {
         SavedStop {
             report,
             stopped_at: self.clock.now().await,
@@ -114,14 +109,15 @@ impl Reporter {
 struct ServerState {
     /// Each report can arrive, also one that seems to fail
     positions: Mutex<Vec<Duration>>,
+    /// Whether it has a date, from before or from the start of this playback
     is_dated: AtomicBool,
 }
 
 impl ServerState {
-    fn new(server_position: Duration, saved: Option<&SavedStop>) -> Self {
+    fn new(item: &Item, saved: Option<&SavedStop>) -> Self {
         let positions = saved.map(|stop| stop.server_positions.clone()).unwrap_or_default();
-        let server = Self { positions: Mutex::new(positions), is_dated: AtomicBool::new(false) };
-        server.add(server_position);
+        let server = Self { positions: Mutex::new(positions), is_dated: AtomicBool::new(item.last_played.is_some()) };
+        server.add(item.position);
         if let Some(stop) = saved {
             server.add(stop.report.position);
         }
@@ -315,12 +311,12 @@ mod tests {
     }
 
     #[tokio::test(start_paused = true)]
-    async fn the_server_gives_a_date_when_it_hears_of_the_start() {
-        for (is_lost, is_dated) in [(false, true), (true, false)] {
+    async fn an_item_has_a_date_from_before_or_once_the_server_hears_of_the_start() {
+        for (last_played, is_lost, is_dated) in [(None, false, true), (None, true, false), (Some(60), true, true)] {
             let tv = Tv::new();
             tv.server.loses_start.store(is_lost, Ordering::Relaxed);
             tv.server.lost_stops.store(5, Ordering::Relaxed);
-            let (playback, reporting) = tv.play("m1", 100).await;
+            let (playback, reporting) = tv.play_item(item("m1", 0, last_played), 100).await;
             sleep(Duration::from_millis(100)).await;
             drop(playback);
 
@@ -331,7 +327,7 @@ mod tests {
 
     #[test]
     fn a_position_of_zero_says_nothing() {
-        let server = ServerState::new(Duration::ZERO, Some(&stop("m1", 0, 0, &[600])));
+        let server = ServerState::new(&item("m1", 0, None), Some(&stop("m1", 0, 0, &[600])));
         assert_eq!(server.positions(), [Duration::from_secs(600)]);
 
         server.confirm(Duration::ZERO);

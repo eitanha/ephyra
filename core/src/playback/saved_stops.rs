@@ -6,9 +6,12 @@ use std::{
 use tokio::{sync::OnceCell, time::timeout};
 
 use super::{Playing, PlayingItems, SavedStop, StopStore};
-use crate::{Error, library::ItemId};
+use crate::{
+    Error,
+    library::{Item, ItemId},
+};
 
-/// How long Play waits for the playback before it, which closes at the same moment. Provisional
+/// How long Play and a mark wait for a playback that closes at the same moment. Provisional
 const MAX_CLOSING_TIME: Duration = Duration::from_secs(1);
 
 /// Where the user left each video that the server does not know about yet.
@@ -18,13 +21,20 @@ pub struct SavedStops {
     store: Arc<dyn StopStore>,
     /// Makes the stored answers out of date, and the open pages ask again
     on_change: Arc<dyn Fn() + Send + Sync>,
-    stops: Mutex<Vec<SavedStop>>,
+    stops: Mutex<Stops>,
     /// What plays, or is closing. Its stop is still to come
     unsaved: PlayingItems,
     /// Set once the store was read
     read: OnceCell<()>,
     /// Guards no data, only the order in which the store hears of changes
     writing: tokio::sync::Mutex<()>,
+}
+
+#[derive(Default)]
+struct Stops {
+    saved: Vec<SavedStop>,
+    /// The server does not need them any more, but has not answered about their items since. So what is stored is older
+    settled: Vec<SavedStop>,
 }
 
 impl SavedStops {
@@ -35,23 +45,45 @@ impl SavedStops {
 
     pub async fn all(&self) -> Vec<SavedStop> {
         self.read().await;
-        self.stops.lock().unwrap().clone()
+        self.stops.lock().unwrap().saved.clone()
+    }
+
+    /// Those that are newer than a stored answer: also the ones that the server got after it gave that answer
+    pub async fn newer_than_stored(&self) -> Vec<SavedStop> {
+        self.read().await;
+        let stops = self.stops.lock().unwrap();
+        [&stops.saved[..], &stops.settled].concat()
+    }
+
+    /// The server does not need them any more, and has not answered about their items since
+    pub fn settled(&self) -> Vec<SavedStop> {
+        self.stops.lock().unwrap().settled.clone()
+    }
+
+    /// The server has now answered about the items of these, so what is stored is newer
+    pub fn drop_settled(&self, answered: &[&SavedStop]) {
+        self.stops.lock().unwrap().settled.retain(|stop| !answered.contains(&stop));
     }
 
     /// Until this is dropped, a stop of the item is still to come
-    pub fn expect(&self, item_id: ItemId) -> Playing {
-        self.unsaved.start(item_id)
+    pub fn expect(&self, item: &Item) -> Playing {
+        self.unsaved.start(item)
     }
 
-    /// Where Play goes on. It can be pressed before the last playback has closed
-    pub async fn find(&self, item_id: &ItemId) -> Option<SavedStop> {
+    /// Play and a mark can be pressed before the last playback has closed. For a series, it waits for its episodes
+    pub async fn wait_until_saved(&self, item_id: &ItemId) {
         let _ = timeout(MAX_CLOSING_TIME, self.unsaved.wait_until_over(item_id)).await;
+    }
+
+    /// Where Play goes on
+    pub async fn find(&self, item_id: &ItemId) -> Option<SavedStop> {
+        self.wait_until_saved(item_id).await;
         self.all().await.into_iter().find(|stop| stop.report.item_id == *item_id)
     }
 
     /// Whether exactly this one is still saved
     pub fn contains(&self, stop: &SavedStop) -> bool {
-        self.stops.lock().unwrap().contains(stop)
+        self.stops.lock().unwrap().saved.contains(stop)
     }
 
     /// Saves where a playback is that goes on. No page hears of it
@@ -69,11 +101,13 @@ impl SavedStops {
         self.write(stop).await;
     }
 
-    /// The server has it, or something newer. A newer one of the same item stays
+    /// The server has it, or something newer. A newer one of the same item stays. The stored answers do not have it yet, so
+    /// over those it stays too, or a page would go back to where the user was before
     pub async fn forget(&self, stop: &SavedStop) {
         {
             let mut stops = self.stops.lock().unwrap();
-            stops.retain(|other| other != stop);
+            let settled: Vec<_> = stops.saved.extract_if(.., |other| other == stop).collect();
+            stops.settled.extend(settled);
             // Before anyone can see that it is gone, or they could go on from a stored answer that is older
             (self.on_change)();
         }
@@ -81,14 +115,22 @@ impl SavedStops {
         let _ = self.store.delete(stop).await; // It was logged
     }
 
+    /// Forgets that of an item, or those of the episodes in it
+    pub async fn forget_in(&self, item_id: &ItemId) {
+        for stop in self.all().await.iter().filter(|stop| stop.is_in(item_id)) {
+            self.forget(stop).await;
+        }
+    }
+
     /// Tries again the next time when it fails
     async fn read(&self) {
         let read = self.read.get_or_try_init(async || {
             let stored = self.store.all().await?;
             let mut stops = self.stops.lock().unwrap();
-            let is_new = |stop: &SavedStop| !stops.iter().any(|other| other.report.item_id == stop.report.item_id);
+            let is_new =
+                |stop: &SavedStop| !stops.saved.iter().any(|other| other.report.item_id == stop.report.item_id);
             let stored: Vec<_> = stored.into_iter().filter(is_new).collect();
-            stops.extend(stored);
+            stops.saved.extend(stored);
             Ok::<_, Error>(())
         });
         let _ = read.await; // It was logged
@@ -96,8 +138,10 @@ impl SavedStops {
 
     fn replace(&self, stop: &SavedStop) {
         let mut stops = self.stops.lock().unwrap();
-        stops.retain(|other| other.report.item_id != stop.report.item_id);
-        stops.push(stop.clone());
+        let is_other = |other: &SavedStop| other.report.item_id != stop.report.item_id;
+        stops.saved.retain(is_other);
+        stops.settled.retain(is_other);
+        stops.saved.push(stop.clone());
     }
 
     async fn write(&self, stop: &SavedStop) {

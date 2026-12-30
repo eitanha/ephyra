@@ -16,10 +16,15 @@ use tokio::{
     time::{Instant, sleep},
 };
 
-use super::{Clock, Method, Report, Reports, SavedStop, SavedStops, StopSender, StopStore, Tracks, reporter::Reporter};
+use super::{
+    Clock, Method, Report, Reports, SavedStop, SavedStops, StopSender, StopStore, Tracks, WithSavedStops,
+    reporter::Reporter,
+};
 use crate::{
     Error,
-    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source},
+    cache::{Cache, MemoryStore},
+    library::{Details, Filter, Intro, Item, ItemId, Kind, Mark, Query, Source, WithCaching},
+    runtime::Runtime,
 };
 
 #[derive(Default)]
@@ -158,6 +163,8 @@ pub struct Tv {
     pub store: Arc<MemoryStopStore>,
     pub stops: Arc<SavedStops>,
     pub sender: Arc<StopSender>,
+    /// What its pages use
+    pub library: WithSavedStops,
     /// How often the pages had to ask again
     pub changes: Arc<AtomicUsize>,
 }
@@ -175,25 +182,33 @@ impl Tv {
             page: Mutex::new(Err(Error::NotFound { detail: "gone".into() })),
         });
         let (store, changes) = (Arc::<MemoryStopStore>::default(), Arc::<AtomicUsize>::default());
+        let cache = Arc::new(Cache::new(Arc::new(MemoryStore::default())));
+        let cached = Arc::new(WithCaching::new(server.clone(), cache.clone()));
         let count = changes.clone();
         let on_change = Arc::new(move || {
             count.fetch_add(1, Ordering::Relaxed);
+            cache.invalidate();
         });
         let stops = Arc::new(SavedStops::new(store.clone(), on_change));
         let sender = Arc::new(StopSender::new(stops.clone(), server.clone(), server.clone(), server.clone()));
-        Self { server, store, stops, sender, changes }
+        let library = WithSavedStops::new(cached, stops.clone(), sender.clone(), Runtime::start().unwrap());
+        Self { server, store, stops, sender, library, changes }
     }
 
     /// Opens a film at this second. Dropping the first is leaving it
     pub async fn play(&self, item_id: &str, position: u64) -> (watch::Sender<Report>, JoinHandle<Result<(), Error>>) {
-        let report = report(item_id, position);
+        self.play_item(item(item_id, 0, None), position).await
+    }
+
+    pub async fn play_item(&self, item: Item, position: u64) -> (watch::Sender<Report>, JoinHandle<Result<(), Error>>) {
+        let report = report(&item.id.0, position);
         let reporter = Reporter {
             reports: self.server.clone(),
             stops: self.stops.clone(),
             sender: self.sender.clone(),
             clock: self.server.clone(),
             saved: self.stops.find(&report.item_id).await,
-            item: Item { series_id: Some(ItemId("series".into())), ..item(item_id, 0, None) },
+            item: Item { series_id: Some(ItemId("series".into())), ..item },
         };
         let (playback, latest) = watch::channel(report);
         (playback, tokio::spawn(reporter.run(latest)))

@@ -168,6 +168,7 @@ let items = session.library().items(query, 100).await?;
 
 - **`cache.db` is never migrated.** If its version is not the expected one, or the file is broken, also when that shows only later, the core deletes it and starts empty. Only `ephyra.db` has migrations.
 - **A change to `ephyra.db` is a new file in `core/migrations/ephyra/`,** such as `0004_name.sql`. Its number is the version the file has after it, and SQLite keeps that number in the file, so each migration runs once. One that was released never changes, since devices that ran it do not run it again. A test fails when one is edited. They are built into the core: an installed app has no folder to read them from.
+- **What `ephyra.db` keeps as JSON is read by later versions too,** so a new field in a `SavedStop` needs a default. A test reads what the first version wrote.
 - **A setting the core needs is passed to it as an argument.** The core has no settings component.
 - **Playback preferences** are read and changed through `session.preferences()`. Jellyfin resets every field missing from a save, so the core reads the account's whole configuration, changes only its own fields, and sends all of it back.
 

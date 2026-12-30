@@ -71,7 +71,7 @@ pub struct SubtitleFile {
     pub format: SubtitleFormat,
 }
 
-/// Which tracks play, by the numbers that the server gives them
+/// Which tracks play, by the numbers that the server gives them. Also kept in a [`SavedStop`](super::SavedStop)
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "PlaybackTracks"))]
 pub struct Tracks {

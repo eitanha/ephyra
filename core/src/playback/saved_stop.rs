@@ -12,7 +12,9 @@ use crate::{
 /// This close to its end, a video starts from the beginning
 const END: Duration = Duration::from_secs(10);
 
-/// Where the user left a video, kept until the server has it
+/// Where the user left a video, kept until the server has it.
+///
+/// A new field in here, or in what it holds, needs a default for serde. Otherwise what an older version saved cannot be read
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct SavedStop {
     pub report: Report,
@@ -21,7 +23,7 @@ pub struct SavedStop {
     /// Where the server can still be when nobody has watched on elsewhere. Never 0, where it also is once somebody has
     /// watched the video to its end
     pub server_positions: Vec<Duration>,
-    /// Whether the server has said that this playback started, which gives the item a date
+    /// Whether the server gave the item a date: it had one before this playback, or has said that this one started
     pub is_dated: bool,
     pub series_id: Option<ItemId>,
     pub season_id: Option<ItemId>,

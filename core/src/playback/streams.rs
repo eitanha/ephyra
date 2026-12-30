@@ -20,7 +20,7 @@ pub struct StreamRequest {
     pub tracks: Tracks,
 }
 
-/// How a video is played
+/// How a video is played. Also kept in a [`SavedStop`](super::SavedStop)
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Method {
     /// The original file

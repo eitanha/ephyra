@@ -3,12 +3,15 @@ use std::{
     time::{Duration, SystemTime},
 };
 
-use tokio::time::{Instant, sleep};
+use tokio::{
+    sync::MutexGuard,
+    time::{Instant, sleep},
+};
 
 use super::{Clock, Playing, PlayingItems, Reports, SavedStop, SavedStops};
 use crate::{
     Error,
-    library::{Filter, Item, ItemId, Mark, Query, Source},
+    library::{Filter, Item, Query, Source},
 };
 
 /// How long to wait before each new attempt. After that it waits until a page gets an answer. Provisional
@@ -47,8 +50,8 @@ impl StopSender {
     }
 
     /// Until this is dropped, nothing that is saved for the item is sent
-    pub fn start_playing(&self, item_id: ItemId) -> Playing {
-        self.playing.start(item_id)
+    pub fn start_playing(&self, item: &Item) -> Playing {
+        self.playing.start(item)
     }
 
     /// Tries for a while. Then `send_saved` takes over. `Ok` also when it is no longer needed
@@ -79,14 +82,9 @@ impl StopSender {
         }
     }
 
-    /// Marks an item as watched or not, after which it does not matter any more where the user was in it
-    pub async fn mark(&self, library: &dyn Source, item_id: &ItemId, watched: bool) -> Result<(), Error> {
-        let _order = self.order.lock().await;
-        library.mark(item_id, Mark::Watched(watched)).await?;
-        for stop in self.stops.all().await.iter().filter(|stop| stop.is_in(item_id)) {
-            self.stops.forget(stop).await;
-        }
-        Ok(())
+    /// Waits for the one that is on its way. Until this is dropped, no other is sent
+    pub async fn pause(&self) -> MutexGuard<'_, ()> {
+        self.order.lock().await
     }
 
     /// It can reach the server twice when an answer is lost, which does no harm
@@ -272,26 +270,6 @@ mod tests {
 
             assert_eq!(tv.server.heard_in_order().contains(&("stop", 100)), is_sent, "{what}");
             assert_eq!(tv.stored(), stored, "{what}");
-        }
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn no_stop_follows_a_mark() {
-        for marked in ["m1", "series"] {
-            let tv = Tv::new();
-            let (playback, reporting) = tv.play("m1", 100).await;
-            sleep(Duration::from_millis(100)).await;
-            playback.send_modify(|report| report.paused = true);
-            sleep(Duration::from_millis(100)).await;
-            drop(playback); // Its stop waits for the report of the pause
-            sleep(Duration::from_millis(100)).await;
-            assert_eq!(tv.stored(), [100]);
-
-            tv.sender.mark(tv.server.as_ref(), &ItemId(marked.into()), true).await.unwrap();
-
-            assert_eq!(reporting.await.unwrap(), Ok(()));
-            assert_eq!(tv.server.heard_in_order(), [("start", 100), ("progress", 100), ("mark", 0)]);
-            assert_eq!(tv.stored(), [0; 0]);
         }
     }
 }
