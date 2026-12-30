@@ -8,10 +8,10 @@ The core stores every answer the server gives, so a page can show the stored one
 
 ```text
 pages  →  WithSavedStops  →  WithCaching  →  Cache     stores, and never asks the server
-                                          →  Source    asks the server, and never stores (jellyfin::Library)
+                                          →  Source    asks the server, and never stores (WithTrackChoices  →  jellyfin::Library)
 ```
 
-[`WithSavedStops`](playback.md#where-the-user-left) shows where the user left a video that the server does not know about yet. It is in front, so the cache only ever holds what the server said.
+[`WithSavedStops`](playback.md#where-the-user-left) shows where the user left a video that the server does not know about yet. It is in front, so the cache never holds a saved position.
 
 A server cannot say what is stored, so [`Source`](server-data.md#library) stays as it is, and a second trait adds what needs a cache. Both are in `library/library.rs`. Pages use this one, which has the methods of both:
 

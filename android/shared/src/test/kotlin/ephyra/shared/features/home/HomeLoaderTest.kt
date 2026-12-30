@@ -137,6 +137,7 @@ class HomeLoaderTest {
     fun `without the server, each row asks for its items once, and once more after a change`() = test {
         val genres = List(6) { "genre $it" }
         core.stored[Query.Items(HomeRowType.RecentlyAdded(Kind.MOVIE).filter())] = genres.map { item(it, Kind.MOVIE, it) }
+        core.stored[Query.ContinueWatching] = listOf(episode)
         val asked = mutableListOf<Query>()
         core.before = { query ->
             asked += query

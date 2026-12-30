@@ -5,7 +5,6 @@ import ephyra.core.Details
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.MediaVersion
 import ephyra.core.Query
 import ephyra.shared.core.Library
 import ephyra.shared.features.PlaybackRequest

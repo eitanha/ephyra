@@ -11,7 +11,7 @@ use crate::{
 
 /// The library with the saved stops in it: shows where the user left something while the server does not have it yet.
 ///
-/// It is in front of the cache, so what is stored is only ever what the server said
+/// It is in front of the cache, so no saved position is ever stored there
 pub struct WithSavedStops {
     library: Arc<dyn Cached>,
     stops: Arc<SavedStops>,
