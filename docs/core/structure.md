@@ -62,8 +62,8 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 
 - **What talks to a server is in `integrations`,** in the file or folder of the feature it is for. A feature never imports `integrations`. An integration imports the features whose interfaces it implements.
 - **What keeps our own data stays with its interface,** in a file named after what it is built on: `server/sqlite.rs`, `cache/memory.rs`. It is the same for every kind of server. `client` says which database file it is in.
-- **Only those `sqlite.rs` files and `migrations/` mention SQL.** Everything else in a feature uses interfaces, so it is tested with a small fake.
-- **Only `client` names concrete types,** so only `client` imports `integrations`.
+- **Only those `sqlite.rs` files and `migrations/` mention SQL.** Everything else in a feature reaches them through interfaces, so it is tested with a small fake.
+- **Only `client` names the types in `integrations`,** so nothing else imports it.
 
 ### Requests to a server
 
