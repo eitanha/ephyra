@@ -4,16 +4,14 @@ use async_trait::async_trait;
 
 use crate::{
     Error,
-    account::Credentials,
-    integrations::jellyfin::{Requests, api},
+    integrations::jellyfin::{AccountRequests, api},
     library::{self, ItemId, Mark},
     playback::Clock,
 };
 
 /// Keeps the marks in the user's account
 pub struct MarkStore {
-    pub requests: Arc<Requests>,
-    pub credentials: Arc<dyn Credentials>,
+    pub account: Arc<AccountRequests>,
     pub clock: Arc<dyn Clock>,
 }
 
@@ -24,6 +22,6 @@ impl library::MarkStore for MarkStore {
             Mark::Watched(on) => api::items::set_played(&item_id.0, on, self.clock.now().await),
             Mark::Favorite(on) => api::items::set_favorite(&item_id.0, on),
         };
-        self.requests.send_as(&*self.credentials, request).await
+        self.account.send(request).await
     }
 }

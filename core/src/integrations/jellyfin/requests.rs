@@ -7,7 +7,7 @@ use super::{
     error,
     transport::Transport,
 };
-use crate::{Error, account::Credentials, runtime::Runtime};
+use crate::{Error, runtime::Runtime};
 
 /// Asks the servers that this device knows, and logs what failed
 pub struct Requests {
@@ -16,12 +16,6 @@ pub struct Requests {
 }
 
 impl Requests {
-    /// As one account, to its server
-    pub async fn send_as<T: Send + 'static>(&self, account: &dyn Credentials, request: Request<T>) -> Result<T, Error> {
-        let (server_id, token) = account.get().await?;
-        self.send(&server_id, Some(&token), request).await
-    }
-
     /// Without a token, the request is signed out
     pub async fn send<T: Send + 'static>(
         &self,

@@ -5,9 +5,8 @@ use serde::{Serialize, de::DeserializeOwned};
 
 use crate::{
     Error,
-    account::Credentials,
     integrations::jellyfin::{
-        Requests,
+        AccountRequests,
         api::{DisplayPreferences, display_preferences, users},
     },
     library::ItemId,
@@ -22,15 +21,14 @@ const SUBTITLES: &str = "subtitles";
 
 /// Keeps the choices in the user's account, so that all their devices know them
 pub struct TrackChoiceStore {
-    pub requests: Arc<Requests>,
-    pub credentials: Arc<dyn Credentials>,
+    pub account: Arc<AccountRequests>,
 }
 
 impl TrackChoiceStore {
     /// What is saved for the series, and what the account remembers
     async fn load(&self, series_id: &ItemId) -> Result<(DisplayPreferences, Remembered), Error> {
-        let user = self.requests.send_as(&*self.credentials, users::me());
-        let preferences = self.requests.send_as(&*self.credentials, display_preferences::get(&series_id.0, APP));
+        let user = self.account.send(users::me());
+        let preferences = self.account.send(display_preferences::get(&series_id.0, APP));
         let (user, preferences) = tokio::try_join!(user, preferences)?;
 
         let settings = user.configuration;
@@ -59,7 +57,7 @@ impl playback::TrackChoiceStore for TrackChoiceStore {
         write(&mut preferences, AUDIO, choices.audio.as_ref())?;
         write(&mut preferences, SUBTITLES, choices.subtitles.as_ref())?;
         let request = display_preferences::save(&series_id.0, APP, &preferences);
-        self.requests.send_as(&*self.credentials, request).await
+        self.account.send(request).await
     }
 }
 

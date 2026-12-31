@@ -8,7 +8,7 @@ use crate::{
     Error,
     account::Credentials,
     integrations::jellyfin::{
-        Requests,
+        AccountRequests,
         api::{self, links},
     },
     playback::{
@@ -20,7 +20,7 @@ use crate::{
 /// Asks for streams over HTTP
 pub struct Streams {
     pub api: api::Client,
-    pub requests: Arc<Requests>,
+    pub account: Arc<AccountRequests>,
     pub credentials: Arc<dyn Credentials>,
     pub addresses: Arc<dyn Addresses>,
 }
@@ -28,7 +28,6 @@ pub struct Streams {
 #[async_trait]
 impl playback::Streams for Streams {
     async fn select(&self, request: &StreamRequest, capabilities: &Capabilities) -> Result<SelectedStream, Error> {
-        let (server_id, token) = self.credentials.get().await?;
         let info_request = api::playback::info(
             &request.item_id.0,
             &api::playback::PlaybackInfoRequest {
@@ -42,15 +41,16 @@ impl playback::Streams for Streams {
                 device_profile: profile(capabilities),
             },
         );
-        let answer = self.requests.send(&server_id, Some(&token), info_request).await?;
+        let (server_id, answer) = self.account.send_with_server_id(info_request).await?;
 
+        let (_, token) = self.credentials.get().await?;
         let address = self.addresses.current(&server_id).await?;
         selected_stream(answer, request, address.url(), self.api.headers(&token))
     }
 
     async fn release(&self, stream_id: &str) -> Result<(), Error> {
         let request = api::playback::stop_encoding(self.api.device_id(), stream_id);
-        self.requests.send_as(&*self.credentials, request).await
+        self.account.send(request).await
     }
 }
 

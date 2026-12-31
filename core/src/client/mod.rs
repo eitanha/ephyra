@@ -20,7 +20,7 @@ use crate::{
     cache::{self, Cache, StoreFactory},
     database::Database,
     integrations::jellyfin::{
-        self, Clocks, HttpTransport, Requests, WithClocks,
+        self, AccountRequests, Clocks, HttpTransport, Requests, WithClocks,
         api::{self, Identity},
     },
     library::{Marks, WithCaching},
@@ -132,8 +132,10 @@ impl Client {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
         let stop_store = SqliteStopStore::new(self.database.clone(), account_id.clone());
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
-        let server = Arc::new(jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() });
-        let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
+        let account_requests =
+            Arc::new(AccountRequests { requests: self.requests.clone(), credentials: account.clone() });
+        let server = Arc::new(jellyfin::Library { account: account_requests.clone() });
+        let choices = jellyfin::TrackChoiceStore { account: account_requests.clone() };
         let changed = cache.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
         let saved_tracks = Arc::new(SavedTracks::new(Arc::new(choices), self.runtime.clone(), on_change.clone()));
@@ -143,11 +145,11 @@ impl Client {
 
         let streams = jellyfin::Streams {
             api: self.api.clone(),
-            requests: self.requests.clone(),
+            account: account_requests.clone(),
             credentials: account.clone(),
             addresses: self.addresses.clone(),
         };
-        let reports = Arc::new(jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() });
+        let reports = Arc::new(jellyfin::Reports { account: account_requests.clone() });
         let clock = Arc::new(jellyfin::Clock { clocks: self.clocks.clone(), credentials: account.clone() });
 
         let sender = CheckedStopSender { server, reports: reports.clone(), clock: clock.clone() };
@@ -169,12 +171,12 @@ impl Client {
             runtime: self.runtime.clone(),
         };
 
-        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone(), clock };
+        let marks = jellyfin::MarkStore { account: account_requests.clone(), clock };
         let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone() };
         let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change };
         let library = WithSavedStops { library, stops, runtime: self.runtime.clone() };
 
-        let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
+        let intros = jellyfin::IntroFinder { account: account_requests.clone() };
         let sheets = jellyfin::SheetFinder {
             api: self.api.clone(),
             credentials: account.clone(),
