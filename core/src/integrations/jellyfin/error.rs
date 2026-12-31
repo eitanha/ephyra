@@ -27,6 +27,11 @@ pub fn to_error(error: api::Error, address: &Address) -> Error {
     }
 }
 
+/// The server answered, but not with what we asked for
+pub fn to_read_error(error: api::Error) -> Error {
+    Error::Server { detail: error.to_string() }
+}
+
 /// What it means for the address
 pub fn to_send_error(error: api::Error, address: &Address) -> SendError {
     let kind = match &error {

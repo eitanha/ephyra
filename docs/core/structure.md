@@ -47,7 +47,8 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | --- | --- |
 | `api/` | Talking to a Jellyfin server: HTTP, WebSocket, its JSON. Knows nothing about Ephyra |
 | `library/`, `images.rs`, `servers.rs`, `accounts.rs`, `playback/` | Implementing the interfaces of the feature with that name |
-| `requests.rs`, `clocks.rs`, `error.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), knowing what time each server has, and turning its errors into [ours](errors.md) |
+| `requests.rs`, `account_requests.rs`, `transport.rs`, `error.rs` | Sending the requests of `api/` through a [`server::Connection`](#requests-to-a-server), and turning its errors into [ours](errors.md) |
+| `clocks.rs`, `with_clocks.rs` | Knowing what time each server has |
 
 **Generic modules** could be used by any app.
 

@@ -10,12 +10,12 @@ pub struct AccountRequests {
 }
 
 impl AccountRequests {
-    pub async fn send<T>(&self, request: Request<T>) -> Result<T, Error> {
+    pub async fn send<T: Send + 'static>(&self, request: Request<T>) -> Result<T, Error> {
         self.send_with_server_id(request).await.map(|(_, answer)| answer)
     }
 
     /// Also says which server answered, since pictures have to know
-    pub async fn send_with_server_id<T>(&self, request: Request<T>) -> Result<(String, T), Error> {
+    pub async fn send_with_server_id<T: Send + 'static>(&self, request: Request<T>) -> Result<(String, T), Error> {
         let (server_id, token) = self.credentials.get().await?;
         let answer = self.requests.send(&server_id, Some(&token), request).await?;
         Ok((server_id, answer))
