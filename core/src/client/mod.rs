@@ -6,7 +6,7 @@ mod images;
 mod library;
 mod session;
 
-use std::{path::Path, sync::Arc, time::SystemTime};
+use std::{path::Path, sync::Arc};
 
 pub use device::Device;
 pub use images::Images;
@@ -18,12 +18,16 @@ use crate::{
     Error,
     account::{self, Accounts, Auth, ForgetServer, OpenAccount, SavedAccounts, SecretStore, SignIn, SignOut, Tokens},
     cache::{self, Cache, StoreFactory},
+    database::Database,
     integrations::jellyfin::{
-        self, Requests,
+        self, Clocks, HttpTransport, Requests, WithClocks,
         api::{self, Identity},
     },
     library::{Marks, WithCaching},
-    playback::{SavedTracks, Starter, WithRefresh, WithTrackChoices},
+    playback::{
+        CheckedStopSender, Reporter, ReporterFactory, SavedStops, SavedTracks, SqliteStopStore, Starter,
+        WithForgottenStops, WithSavedStops, WithTrackChoices,
+    },
     runtime::Runtime,
     server::{self, Addresses, Connection, Servers, WithLogging, WorkingAddresses},
 };
@@ -38,9 +42,11 @@ pub struct Client {
     addresses: Arc<dyn Addresses>,
     api: api::Client,
     requests: Arc<Requests>,
+    clocks: Arc<Clocks>,
     auth: Arc<dyn Auth>,
     saved: Arc<SavedAccounts>,
     caches: StoreFactory,
+    database: Database,
 }
 
 #[cfg_attr(feature = "uniffi", uniffi::export)]
@@ -55,7 +61,7 @@ impl Client {
 
         let database = databases::ephyra(Path::new(&folder), runtime.clone());
         let server_store = Arc::new(server::SqliteStore::new(database.clone()));
-        let account_store = Arc::new(account::SqliteStore::new(database, server_store.clone()));
+        let account_store = Arc::new(account::SqliteStore::new(database.clone(), server_store.clone()));
         let saved = Arc::new(SavedAccounts::new(account_store, Tokens::new(secrets, runtime.clone())));
 
         let cache_database = databases::cache(Path::new(&folder), runtime.clone());
@@ -66,7 +72,10 @@ impl Client {
         let addresses = Arc::new(WorkingAddresses::new(finder.clone(), server_store.clone()));
         let images = Arc::new(Images::new(Arc::new(jellyfin::ImageFinder::new(addresses.clone()))));
         let connection = Connection::new(addresses.clone(), runtime.clone());
-        let requests = Arc::new(Requests::new(api.clone(), connection));
+        let clocks = Arc::<Clocks>::default();
+        let transport = Arc::new(HttpTransport { api: api.clone(), connection });
+        let transport = Arc::new(WithClocks { transport, clocks: clocks.clone() });
+        let requests = Arc::new(Requests { transport, runtime: runtime.clone() });
         let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
 
         let servers = Arc::new(Servers::new(finder, server_store.clone()));
@@ -90,7 +99,20 @@ impl Client {
             runtime: runtime.clone(),
         });
 
-        Ok(Arc::new(Self { runtime, servers, accounts, images, addresses, api, requests, auth, saved, caches }))
+        Ok(Arc::new(Self {
+            runtime,
+            servers,
+            accounts,
+            images,
+            addresses,
+            api,
+            requests,
+            clocks,
+            auth,
+            saved,
+            caches,
+            database,
+        }))
     }
 
     pub fn servers(&self) -> Arc<Servers> {
@@ -108,18 +130,16 @@ impl Client {
     /// Opens an account that signed in before. It does no work yet, so it returns at once
     pub fn open_session(&self, account_id: String) -> Arc<Session> {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
+        let stop_store = SqliteStopStore::new(self.database.clone(), account_id.clone());
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
-        let server = jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() };
+        let server = Arc::new(jellyfin::Library { requests: self.requests.clone(), credentials: account.clone() });
         let choices = jellyfin::TrackChoiceStore { requests: self.requests.clone(), credentials: account.clone() };
         let changed = cache.clone();
         let on_change: Arc<dyn Fn() + Send + Sync> = Arc::new(move || changed.invalidate());
         let saved_tracks = Arc::new(SavedTracks::new(Arc::new(choices), self.runtime.clone(), on_change.clone()));
         // Inside the cache, so that stored answers have the choices in them
-        let source = WithTrackChoices { source: Arc::new(server), saved: saved_tracks.clone() };
+        let source = WithTrackChoices { source: server.clone(), saved: saved_tracks.clone() };
         let library = Arc::new(WithCaching::new(Arc::new(source), cache));
-
-        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone() };
-        let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change: on_change.clone() };
 
         let streams = jellyfin::Streams {
             api: self.api.clone(),
@@ -127,15 +147,32 @@ impl Client {
             credentials: account.clone(),
             addresses: self.addresses.clone(),
         };
-        let reports = jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() };
-        let reports = WithRefresh { reports: Arc::new(reports), on_change };
-        let starter = Starter::new(
-            library.clone(),
-            Arc::new(streams),
-            Arc::new(reports),
-            self.runtime.clone(),
-            Arc::new(SystemTime::now),
-        );
+        let reports = Arc::new(jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() });
+        let clock = Arc::new(jellyfin::Clock { clocks: self.clocks.clone(), credentials: account.clone() });
+
+        let sender = CheckedStopSender { server, reports: reports.clone(), clock: clock.clone() };
+        let stops = Arc::new(SavedStops::new(Arc::new(stop_store), Arc::new(sender), on_change.clone()));
+        let reporter_stops = stops.clone();
+        let reporter_clock = clock.clone();
+        let reporters: ReporterFactory = Arc::new(move |item, saved| Reporter {
+            reports: reports.clone(),
+            stops: reporter_stops.clone(),
+            clock: reporter_clock.clone(),
+            saved,
+            item,
+        });
+        let starter = Starter {
+            library: library.clone(),
+            streams: Arc::new(streams),
+            stops: stops.clone(),
+            reporters,
+            runtime: self.runtime.clone(),
+        };
+
+        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone(), clock };
+        let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone() };
+        let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change };
+        let library = WithSavedStops { library, stops, runtime: self.runtime.clone() };
 
         let intros = jellyfin::IntroFinder { requests: self.requests.clone(), credentials: account.clone() };
         let sheets = jellyfin::SheetFinder {
@@ -145,7 +182,7 @@ impl Client {
         };
 
         Arc::new(Session {
-            library: Arc::new(Library::new(library)),
+            library: Arc::new(Library::new(Arc::new(library))),
             marks: Arc::new(marks),
             saved_tracks,
             starter,

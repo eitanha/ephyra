@@ -43,6 +43,8 @@ Then add the server `127.0.0.1:8099` in the app, and sign in with any name and t
 
 The fonts are two that only a Mac has, and no phone or TV. Made on another computer, the styled films have no fonts of their own.
 
+Watching something also gives it the date when it was last played, as in Jellyfin 12.4, which the core needs to know [whether a saved position still counts](core/playback.md#sending-it-later).
+
 What the user does, such as watching, marking a favourite or choosing subtitles for a show, is forgotten when the server stops.
 
 ## What it does not do

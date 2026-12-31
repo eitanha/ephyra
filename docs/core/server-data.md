@@ -25,7 +25,8 @@ pub trait Source: Send + Sync {
 | --- | --- |
 | [`jellyfin::Library`](#asking-jellyfin), in `integrations/jellyfin/library/` | Asks the server, and stores nothing |
 | [`WithTrackChoices`](playback.md#tracks-for-a-whole-show), in `playback/` | Takes any `Source`, and makes the tracks that the user chose for a show the defaults of its episodes. It is inside the cache, so stored answers have them too |
-| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers. This is what pages use |
+| [`WithCaching`](caching.md) | Takes any `Source` and remembers its answers |
+| [`playback::WithSavedStops`](playback.md#where-the-user-left) | Takes what remembers its answers, and shows where the user left each video that the server does not know about yet. This is what pages use |
 
 ## Asking for items
 
@@ -101,6 +102,7 @@ pub struct Item {
     pub unwatched_count: Option<u32>,  // episodes left in a series or season
     pub favorite: bool,
     pub position: Duration,            // where the user stopped
+    pub last_played: Option<SystemTime>,  // on any device, by the clock of the server
 }
 
 pub struct Details {
@@ -137,7 +139,7 @@ pub struct Version {
 - **Two types, because Jellyfin leaves things out of lists,** such as the cast. With one type, a page could not tell "none" from "not asked for".
 - **A track has the number the server gives it,** which [playback](playback.md#the-player) uses too. Codecs have the names ffmpeg gives them, such as `eac3`. Each platform turns those and the languages into text.
 - **An extra is an item too,** of the kind `Extra`. Lists never have one, and it has no page. Its own `Details` are what the player asks for.
-- **A field is added when a page needs it,** to `Item` only if lists show it.
+- **A field is added when a page needs it,** to `Item` only if lists show it. `last_played` is the exception: the core itself needs it, to know [whether a saved position still counts](playback.md#sending-it-later).
 
 ### Big lists
 
@@ -202,7 +204,7 @@ fn items_request(query: &Query, limit: u32) -> Request<api::Items> {
 }
 ```
 
-- **`Requests` sends the requests of everything in `integrations/jellyfin/`.** It adds the server's address and the token, turns what went wrong into an [`Error`](errors.md), and logs it. A request that could not connect is [sent once more](errors.md#retries).
+- **`Requests` sends the requests of everything in `integrations/jellyfin/`,** through a [`Transport`](structure.md#requests-to-a-server), which adds the server's address and the token. What went wrong becomes an [`Error`](errors.md), and is logged. A request that could not connect is [sent once more](errors.md#retries).
 - **`Credentials` say whose library it is:** the server and the token of one account, [read once](structure.md#client-and-session).
 - **`api::Items` and `api::ItemDetails` are Jellyfin's shapes.** `item.rs`, `details.rs` and `version.rs`, beside `Library`, turn them into ours, each into the types of the file with that name in `library/`. Pictures need to know their server.
 - **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`. When a server sends another kind anyway, such as a Live TV programme among similar movies, the list leaves it out.
@@ -235,12 +237,14 @@ pub async fn set(&self, item_id: ItemId, mark: Mark) -> Result<(), Error> {
 }
 ```
 
-Its `MarkStore` tells the server. `jellyfin::MarkStore` sends a `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite`.
+Its `MarkStore` tells the server. `jellyfin::MarkStore` sends a `POST` or `DELETE`, to `/UserPlayedItems/{item_id}` for `Mark::Watched` and `/UserFavoriteItems/{item_id}` for `Mark::Favorite`. [`playback::WithForgottenStops`](playback.md#sending-it-later) is around it, and deletes where the user left something that is marked as watched or unwatched.
 
+- **A mark as watched or unwatched** first waits for a [stop](playback.md#where-the-user-left) that is still to be saved or on its way, and then deletes the position that is saved for the item.
+- **A mark as watched says when,** with `datePlayed` by the clock of the server, as Jellyfin's own web app does. Otherwise something that was played before keeps its old date, and another device cannot tell that the mark is newer than a [position that waits there](playback.md#sending-it-later). So the item moves to the front of `History`, and Jellyfin counts it as played once more. For a series or season that goes for each episode.
 - **Accepted:** every stored answer is [out of date](caching.md), so the open pages ask again and show the mark. Lists the server works out from it, such as Continue watching and Next up, follow in the same way.
-- **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue.
+- **Rejected or unreachable:** nothing changes, and the call returns the `Error`. No offline queue for marks.
 - **Showing a mark before the server answers** can be added later as decorators around `MarkStore` and `Cached`, without changing the pages or the platforms.
-- **Playback position:** a failed progress report is replaced by the next one; the final stop report is retried, so the resume point is not lost.
+- **Playback position:** a failed progress report is replaced by the next one; the final stop report is [saved on the device](playback.md#where-the-user-left) until the server has it, so the resume point is not lost.
 
 ## Decisions
 
@@ -248,4 +252,4 @@ Its `MarkStore` tells the server. `jellyfin::MarkStore` sends a `POST` or `DELET
 | --- | --- | --- |
 | A big list grows from its start instead of loading in parts | No missing or repeated items, no parts to join, and one kind of call | Scrolling to the end of 2,000 films loads about 2.5 times as much data; a change after scrolling far asks for the whole loaded list again |
 | Marks show once the server accepts them | Pages only ever show what the server said; nothing to undo | A short delay after a press, until a decorator is added |
-| No offline queue | No sync conflicts | Changes made without a connection fail |
+| No offline queue for marks. Only [where the user left a video](playback.md#where-the-user-left) is kept until the server has it | No sync conflicts between marks | Marks made without a connection fail |

@@ -11,11 +11,11 @@ import ephyra.shared.core.Library
 import ephyra.shared.features.NextEpisode
 import ephyra.shared.features.SeasonEpisodes
 import ephyra.shared.features.UiState
-import ephyra.shared.features.catchErrors
 import ephyra.shared.features.flatMapValue
 import ephyra.shared.features.nextEpisode
 import ephyra.shared.features.orElse
 import ephyra.shared.features.seasonEpisodes
+import ephyra.shared.features.toUiStates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -51,7 +51,7 @@ class DetailsLoader(private val library: Library, private val itemId: ItemId) {
     /** Also while nobody looks at the page, so coming back to it finds everything where it was */
     private var last: DetailsPage? = null
 
-    fun page(selection: Flow<DetailsSelection>): Flow<UiState<DetailsPage>> = library.details(itemId).catchErrors()
+    fun page(selection: Flow<DetailsSelection>): Flow<UiState<DetailsPage>> = library.details(itemId).toUiStates()
         .flatMapValue { details -> page(details, selection.map { it.seasonId }.distinctUntilChanged()) }
         .onEach { new -> last = new.value?.orElse(last) ?: last }
         .combine(selection) { new, selected -> UiState(last?.run { copy(media = selectMedia(details, selected)) }, new.error) }
@@ -77,7 +77,7 @@ class DetailsLoader(private val library: Library, private val itemId: ItemId) {
     private fun next() = library.nextEpisode(itemId).map { UiState(it.value ?: NextEpisode(null), it.error) }
 
     /** The page is as good without them, so it neither waits for them nor fails with them */
-    private fun similar(): Flow<List<Item>?> = library.items(Query.Similar(itemId), MAX_SIMILAR).catchErrors()
+    private fun similar(): Flow<List<Item>?> = library.items(Query.Similar(itemId), MAX_SIMILAR).toUiStates()
         .map { if (it.error == null) it.value else it.value.orEmpty() }
         .onStart { emit(null) }
 }

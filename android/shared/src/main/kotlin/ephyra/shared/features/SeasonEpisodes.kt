@@ -43,7 +43,9 @@ fun Library.seasonEpisodes(
     if (seriesId == null) return flowOf(UiState(SeasonEpisodes.Empty))
 
     val inSeries = Filter(kinds = listOf(Kind.SEASON), parentId = seriesId, sort = Sort.NAME)
-    val seasons = items(Query.Items(inSeries)).map { found -> found.sortedBy { it.seasonNumber == 0u } }.catchErrors()
+    val seasons = items(Query.Items(inSeries))
+        .map { answer -> answer.map { found -> found.sortedBy { it.seasonNumber == 0u } } }
+        .toUiStates()
 
     return seasons.flatMapValue { found ->
         selectedSeasonId.flatMapLatest { seasonId ->
@@ -60,5 +62,5 @@ private fun Library.episodes(season: Item?): Flow<UiState<List<Item>>> {
     if (season == null) return flowOf(UiState(emptyList()))
 
     val inSeason = Filter(kinds = listOf(Kind.EPISODE), parentId = season.id, sort = Sort.NAME)
-    return items(Query.Items(inSeason), MAX_EPISODES).catchErrors().onStart { emit(UiState()) }
+    return items(Query.Items(inSeason), MAX_EPISODES).toUiStates().onStart { emit(UiState()) }
 }

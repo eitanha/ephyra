@@ -29,23 +29,22 @@ class Library(
     private val core: CoreLibraryInterface,
     private val dispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    fun items(query: Query, limit: Int = 100): Flow<List<Item>> = flow {
+    fun items(query: Query, limit: Int = 100): Flow<Result<List<Item>>> =
+        answers(cached = { core.cachedItems(query, limit.toUInt()) }, request = { core.items(query, limit.toUInt()) })
+
+    fun details(itemId: ItemId): Flow<Result<Details>> =
+        answers(cached = { core.cachedDetails(itemId) }, request = { core.details(itemId) })
+
+    private fun <T : Any> answers(cached: suspend () -> T?, request: suspend () -> T): Flow<Result<T>> = flow {
+        var last: T? = null
         while (true) {
             val version = core.version()
 
-            core.cachedItems(query, limit.toUInt())?.let { emit(it) }
-            emit(core.items(query, limit.toUInt()))
-
-            core.waitForChange(sinceVersion = version)
-        }
-    }.distinctUntilChanged().flowOn(dispatcher)
-
-    fun details(itemId: ItemId): Flow<Details> = flow {
-        while (true) {
-            val version = core.version()
-
-            core.cachedDetails(itemId)?.let { emit(it) }
-            emit(core.details(itemId))
+            cached()?.takeIf { it != last }?.let {
+                last = it
+                emit(Result.success(it))
+            }
+            emit(resultOf(request).onSuccess { last = it })    // or the CoreException
 
             core.waitForChange(sinceVersion = version)
         }
@@ -66,19 +65,19 @@ A page asks for what it wants, and gets every update by itself:
 class SeasonViewModel(library: Library, seasonId: ItemId) : ViewModel() {
     private val query = Query.Items(Filter(kinds = listOf(Kind.EPISODE), parentId = seasonId, sort = Sort.NAME))
 
-    val episodes = library.items(query)
-        .asUiState(viewModelScope)
+    val episodes = library.items(query).toUiStates()
+        .stateInKeepingLast(viewModelScope)
 }
 ```
 
-`asUiState` is the one place that turns a failed load into something the page can show. Without it, the error is caught nowhere and the app crashes.
+The page shows a `UiState`. A flow that is not from the library, such as the account, ends when something goes wrong. `asUiState` catches that, and without it the app crashes.
 
 ```kotlin
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
-/** Never fails: what went wrong comes with the last value. So one part of a page can fail, and the others go on */
-fun <T> Flow<T>.catchErrors(): Flow<UiState<T>>
+/** What went wrong comes with the last value. So one part of a page can fail, and the others go on */
+fun <T> Flow<Result<T>>.toUiStates(): Flow<UiState<T>>
 
 /** Adds the parts that belong to a value. They start again only for another value */
 fun <T, R> Flow<UiState<T>>.flatMapValue(transform: (T) -> Flow<UiState<R>>): Flow<UiState<R>>
@@ -86,22 +85,23 @@ fun <T, R> Flow<UiState<T>>.flatMapValue(transform: (T) -> Flow<UiState<R>>): Fl
 /** Holds the first value back until [load] is done with it, for 3 seconds at most. After that everything goes straight on */
 fun <T : Any> Flow<UiState<T>>.awaitFirst(load: suspend (Flow<T>) -> Unit): Flow<UiState<T>>
 
-/** Keeps the last value on the page when something goes wrong. [retries] load once more, for "Try again" */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
-
-/** The same for a page of parts that already say what went wrong */
+/** Keeps the last value on the page when something goes wrong. [retries] loads once more, for "Try again" */
 fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
+
+/** The same for a flow that ends when something goes wrong */
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>>
 ```
 
 - **A new page is a new `Query`,** not a new function, so no page writes this loop itself.
 - **Takes the interface UniFFI generates** for the core's `client::Library`, so a test passes a fake.
 - **Off the UI thread.** UniFFI converts a result on the thread that awaits it, so the library awaits on a background dispatcher.
 - **Stays open** for [live changes](../core/caching.md#live-changes). The page collects the state with `repeatOnLifecycle`, so it stops when the page is hidden and starts again when it is shown. The view model keeps the last value meanwhile.
-- **After an error the page keeps what it shows,** and asks again the next time it is shown, or when the user presses "Try again".
+- **A failed request is a value,** not the end of the flow, so the library asks again after the next change. The page keeps what it shows, and asks again the next time it is shown, when the user presses "Try again", or after the next [change in the library](../core/caching.md#live-changes). The last one is how a page without a server learns where the user left a film: the player closes after the page has asked.
 - **[A page has no value until its first screen has loaded](#the-first-screen),** which `awaitFirst` sees to.
 - **"Try again" is for everything on the screen.** A session has one `Retry`, and every state of a signed-in page and of the bar over it loads again when it is requested. The parts ask the same server, so they have usually failed together.
-- **A page of several parts turns each part's error into a value** with `catchErrors`. An error ends a flow, so without it one failed season would end the whole page, and nobody would listen to what the user chooses next.
+- **A page of several parts calls `toUiStates` for each part,** and `flatMapValue` for the parts that depend on another. One failed season then does not end the whole page, and an error does not make the parts below it ask again.
 - **`withoutCache()` leaves out the stored answer that comes first,** for the few things that must not be old, such as which episode of a series to play. The core still does not ask twice [within 30 seconds](../core/caching.md), so only an episode watched on another device in that time is missed.
+- **The stored answer comes again only when it differs** from what the flow gave last. Otherwise the notice that the server is away would go and come back with every change.
 - **Only `CoreException` is caught.** Anything else is a bug, and still crashes.
 - **A command's error is caught where it is called,** since it belongs to a button, not to the page's data. Only `SavedTracks.choose` logs its own, because the Details page and the player would both do just that.
 - **Unchanged data is sent once,** so a page redraws only if its content differs.
@@ -113,7 +113,9 @@ fun <T> Flow<UiState<T>>.stateInKeepingLast(scope: CoroutineScope, retries: Flow
 Home, Details, Movies, TV Shows and See all show their [loading screen](../android-tv/ui-guide.md#what-a-page-shows) until everything on the screen is there, and then the page, once. Otherwise the texts would come first, and then one picture after the other. Only Details does not wait for all of it: [its top is enough](#details).
 
 ```kotlin
-val home = loader.home().catchErrors().awaitFirst { it.map(initialImages).load() }.stateInKeepingLast(viewModelScope, retry.requests)
+val home = loader.home()
+    .awaitFirst { it.map(initialImages).load() }
+    .stateInKeepingLast(viewModelScope, retry.requests)
 ```
 
 - **The view model holds the value back,** so a page does not know about it. Without a value it shows its loading screen anyway.
@@ -121,7 +123,7 @@ val home = loader.home().catchErrors().awaitFirst { it.map(initialImages).load()
 - **3 seconds at most** (provisional), from when the page has its data. Then it shows with what it has, and the rest appears when it is there. One slow picture must not keep the user from playing.
 - **No picture is loaded twice.** What is still loading after the 3 seconds goes on, and so does what a newer value still has. The page then waits for the same download.
 - **A newer value that comes meanwhile takes the place of the first,** and the page waits for its pictures too.
-- **It does not wait for a part that has failed.** The page shows at once with the other parts and what went wrong.
+- **It does not wait for a part that has failed.** The page shows at once with the other parts and what went wrong. A page that had only a problem to show waits once its first value comes.
 - **Only until the page has shown something.** When the user comes back or presses "Try again", what is new goes straight to the page.
 
 ### Big lists
@@ -142,12 +144,12 @@ class PaginatedItems(
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.items(Query.Items(filter), it) }
-        .catchErrors()
+        .toUiStates()
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(scope, retry.requests)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
-    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.requests)
+    val count: StateFlow<UiState<Int>> = library.count(filter).toUiStates().stateInKeepingLast(scope, retry.requests)
 
     /** Called when the user nears the end */
     fun loadMore() {

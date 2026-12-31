@@ -1,5 +1,6 @@
 use std::{collections::HashMap, fmt, sync::Arc, time::Duration};
 
+use serde::{Deserialize, Serialize};
 use tokio::sync::mpsc;
 
 use super::{Capabilities, SubtitleFormat};
@@ -70,8 +71,8 @@ pub struct SubtitleFile {
     pub format: SubtitleFormat,
 }
 
-/// Which tracks play, by the numbers that the server gives them
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+/// Which tracks play, by the numbers that the server gives them. Also kept in a [`SavedStop`](super::SavedStop)
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[cfg_attr(feature = "uniffi", derive(uniffi::Record), uniffi(name = "PlaybackTracks"))]
 pub struct Tracks {
     /// The player's own choice, when the server does not know any

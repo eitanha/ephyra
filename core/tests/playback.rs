@@ -3,22 +3,29 @@
 mod common;
 
 use std::{
-    sync::{Arc, Mutex},
-    time::Duration,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU8, Ordering},
+    },
+    time::{Duration, SystemTime},
 };
 
 use common::{Jellyfin, TOKEN, Tv, eventually, json};
 use ephyra_core::{
     Error,
     client::Session,
-    library::{Details, ExtraKind, ItemId, Job, Range},
+    library::{Details, ExtraKind, ItemId, Job, Mark, Range},
     playback::{
         self, AudioCodec, AudioSupport, Capabilities, Config, Container, Event, EventSender, PlayerBackend, Selection,
         Start, Stream, SubtitleFormat, Tracks, VideoCodec, VideoSupport,
     },
 };
 use serde_json::Value;
-use wiremock::ResponseTemplate;
+use time::{
+    OffsetDateTime,
+    format_description::well_known::{Rfc2822, Rfc3339},
+};
+use wiremock::{Mock, ResponseTemplate};
 
 /// As Jellyfin sends it, with what the app does not read left out
 const MOVIE: &str = r#"{"Name":"El Camino","Id":"m1","Type":"Movie","ProductionYear":2019,"PremiereDate":"2019-10-11T00:00:00.0000000Z","CommunityRating":7.3,"CriticRating":92,"DateCreated":"2026-03-12T10:11:12.0000000Z","Studios":[{"Name":"High Bridge Productions","Id":"b1"}],"Tags":["sequel"],"LocalTrailerCount":1,"SpecialFeatureCount":0,"RunTimeTicks":73200000000,"UserData":{"PlaybackPositionTicks":28800000000,"IsFavorite":false,"Played":false},
@@ -112,23 +119,25 @@ struct Evening {
     jellyfin: Jellyfin,
     session: Arc<Session>,
     player: Arc<Player>,
-    _tv: Tv,
+    tv: Tv,
+    /// Counts down with each new answer: the lowest one is what the server says
+    changes: AtomicU8,
 }
 
 impl Evening {
     async fn new(answer: &str) -> Self {
-        let jellyfin = Jellyfin::start().await;
-        jellyfin.answer("GET", "/Items/m1", json(MOVIE)).await;
-        jellyfin.answer("GET", "/Items/m1/LocalTrailers", json(TRAILERS)).await;
-        jellyfin.answer("POST", "/Items/m1/PlaybackInfo", json(answer)).await;
-        for report in ["/Sessions/Playing", "/Sessions/Playing/Progress", "/Sessions/Playing/Stopped"] {
-            jellyfin.answer("POST", report, ResponseTemplate::new(204)).await;
-        }
-        jellyfin.answer("DELETE", "/Videos/ActiveEncodings", ResponseTemplate::new(204)).await;
-
-        let tv = Tv::new();
+        let (jellyfin, tv) = (Jellyfin::start().await, Tv::new());
         let session = jellyfin.open(&tv.start()).await;
-        Self { jellyfin, session, player: Arc::default(), _tv: tv }
+        let evening = Self { jellyfin, session, player: Arc::default(), tv, changes: AtomicU8::new(u8::MAX) };
+
+        evening.answers("GET", "/Items/m1", json(MOVIE)).await;
+        evening.answers("GET", "/Items/m1/LocalTrailers", json(TRAILERS)).await;
+        evening.answers("POST", "/Items/m1/PlaybackInfo", json(answer)).await;
+        for report in [START, PROGRESS, STOP] {
+            evening.answers("POST", report, ResponseTemplate::new(204)).await;
+        }
+        evening.answers("DELETE", "/Videos/ActiveEncodings", ResponseTemplate::new(204)).await;
+        evening
     }
 
     /// Returns once the player has its stream
@@ -151,9 +160,7 @@ impl Evening {
 
     /// What it answers from now on
     async fn change(&self, answer: ResponseTemplate) {
-        use wiremock::{Mock, matchers::path};
-        let info = Mock::given(path("/Items/m1/PlaybackInfo")).respond_with(answer);
-        info.with_priority(1).mount(&self.jellyfin.0).await;
+        self.answers("POST", "/Items/m1/PlaybackInfo", answer).await;
     }
 }
 
@@ -454,4 +461,223 @@ async fn leaving_while_it_still_starts_plays_nothing() {
     assert_eq!(playback.wait_until_finished().await, Ok(()));
     tokio::time::sleep(Duration::from_millis(1200)).await;
     assert_eq!(evening.player.loads(), 0);
+}
+
+const START: &str = "/Sessions/Playing";
+const PROGRESS: &str = "/Sessions/Playing/Progress";
+const STOP: &str = "/Sessions/Playing/Stopped";
+
+/// Where the film was before, and where the user leaves it
+const BEFORE: Duration = Duration::from_mins(48);
+const LEFT: Duration = Duration::from_secs(15 * 60 + 6);
+
+/// A film that the server says was last played at this moment
+fn movie(position: Duration, last_played: SystemTime) -> String {
+    let data = format!(
+        r#""UserData":{{"LastPlayedDate":"{}","PlaybackPositionTicks":{},"#,
+        OffsetDateTime::from(last_played).format(&Rfc3339).unwrap(),
+        position.as_nanos() / 100
+    );
+    MOVIE.replace(r#""UserData":{"PlaybackPositionTicks":28800000000,"#, &data)
+}
+
+/// The same film, as a list shows it
+fn list(movie: &str) -> String {
+    format!(r#"{{"Items":[{movie}]}}"#)
+}
+
+impl Evening {
+    /// What the server answers to a request from now on
+    async fn answers(&self, verb: &str, at: &str, answer: ResponseTemplate) {
+        use wiremock::matchers::{method, path};
+        // Without a priority, the first one that was mounted answers
+        let priority = self.changes.fetch_sub(1, Ordering::Relaxed);
+        let answer = Mock::given(method(verb)).and(path(at)).respond_with(answer);
+        answer.with_priority(priority).mount(&self.jellyfin.0).await;
+    }
+
+    /// The server gets none of these reports
+    async fn loses(&self, reports: &[&str]) {
+        for report in reports {
+            self.answers("POST", report, ResponseTemplate::new(503)).await;
+        }
+    }
+
+    async fn has(&self, movie: &str) {
+        self.answers("GET", "/Items/m1", json(movie)).await;
+        self.answers("GET", "/Items", json(&list(movie))).await;
+    }
+
+    /// Watches from where the film is until here, and goes back
+    async fn watch_until(&self, position: Duration) {
+        let playback = self.play(Config::default()).await;
+        self.player.send(Event::Position { position });
+        // Events and the stop come from different threads
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(playback);
+        eventually("the player stops", async || *self.player.stopped.lock().unwrap() > 0).await;
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+
+    /// Where Play goes on now
+    async fn play_starts_at(&self) -> Duration {
+        let _playback = self.play(Config::default()).await;
+        self.player.last().1.position
+    }
+
+    async fn stops(&self) -> Vec<Value> {
+        self.sent(STOP).await.iter().map(|stop| stop["PositionTicks"].clone()).collect()
+    }
+
+    /// After the app was closed
+    async fn restart(&self) -> Arc<Session> {
+        let client = self.tv.start();
+        let account = client.accounts().saved().await.unwrap().remove(0);
+        client.open_session(account.id)
+    }
+}
+
+async fn position(session: &Session) -> Duration {
+    session.library().details(ItemId("m1".into())).await.unwrap().item.position
+}
+
+#[tokio::test]
+async fn play_goes_on_where_the_user_just_left() {
+    let slow = ResponseTemplate::new(204).set_delay(Duration::from_millis(1500));
+    for lost in [&[][..], &[STOP], &[START, PROGRESS, STOP]] {
+        let evening = Evening::new(DIRECT).await;
+        evening.answers("POST", STOP, slow.clone()).await;
+        evening.loses(lost).await;
+
+        evening.watch_until(LEFT).await;
+
+        let stored = evening.session.library().cached_details(ItemId("m1".into())).await.unwrap();
+        assert_eq!(stored.item.position, LEFT, "the page shows it at once: {lost:?}");
+        assert_eq!(evening.play_starts_at().await, LEFT, "{lost:?}");
+    }
+}
+
+#[tokio::test]
+async fn play_can_be_pressed_before_the_last_playback_has_closed() {
+    let evening = Evening::new(DIRECT).await;
+    let closing = evening.play(Config::default()).await;
+    evening.player.send(Event::Position { position: LEFT });
+    tokio::time::sleep(Duration::from_millis(50)).await;
+
+    let starting = evening.start(Config::default());
+    tokio::time::sleep(Duration::from_millis(300)).await; // The page of the player goes away slowly
+    drop(closing);
+
+    eventually("the film again", async || evening.player.loads() == 2).await;
+    assert_eq!(evening.player.last().1.position, LEFT);
+    drop(starting);
+}
+
+#[tokio::test]
+async fn it_is_sent_after_a_restart() {
+    let evening = Evening::new(DIRECT).await;
+    evening.has(MOVIE).await;
+    evening.loses(&[START, PROGRESS, STOP]).await;
+    evening.watch_until(LEFT).await;
+    let session = evening.restart().await;
+    let lost = evening.stops().await.len();
+    evening.answers("POST", STOP, ResponseTemplate::new(204)).await;
+
+    let stored = session.library().cached_details(ItemId("m1".into())).await.unwrap();
+    assert_eq!(stored.item.position, LEFT);
+    assert_eq!(evening.stops().await.len(), lost, "what is stored does not say that the server is there");
+
+    let before = session.library().version();
+    assert_eq!(position(&session).await, LEFT);
+    session.library().wait_for_change(before).await;
+    assert_eq!(evening.stops().await.last(), Some(&9_060_000_000_u64.into()));
+    assert_eq!(position(&session).await, BEFORE, "the server decides again");
+}
+
+#[tokio::test]
+async fn what_was_watched_elsewhere_since_stays() {
+    let evening = Evening::new(DIRECT).await;
+    evening.loses(&[START, PROGRESS, STOP]).await;
+    evening.watch_until(LEFT).await;
+    let further = Duration::from_mins(60);
+    evening.has(&movie(further, SystemTime::now() + Duration::from_secs(60))).await;
+    let session = evening.restart().await;
+    evening.answers("POST", STOP, ResponseTemplate::new(204)).await;
+    let lost = evening.stops().await.len();
+
+    let before = session.library().version();
+    assert_eq!(position(&session).await, further);
+    session.library().wait_for_change(before).await;
+    assert_eq!(position(&session).await, further);
+    assert_eq!(evening.stops().await.len(), lost);
+}
+
+/// The start of a playback has a date too, which is no reason to give up where it ended
+#[tokio::test]
+async fn a_server_with_another_time_changes_nothing() {
+    for (ahead, behind) in [(0, 0), (3600, 0), (0, 3600), (25, 0)] {
+        let evening = Evening::new(DIRECT).await;
+        let server_time = || SystemTime::now() + Duration::from_secs(ahead) - Duration::from_secs(behind);
+        let dated = |answer: ResponseTemplate| {
+            let date = OffsetDateTime::from(server_time()).format(&Rfc2822).unwrap().replace("+0000", "GMT");
+            answer.insert_header("Date", date)
+        };
+        evening.loses(&[PROGRESS]).await;
+        evening.answers("POST", START, dated(ResponseTemplate::new(204))).await;
+        let slow = ResponseTemplate::new(204).set_delay(Duration::from_millis(1500));
+        evening.answers("POST", STOP, slow).await;
+
+        let chapter = Config { start: Some(Duration::from_mins(60)), ..Config::default() };
+        let playback = evening.play(chapter).await;
+        eventually("a report of the start", async || !evening.sent(START).await.is_empty()).await;
+        let started = movie(Duration::ZERO, server_time());
+        evening.answers("GET", "/Items/m1", dated(json(&started))).await;
+        evening.player.send(Event::Position { position: Duration::from_mins(61) });
+        tokio::time::sleep(Duration::from_millis(50)).await;
+        drop(playback);
+        tokio::time::sleep(Duration::from_millis(50)).await;
+
+        assert_eq!(evening.play_starts_at().await, Duration::from_mins(61), "{ahead} ahead, {behind} behind");
+    }
+}
+
+#[tokio::test]
+async fn a_mark_forgets_where_the_user_was_unless_it_is_refused() {
+    let evening = Evening::new(DIRECT).await;
+    evening.loses(&[START, PROGRESS, STOP]).await;
+    evening.watch_until(LEFT).await;
+    let marks = evening.session.marks();
+
+    evening.answers("POST", "/UserPlayedItems/m1", ResponseTemplate::new(500)).await;
+    assert!(marks.set(ItemId("m1".into()), Mark::Watched(true)).await.is_err());
+    assert_eq!(position(&evening.session).await, LEFT);
+
+    evening.answers("POST", "/UserPlayedItems/m1", json("{}")).await;
+    marks.set(ItemId("m1".into()), Mark::Watched(true)).await.unwrap();
+    assert_eq!(position(&evening.session).await, BEFORE);
+    assert_eq!(position(&*evening.restart().await).await, BEFORE);
+}
+
+#[tokio::test]
+async fn signing_out_forgets_where_the_user_was() {
+    let evening = Evening::new(DIRECT).await;
+    evening.loses(&[START, PROGRESS, STOP]).await;
+    evening.watch_until(LEFT).await;
+
+    let client = evening.tv.start();
+    let account = client.accounts().saved().await.unwrap().remove(0);
+    client.accounts().sign_out(account.id).await.unwrap();
+
+    assert_eq!(position(&*evening.jellyfin.open(&client).await).await, BEFORE);
+}
+
+#[tokio::test]
+async fn a_video_opened_at_another_place_starts_there() {
+    let evening = Evening::new(DIRECT).await;
+    evening.loses(&[START, PROGRESS, STOP]).await;
+    evening.watch_until(LEFT).await;
+
+    let _playback = evening.play(Config { start: Some(Duration::ZERO), ..Config::default() }).await;
+
+    assert_eq!(evening.player.last().1.position, Duration::ZERO);
 }

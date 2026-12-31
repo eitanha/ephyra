@@ -28,12 +28,12 @@ class PaginatedItems(
 
     val items: StateFlow<UiState<List<Item>>> = limit
         .flatMapLatest { library.items(Query.Items(filter), it) }
-        .catchErrors()
+        .toUiStates()
         .awaitFirst { it.map(initialImages).load() }
         .stateInKeepingLast(scope, retry.requests)
 
     /** How long the whole list is. Nothing depends on it, so a problem with it is not shown */
-    val count: StateFlow<UiState<Int>> = library.count(filter).asUiState(scope, retry.requests)
+    val count: StateFlow<UiState<Int>> = library.count(filter).toUiStates().stateInKeepingLast(scope, retry.requests)
 
     /** Called when the user nears the end */
     fun loadMore() {

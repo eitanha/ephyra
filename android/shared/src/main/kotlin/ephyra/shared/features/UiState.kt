@@ -11,14 +11,11 @@ import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.channelFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
-import kotlinx.coroutines.flow.emitAll
 import kotlinx.coroutines.flow.emptyFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.onStart
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.transformWhile
@@ -31,13 +28,18 @@ private val INITIAL_IMAGES_TIMEOUT = 3.seconds
 /** What a page shows. Loading means it has neither yet */
 data class UiState<T>(val value: T? = null, val error: CoreException? = null)
 
-/** Never fails: what went wrong comes with the last value. So one part of a page can fail, and the others go on */
-fun <T> Flow<T>.catchErrors(): Flow<UiState<T>> = flow {
+/** What went wrong comes with the last value. So one part of a page can fail, and the others go on */
+fun <T> Flow<Result<T>>.toUiStates(): Flow<UiState<T>> = flow {
     var last: T? = null
-    val states = onEach { last = it }.map { UiState(value = it) }
-
-    emitAll(states.catch { error -> if (error is CoreException) emit(UiState(last, error)) else throw error })
+    collect { result ->
+        last = result.getOrDefault(last)
+        emit(UiState(last, result.exceptionOrNull() as CoreException?))
+    }
 }
+
+/** The same for a flow that ends when something goes wrong */
+internal fun <T> Flow<T>.catchErrors(): Flow<UiState<T>> =
+    map { Result.success(it) }.catch { if (it is CoreException) emit(Result.failure(it)) else throw it }.toUiStates()
 
 /**
  * Adds the parts that belong to a value. They start again only for another value, so an error that comes with the same one does
@@ -61,15 +63,13 @@ fun <T : Any> Flow<UiState<T>>.awaitFirst(load: suspend (Flow<T>) -> Unit): Flow
 
     return channelFlow {
         val states = stateIn(this)
-        val first = states.first { it.value != null || it.error != null }
+        states.collect { state ->
+            if (state.value == null || wasShown) return@collect send(state)
 
-        if (first.value != null && !wasShown) {
             val loading = launch { load(states.valuesUntilError()) }
             withTimeoutOrNull(INITIAL_IMAGES_TIMEOUT) { loading.join() }
-        }
-        states.collect {
-            wasShown = wasShown || it.value != null
-            send(it)
+            wasShown = true
+            send(states.value)
         }
     }
 }
@@ -80,7 +80,8 @@ private fun <T : Any> Flow<UiState<T>>.valuesUntilError(): Flow<T> = transformWh
 }
 
 /** Keeps the last value on the page when something goes wrong. [retries] loads once more, for "Try again" */
-fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> = catchErrors().stateInKeepingLast(scope, retries)
+fun <T> Flow<T>.asUiState(scope: CoroutineScope, retries: Flow<Unit> = emptyFlow()): StateFlow<UiState<T>> =
+    catchErrors().stateInKeepingLast(scope, retries)
 
 /** The same for a page of parts that already say what went wrong */
 @OptIn(ExperimentalCoroutinesApi::class)

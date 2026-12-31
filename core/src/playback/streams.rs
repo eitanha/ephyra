@@ -1,4 +1,5 @@
 use async_trait::async_trait;
+use serde::{Deserialize, Serialize};
 
 use super::{Capabilities, Stream, Tracks};
 use crate::{Error, library::ItemId};
@@ -19,8 +20,8 @@ pub struct StreamRequest {
     pub tracks: Tracks,
 }
 
-/// How a video is played
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+/// How a video is played. Also kept in a [`SavedStop`](super::SavedStop)
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 pub enum Method {
     /// The original file
     Direct,

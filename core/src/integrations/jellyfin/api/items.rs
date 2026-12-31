@@ -1,9 +1,11 @@
 //! Movies, series, seasons, episodes and what belongs to them.
 
+use std::time::SystemTime;
+
 use reqwest::Method;
 use serde::Deserialize;
 
-use super::{MediaSource, Params, Request, Ticks, Trickplay};
+use super::{MediaSource, Params, Request, Ticks, Trickplay, date};
 
 pub fn items(params: Params) -> Request<Items> {
     Request::get("/Items").params(params)
@@ -53,8 +55,10 @@ pub fn intros(source_id: &str) -> Request<Segments> {
     Request::get(format!("/MediaSegments/{source_id}")).params(vec![("includeSegmentTypes", "Intro".into())])
 }
 
-pub fn set_played(item_id: &str, enabled: bool) -> Request<()> {
-    set_flag(enabled, format!("/UserPlayedItems/{item_id}"))
+/// `now` is by the clock of the server. Without it, something that was played before keeps its old date
+pub fn set_played(item_id: &str, enabled: bool, now: SystemTime) -> Request<()> {
+    let date_played = enabled.then(|| ("datePlayed", date::to_text(now)));
+    set_flag(enabled, format!("/UserPlayedItems/{item_id}")).params(date_played.into_iter().collect())
 }
 
 pub fn set_favorite(item_id: &str, enabled: bool) -> Request<()> {
@@ -155,6 +159,9 @@ pub struct UserData {
     pub unplayed_item_count: Option<i64>,
     #[serde(rename = "PlaybackPositionTicks")]
     pub playback_position: Ticks,
+    /// By the clock of the server
+    #[serde(deserialize_with = "date::from_json")]
+    pub last_played_date: Option<SystemTime>,
 }
 
 /// An item with everything that only its own page needs

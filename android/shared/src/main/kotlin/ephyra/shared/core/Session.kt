@@ -15,7 +15,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flow
-import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
@@ -30,9 +29,9 @@ class Session(
 
     /** The account as this device knows it, then as the server has it */
     fun account(): Flow<Account> = flow {
-        emit(core.savedAccount())
-        emit(core.account())
-    }.distinctUntilChanged().flowOn(dispatcher)
+        emit(withContext(dispatcher) { core.savedAccount() })
+        emit(withContext(dispatcher) { core.account() })
+    }.distinctUntilChanged()
 
     /** Where the intro of a file is, when the server has marked it. Asked once, since it does not change while the file plays */
     @Throws(CoreException::class)

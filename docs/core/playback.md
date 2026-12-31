@@ -1,7 +1,7 @@
 # Rust core: playback
 
 **Read when:** changing `playback`, a platform's player, or the player screen.
-**Covers:** the `PlayerBackend` interface, choosing a stream, the tracks for a whole show, intros, what happens when playback fails, and reporting to the server.
+**Covers:** the `PlayerBackend` interface, choosing a stream, the tracks for a whole show, intros, what happens when playback fails, reporting to the server, and where a video goes on.
 **The core as a whole:** [structure.md](structure.md).
 
 The core decides what to play and keeps the server informed; the platform's player opens a URL and reports events. Play, pause and seek go straight from the UI to the player, so the core only hears about them.
@@ -14,7 +14,7 @@ playback.wait_until_finished().await?;  // waits for the end, or for what went w
 playback.stop().await?;                 // when the user leaves
 ```
 
-- **`Config` holds what is optional:** where to start (the resume point by default), whether it starts paused, which version of the item, and the tracks that the user chose. For one they did not choose, the core takes the default.
+- **`Config` holds what is optional:** where to start (by default [where the user left](#where-the-user-left)), whether it starts paused, which version of the item, and the tracks that the user chose. For one they did not choose, the core takes the default.
 - **`play` returns before anything has happened,** and an error at the start comes out of `wait_until_finished()` too. If it were a call to wait for, a page that closes just as it returns would never get the session, and the film would play on without a page.
 - **It first asks the [library](server-data.md#items-and-details) for the item's `Details`,** which say all three. The page that was just open has usually asked for them already, so this costs no request.
 - **Closing the session without `stop()` stops it too.** `stop()` is for a caller that wants to know whether the server got the last position.
@@ -177,10 +177,52 @@ The core reports the start, the progress and the stop, so the user can resume on
 
 - **One report at a time, always the latest.** Progress is reported every 10 seconds (provisional), and at once on pause and resume. A position that is newer replaces one still waiting to be sent.
 - **Nothing is reported after the stop.** A progress report that arrives after it moves the resume point back.
-- **The stop is always reported:** it is a [command](calls.md#calls-that-stop), sent also when the page closes without calling `stop()`, and [retried](errors.md#retries). It also ends the server's transcoding.
-- **It stops trying when the position can be old:** after 5 minutes (provisional), or when the item plays again on this device. The time is read from the clock, since a TV that sleeps would otherwise go on trying when it wakes up, and undo what was watched on a phone meanwhile.
-- **After the stop, every [stored answer is out of date](caching.md),** so the open page shows the new resume point. `WithRefresh`, a decorator around `Reports`, calls the function that `client` gives it for this.
-- **If the app is killed,** the last progress report is the resume point.
+- **The stop is always reported:** it is a [command](calls.md#calls-that-stop), sent also when the page closes without calling `stop()`, and [sent again](#where-the-user-left) until it arrives. It also ends the server's transcoding.
+- **If the app is killed** while the server answers, the last progress report is the resume point.
+
+## Where the user left
+
+Play goes on where the user left the video on this device, also when the server has not heard of it yet. So the core saves the stop on the device **before** it sends it, and deletes it once the server has it.
+
+- **Play and the pages use the saved position** while there is one, also in the first 5% and the last 10% of a video, where Jellyfin keeps none. Jellyfin's rule applies once it has the stop. Only in the last 10 seconds the video starts from the beginning.
+- **Play can be pressed before the last playback has closed,** since the player's page goes away slowly. For the same item it first waits for that stop to be saved, for 1 second at most (provisional).
+- **The [cache](caching.md) never holds a saved position.** `WithSavedStops` is in front of it, and lays the saved positions over what it says. No item is added to a list, and the order stays.
+- **Over stored answers a position also stays after it is deleted,** in memory, until the server has answered about that item once. The answers from before do not have it, and a page shows those first. Otherwise it would go back to the old position for a moment, just when the stop arrives. After that answer, another list that was stored earlier can still show the old position until its own answer comes, as any stored answer does.
+- **Saving a stop, and deleting it, makes every stored answer out of date,** so the open page asks again after both, also when its [last answer was an error](caching.md#live-changes).
+- **During playback a position is only saved when a progress report fails,** and only when it has changed. So a normal film writes nothing to the disk, and an app that is killed without a server loses little.
+- **What is in memory counts.** The store, a table in `ephyra.db`, is read once and is for the next start of the app. One that fails loses nothing before that.
+
+### Sending it later
+
+The first attempt is made at once. Four more follow after 1, 5, 20 and 60 seconds. Beside those, a page that gets an answer has all saved stops sent, also after a restart, but at most once a minute (all provisional). Nothing runs in the background, so when nobody opens a page, the server hears of it the next time somebody does.
+
+**A saved position never undoes what was watched elsewhere.** Every attempt after the first asks the server for the item, and so does the first when it is made more than 10 seconds after the user left, since a TV can sleep in between:
+
+| The server says | Then |
+| --- | --- |
+| It was last played after the user left it here, **and** it is at a position that this device does not know | It was watched elsewhere, or the stop has arrived already: delete it, send nothing |
+| It has no date, although it had one: from before the playback, or because the server had heard that the playback started, **and** it is at a position that this device does not know | It was set to unwatched elsewhere: delete it, send nothing |
+| Anything else | Send it, then delete it |
+| The item is in no list and has no page | Delete it |
+| Any other error, also `NotFound` for the list, which a proxy can answer while the server is off | Keep it |
+
+Play and the pages follow the first row too: then they use the server's position. The second row is only for `CheckedStopSender`, which asks the server itself: a stored answer can be from before the item had a date. So after that mark the pages are right once the stop is deleted.
+
+- **The date alone is not enough.** When a device goes silent for more than 5 minutes, Jellyfin ends the playback itself, and from 12.2 on it sets a new date with that. The item is then still at a position that this device knows: the one from before the playback, or one that it reported since, also when that report seemed to fail. 0 never counts as known, since something that was watched to the end is there too.
+- **That the server is at the position of the stop does not mean that it has arrived.** The progress report of a pause brings it there too.
+- **Dates are by the clock of the server,** also when the user left. A TV can be hours off. `Clock` tells the server's time, which each answer says in its `Date` header.
+- **One stop at a time, and never while the item plays again.** The first progress report of the new playback that arrives deletes the older stop, and leaving again replaces it. An attempt that had to wait first looks whether its stop is still saved.
+- **A [mark](server-data.md#user-changes) as watched or unwatched deletes the saved stop,** and for a series or season those of its episodes. It can be pressed before the player has closed, so it first waits for that stop to be saved, for 1 second at most, as Play does. Then it waits for a stop that is on its way, and holds the others back until the server has the mark. So none arrives after it, unless the player takes longer to close.
+- **Signing out deletes them,** with the account.
+
+Known limits:
+
+- Jellyfin takes the moment when a stop arrives as its date. So an item whose stop arrives late moves to the front of Continue watching.
+- A mark as watched in an app that sends no date with it leaves the old one. The server's answer then looks the same as after a playback that it ended itself near the end, so the position that waits here comes back. Ephyra and Jellyfin's web app send the date. From 12.2 on the mark wins anyway once Jellyfin has ended the silent playback, which gave the item a new date.
+- An item that is set to unwatched elsewhere looks like one that was never played, when it had no date before and the server has not heard that the playback here started. The position comes back then too.
+- What is marked or watched elsewhere while Jellyfin still counts on the silent playback, about the first 5 to 10 minutes, is undone by Jellyfin itself: it ends that playback, and puts its position back.
+- A film that was first started just before the server went away is not in Continue watching until its stop has arrived.
+- A film that was reported past 90%, and then moved back without the server, is watched for Jellyfin, with a new date. Its saved position is deleted.
 
 ## Components
 
@@ -189,8 +231,15 @@ The core reports the start, the progress and the stop, so the user can resume on
 | `Starter` | Starts a playback: works out what to play, from where, and with which tracks |
 | `Session` | Coordinates one playback. Takes calls and events one at a time, a stop first |
 | `Streams` | Asks the server for a stream, and lets go of one. Implemented by `jellyfin::Streams` |
-| `Reporter` | Decides when to report, and in what order |
+| `Reporter` | Decides when to report, and in what order, and saves the stop |
 | `Reports` | Sends one report. Implemented by `jellyfin::Reports` |
+| `SavedStops` | Keeps where the user left each video, until the server has it. The one place that knows when a stop is sent, in what order, and what the stored answers do not have yet |
+| `StopStore` | Keeps them on the device. Implemented by `SqliteStopStore` |
+| `StopSender` | Brings one stop to the server, and knows nothing of order. Implemented by `CheckedStopSender`, which first asks whether it still counts |
+| `WithSavedStops` | Is the library with the saved stops in it: lays them over the answers, and has them sent when one came. A decorator around `library::Cached` |
+| `WithForgottenStops` | Lets a mark as watched or unwatched delete the saved stops, and none arrive after it. A decorator around `library::MarkStore` |
+| `PlayingItems` | Knows which items play now, and waits until one no longer does |
+| `Clock` | Tells the time by the clock of the server. Implemented by `jellyfin::Clock` |
 | `SavedTracks` | Remembers the tracks that the user chose in an episode, for the whole show. The one place that knows the order of saves, and what is not saved yet |
 | `TrackChoiceStore` | Keeps those choices, and knows nothing of order. Implemented by `jellyfin::TrackChoiceStore` |
 | `TrackDescription` | Finds a chosen track again in another file, by the rules above |
@@ -217,5 +266,6 @@ A plain text overlay the user can open during playback.
 | Direct play first, transcoding when the server or the player says no | Original quality and almost no server work; most playback failures recover by themselves | A file the player wrongly accepts takes a failed attempt before it plays |
 | After a failure, the core only asks whether the stream played at all | No list of each player's errors, and nothing to remember between attempts | A connection lost just as a video opens can start transcoding for nothing; a missing file and an unsupported format show the same message |
 | `PlayerBackend` holds only what the core calls | Pause and seek react at once; a small interface to implement twice | Remote control from another device would need its own interface |
+| The stop is saved on the device before it is sent | Play is right at once, also with a slow server, and no position is lost when the server or the app goes away | A write and a delete for each video that is left; the open page asks twice; a rule for what was watched elsewhere |
 | The tracks for a show kept in the user's Jellyfin account, and turned into the defaults of each episode | Every device knows them, and no page or player needs a rule of its own | Two more requests for each episode; other Jellyfin apps do not know the choice |
 | Playback preferences from the user's Jellyfin account | The server picks default tracks; same behaviour on every device and in Jellyfin's own clients; no local copy to sync | No per-device preferences (a local override can be added later) |

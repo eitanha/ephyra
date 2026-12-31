@@ -5,12 +5,11 @@ import ephyra.core.Details
 import ephyra.core.Item
 import ephyra.core.ItemId
 import ephyra.core.Kind
-import ephyra.core.MediaVersion
 import ephyra.core.Query
 import ephyra.shared.core.Library
 import ephyra.shared.features.PlaybackRequest
-import ephyra.shared.features.catchErrors
 import ephyra.shared.features.nextEpisode
+import ephyra.shared.features.toUiStates
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
@@ -23,13 +22,13 @@ import kotlinx.coroutines.flow.onStart
 class PlaybackItemLoader(private val library: Library, private val request: PlaybackRequest) {
     /** What to play. [previousItemId] is what the page played before it went away. A series plays the episode to go on with */
     suspend fun load(previousItemId: ItemId?): Details {
-        val details = library.details(previousItemId ?: request.itemId).first()
+        val details = library.details(previousItemId ?: request.itemId).first().getOrThrow()
         if (details.item.kind != Kind.SERIES) return details
 
         val next = library.withoutCache().nextEpisode(details.item.id).first()
         next.error?.let { throw it }
         val episode = next.value?.item ?: throw CoreException.Unplayable("a series without episodes")
-        return library.details(episode.id).first()
+        return library.details(episode.id).first().getOrThrow()
     }
 
     /** What was [loaded], and then each time the library knows more about it */
@@ -38,7 +37,7 @@ class PlaybackItemLoader(private val library: Library, private val request: Play
     }
 
     /** What is stored can be from before the server made its previews, or got another file. Without an answer it stays as it is */
-    private fun latestDetails(loaded: Details): Flow<Details> = library.details(loaded.item.id).catchErrors()
+    private fun latestDetails(loaded: Details): Flow<Details> = library.details(loaded.item.id).toUiStates()
         .mapNotNull { state -> state.value?.takeIf { it.versions.isNotEmpty() } }
         .onStart { emit(loaded) }
 
@@ -49,7 +48,7 @@ class PlaybackItemLoader(private val library: Library, private val request: Play
     /** Playing does not wait for them. Without an answer there are only no buttons for them */
     private fun neighbors(item: Item): Flow<Neighbors> {
         val seriesId = item.seriesId ?: return flowOf(Neighbors())
-        return library.items(Query.EpisodesAround(seriesId, item.id), 3).catchErrors()
+        return library.items(Query.EpisodesAround(seriesId, item.id), 3).toUiStates()
             .map { it.value.orEmpty().neighbors(item) }
             .onStart { emit(Neighbors()) }
     }

@@ -62,6 +62,7 @@ mod tests {
     const UNCHANGED: &[(&str, &str)] = &[
         ("0001_servers_and_accounts.sql", "99f6cd015202288c75193d3f322d0d8d9d5dea6cd491234637b156017a6d9fbc"),
         ("0002_account_picture.sql", "60e77d9924de7afa2e190e5dc1f0d3aea9b113427b2b198a6b373952bcb6a2ab"),
+        ("0003_saved_stops.sql", "3b936b8b9930326abd4d80b04a503855e0b50edc7e760fbdcad3aa704bd9cd0a"),
     ];
 
     #[test]

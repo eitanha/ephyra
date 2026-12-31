@@ -265,7 +265,7 @@ Methods follow the same rule with their receiver: `session.stop()`, not `session
 
 **An interface that keeps data is a `Store`,** in every module: `server::Store`, `account::Store`. What implements it is named after what it is built on, and so is its file: `server::SqliteStore` in `server/sqlite.rs`.
 
-**A [decorator](#decorators) is called `With` and what it adds:** `library::WithCaching`, `server::WithLogging`, `playback::WithRefresh`.
+**A [decorator](#decorators) is called `With` and what it adds:** `library::WithCaching`, `server::WithLogging`, `playback::WithSavedStops`.
 
 ### Kotlin
 

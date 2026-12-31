@@ -1,7 +1,9 @@
 package ephyra.shared.features
 
+import ephyra.core.CoreException
 import ephyra.core.Filter
 import ephyra.core.Kind
+import ephyra.core.Query
 import ephyra.core.Sort
 import ephyra.shared.core.FakeLibrary
 import ephyra.shared.core.Library
@@ -45,6 +47,16 @@ class PaginatedItemsTest {
 
         slow.complete(Unit)
         assertEquals(200, list.length())
+    }
+
+    @Test
+    fun `without the server, what is stored shows`() = runTest(main) {
+        val stored = listOf(item("stored", Kind.MOVIE))
+        core.stored[Query.Items(Filter(kinds = listOf(Kind.MOVIE), sort = Sort.NAME))] = stored
+        val problem = CoreException.Unreachable("refused")
+        core.before = { throw problem }
+
+        assertEquals(UiState(stored, problem), open().items.value)
     }
 
     private fun PaginatedItems.length() = items.value.value?.size

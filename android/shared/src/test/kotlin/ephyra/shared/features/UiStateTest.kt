@@ -105,6 +105,15 @@ class UiStateTest {
     }
 
     @Test
+    fun `the first value after a problem waits for its first screen too`() = page {
+        val problem = CoreException.Unreachable("refused")
+        val source = flow { emit(UiState(error = problem)); delay(1000); emit(UiState("first")) }
+        val state = source.awaitFirst { delay(500) }.stateInKeepingLast(backgroundScope)
+
+        assertEquals(listOf(0L to UiState(), 0L to UiState(error = problem), 1500L to UiState("first")), seen(state))
+    }
+
+    @Test
     fun `coming back shows the last value at once`() = page {
         val state = shown(flow { emit("first"); awaitCancellation() }) { delay(500) }
 

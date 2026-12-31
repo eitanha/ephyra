@@ -145,7 +145,7 @@ class Handler(BaseHTTPRequestHandler):
 
     def set_mark(self, mark, id):
         with lock:
-            if mark == "UserPlayedItems": library.set_watched(id, self.command == "POST")
+            if mark == "UserPlayedItems": library.set_watched(id, self.command == "POST", bool(self.asked("dateplayed", "")))
             else: library.items[id]["UserData"]["IsFavorite"] = self.command == "POST"
         self.answer(library.items[id]["UserData"])
 
@@ -164,6 +164,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def intro(self, id):
         self.answer(dict(Items=[dict(StartTicks=20 * SECOND, EndTicks=65 * SECOND)] if id.startswith("s") else []))
+
+    def start(self):
+        with lock: library.started(self.sent.get("ItemId"))
+        self.nothing()
 
     def progress(self):
         with lock: library.played_until(self.sent.get("ItemId"), self.sent.get("PositionTicks") or 0)
@@ -195,7 +199,7 @@ ROUTES = [
     ("GET", rf"/Videos/{ID}/\w+/Attachments/(\d)", lambda h, id, n: h.file(films.FONTS[int(n)])),
     ("GET", f"/Videos/{ID}/Trickplay/.*", lambda h, id: h.file(films.path("sheet.jpg"))),
     ("GET", f"/MediaSegments/{ID}", Handler.intro),
-    ("CHANGE", "/Sessions/Playing", lambda h: h.nothing()),
+    ("CHANGE", "/Sessions/Playing", Handler.start),
     ("CHANGE", "/Sessions/Playing/(?:Progress|Stopped)", Handler.progress),
     ("GET", f"/DisplayPreferences/{ID}", lambda h, id: h.answer(library.preferences.get(id, dict(CustomPrefs={})))),
     ("CHANGE", f"/DisplayPreferences/{ID}", Handler.save_preferences),
