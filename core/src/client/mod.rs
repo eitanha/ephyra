@@ -75,7 +75,7 @@ impl Client {
         let clocks = Arc::<Clocks>::default();
         let transport = Arc::new(HttpTransport { api: api.clone(), connection });
         let transport = Arc::new(WithClocks { transport, clocks: clocks.clone() });
-        let requests = Arc::new(Requests { transport });
+        let requests = Arc::new(Requests { transport, runtime: runtime.clone() });
         let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
 
         let servers = Arc::new(Servers::new(finder, server_store.clone()));

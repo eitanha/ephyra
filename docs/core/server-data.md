@@ -204,7 +204,7 @@ fn items_request(query: &Query, limit: u32) -> Request<api::Items> {
 }
 ```
 
-- **`Requests` sends the requests of everything in `integrations/jellyfin/`.** It adds the server's address and the token, turns what went wrong into an [`Error`](errors.md), and logs it. A request that could not connect is [sent once more](errors.md#retries).
+- **`Requests` sends the requests of everything in `integrations/jellyfin/`,** through a [`Transport`](structure.md#requests-to-a-server), which adds the server's address and the token. What went wrong becomes an [`Error`](errors.md), and is logged. A request that could not connect is [sent once more](errors.md#retries).
 - **`Credentials` say whose library it is:** the server and the token of one account, [read once](structure.md#client-and-session).
 - **`api::Items` and `api::ItemDetails` are Jellyfin's shapes.** `item.rs`, `details.rs` and `version.rs`, beside `Library`, turn them into ours, each into the types of the file with that name in `library/`. Pictures need to know their server.
 - **Kinds the app has no page for are not asked for,** such as home videos and collections. So a filter without kinds means the four in `Kind`. When a server sends another kind anyway, such as a Live TV programme among similar movies, the list leaves it out.
