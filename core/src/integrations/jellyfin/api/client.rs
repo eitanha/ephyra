@@ -9,7 +9,7 @@ use secrecy::SecretString;
 use serde::Deserialize;
 use url::Url;
 
-use super::{Error, Identity, Request, date, links, tls};
+use super::{Error, Identity, RawRequest, date, links, tls};
 
 /// How long to wait for a connection. Provisional
 const CONNECT_TIMEOUT: Duration = Duration::from_secs(5);
@@ -29,9 +29,9 @@ pub struct Client {
     identity: Identity,
 }
 
-/// What a server answered
-pub struct Answer<T> {
-    pub content: T,
+/// What a server answered. Only the [`Request`](super::Request) can read it
+pub struct RawAnswer {
+    pub body: Vec<u8>,
     /// None when it does not say
     pub sent_at: Option<SystemTime>,
 }
@@ -54,12 +54,12 @@ impl Client {
     }
 
     /// Without a token, the request is signed out
-    pub async fn send<T>(
+    pub async fn send(
         &self,
         server_url: &Url,
         token: Option<&SecretString>,
-        request: &Request<T>,
-    ) -> Result<Answer<T>, Error> {
+        request: &RawRequest,
+    ) -> Result<RawAnswer, Error> {
         let mut http = self
             .http
             .request(request.method.clone(), links::resolve(server_url, &request.path))
@@ -73,8 +73,7 @@ impl Client {
         let response = check_status(http.send().await.map_err(Error::from_send)?).await?;
         let sent_at = date::sent_at(response.headers());
         let body = response.bytes().await.map_err(Error::from_send)?;
-        let content = (request.parse)(&body).map_err(|error| Error::Unreadable(error.to_string()))?;
-        Ok(Answer { content, sent_at })
+        Ok(RawAnswer { body: body.into(), sent_at })
     }
 
     /// Who answers at this address, and where it did: it can send us on to another address

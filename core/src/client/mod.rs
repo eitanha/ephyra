@@ -20,7 +20,7 @@ use crate::{
     cache::{self, Cache, StoreFactory},
     database::Database,
     integrations::jellyfin::{
-        self, Requests,
+        self, Clocks, HttpTransport, Requests, WithClocks,
         api::{self, Identity},
     },
     library::{Marks, WithCaching},
@@ -42,6 +42,7 @@ pub struct Client {
     addresses: Arc<dyn Addresses>,
     api: api::Client,
     requests: Arc<Requests>,
+    clocks: Arc<Clocks>,
     auth: Arc<dyn Auth>,
     saved: Arc<SavedAccounts>,
     caches: StoreFactory,
@@ -71,7 +72,10 @@ impl Client {
         let addresses = Arc::new(WorkingAddresses::new(finder.clone(), server_store.clone()));
         let images = Arc::new(Images::new(Arc::new(jellyfin::ImageFinder::new(addresses.clone()))));
         let connection = Connection::new(addresses.clone(), runtime.clone());
-        let requests = Arc::new(Requests::new(api.clone(), connection));
+        let clocks = Arc::<Clocks>::default();
+        let transport = Arc::new(HttpTransport { api: api.clone(), connection });
+        let transport = Arc::new(WithClocks { transport, clocks: clocks.clone() });
+        let requests = Arc::new(Requests { transport });
         let auth: Arc<dyn Auth> = Arc::new(jellyfin::Auth { requests: requests.clone() });
 
         let servers = Arc::new(Servers::new(finder, server_store.clone()));
@@ -103,6 +107,7 @@ impl Client {
             addresses,
             api,
             requests,
+            clocks,
             auth,
             saved,
             caches,
@@ -143,15 +148,16 @@ impl Client {
             addresses: self.addresses.clone(),
         };
         let reports = Arc::new(jellyfin::Reports { requests: self.requests.clone(), credentials: account.clone() });
-        let clock = Arc::new(jellyfin::Clock { requests: self.requests.clone(), credentials: account.clone() });
+        let clock = Arc::new(jellyfin::Clock { clocks: self.clocks.clone(), credentials: account.clone() });
 
         let sender = CheckedStopSender { server, reports: reports.clone(), clock: clock.clone() };
         let stops = Arc::new(SavedStops::new(Arc::new(stop_store), Arc::new(sender), on_change.clone()));
         let reporter_stops = stops.clone();
+        let reporter_clock = clock.clone();
         let reporters: ReporterFactory = Arc::new(move |item, saved| Reporter {
             reports: reports.clone(),
             stops: reporter_stops.clone(),
-            clock: clock.clone(),
+            clock: reporter_clock.clone(),
             saved,
             item,
         });
@@ -163,7 +169,7 @@ impl Client {
             runtime: self.runtime.clone(),
         };
 
-        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone() };
+        let marks = jellyfin::MarkStore { requests: self.requests.clone(), credentials: account.clone(), clock };
         let marks = WithForgottenStops { store: Arc::new(marks), stops: stops.clone() };
         let marks = Marks { store: Arc::new(marks), runtime: self.runtime.clone(), on_change };
         let library = WithSavedStops { library, stops, runtime: self.runtime.clone() };

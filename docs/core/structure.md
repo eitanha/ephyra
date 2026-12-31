@@ -71,7 +71,8 @@ One crate, one folder in `src/` per module. There are three kinds, and `client` 
 | --- | --- | --- |
 | `jellyfin::api` | What a request looks like, and what its answer means | Which servers there are, and Ephyra's types and errors |
 | `server::Connection` | Which address of a server works, and [when to send a request again](errors.md#retries) | What is sent. It gets a function that sends the request to one address |
-| `jellyfin::Requests` | Both: it sends the one through the other. It also remembers what time each server has, from the `Date` header of its answers | |
+| `jellyfin::Transport` | Both, for one request: `HttpTransport` sends the one through the other | What the answer means |
+| `jellyfin::Requests` | How to ask as an account, and how to read the answer. It logs what failed | How a request reaches its server |
 
 ```rust
 // api/items.rs: a function for each request. It says what the answer is
@@ -86,6 +87,7 @@ let details = self.requests.send(&server, Some(&token), api::items::details(&id.
 let details = self.requests.send_as(&*self.credentials, api::items::details(&id.0)).await?;
 ```
 
+- **`Transport` is an interface without the type of the answer,** so that a [decorator](../code-guide.md#decorators) fits around it. `WithClocks` is one: it remembers in `Clocks` what time each server has, from the `Date` header of its answers.
 - **What is asked for an account goes through `send_as`.** Only what also needs the server's id or the token itself, such as for the address of a stream, gets them from the `Credentials`.
 - **A `Request` is a value that says nothing about the server or the user,** so the same one can be sent to another address.
 - **`api/` has Jellyfin's own types,** such as `api::Item`, with Jellyfin's names. Its times are `Ticks`, which become a `Duration` in whole milliseconds, as players count. Only the files around it turn them into ours.
