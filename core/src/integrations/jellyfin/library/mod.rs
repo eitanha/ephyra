@@ -10,12 +10,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 use super::{
-    Requests,
+    AccountRequests,
     api::{self, Params, Request},
 };
 use crate::{
     Error,
-    account::Credentials,
     library::{Details, Filter, Item, ItemId, Kind, Query, Sort, Source},
 };
 
@@ -26,18 +25,10 @@ fn uncollapsed_collections() -> (&'static str, String) {
 
 /// One user's library, as the server has it
 pub struct Library {
-    pub requests: Arc<Requests>,
-    pub credentials: Arc<dyn Credentials>,
+    pub account: Arc<AccountRequests>,
 }
 
 impl Library {
-    /// Also says which server answered, since pictures have to know. What has none goes through `Requests::send_as`
-    async fn send_with_server_id<T: Send + 'static>(&self, request: Request<T>) -> Result<(String, T), Error> {
-        let (server_id, token) = self.credentials.get().await?;
-        let answer = self.requests.send(&server_id, Some(&token), request).await?;
-        Ok((server_id, answer))
-    }
-
     /// Jellyfin keeps trailers apart from the other extras
     async fn extras(&self, item_id: &ItemId, details: &api::ItemDetails) -> Result<Vec<api::Extra>, Error> {
         let trailers = self.extras_if_any(details.local_trailer_count, api::items::trailers(&item_id.0));
@@ -56,21 +47,21 @@ impl Library {
         if count.is_none_or(|count| count <= 0) {
             return Ok(Vec::new());
         }
-        self.requests.send_as(&*self.credentials, request).await
+        self.account.send(request).await
     }
 }
 
 #[async_trait]
 impl Source for Library {
     async fn items(&self, query: &Query, limit: u32) -> Result<Vec<Item>, Error> {
-        let (server_id, list) = self.send_with_server_id(items_request(query, limit)).await?;
+        let (server_id, list) = self.account.send_with_server_id(items_request(query, limit)).await?;
         Ok(item::items(list, &server_id))
     }
 
     async fn count(&self, filter: &Filter) -> Result<u32, Error> {
         let count_only = [("limit", "0".into()), ("enableTotalRecordCount", "true".into())];
         let params = filter_params(filter).into_iter().chain(count_only).collect();
-        let count = self.requests.send_as(&*self.credentials, api::items::count(params)).await?;
+        let count = self.account.send(api::items::count(params)).await?;
         Ok(count.total_record_count)
     }
 
@@ -80,12 +71,12 @@ impl Source for Library {
             ("sortBy", "SortName".into()),
             ("enableTotalRecordCount", "false".into()),
         ];
-        let genres = self.requests.send_as(&*self.credentials, api::items::genres(params)).await?;
+        let genres = self.account.send(api::items::genres(params)).await?;
         Ok(genres.items.into_iter().map(|genre| genre.name).collect())
     }
 
     async fn details(&self, item_id: &ItemId) -> Result<Details, Error> {
-        let (server_id, details) = self.send_with_server_id(api::items::details(&item_id.0)).await?;
+        let (server_id, details) = self.account.send_with_server_id(api::items::details(&item_id.0)).await?;
         let extras = self.extras(item_id, &details).await?;
         let unknown = || Error::Server { detail: format!("{item_id} is of a kind we do not know") };
         details::details(details, extras, &server_id).ok_or_else(unknown)

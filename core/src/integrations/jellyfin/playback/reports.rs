@@ -4,9 +4,8 @@ use async_trait::async_trait;
 
 use crate::{
     Error,
-    account::Credentials,
     integrations::jellyfin::{
-        Requests,
+        AccountRequests,
         api::{self, PlayMethod},
     },
     playback::{self, Method, Report},
@@ -14,22 +13,21 @@ use crate::{
 
 /// Reports over HTTP
 pub struct Reports {
-    pub requests: Arc<Requests>,
-    pub credentials: Arc<dyn Credentials>,
+    pub account: Arc<AccountRequests>,
 }
 
 #[async_trait]
 impl playback::Reports for Reports {
     async fn start(&self, report: &Report) -> Result<(), Error> {
-        self.requests.send_as(&*self.credentials, api::playback::report_start(&to_api_report(report))).await
+        self.account.send(api::playback::report_start(&to_api_report(report))).await
     }
 
     async fn progress(&self, report: &Report) -> Result<(), Error> {
-        self.requests.send_as(&*self.credentials, api::playback::report_progress(&to_api_report(report))).await
+        self.account.send(api::playback::report_progress(&to_api_report(report))).await
     }
 
     async fn stop(&self, report: &Report) -> Result<(), Error> {
-        self.requests.send_as(&*self.credentials, api::playback::report_stop(&to_api_report(report))).await
+        self.account.send(api::playback::report_stop(&to_api_report(report))).await
     }
 }
 

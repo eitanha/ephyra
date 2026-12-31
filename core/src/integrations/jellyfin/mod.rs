@@ -1,5 +1,6 @@
 //! Jellyfin. `api` talks to its servers, and the rest implements the interfaces of the features with it.
 
+mod account_requests;
 mod accounts;
 mod addresses;
 pub mod api;
@@ -14,6 +15,7 @@ mod transport;
 mod version;
 mod with_clocks;
 
+pub use account_requests::AccountRequests;
 pub use accounts::{Auth, Codes};
 pub use clocks::Clocks;
 pub use images::{ImageFinder, SheetFinder};

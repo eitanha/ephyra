@@ -3,7 +3,7 @@ use std::sync::Arc;
 use secrecy::SecretString;
 
 use super::{api, transport::Transport};
-use crate::{Error, account::Credentials};
+use crate::Error;
 
 /// Asks the servers that this device knows, and logs what failed
 pub struct Requests {
@@ -11,12 +11,6 @@ pub struct Requests {
 }
 
 impl Requests {
-    /// As one account, to its server
-    pub async fn send_as<T>(&self, account: &dyn Credentials, request: api::Request<T>) -> Result<T, Error> {
-        let (server_id, token) = account.get().await?;
-        self.send(&server_id, Some(&token), request).await
-    }
-
     /// Without a token, the request is signed out
     pub async fn send<T>(
         &self,
