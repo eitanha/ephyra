@@ -132,7 +132,8 @@ impl Client {
         let cache = Arc::new(Cache::new((self.caches)(&account_id)));
         let stop_store = SqliteStopStore::new(self.database.clone(), account_id.clone());
         let account = Arc::new(OpenAccount::new(account_id, self.saved.clone(), self.auth.clone()));
-        let requests = Arc::new(AccountRequests { requests: self.requests.clone(), credentials: account.clone() });
+        let account_requests =
+            Arc::new(AccountRequests { requests: self.requests.clone(), credentials: account.clone() });
         let server = Arc::new(jellyfin::Library { account: account_requests.clone() });
         let choices = jellyfin::TrackChoiceStore { account: account_requests.clone() };
         let changed = cache.clone();
